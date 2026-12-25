@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
 //! Reads architecture decision records and the tests that cite them.
 
 /// One architecture decision record.

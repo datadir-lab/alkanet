@@ -7,6 +7,8 @@ What is enforced today, and by which check. A test keeps this list complete.
 | Accepted decisions have tests | ADR-0001 | `tests/architecture/tests/decisions.rs` |
 | Hooks and CI run the same gate | ADR-0002 | `tests/architecture/tests/repository.rs` |
 | Every crate is AGPL-3.0-or-later | ADR-0003 | `tests/architecture/tests/repository.rs` |
+| Licence permissions are published and named in every source file | ADR-0010 | `tests/architecture/tests/repository.rs` |
+| Every commit is signed off by its author | ADR-0010 | `cargo xtask check-pr` |
 | CI actions are locked to commits | ADR-0005 | `tests/architecture/tests/repository.rs`, `gh actions-lock` |
 | Vertical slices and their dependencies | ADR-0006 | `tests/architecture/tests/slices.rs` |
 | Slice READMEs share one format | ADR-0006 | `tests/architecture/tests/slices.rs` |

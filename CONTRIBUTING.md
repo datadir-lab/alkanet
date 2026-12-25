@@ -39,7 +39,7 @@ CI runs the same commands. Please do not skip hooks.
 ## Commits and pull requests
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org), for example
-`feat(sync): resend unacknowledged envelopes`. Allowed types: feat, fix, docs, style, refactor, perf,
+`feat(sync): resend unacknowledged envelopes`, and are signed off (see [Licence](#licence)). Allowed types: feat, fix, docs, style, refactor, perf,
 test, build, ci, chore, revert. Leave out tool and co-author attribution.
 
 Pull requests are squash-merged, so the title becomes the commit and follows the same rule. The
@@ -69,5 +69,19 @@ work use four sections: **Context**, **Scope**, **Non-goals** and **References**
 
 ## Licence
 
-Contributions are licensed under [AGPL-3.0-or-later](LICENSE). Please follow the
-[Code of Conduct](CODE_OF_CONDUCT.md).
+You keep the copyright to your work. You contribute it under [AGPL-3.0-or-later](LICENSE) with the
+[additional permissions](LICENSE-EXCEPTIONS.md) for app stores and plugins. There is no contributor
+agreement to sign.
+
+Sign off every commit with `git commit --signoff`. It says that you have read the [DCO](DCO) and have the
+right to contribute the code, including code written with a tool. The sign-off is public. You may use a
+pseudonym and your GitHub no-reply address.
+
+New source files start with:
+
+```rust
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+```
+
+Please follow the [Code of Conduct](CODE_OF_CONDUCT.md).

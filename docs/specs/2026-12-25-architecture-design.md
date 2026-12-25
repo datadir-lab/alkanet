@@ -280,7 +280,7 @@ Each step gets its own detailed spec, and is a
 ## 15. Open questions
 
 - Visual identity, and a trademark check of the name
-- Licence wording for plugins under other licences
+- Legal review of the [additional licence permissions](../../LICENSE-EXCEPTIONS.md)
 - Group encryption, after the partition test
 - Legal identity for app signing
 - Rune on real Android devices: keyboards, screen reader, battery

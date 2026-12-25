@@ -1,6 +1,9 @@
-//! Pull requests: title, description, linked issues and assignee.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
 
-use super::{attribution, commit, issues, variable};
+//! Pull requests: title, description, linked issues, sign-off and assignee.
+
+use super::{attribution, commit, issues, signoff, variable};
 
 const SECTIONS: [&str; 2] = ["## Changes", "## Known risks"];
 
@@ -26,6 +29,7 @@ pub fn check_environment() -> Result<(), String> {
     let body = variable("PR_BODY")?;
     check_body(&body)?;
     issues::check(&body)?;
+    signoff::check_environment()?;
     if variable("PR_FROM_FORK")? == "true" {
         // GitHub does not let outside contributors assign themselves.
         return Ok(());

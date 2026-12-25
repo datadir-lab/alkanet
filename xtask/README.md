@@ -10,7 +10,7 @@ Repository automation. Git hooks, CI and people all run the same checks through 
 |---|---|
 | `cargo xtask gate <commit, checks, policy or push>` | Runs a set of checks at the same time |
 | `cargo xtask commit-msg <file>` | Checks a commit message |
-| `cargo xtask check-pr` | Checks a pull request's title, description, linked issues and assignee in CI |
+| `cargo xtask check-pr` | Checks a pull request's title, description, linked issues, sign-off and assignee in CI |
 | `cargo xtask sync-issues` | Marks linked issues as in progress, and clears that when the pull request closes |
 | `cargo xtask guard-pr` | Tells an agent the pull request rules before it runs `gh pr` |
 
