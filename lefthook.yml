@@ -1,0 +1,17 @@
+# Enable once per clone with `lefthook install`.
+# Hooks only call `cargo xtask`, so they cannot drift from CI.
+
+commit-msg:
+  commands:
+    policy:
+      run: cargo xtask commit-msg {1}
+
+pre-commit:
+  commands:
+    gate:
+      run: cargo xtask gate commit
+
+pre-push:
+  commands:
+    gate:
+      run: cargo xtask gate push
