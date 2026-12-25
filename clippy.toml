@@ -1,1 +1,6 @@
 allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+# Complexity limits, see ADR-0007.
+cognitive-complexity-threshold = 10
+too-many-lines-threshold = 50
+too-many-arguments-threshold = 5

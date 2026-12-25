@@ -1,6 +1,7 @@
-//! Enforces ADR-0002, ADR-0003 and ADR-0004.
+//! Enforces ADR-0002, ADR-0003 and ADR-0005.
 
-use architecture_tests::{commands_outside_the_gate, files, read, unpinned_actions};
+use architecture_tests::source::{files, read};
+use architecture_tests::workflow::{commands_outside_the_gate, unlocked_actions};
 
 #[test]
 fn hooks_and_ci_use_the_gate() {
@@ -44,9 +45,14 @@ fn every_crate_uses_the_project_licence() {
 }
 
 #[test]
-fn workflow_actions_are_pinned() {
+fn workflow_actions_are_locked() {
+    let lockfile = read(".github/workflows/actions.lock");
     for (path, workflow) in files(".github/workflows", ".yml") {
-        let unpinned = unpinned_actions(&workflow);
-        assert!(unpinned.is_empty(), "ADR-0004: {path} uses {unpinned:?}");
+        let name = path.rsplit('/').next().unwrap_or_default();
+        let unlocked = unlocked_actions(name, &workflow, &lockfile);
+        assert!(
+            unlocked.is_empty(),
+            "ADR-0005: {path} uses {unlocked:?} without a lock. Run `gh actions-lock`."
+        );
     }
 }

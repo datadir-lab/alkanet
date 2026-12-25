@@ -1,20 +1,19 @@
-//! Commit message and pull request title policy: Conventional Commits, no tool attribution.
+//! Commit messages and pull request titles: Conventional Commits, no tool attribution.
+
+use super::attribution;
 
 const TYPES: &[&str] = &[
     "feat", "fix", "docs", "style", "refactor", "perf", "test", "build", "ci", "chore", "revert",
 ];
 
-const ATTRIBUTION: &[&str] = &[
-    "claude",
-    "anthropic",
-    "co-authored",
-    "coauthored",
-    "generated with",
-    "\u{1f916}",
-];
-
 /// Git appends the diff below this line when `commit --verbose` is used.
 const SCISSORS: &str = "# ------------------------ >8 ------------------------";
+
+pub fn check_file(path: &str) -> Result<(), String> {
+    let message =
+        std::fs::read_to_string(path).map_err(|error| format!("cannot read {path}: {error}"))?;
+    check_message(&message)
+}
 
 pub fn check_message(message: &str) -> Result<(), String> {
     let lines: Vec<&str> = message
@@ -59,17 +58,11 @@ fn is_conventional(subject: &str) -> bool {
 }
 
 fn check_attribution(text: &str) -> Result<(), String> {
-    let text = text.to_lowercase();
-    let phrase = ATTRIBUTION.iter().find(|phrase| text.contains(**phrase));
-    let word = text
-        .split(|character: char| !character.is_alphanumeric())
-        .find(|word| *word == "ai");
-    match phrase.copied().or(word) {
-        None => Ok(()),
-        Some(found) => Err(format!(
+    attribution::find_mention(text).map_or(Ok(()), |found| {
+        Err(format!(
             "Commit messages and titles must not contain tool or co-author attribution: found \"{found}\"."
-        )),
-    }
+        ))
+    })
 }
 
 #[cfg(test)]
@@ -116,11 +109,6 @@ mod tests {
         ] {
             assert!(check_message(message).is_err(), "{message}");
         }
-    }
-
-    #[test]
-    fn does_not_match_ai_inside_words() {
-        assert_eq!(check_message("fix: wait for the mail relay again"), Ok(()));
     }
 
     #[test]

@@ -9,7 +9,8 @@ Date: 2026-12-25. Rationale for the repository setup in
    message names the ADR, so the reader finds the reasoning and not only an error.
 2. **Slow hooks get bypassed.** Local hooks stay fast. Slow suites run in CI.
 3. **One gate.** Hooks and CI call the same `cargo xtask` commands and cannot drift apart.
-4. **Vertical slices.** Each change works end to end, instead of building one layer at a time.
+4. **Vertical slices.** Code is grouped by capability, and each change works end to end, instead of
+   building one layer at a time.
 
 ## Documentation
 
