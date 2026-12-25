@@ -1,0 +1,16 @@
+# Dependency policy, run by `cargo xtask gate policy`.
+
+[advisories]
+yanked = "deny"
+
+[licenses]
+# Extend this list deliberately, only with licences compatible with the AGPL.
+allow = ["AGPL-3.0-or-later"]
+
+[bans]
+multiple-versions = "deny"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
