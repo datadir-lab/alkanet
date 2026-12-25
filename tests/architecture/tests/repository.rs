@@ -1,7 +1,15 @@
-//! Enforces ADR-0002, ADR-0003 and ADR-0005.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! Enforces ADR-0002, ADR-0003, ADR-0005 and ADR-0010.
 
 use architecture_tests::source::{files, read};
 use architecture_tests::workflow::{commands_outside_the_gate, unlocked_actions};
+
+const LICENCE_NOTICE: &str = "\
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+";
 
 #[test]
 fn hooks_and_ci_use_the_gate() {
@@ -40,6 +48,36 @@ fn every_crate_uses_the_project_licence() {
             manifest.contains("[workspace.package]")
                 || manifest.contains("license.workspace = true"),
             "ADR-0003: {path} does not inherit the workspace licence"
+        );
+    }
+}
+
+#[test]
+fn licence_permissions_are_published() {
+    let permissions = read("LICENSE-EXCEPTIONS.md");
+    for heading in ["## 1. App stores", "## 2. Plugins and packs"] {
+        assert!(
+            permissions.contains(heading),
+            "ADR-0010: missing `{heading}`"
+        );
+    }
+    for file in ["README.md", "CONTRIBUTING.md"] {
+        let links = read(file).contains("(LICENSE-EXCEPTIONS.md)");
+        assert!(links, "ADR-0010: {file} does not link the permissions");
+    }
+    let certificate = read("DCO");
+    assert!(
+        certificate.contains("Developer Certificate of Origin"),
+        "ADR-0010: DCO"
+    );
+}
+
+#[test]
+fn every_source_file_states_its_licence() {
+    for (path, source) in files(".", ".rs") {
+        assert!(
+            source.starts_with(LICENCE_NOTICE),
+            "ADR-0010: {path} must start with:\n{LICENCE_NOTICE}"
         );
     }
 }

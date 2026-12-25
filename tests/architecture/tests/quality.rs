@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
 //! Enforces ADR-0007, ADR-0008 and ADR-0009.
 
 use architecture_tests::source::{files, read};

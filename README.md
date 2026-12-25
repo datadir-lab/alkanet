@@ -29,4 +29,5 @@ Planned platforms: Windows, macOS, Linux, Android and iOS.
 
 ## Licence
 
-[AGPL-3.0-or-later](LICENSE)
+[AGPL-3.0-or-later](LICENSE), with [additional permissions](LICENSE-EXCEPTIONS.md) for app stores and
+plugins. The [name and logo](TRADEMARK.md) are not covered.

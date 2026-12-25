@@ -37,4 +37,6 @@ Alkanet is a private, resilient messenger. It is at the design stage.
 
 ## Ask an owner before
 
-Changing guardrails, cryptography, test vectors, CI, the licence or an accepted ADR.
+Signing off commits, unless they have told you to. A sign-off is a legal statement by a person.
+
+Also ask before changing guardrails, cryptography, test vectors, CI, the licence or an accepted ADR.

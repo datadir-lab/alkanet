@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
 //! Checks that every slice README has the same shape.
 
 const SECTIONS: [&str; 4] = ["## Purpose", "## Public interface", "## Rules", "## Tests"];

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
 //! Gives agents the pull request rules at the moment they run `gh pr`.
 //!
 //! This is early feedback, not the enforcement: CI checks the real pull request.

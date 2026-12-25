@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
 //! Scanners used by the architecture tests. Each one has a test proving that it can fail.
 
 pub mod adr;

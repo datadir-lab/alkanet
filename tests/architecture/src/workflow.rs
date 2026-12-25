@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
 //! Checks hooks and GitHub workflows.
 
 /// Commands in a hook or workflow file that run Cargo without going through `cargo xtask`.

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
 //! What each gate runs.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
