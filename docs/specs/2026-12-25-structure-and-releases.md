@@ -1,11 +1,11 @@
 # Structure, supported systems and releases
 
-- **Status:** Draft for owner review
+- **Status:** Approved by the owner, except the open decisions in section 8
 - **Date:** 2026-12-25
 - **Extends:** [Architecture design](2026-12-25-architecture-design.md)
 
 **Decided** by the owner: Windows, macOS, Linux, Android and iOS, with older Android phones kept useful.
-The rest is proposed. Numbers for size and speed are starting points, not measurements.
+Numbers for size and speed are starting points, not measurements.
 
 ## 1. Whole repository
 
@@ -149,7 +149,7 @@ Two ways to keep one useful:
 | System | Limit | Consequence |
 |---|---|---|
 | iOS | Apps cannot stay connected in the background | Messages arrive late, or through Apple's push service, which learns when a device is notified. People choose. |
-| iOS | Store terms conflict with the AGPL | Needs an extra licence permission, see [#59](https://github.com/datadir-lab/alkanet/issues/59) |
+| iOS | Store terms conflict with the AGPL | Covered by an [additional permission](../../LICENSE-EXCEPTIONS.md) |
 | Android | Phone makers stop background apps | A visible permanent notification keeps the connection open. Push stays optional. |
 | Android | Google is introducing developer verification outside its store too | An owner decides who registers, or people face extra steps |
 | Windows | Unsigned installers show warnings | Needs a signing certificate and a legal identity |
@@ -165,7 +165,6 @@ Two ways to keep one useful:
 
 ## 8. Decisions for the owner
 
-- Approve the oldest supported versions
 - Who registers with Apple, Google and Microsoft, since the name becomes public
 - Whether Google Play and Apple's push service are acceptable as options
 

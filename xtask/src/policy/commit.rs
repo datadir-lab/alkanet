@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
 //! Commit messages and pull request titles: Conventional Commits, no tool attribution.
 
 use super::attribution;

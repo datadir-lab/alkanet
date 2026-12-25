@@ -1,6 +1,6 @@
 name: Pull request
 
-# Title, description, linked issues and assignee. The title becomes the squash commit.
+# Title, description, linked issues, sign-off and assignee. The title becomes the squash commit.
 on:
   pull_request:
     types: [opened, edited, reopened, synchronize, assigned, unassigned, closed]
@@ -30,12 +30,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - run: rustup toolchain install
       - name: Check the pull request
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_FROM_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
           PR_ASSIGNEES: ${{ join(github.event.pull_request.assignees.*.login, ' ') }}
         run: cargo xtask check-pr

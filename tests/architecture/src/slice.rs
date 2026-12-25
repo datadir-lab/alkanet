@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
 //! Rules for vertical slices: where crates live and what they may depend on.
 
 /// Slices that put other slices together.

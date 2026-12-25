@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
 //! Issues linked from a pull request: finding them, checking them and updating their state.
 
 use super::variable;
