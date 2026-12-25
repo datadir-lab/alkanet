@@ -179,16 +179,15 @@ together ([ADR-0006](../adr/0006-vertical-slices.md)).
 src/
   <slice>/     README.md, core/, adapters/<name>/, ui/ (only the parts it needs)
   sdk/         stable public API
-  apps/        cli, desktop, android, relay
-tests/
-  architecture/
-  e2e/
-  support/     simulated network, clock and relays
+  apps/        cli, desktop, android, ios, relay
+tests/         architecture, e2e, support, devices, fuzz
+packaging/     installers and store files
 xtask/
 docs/          adr, guardrails, protocol, research, specs
 ```
 
-Proposed slices:
+Supported systems, releases and the full layout are in
+[Structure, supported systems and releases](2026-12-25-structure-and-releases.md). Proposed slices:
 
 | Slice | Holds |
 |---|---|
