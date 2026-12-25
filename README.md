@@ -1,0 +1,31 @@
+# Alkanet
+
+A private, resilient messenger with no central point of control. It is designed to work over the
+internet, nearby links and radio, and to show people who can read what.
+
+> **Status: design stage.** There is nothing to install yet, and nothing here has had an outside
+> security review. Do not rely on it for your safety.
+
+## What we are building
+
+- **Always encrypted.** Native chats have no unencrypted option.
+- **A choice of routes.** Tor by default, with direct, nearby and LoRa radio modes. If no route meets
+  your chosen protection, the message waits.
+- **Honest indicators.** Bridges, bots and reduced protection are always visible.
+- **Replaceable relays.** Relays store and forward ciphertext, and anyone can run one.
+- **A small core.** Rust crates and an SDK that others can build on. Our own apps only consume them.
+- **Plugins.** Themes, stickers, bots, bridges and workplace features stay out of the lean version.
+
+First platforms: Windows, macOS, Linux and Android.
+
+## Read more
+
+- [Architecture design](docs/specs/2026-12-25-architecture-design.md) (draft)
+- [Research](docs/research/README.md)
+- [Decisions](docs/adr/README.md) and [guardrails](docs/guardrails/README.md)
+- [Contributing](CONTRIBUTING.md)
+- [Reporting a security problem](SECURITY.md)
+
+## Licence
+
+[AGPL-3.0-or-later](LICENSE)
