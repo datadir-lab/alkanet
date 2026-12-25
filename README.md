@@ -16,11 +16,12 @@ internet, nearby links and radio, and to show people who can read what.
 - **A small core.** Rust crates and an SDK that others can build on. Our own apps only consume them.
 - **Plugins.** Themes, stickers, bots, bridges and workplace features stay out of the lean version.
 
-First platforms: Windows, macOS, Linux and Android.
+Planned platforms: Windows, macOS, Linux, Android and iOS.
 
 ## Read more
 
 - [Architecture design](docs/specs/2026-12-25-architecture-design.md) (draft)
+- [Roadmap](https://github.com/datadir-lab/alkanet/milestones)
 - [Research](docs/research/README.md)
 - [Decisions](docs/adr/README.md) and [guardrails](docs/guardrails/README.md)
 - [Contributing](CONTRIBUTING.md)

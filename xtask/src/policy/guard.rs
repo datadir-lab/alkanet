@@ -54,8 +54,12 @@ fn check_command(command: &str) -> Result<(), String> {
             problems.push("Add `--assignee \"@me\"`.".to_owned());
         }
         let inline = command.contains("## Changes") && command.contains("## Known risks");
-        if !inline && !command.contains("--body-file") {
+        let from_file = command.contains("--body-file");
+        if !inline && !from_file {
             problems.push("Give the description with `--body` or `--body-file`.".to_owned());
+        }
+        if !from_file && !command.contains("- Closes #") && !command.contains("- Part of #") {
+            problems.push("Link an issue: `- Closes #12` or `- Part of #12`.".to_owned());
         }
     }
     if problems.is_empty() {
@@ -72,8 +76,7 @@ fn check_command(command: &str) -> Result<(), String> {
 mod tests {
     use super::{check_command, command};
 
-    const GOOD: &str =
-        r"gh pr create --assignee @me --title x --body '## Changes\n- a\n## Known risks\n- None'";
+    const GOOD: &str = r"gh pr create --assignee @me --title x --body '## Changes\n- a\n- Closes #1\n## Known risks\n- None'";
 
     #[test]
     fn reads_only_the_command() {
@@ -99,6 +102,7 @@ mod tests {
         for command in [
             GOOD.replace("--assignee @me", ""),
             GOOD.replace("## Known risks", "## Testing"),
+            GOOD.replace("- Closes #1", "- b"),
             GOOD.replace("- None", "- None\\nGenerated with a tool"),
             "gh pr create --fill --assignee @me".to_owned(),
             "gh pr edit 1 --body 'Co-authored-by: x'".to_owned(),

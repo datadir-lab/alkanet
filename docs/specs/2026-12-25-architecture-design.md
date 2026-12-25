@@ -16,14 +16,14 @@ others can build on. The project's own apps only consume them.
 **Decided**
 
 - Rust, AGPL-3.0-or-later, one repository, automation in `cargo xtask`
-- Desktop (Windows, macOS, Linux) and Android first; no browser client for now
+- Windows, macOS, Linux, Android and iOS, including older Android phones; no browser client for now
 - UI built with Rune, pinned to one revision
 - Small core assembled from existing parts, which gradually removes outside dependencies
 - Audited cryptography is imported and owned, not rewritten
 - Extensible enough to replace workplace chat, while the lean version carries none of that weight
 - Built by a swarm of AI agents, test-first
 
-**Not goals for the first releases:** voice and video calls, a browser client, an iOS release, a plugin
+**Not goals for the first releases:** voice and video calls, a browser client, a plugin
 marketplace, tokens or payments.
 
 ## 2. Threat model
@@ -275,7 +275,8 @@ GitHub:
 7. Bluetooth, then LoRa
 8. Sandboxed code plugins, then the first bridge
 
-Each step gets its own detailed spec.
+Each step gets its own detailed spec, and is a
+[milestone](https://github.com/datadir-lab/alkanet/milestones). A ninth milestone covers the first release.
 
 ## 15. Open questions
 

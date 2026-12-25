@@ -17,6 +17,8 @@ Alkanet is a private, resilient messenger. It is at the design stage.
 ## Always
 
 - Run `cargo xtask gate push` before saying that work is done, and report what it printed.
+- Work from an open issue, and link it: `- Closes #12`, or `- Part of #12` if work remains.
+- Open an issue in the right milestone for anything you find but do not finish.
 - Write the failing test first.
 - Keep each capability in one slice, `src/<slice>/`, with the standard README.
 - Assign pull requests to their author, and describe only Changes and Known risks as bullet points.

@@ -49,6 +49,7 @@ description has exactly two sections with only bullet points, and the author is 
 gh pr create --assignee "@me" --title "feat(sync): resend envelopes" --body "## Changes
 
 - Resend envelopes that no relay confirmed
+- Closes #12
 
 ## Known risks
 
@@ -57,7 +58,14 @@ gh pr create --assignee "@me" --title "feat(sync): resend envelopes" --body "## 
 
 ## Planned work
 
-Issues for planned work use four sections: **Context**, **Scope**, **Non-goals** and **References**.
+The [milestones](https://github.com/datadir-lab/alkanet/milestones) are the roadmap. Issues for planned
+work use four sections: **Context**, **Scope**, **Non-goals** and **References**.
+
+- Every pull request links an issue. Create one first if there is none.
+- Work that is found but not done becomes a new issue in the right milestone.
+- Issue state is automatic: `in progress` while a pull request is open, closed when it is merged.
+- `main` accepts only squash-merged pull requests with passing checks. macOS is tested but not required,
+  because GitHub sometimes has no Mac available. Look at a failed macOS run before merging.
 
 ## Licence
 

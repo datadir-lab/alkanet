@@ -14,6 +14,7 @@ Usage: cargo xtask <command>
   gate push           everything in `checks` and `policy` (pre-push hook)
   commit-msg <file>   check a commit message file
   check-pr            check the pull request described by PR_* variables
+  sync-issues         update the issues linked from that pull request
   guard-pr            check a `gh pr` command given as hook input on stdin";
 
 /// Tells the calling agent tool to block the command and show the reason.
@@ -26,6 +27,7 @@ fn main() -> ExitCode {
         ["gate", tier] => (gate::run(tier), 1),
         ["commit-msg", path] => (policy::commit::check_file(path), 1),
         ["check-pr"] => (policy::pull_request::check_environment(), 1),
+        ["sync-issues"] => (policy::issues::sync(), 1),
         ["guard-pr"] => (policy::guard::check_stdin(), BLOCK),
         _ => (Err(USAGE.to_owned()), 1),
     };

@@ -70,10 +70,12 @@ fn pull_requests_follow_one_format() {
         "ADR-0009: template"
     );
     let workflow = read(".github/workflows/pull-request.yml");
-    assert!(
-        workflow.contains("run: cargo xtask check-pr"),
-        "ADR-0009: CI check"
-    );
+    for command in ["run: cargo xtask check-pr", "run: cargo xtask sync-issues"] {
+        assert!(
+            workflow.contains(command),
+            "ADR-0009: CI is missing `{command}`"
+        );
+    }
     let settings = read(".claude/settings.json");
     for part in ["\"commit\": \"\"", "\"pr\": \"\"", "cargo xtask guard-pr"] {
         assert!(

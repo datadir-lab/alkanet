@@ -1,6 +1,6 @@
-//! Pull requests: title, description and assignee.
+//! Pull requests: title, description, linked issues and assignee.
 
-use super::{attribution, commit};
+use super::{attribution, commit, issues, variable};
 
 const SECTIONS: [&str; 2] = ["## Changes", "## Known risks"];
 
@@ -10,6 +10,7 @@ A pull request description has exactly two sections, containing only bullet poin
 ## Changes
 
 - What changed
+- Closes #12 (or `Part of #12` if work remains; one issue per bullet point)
 
 ## Known risks
 
@@ -17,13 +18,14 @@ A pull request description has exactly two sections, containing only bullet poin
 
 /// Checks the pull request that CI describes in environment variables.
 pub fn check_environment() -> Result<(), String> {
-    let variable = |name: &str| std::env::var(name).map_err(|error| format!("{name}: {error}"));
     commit::check_message(&variable("PR_TITLE")?)?;
     // Dependency bots write their own descriptions and cannot be assigned.
     if variable("PR_AUTHOR_TYPE")? == "Bot" {
         return Ok(());
     }
-    check_body(&variable("PR_BODY")?)?;
+    let body = variable("PR_BODY")?;
+    check_body(&body)?;
+    issues::check(&body)?;
     // GitHub does not let outside contributors assign themselves.
     let association = variable("PR_AUTHOR_ASSOCIATION")?;
     if ["OWNER", "MEMBER", "COLLABORATOR"].contains(&association.as_str()) {
