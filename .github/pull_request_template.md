@@ -1,11 +1,7 @@
-<!-- The title becomes the commit: type(scope): description -->
+## Changes
 
-## What and why
+- 
 
-## How it was tested
+## Known risks
 
-## Privacy and security
-
-<!-- Does anyone learn something new? Any new dependency, permission or network access? "None" is fine. -->
-
-## Related issues
+- 

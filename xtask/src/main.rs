@@ -1,7 +1,7 @@
 //! Repository automation: `cargo xtask <command>`.
 
-mod commit_msg;
 mod gate;
+mod policy;
 
 use std::process::ExitCode;
 
@@ -9,28 +9,33 @@ const USAGE: &str = "\
 Usage: cargo xtask <command>
 
   gate commit         format and staged secret scan (pre-commit hook)
-  gate checks         format, lint and tests
-  gate policy         dependency policy and full secret scan
+  gate checks         format, lint, build and tests
+  gate policy         dependencies, SBOM, vulnerabilities, workflows and secrets
   gate push           everything in `checks` and `policy` (pre-push hook)
   commit-msg <file>   check a commit message file
-  check-title <text>  check a pull request title";
+  check-pr            check the pull request described by PR_* variables
+  sync-issues         update the issues linked from that pull request
+  guard-pr            check a `gh pr` command given as hook input on stdin";
+
+/// Tells the calling agent tool to block the command and show the reason.
+const BLOCK: u8 = 2;
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    let result = match args.as_slice() {
-        ["gate", tier] => gate::run(tier),
-        ["commit-msg", path] => std::fs::read_to_string(path)
-            .map_err(|error| format!("cannot read {path}: {error}"))
-            .and_then(|message| commit_msg::check_message(&message)),
-        ["check-title", title] => commit_msg::check_message(title),
-        _ => Err(USAGE.to_owned()),
+    let (result, failure) = match args.as_slice() {
+        ["gate", tier] => (gate::run(tier), 1),
+        ["commit-msg", path] => (policy::commit::check_file(path), 1),
+        ["check-pr"] => (policy::pull_request::check_environment(), 1),
+        ["sync-issues"] => (policy::issues::sync(), 1),
+        ["guard-pr"] => (policy::guard::check_stdin(), BLOCK),
+        _ => (Err(USAGE.to_owned()), 1),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
             eprintln!("{message}");
-            ExitCode::FAILURE
+            ExitCode::from(failure)
         }
     }
 }

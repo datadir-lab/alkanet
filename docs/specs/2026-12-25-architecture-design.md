@@ -16,14 +16,14 @@ others can build on. The project's own apps only consume them.
 **Decided**
 
 - Rust, AGPL-3.0-or-later, one repository, automation in `cargo xtask`
-- Desktop (Windows, macOS, Linux) and Android first; no browser client for now
+- Windows, macOS, Linux, Android and iOS, including older Android phones; no browser client for now
 - UI built with Rune, pinned to one revision
 - Small core assembled from existing parts, which gradually removes outside dependencies
 - Audited cryptography is imported and owned, not rewritten
 - Extensible enough to replace workplace chat, while the lean version carries none of that weight
 - Built by a swarm of AI agents, test-first
 
-**Not goals for the first releases:** voice and video calls, a browser client, an iOS release, a plugin
+**Not goals for the first releases:** voice and video calls, a browser client, a plugin
 marketplace, tokens or payments.
 
 ## 2. Threat model
@@ -172,26 +172,38 @@ optional crates, and are absent from the lean build. Retention plugins are visib
 
 **Decided:** `src/` and `tests/` at the root.
 
+**Decided:** vertical slices. Each folder in `src/` is one capability with its rules, adapters and UI
+together ([ADR-0006](../adr/0006-vertical-slices.md)).
+
 ```text
 src/
-  core/        model, codec, crypto-api, session, group, sync, policy
-  crypto/      the only crates that touch cryptographic code
-  adapters/    storage, tor, direct, relay-client, file-carry, bluetooth, lora
-  plugins/     manifest, permissions, host, pack-container, plugin-sdk
-    builtin/   themes, stickers
+  <slice>/     README.md, core/, adapters/<name>/, ui/ (only the parts it needs)
   sdk/         stable public API
-  ui/          ui-tokens, ui-kit, ui-chat
   apps/        cli, desktop, android, relay
 tests/
   architecture/
   e2e/
   support/     simulated network, clock and relays
 xtask/
-docs/          adr, rules, guardrails, protocol, research, specs
+docs/          adr, guardrails, protocol, research, specs
 ```
 
-- `core` does no I/O and reads no clock or randomness directly.
-- `core` does not depend on adapters, UI, plugins or apps. Rune is allowed only in `ui` and `apps`.
+Proposed slices:
+
+| Slice | Holds |
+|---|---|
+| `envelope` | Message format, codec, size classes |
+| `crypto` | The only crates that touch cryptographic code |
+| `identity` | Devices, keys, verification, contacts |
+| `messaging` | Sending, receiving, storing and showing messages |
+| `groups`, `spaces` | Membership, roles, community rules |
+| `routes` | Modes and fallback policy; adapters for Tor, direct, files, Bluetooth, LoRa |
+| `relays` | Mailboxes, for both client and server |
+| `plugins`, `packs` | Permissions, sandbox, pack container; themes and stickers |
+| `design` | Shared UI tokens and components |
+
+- `core` parts do no I/O and read no clock or randomness directly.
+- `core` parts depend only on other `core` parts. Rune is allowed only in `ui` parts and `apps`.
 - The UI displays state and sends commands. It makes no decisions.
 - UI code cannot open network connections. Release builds exclude Rune's networking and developer tools.
 - Unit tests sit beside the code. Root `tests/` holds checks that cross crates.
@@ -216,11 +228,13 @@ mirrored. Someone must follow upstream security fixes for imported code.
 | When | What |
 |---|---|
 | Commit | Format, secret scan, commit message |
-| Push | Lint and tests for affected crates and their dependents, all architecture tests, dependency policy |
+| Push | Lint, build, tests, dependency policy, SBOM, vulnerability and workflow scans |
 | Pull request | Full tests on three systems, Android build, simulated networks, e2e, short fuzzing, title check |
-| Nightly | Long fuzzing, mutation tests, many simulated splits, real Tor |
+| Nightly | Vulnerability scan, long fuzzing, mutation tests, many simulated splits, real Tor |
 | Release | Reproducible build, signatures, dependency list |
 
+- Limits on file size and complexity are in [ADR-0007](../adr/0007-small-simple-code.md). Once the
+  workspace is large, the push gate will test only affected crates.
 - Every accepted ADR names the test that enforces it, and that test names the ADR.
 - `docs/guardrails/` lists what is enforced and is checked against the ADRs.
 - Security tests are written by a different agent than the code.
@@ -242,6 +256,7 @@ Order of the first commits:
 GitHub:
 
 - Squash merge, so the pull request title becomes the commit subject and follows the same rule.
+- Pull request descriptions contain only Changes and Known risks, as bullet points. The author is assigned.
 - Issue forms `1-bug-report.yml` and `2-feature-request.yml`, titled `Bug: ` and `Feature: `, with
   checks for duplicates, security reports and the code of conduct.
 - The bug form warns people not to paste messages, contacts, keys or addresses. Logs are optional and
@@ -260,7 +275,8 @@ GitHub:
 7. Bluetooth, then LoRa
 8. Sandboxed code plugins, then the first bridge
 
-Each step gets its own detailed spec.
+Each step gets its own detailed spec, and is a
+[milestone](https://github.com/datadir-lab/alkanet/milestones). A ninth milestone covers the first release.
 
 ## 15. Open questions
 
