@@ -1,0 +1,70 @@
+name: Bug report
+description: Report a problem with Alkanet
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to file a bug.
+
+        **This issue is public.** Please leave out messages, names, contacts, keys, invite links
+        and network addresses, and check screenshots for them too.
+  - type: checkboxes
+    id: before-you-submit
+    attributes:
+      label: Before you submit
+      description: A few quick checks that save everyone time.
+      options:
+        - label: I searched the [existing issues](https://github.com/datadir-lab/alkanet/issues?q=is%3Aissue) and did not find this already reported.
+          required: true
+        - label: This is a bug, not a security report. Security problems follow [SECURITY.md](https://github.com/datadir-lab/alkanet/blob/main/SECURITY.md) privately.
+          required: true
+        - label: I removed private information from this report.
+          required: true
+        - label: I agree to follow this project's [Code of Conduct](https://github.com/datadir-lab/alkanet/blob/main/CODE_OF_CONDUCT.md).
+          required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: Describe the problem
+      description: What happened, what you expected instead, and the steps to reproduce it if you can.
+      placeholder: When I ..., Alkanet ...; I expected ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Alkanet version or commit
+      placeholder: e.g. 0.1.0 or a commit hash
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: e.g. Windows 11, macOS 15, Ubuntu 24.04, Android 16
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      description: The mode in use, if the problem is about sending or receiving.
+      options:
+        - Private (Tor)
+        - Fast (direct)
+        - Nearby
+        - Radio (LoRa)
+        - Mixnet (experimental)
+        - Not sure or not relevant
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Recent log
+      description: Optional. Paste only the relevant lines, and read them first to remove anything private.
+      render: text
+    validations:
+      required: false
