@@ -26,12 +26,11 @@ pub fn check_environment() -> Result<(), String> {
     let body = variable("PR_BODY")?;
     check_body(&body)?;
     issues::check(&body)?;
-    // GitHub does not let outside contributors assign themselves.
-    let association = variable("PR_AUTHOR_ASSOCIATION")?;
-    if ["OWNER", "MEMBER", "COLLABORATOR"].contains(&association.as_str()) {
-        check_assignee(&variable("PR_AUTHOR")?, &variable("PR_ASSIGNEES")?)?;
+    if variable("PR_FROM_FORK")? == "true" {
+        // GitHub does not let outside contributors assign themselves.
+        return Ok(());
     }
-    Ok(())
+    check_assignee(&variable("PR_AUTHOR")?, &variable("PR_ASSIGNEES")?)
 }
 
 fn check_assignee(author: &str, assignees: &str) -> Result<(), String> {

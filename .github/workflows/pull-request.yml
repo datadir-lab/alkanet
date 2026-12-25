@@ -36,7 +36,7 @@ jobs:
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
-          PR_AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
+          PR_FROM_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
           PR_ASSIGNEES: ${{ join(github.event.pull_request.assignees.*.login, ' ') }}
         run: cargo xtask check-pr
 
