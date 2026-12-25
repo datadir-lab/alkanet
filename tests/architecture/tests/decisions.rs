@@ -1,6 +1,7 @@
 //! Enforces ADR-0001.
 
-use architecture_tests::{Adr, cited_adrs, defines_test, files, parse_adr, read};
+use architecture_tests::adr::{Adr, cited_adrs, defines_test, parse_adr};
+use architecture_tests::source::{files, read};
 use std::path::Path;
 
 fn adrs() -> Vec<Adr> {

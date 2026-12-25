@@ -1,0 +1,27 @@
+# 0009. Pull requests follow one format
+
+- **Status:** Accepted
+- **Date:** 2026-12-25
+- **Enforced by:** `pull_requests_follow_one_format`
+
+## Context
+
+Long or generated descriptions hide what matters to a reviewer.
+
+## Decision
+
+- A description has exactly two sections, `## Changes` and `## Known risks`, with only bullet points.
+- Titles, descriptions and commits carry no tool or co-author attribution.
+- The author is assigned to the pull request.
+- CI checks all of this. Agents also get the rules when they run `gh pr`, through a hook in
+  `.claude/settings.json`.
+
+## Consequences
+
+Reasoning that does not fit in bullet points belongs in an ADR or issue. Dependency bots are exempt from
+the description and assignee rules. Outside contributors are exempt from the assignee rule, because
+GitHub does not let them assign themselves.
+
+## Alternatives
+
+A template alone was rejected, because it is easy to ignore.

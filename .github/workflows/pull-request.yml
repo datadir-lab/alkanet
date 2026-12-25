@@ -1,0 +1,33 @@
+name: Pull request
+
+# Title, description and assignee. The title becomes the squash commit.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, assigned, unassigned]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pull-request-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: title, description and assignee
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - name: Check the pull request
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+          PR_AUTHOR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
+          PR_ASSIGNEES: ${{ join(github.event.pull_request.assignees.*.login, ' ') }}
+        run: cargo xtask check-pr

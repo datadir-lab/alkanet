@@ -1,6 +1,6 @@
 # 0004. CI actions are pinned by commit
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0005
 - **Date:** 2026-12-25
 - **Enforced by:** `workflow_actions_are_pinned`
 

@@ -8,6 +8,8 @@ Alkanet is a private, resilient messenger. It is at the design stage.
 |---|---|
 | Starting any work | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Designing or adding a crate | [Architecture design](docs/specs/2026-12-25-architecture-design.md) |
+| Opening a pull request | [ADR-0009](docs/adr/0009-pull-request-format.md) |
+| Changing a workflow | [ADR-0005](docs/adr/0005-workflow-lockfile.md) |
 | Making or changing a decision | [docs/adr/README.md](docs/adr/README.md) |
 | Fixing a failed architecture test | The ADR named in the failure |
 | Checking what is enforced | [docs/guardrails/README.md](docs/guardrails/README.md) |
@@ -16,12 +18,15 @@ Alkanet is a private, resilient messenger. It is at the design stage.
 
 - Run `cargo xtask gate push` before saying that work is done, and report what it printed.
 - Write the failing test first.
+- Keep each capability in one slice, `src/<slice>/`, with the standard README.
+- Assign pull requests to their author, and describe only Changes and Known risks as bullet points.
 - Keep `core` free of I/O, clocks and randomness. Pass them in.
 - Keep a message waiting rather than sending it with less protection.
 - Say what is unverified. Passing tests is not a security review.
 
 ## Never
 
+- Add tool, session or co-author attribution to commits, titles or descriptions.
 - Skip hooks, weaken a check or edit a test only to make it pass.
 - Write your own cryptographic primitives.
 - Add an outside crate without explaining why in the pull request.
