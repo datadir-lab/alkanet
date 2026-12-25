@@ -1,0 +1,22 @@
+# Weekly grouped updates. The cooldown gives the community a week to notice a
+# compromised release. Git dependencies are updated by hand.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 5
+    labels: [dependencies, rust]
+    commit-message: { prefix: build }
+    groups:
+      cargo: { patterns: ["*"] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 5
+    labels: [dependencies, ci]
+    commit-message: { prefix: ci }
+    groups:
+      actions: { patterns: ["*"] }

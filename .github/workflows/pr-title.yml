@@ -1,0 +1,25 @@
+name: PR title
+
+# Pull requests are squash-merged, so the title becomes the commit subject and
+# follows the same rule as the commit-msg hook.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: conventional title
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - name: Check the title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: cargo xtask check-title "$TITLE"
