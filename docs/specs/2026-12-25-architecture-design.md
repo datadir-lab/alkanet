@@ -256,12 +256,12 @@ GitHub:
 
 - Squash merge, so the pull request title becomes the commit subject and follows the same rule.
 - Pull request descriptions contain only Changes and Known risks, as bullet points. The author is assigned.
-- Issue forms `1-bug-report.yml` and `2-feature-request.yml`, titled `Bug: ` and `Feature: `, with
-  checks for duplicates, security reports and the code of conduct.
+- Issue forms titled `Bug: `, `Feature: `, `Epic: ` and `Task: `. The first two have checks for
+  duplicates and the code of conduct.
 - The bug form warns people not to paste messages, contacts, keys or addresses. Logs are optional and
   redacted.
 - Blank issues allowed. Security reports are private.
-- Planned work uses the sections Context, Scope, Non-goals and References.
+- Each milestone has an epic, with its features and tasks as sub-issues.
 
 ## 14. Build order
 
