@@ -5,18 +5,20 @@
 
 mod command;
 mod news;
+mod saved;
 
 use crate::command::Command;
 use crate::news::News;
 use alkanet_crypto_core::Identity;
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};
 use alkanet_identity_core::Invite;
-use alkanet_messaging_core::{Client, Profile};
-use alkanet_messaging_driver::{Device, Nowhere, Surroundings};
+use alkanet_messaging_core::{Client, NotSaved, Profile, Store};
+use alkanet_messaging_driver::{Device, Surroundings};
 use alkanet_relays_core::MAX_MESSAGE;
 use alkanet_routes_core::Mode;
 use std::env;
 use std::io::{self, BufRead};
+use std::path::Path;
 use std::process::ExitCode;
 use std::sync::mpsc::{Sender, channel};
 use std::thread;
@@ -24,7 +26,7 @@ use std::thread;
 const NOTICE: &str = "\
 note: this is a test version that nobody outside has reviewed. Do not rely on it.
 note: the route is direct, so relays see your IP address.
-note: nothing is saved. Your identity and messages are gone when you quit.";
+note: without a folder, nothing is saved. Your identity and messages are then gone when you quit.";
 
 enum Input {
     Line(String),
@@ -34,35 +36,50 @@ enum Input {
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = env::args().skip(1).collect();
-    let [name, relay] = arguments.as_slice() else {
-        eprintln!("usage: alkanet-cli <name> <relay host:port>");
-        return ExitCode::FAILURE;
+    let (name, relay, folder) = match arguments.as_slice() {
+        [name, relay] => (name, relay, None),
+        [name, relay, folder] => (name, relay, Some(Path::new(folder))),
+        _ => {
+            eprintln!("usage: alkanet-cli <name> <relay host:port> [folder for saved chats]");
+            return ExitCode::FAILURE;
+        }
     };
     println!("{NOTICE}\n{}", command::HELP);
-    run(Profile {
+    let profile = Profile {
         name: name.clone(),
         relay: relay.clone(),
-    });
-    ExitCode::SUCCESS
+    };
+    match saved::open(folder, profile) {
+        Ok((store, client)) => {
+            println!("opened {}", client.profile().name);
+            run(store, client);
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            println!("error {error:?}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
-fn run(profile: Profile) {
+fn run(store: Box<dyn Store + Send>, client: Client<SignalSessions>) {
     let (sender, inputs) = channel();
     let changed = sender.clone();
-    let device = Device::start(
-        Client::new(SignalSessions::new(&mut SystemRandom), profile, Mode::Fast),
-        Surroundings {
-            random: Box::new(SystemRandom),
-            store: Box::new(Nowhere),
-            routes: vec![Mode::Fast],
-            connection: Box::new(|request| {
-                alkanet_routes_direct::ask(&request.relay, &request.bytes, MAX_MESSAGE).ok()
-            }),
-            changed: Box::new(move || drop(changed.send(Input::Changed))),
-        },
-    );
+    let surroundings = Surroundings {
+        random: Box::new(SystemRandom),
+        store,
+        routes: vec![Mode::Fast],
+        connection: Box::new(|request| {
+            alkanet_routes_direct::ask(&request.relay, &request.bytes, MAX_MESSAGE).ok()
+        }),
+        changed: Box::new(move || drop(changed.send(Input::Changed))),
+    };
+    let device = Device::start(client, surroundings);
     thread::spawn(move || read_lines(&sender));
     let mut news = News::default();
+    for line in device.act(|client, _| news.since_last(client.contacts())) {
+        println!("{line}");
+    }
     for input in inputs {
         match input {
             Input::Line(line) => match Command::parse(&line) {
@@ -75,6 +92,9 @@ fn run(profile: Profile) {
         }
         for line in device.act(|client, _| news.since_last(client.contacts())) {
             println!("{line}");
+        }
+        if let Some(NotSaved(reason)) = device.problem() {
+            println!("error nothing is sent, because it cannot be saved: {reason}");
         }
     }
 }
@@ -112,6 +132,13 @@ fn obey(device: &Device<SignalSessions>, command: &Command) -> String {
             number.map_or_else(
                 |error| format!("error {error:?}"),
                 |number| format!("safety {number}"),
+            )
+        }),
+        Command::Delete { name } => with_contact(device, name, |identity| {
+            let deleted = device.act(|client, _| client.forget(identity));
+            deleted.map_or_else(
+                |error| format!("error {error:?}"),
+                |()| format!("deleted {name}"),
             )
         }),
         Command::Quit => String::new(),

@@ -54,8 +54,10 @@ version = "0.0.0"
 dependencies = [
  "alkanet-crypto-core",
  "alkanet-crypto-signal",
+ "alkanet-crypto-vault",
  "alkanet-identity-core",
  "alkanet-messaging-core",
+ "alkanet-messaging-disk",
  "alkanet-messaging-driver",
  "alkanet-relays-core",
  "alkanet-routes-core",
@@ -68,9 +70,11 @@ version = "0.0.0"
 dependencies = [
  "alkanet-crypto-core",
  "alkanet-crypto-signal",
+ "alkanet-crypto-vault",
  "alkanet-envelope-core",
  "alkanet-identity-core",
  "alkanet-messaging-core",
+ "alkanet-messaging-disk",
  "alkanet-messaging-driver",
  "alkanet-messaging-ui",
  "alkanet-relays-core",

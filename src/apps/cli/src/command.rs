@@ -9,6 +9,7 @@ commands:
   accept <name> <invite>    use an invite, and call its author <name>
   send <name> <text>        write a message
   safety <name>             show the safety number, to compare in person
+  delete <name>             delete a contact and the chat for good
   quit";
 
 #[derive(Debug, PartialEq, Eq)]
@@ -17,6 +18,7 @@ pub enum Command {
     Accept { name: String, invite: String },
     Send { name: String, text: String },
     Safety { name: String },
+    Delete { name: String },
     Quit,
 }
 
@@ -37,6 +39,7 @@ impl Command {
                 text: other.to_owned(),
             }),
             "safety" if !name.is_empty() && other.is_empty() => Some(Self::Safety { name }),
+            "delete" if !name.is_empty() && other.is_empty() => Some(Self::Delete { name }),
             _ => None,
         }
     }

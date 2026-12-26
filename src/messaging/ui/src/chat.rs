@@ -15,6 +15,7 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
         (Panel::NewInvite(invite), _) => new_invite(area, invite, theme),
         (Panel::UseInvite, _) => use_invite(area, screen, theme),
         (Panel::Safety(number), Some(chat)) => safety(area, number, chat, theme),
+        (Panel::Delete, Some(chat)) => delete(area, chat, theme),
         (_, Some(chat)) => conversation(area, chat, theme),
         (_, None) => area.child(note(
             "Invite someone, or use an invite that you were sent.",
@@ -34,17 +35,23 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
 
 fn conversation(area: El, chat: &Chat, theme: &Theme) -> El {
     let compare = quiet_button("compare", "Compare safety number", theme);
+    let delete = quiet_button("delete", "Delete chat", theme)
+        .on_press(|screen: &mut Screen| screen.show(Panel::Delete));
     let header = row()
         .w_full()
+        .gap(8.0)
         .center_y()
         .child(
             text(chat.name.clone())
                 .key("open-name")
                 .font(type_::TITLE)
-                .color(theme.text),
+                .color(theme.text)
+                .grow(1.0)
+                .min_w(0.0)
+                .max_lines(1),
         )
-        .child(spacer())
-        .child(compare.on_press(Screen::compare));
+        .child(compare.on_press(Screen::compare))
+        .child(delete);
     let mut messages = col().key("messages").w_full().gap(6.0);
     for (index, message) in chat.messages.iter().enumerate() {
         messages = messages.child(bubble(index, message, theme));
@@ -205,6 +212,22 @@ fn safety(area: El, number: &str, chat: &Chat, theme: &Theme) -> El {
                 .wrap(),
         )
         .child(row().child(done("Done", theme)))
+}
+
+fn delete(area: El, chat: &Chat, theme: &Theme) -> El {
+    let explanation = format!(
+        "This deletes {} and all messages from this device, together with the keys that could decrypt \
+         them. It cannot be undone. {} is not told, and keeps their copy.",
+        chat.name, chat.name
+    );
+    let confirm = button("confirm-delete", "Delete for good").on_press(Screen::delete);
+    area.child(
+        text("Delete this chat?")
+            .font(type_::TITLE)
+            .color(theme.text),
+    )
+    .child(note(explanation, theme))
+    .child(row().gap(8.0).child(confirm).child(done("Cancel", theme)))
 }
 
 fn done(label: &'static str, theme: &Theme) -> El {

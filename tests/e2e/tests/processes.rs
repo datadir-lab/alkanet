@@ -43,3 +43,42 @@ fn a_message_waits_while_the_reader_is_away_and_its_author_can_leave() {
     }
     assert_eq!(ana.wait_for("from Ben: "), "I have to go");
 }
+
+#[test]
+fn a_killed_client_continues_where_it_was() {
+    let folder = std::env::temp_dir().join(format!("alkanet-cli-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    let path = folder.to_str().expect("the path is text");
+    let mut relay = Program::start("alkanet-relay", &["127.0.0.1:0"]);
+    let address = relay.wait_for("listening on ");
+    let start = |passphrase: &str| {
+        let mut ana = Program::start("alkanet-cli", &["Ana", &address, path]);
+        ana.type_line(passphrase);
+        ana
+    };
+    let mut ana = start("four dry herbs");
+    ana.wait_for("opened Ana");
+    ana.type_line("invite");
+    let invite = ana.wait_for("invite ");
+    let mut ben = Program::start("alkanet-cli", &["Ben", &address]);
+    ben.type_line(&format!("accept Ana {invite}"));
+    ana.wait_for("contact Ben");
+    // This kills it, without any chance to clean up.
+    drop(ana);
+
+    ben.type_line("send Ana Are you back?");
+    start("another passphrase").wait_for("error Locked");
+    let mut ana = start("four dry herbs");
+    ana.wait_for("contact Ben");
+    assert_eq!(ana.wait_for("from Ben: "), "Are you back?");
+    ben.wait_for("to Ana (delivered): Are you back?");
+    ana.type_line("delete Ben");
+    ana.wait_for("deleted Ben");
+    drop(ana);
+    let mut ana = start("four dry herbs");
+    ana.wait_for("opened Ana");
+    ana.type_line("safety Ben");
+    ana.wait_for("error no contact is called Ben");
+    drop(ana);
+    std::fs::remove_dir_all(&folder).expect("nothing uses the folder any more");
+}

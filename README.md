@@ -12,11 +12,13 @@ internet, nearby links and radio, and to show people who can read what.
 You need Rust and [`protoc`](https://protobuf.dev/installation/). The first build takes several minutes.
 
 ```sh
-cargo run --package alkanet-apps-relay      # a relay on this computer
-cargo run --package alkanet-apps-desktop    # in a second and a third terminal
+cargo run --package alkanet-apps-relay                    # a relay on this computer
+cargo run --package alkanet-apps-desktop -- target/ana    # in a second terminal
+cargo run --package alkanet-apps-desktop -- target/ben    # in a third terminal
 ```
 
 In one window choose "Invite someone", and paste the invite into the other with "Use an invite".
+Each folder holds one identity and its chats, encrypted with the passphrase that you choose.
 
 ## What we are building
 

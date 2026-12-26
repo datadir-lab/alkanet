@@ -5,7 +5,7 @@
 
 use crate::Screen;
 use rune::tok::{Theme, radius, type_};
-use rune::{Color, El, TextEdit, row, text, text_input};
+use rune::{Color, El, SecretInput, TextEdit, row, secret_input, text, text_input};
 
 /// Behind white text, with a contrast of about 6 to 1.
 pub fn accent() -> Color {
@@ -58,6 +58,29 @@ pub fn field(
         .color(theme.text)
         .placeholder(label, theme.text_secondary)
         .on_edit(edit);
+    frame(input, theme)
+}
+
+/// A field that shows dots, cannot be copied, and is erased from memory afterwards.
+pub fn secret_field(
+    key: &'static str,
+    label: &'static str,
+    value: &SecretInput,
+    theme: &Theme,
+    edit: fn(&mut Screen) -> &mut SecretInput,
+) -> El {
+    let input = secret_input(value, type_::BODY.lh(20.0))
+        .key(key)
+        .label(label)
+        .grow(1.0)
+        .color(theme.text)
+        .placeholder(label, theme.text_secondary)
+        .on_secret_edit(edit)
+        .on_submit(|screen: &mut Screen, _| screen.start());
+    frame(input, theme)
+}
+
+fn frame(input: El, theme: &Theme) -> El {
     row()
         .w_full()
         .h(36.0)
@@ -80,8 +103,12 @@ pub fn note(content: impl Into<String>, theme: &Theme) -> El {
 
 /// What went wrong, if anything did.
 pub fn problem(screen: &Screen) -> Option<El> {
-    let problem = screen.problem.as_ref()?;
-    let line = text(problem.clone())
+    let problem = screen.problem.clone().or_else(|| {
+        let reason = screen.unsaved.as_ref()?;
+        let effect = "Nothing is sent, because it cannot be saved. Please restart the app.";
+        Some(format!("{effect} ({reason})"))
+    })?;
+    let line = text(problem)
         .key("problem")
         .font(type_::BODY.lh(19.0))
         .color(Color::srgb(0xFF_8A_80))

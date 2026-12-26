@@ -17,6 +17,12 @@ pub const SCENES: &[Scene] = &[
         chat(screen);
         screen.panel = Panel::Safety("0123456789".repeat(6));
     }),
+    ("delete", |screen| {
+        chat(screen);
+        screen.panel = Panel::Delete;
+    }),
+    ("new", |screen| start(screen, false)),
+    ("locked", |screen| start(screen, true)),
     ("use-invite", |screen| {
         chat(screen);
         screen.panel = Panel::UseInvite;
@@ -37,9 +43,14 @@ const TALK: [(&str, State); 6] = [
     ("I am at the gate", State::Waiting),
 ];
 
+fn start(screen: &mut Screen, locked: bool) {
+    *screen = Screen::new(Box::new(|_| Ok(Box::new(Pretended))), locked);
+    screen.passphrase.insert("pretended words");
+    screen.problem = Some("This passphrase does not open your chats.".to_owned());
+}
+
 fn chat(screen: &mut Screen) {
-    *screen = Screen::new(Box::new(|_, _| Ok(Box::new(Pretended))));
-    screen.name.insert("Ana");
+    *screen = Screen::new(Box::new(|_| Ok(Box::new(Pretended))), true);
     screen.start();
     screen.refresh();
 }
@@ -80,6 +91,14 @@ impl Backend for Pretended {
     }
 
     fn safety_number(&self, _: Identity) -> Option<String> {
+        None
+    }
+
+    fn forget(&mut self, _: Identity) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn problem(&self) -> Option<String> {
         None
     }
 }
