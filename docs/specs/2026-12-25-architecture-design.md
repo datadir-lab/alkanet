@@ -127,6 +127,9 @@ A mode chooses the route, never the encryption.
 
 ## 9. Plugins
 
+Client plugins are described in detail in the [plugin spec](2026-12-26-plugin-system.md), which takes
+precedence.
+
 | Type | Runs as | Reads messages | Network |
 |---|---|---|---|
 | Client plugin | WebAssembly in a process without system permissions, or data only | Chosen chats | Never together with reading |
@@ -271,9 +274,9 @@ GitHub:
 3. Two command-line clients: one relay, then Tor, then carried file
 4. Rune app on desktop and Android, with modes and indicators
 5. Groups and spaces
-6. Plugin manifest and packs, with themes and stickers
+6. Plugins in a sandbox, with notifications, themes and stickers
 7. Bluetooth, then LoRa
-8. Sandboxed code plugins, then the first bridge
+8. Finding plugins from others, then the first bridge
 
 Each step gets its own detailed spec, and is a
 [milestone](https://github.com/datadir-lab/alkanet/milestones). A ninth milestone covers the first release.
