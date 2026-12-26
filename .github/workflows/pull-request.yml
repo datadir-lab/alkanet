@@ -1,9 +1,9 @@
 name: Pull request
 
-# Title, description, linked issues, sign-off and assignee. The title becomes the squash commit.
+# Title, description, linked issues, milestone, sign-off and assignee. The title becomes the squash commit.
 on:
   pull_request:
-    types: [opened, edited, reopened, synchronize, assigned, unassigned, closed]
+    types: [opened, edited, reopened, synchronize, assigned, unassigned, milestoned, demilestoned, closed]
 
 permissions:
   contents: read
@@ -36,6 +36,7 @@ jobs:
       - name: Check the pull request
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_MILESTONE: ${{ github.event.pull_request.milestone.title }}
           PR_AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}

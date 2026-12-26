@@ -21,7 +21,7 @@ Alkanet is a private, resilient messenger. It is at the design stage.
 - Open an issue in the right milestone for anything you find but do not finish.
 - Write the failing test first.
 - Keep each capability in one slice, `src/<slice>/`, with the standard README.
-- Assign pull requests to their author, and describe only Changes and Known risks as bullet points.
+- Assign pull requests to their author, set the milestone of the linked issue, and describe only Changes and Known risks as bullet points.
 - Keep `core` free of I/O, clocks and randomness. Pass them in.
 - Keep a message waiting rather than sending it with less protection.
 - Say what is unverified. Passing tests is not a security review.
