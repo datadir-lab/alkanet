@@ -17,6 +17,8 @@ const STEP: Duration = Duration::from_millis(500);
 /// Simulated time after which waiting for something counts as a failure.
 const PATIENCE: Duration = Duration::from_secs(3_600);
 const SHOWN_EVENTS: usize = 25;
+/// The number of a request. The bits above say in which run of the app it was sent.
+const REQUEST_BITS: u32 = 32;
 
 pub struct World {
     pub network: Network,
@@ -176,10 +178,12 @@ impl World {
         let now = self.now();
         for index in 0..self.people.len() {
             let node = Node(number(index));
-            for request in self.people[index].due(now) {
+            let person = &mut self.people[index];
+            let connection = u64::from(person.starts) << REQUEST_BITS;
+            for request in person.due(now) {
                 let relay = Node(request.relay.parse().expect("relays are named by node"));
                 self.network
-                    .send(node, relay, &frame(request.id, &request.bytes));
+                    .send(node, relay, &frame(connection | request.id, &request.bytes));
             }
         }
         let deadline = self.network.now() + STEP;
@@ -210,18 +214,32 @@ impl World {
             let answer = self.relays[usize::from(to.0 - FIRST_RELAY)].answer(bytes, now);
             self.network.send(*to, *from, &frame(id, &answer));
         } else {
-            let (crash, save) = (self.luck.chance(self.crashes), self.luck.chance(50));
-            let person = self.person(*to);
-            person.act_unsaved(now, |client, moment| {
-                client.answer(id, Some(bytes), moment);
-            });
-            if save || !crash {
-                person.save();
-            }
-            if crash {
-                person.crash();
-                self.events.push(format!("{} crashed, saved: {save}", to.0));
-            }
+            self.answered(*to, id, bytes);
+        }
+    }
+
+    fn answered(&mut self, who: Node, id: u64, answer: &[u8]) {
+        let (now, crash, save) = (
+            self.now(),
+            self.luck.chance(self.crashes),
+            self.luck.chance(50),
+        );
+        let person = self.person(who);
+        if id >> REQUEST_BITS != u64::from(person.starts) {
+            self.events.push(format!("{} was restarted since", who.0));
+            return;
+        }
+        let id = id & ((1 << REQUEST_BITS) - 1);
+        person.act_unsaved(now, |client, moment| {
+            client.answer(id, Some(answer), moment);
+        });
+        if save || !crash {
+            person.save();
+        }
+        if crash {
+            person.crash();
+            self.events
+                .push(format!("{} crashed, saved: {save}", who.0));
         }
     }
 }

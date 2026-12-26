@@ -24,6 +24,8 @@ impl alkanet_crypto_core::Random for Seeded {
 pub struct Person {
     pub client: Client<SignalSessions>,
     pub routes: Vec<Mode>,
+    /// How often the app was started. Connections do not survive a restart.
+    pub starts: u32,
     random: Seeded,
     /// What is on the simulated disk.
     saved: Records,
@@ -42,6 +44,7 @@ impl Person {
         let mut person = Self {
             client,
             routes: vec![Mode::Fast],
+            starts: 1,
             random,
             saved: Records::new(),
         };
@@ -68,6 +71,7 @@ impl Person {
     pub fn crash(&mut self) {
         let restored = Client::restore(&self.saved).expect("nothing is damaged");
         self.client = restored.expect("something was saved");
+        self.starts += 1;
         let everything = self.client.everything().expect("keys can be written");
         assert!(self.saved == everything, "restoring lost something");
     }
