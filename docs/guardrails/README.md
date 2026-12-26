@@ -23,6 +23,7 @@ What is enforced today, and by which check. A test keeps this list complete.
 | Only the plugin SDK, test kit and template have a permissive licence | ADR-0020 | `tests/architecture/tests/plugins.rs` |
 | Only the disk adapter touches files, and what it writes is sealed | ADR-0021 | `tests/architecture/tests/boundaries.rs`, tests in `src/messaging/adapters/disk` |
 | Every known attack names its tests, its issue, or why it is not solved | ADR-0023 | `tests/architecture/tests/threats.rs` |
+| Account signatures need both methods | ADR-0024 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/crypto/adapters/signal` |
 | Limits on file size and complexity | ADR-0007 | `tests/architecture/tests/quality.rs`, Clippy |
 | Pull requests carry the milestone of a linked issue | ADR-0015 | `tests/architecture/tests/quality.rs`, `cargo xtask check-pr` |
 | SBOM and vulnerability scans | ADR-0008 | `tests/architecture/tests/quality.rs`, `cargo-deny`, `syft`, `grype` |

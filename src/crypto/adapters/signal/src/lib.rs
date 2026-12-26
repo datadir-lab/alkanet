@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Encrypted sessions, using Signal's library. See ADR-0016.
+//! Encrypted sessions, using Signal's library (ADR-0016), and signatures for accounts (ADR-0024).
 
 mod convert;
 mod keys;
@@ -9,8 +9,10 @@ mod public_keys;
 mod random;
 mod saved;
 mod sessions;
+mod signatures;
 mod store;
 mod wrapping;
 
 pub use random::SystemRandom;
 pub use sessions::SignalSessions;
+pub use signatures::{Signatures, SigningKey};

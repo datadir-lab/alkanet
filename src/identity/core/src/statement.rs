@@ -4,7 +4,7 @@
 //! What the recovery key and the main device sign. See the spec about several devices.
 
 use crate::device::Device;
-use alkanet_crypto_core::{Identity, PublicKey, Signer, Verifier};
+use alkanet_crypto_core::{Identity, PublicKey, Random, Signer, Verifier};
 use alkanet_envelope_core::{FormatError, Reader, Writer};
 use alloc::vec::Vec;
 
@@ -17,6 +17,13 @@ const LIST: &[u8] = b"Alkanet device list 1";
 pub const MAX_DEVICES: usize = 5;
 /// How often a main device or phrase can be replaced.
 pub const MAX_TERMS: usize = 100;
+
+/// The keys that count from now on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Named {
+    pub recovery: PublicKey,
+    pub main: PublicKey,
+}
 
 /// Names the main device and the recovery key from now on. Signed by the recovery key before it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -33,17 +40,17 @@ impl Term {
     pub fn sign(
         account: &PublicKey,
         number: u64,
-        recovery: PublicKey,
-        main: PublicKey,
+        named: Named,
         signer: &impl Signer,
+        random: &mut dyn Random,
     ) -> Self {
         let mut term = Self {
             number,
-            recovery,
-            main,
+            recovery: named.recovery,
+            main: named.main,
             signature: Vec::new(),
         };
-        term.signature = signer.sign(&term.statement(account));
+        term.signature = signer.sign(&term.statement(account), random);
         term
     }
 
@@ -112,13 +119,14 @@ impl DeviceList {
         issue: Issue,
         devices: Vec<Device>,
         main: &impl Signer,
+        random: &mut dyn Random,
     ) -> Self {
         let mut list = Self {
             issue,
             devices,
             signature: Vec::new(),
         };
-        list.signature = main.sign(&list.statement(account));
+        list.signature = main.sign(&list.statement(account), random);
         list
     }
 

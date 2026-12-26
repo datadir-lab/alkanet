@@ -10,7 +10,7 @@ use crate::slice::Place;
 const CARRIERS: [&str; 4] = ["envelope", "crypto", "routes", "relays"];
 
 /// Parts of names that cryptographic crates have.
-const CRYPTOGRAPHIC: [&str; 18] = [
+const CRYPTOGRAPHIC: [&str; 20] = [
     "aes",
     "argon2",
     "blake",
@@ -22,7 +22,9 @@ const CRYPTOGRAPHIC: [&str; 18] = [
     "hkdf",
     "hmac",
     "hpke",
+    "libcrux",
     "libsignal",
+    "mldsa",
     "openssl",
     "poly1305",
     "ring",
@@ -146,6 +148,7 @@ mod tests {
             "ed25519-dalek",
             "signal-crypto",
             "argon2",
+            "libcrux-ml-dsa",
         ] {
             assert!(is_cryptographic(name), "{name}");
         }

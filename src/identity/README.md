@@ -24,3 +24,4 @@ How people find each other without accounts, phone numbers or a directory.
 
 `cargo test --package alkanet-identity-core`. `tests/attacks` holds the attacks from
 [docs/threats](../../docs/threats/README.md), and tries random ones with every key that was ever stolen.
+`tests/e2e/tests/attacks` runs the same attacks with real signatures: `cargo test --package e2e-tests --test attacks`.

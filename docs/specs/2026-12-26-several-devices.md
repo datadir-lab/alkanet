@@ -39,7 +39,7 @@ recovery key        names the main device, or the next recovery key
 - The first recovery key stands for the account forever. It can name a next one, for example when the phrase
   leaked, and is worthless afterwards. This needs the old phrase, not only an unlocked device.
 - Signatures of the recovery key and the main device use a classical and a post-quantum algorithm, and both
-  must be valid. Which ones is a separate decision.
+  must be valid ([ADR-0024](../adr/0024-two-signatures-for-accounts.md)).
 
 ## 3. Device list
 
@@ -167,7 +167,7 @@ Nobody can add a second device before step 4, and no release offers it before st
 
 ## 12. Open questions
 
-- Signature algorithms, the form of the phrase, and the method behind the six digits. All three need outside
+- The form of the phrase, and the method behind the six digits. Both need outside
   review ([#52](https://github.com/datadir-lab/alkanet/issues/52)).
 - Whether losing the main device without a phrase should end the account after 35 days, or whether contacts may
   choose to keep writing to the other devices.

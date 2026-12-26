@@ -3,11 +3,11 @@
 
 //! Signatures for statements about accounts. Messages are never signed.
 
-use crate::Identity;
+use crate::{Identity, Random};
 use alloc::vec::Vec;
 use core::fmt;
 
-/// Checks statements about an account.
+/// Checks statements about an account. It is short, and stands for the whole key.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct PublicKey(pub Vec<u8>);
 
@@ -22,14 +22,14 @@ impl fmt::Debug for PublicKey {
 pub trait Signer {
     fn public(&self) -> PublicKey;
 
-    fn sign(&self, statement: &[u8]) -> Vec<u8>;
+    fn sign(&self, statement: &[u8], random: &mut dyn Random) -> Vec<u8>;
 }
 
-/// The private keys of one device: one for statements, and the identity of its sessions.
-pub trait DeviceSigner: Signer {
+/// The private part of an [`Identity`].
+pub trait IdentitySigner {
     fn identity(&self) -> Identity;
 
-    fn sign_as_identity(&self, statement: &[u8]) -> Vec<u8>;
+    fn sign_as_identity(&self, statement: &[u8], random: &mut dyn Random) -> Vec<u8>;
 }
 
 /// Checks signatures. It must refuse anything that is not exactly right, and never panic.
