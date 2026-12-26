@@ -1,6 +1,6 @@
 # Architecture design
 
-- **Status:** Draft for owner review
+- **Status:** Draft for owner review; the core decisions are in ADR-0011 to ADR-0014
 - **Date:** 2026-12-25
 - **Name:** Alkanet, after the herb; crate names below are working names
 
@@ -201,7 +201,8 @@ Supported systems, releases and the full layout are in
 | `plugins`, `packs` | Permissions, sandbox, pack container; themes and stickers |
 | `design` | Shared UI tokens and components |
 
-- `core` parts do no I/O and read no clock or randomness directly.
+- `core` parts do no I/O and read no clock or randomness directly
+  ([ADR-0011](../adr/0011-core-does-no-io.md)).
 - `core` parts depend only on other `core` parts. Rune is allowed only in `ui` parts and `apps`.
 - The UI displays state and sends commands. It makes no decisions.
 - UI code cannot open network connections. Release builds exclude Rune's networking and developer tools.
