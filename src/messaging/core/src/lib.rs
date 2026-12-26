@@ -9,6 +9,7 @@ extern crate alloc;
 
 mod client;
 mod contact;
+mod mailbox;
 mod meeting;
 mod receive;
 mod records;

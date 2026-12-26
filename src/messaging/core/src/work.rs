@@ -9,25 +9,33 @@ use crate::records::Part;
 use crate::who::Standing;
 use alkanet_crypto_core::{Identity, Moment, Sessions};
 use alkanet_envelope_core::{Address, EventId};
-use alkanet_relays_core::{Refusal, Request as RelayRequest, Response, Secret};
-use alkanet_routes_core::Mode;
+use alkanet_relays_core::{Refusal, Request as RelayRequest, Response};
+use alkanet_routes_core::{Mode, address};
 use alloc::string::String;
 use alloc::vec::Vec;
 
 /// Times in milliseconds.
 const GIVE_UP_AFTER: u64 = 20_000;
+/// Tor may have to find the relay first.
+const GIVE_UP_AFTER_TOR: u64 = 150_000;
 const RETRY_AFTER: u64 = 5_000;
 const LOOK_AGAIN_AFTER: u64 = 2_000;
+/// Up to twice as long, by chance. Looking everywhere at the same moments would show the relay which
+/// mailboxes belong together.
+const LOOK_AGAIN_AFTER_TOR: u64 = 8_000;
 
 /// Something the app has to send to a relay.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Request {
     /// Pass this to [`Client::answer`].
     pub id: u64,
-    /// The relay, as host and port.
+    /// The relay, as host and port, for this route.
     pub relay: String,
     /// The route to use. The app must not use any other.
     pub mode: Mode,
+    /// Requests with different lanes must not share a path through Tor. The relay could otherwise tell that
+    /// they come from one person.
+    pub lane: Address,
     pub bytes: Vec<u8>,
 }
 
@@ -42,53 +50,25 @@ pub enum Job {
 #[derive(Clone, Copy, Debug)]
 pub struct Running {
     job: Job,
+    mode: Mode,
     until: u64,
 }
 
-/// A place where one contact, or whoever uses an invite, leaves messages for us.
-#[derive(Debug)]
-pub struct Mailbox {
-    pub address: Address,
-    pub secret: Secret,
-    pub owner: Option<Identity>,
-    /// The public keys of the invite, until someone uses it. Whoever does has to sign them.
-    pub invite: Vec<u8>,
-    open: bool,
-    done: Option<u64>,
-    next_look: u64,
+/// A request before it has a number.
+struct Due {
+    job: Job,
+    mode: Mode,
+    relay: String,
+    lane: Address,
+    bytes: Vec<u8>,
 }
 
-impl Mailbox {
-    pub const fn new(
-        address: Address,
-        secret: Secret,
-        owner: Option<Identity>,
-        invite: Vec<u8>,
-    ) -> Self {
-        Self {
-            address,
-            secret,
-            owner,
-            invite,
-            open: false,
-            done: None,
-            next_look: 0,
-        }
-    }
-
-    fn request(&self) -> Vec<u8> {
-        let (address, secret) = (self.address, self.secret);
-        if self.open {
-            RelayRequest::Next {
-                address,
-                secret,
-                done: self.done,
-            }
-            .encode()
-        } else {
-            RelayRequest::Open { address, secret }.encode()
-        }
-    }
+/// The routes that lead to this relay.
+fn leading_to(relay: &str, routes: &[Mode]) -> Vec<Mode> {
+    let routes = routes.iter().copied();
+    routes
+        .filter(|route| address(relay, *route).is_some())
+        .collect()
 }
 
 impl<S: Sessions> Client<S> {
@@ -98,14 +78,27 @@ impl<S: Sessions> Client<S> {
         let mut found = self.due_mailboxes(now, routes);
         found.extend(self.due_messages(now, routes));
         let mut requests = Vec::new();
-        for (job, mode, relay, bytes) in found {
+        for due in found {
+            let Due {
+                job,
+                mode,
+                relay,
+                lane,
+                bytes,
+            } = due;
             self.requests += 1;
-            let until = now + GIVE_UP_AFTER;
-            self.running.insert(self.requests, Running { job, until });
+            let until = now
+                + match mode {
+                    Mode::Fast => GIVE_UP_AFTER,
+                    Mode::Private => GIVE_UP_AFTER_TOR,
+                };
+            let running = Running { job, mode, until };
+            self.running.insert(self.requests, running);
             requests.push(Request {
                 id: self.requests,
                 relay,
                 mode,
+                lane,
                 bytes,
             });
         }
@@ -119,7 +112,9 @@ impl<S: Sessions> Client<S> {
         };
         let response = answer.and_then(|bytes| Response::decode(bytes).ok());
         match running.job {
-            Job::Mailbox(address) => self.mailbox_answered(address, response, moment),
+            Job::Mailbox(address) => {
+                self.mailbox_answered((address, running.mode), response, moment);
+            }
             Job::Message(to, id) => self.message_answered(to, id, response.as_ref(), moment.now),
         }
     }
@@ -128,50 +123,63 @@ impl<S: Sessions> Client<S> {
         self.running.values().any(|running| running.job == job)
     }
 
-    fn due_mailboxes(&self, now: u64, routes: &[Mode]) -> Vec<(Job, Mode, String, Vec<u8>)> {
+    fn due_mailboxes(&self, now: u64, routes: &[Mode]) -> Vec<Due> {
         let mut due = Vec::new();
+        let relay = &self.profile.relay;
+        let routes = leading_to(relay, routes);
         for mailbox in &self.mailboxes {
             let contact = mailbox.owner.and_then(|owner| self.contacts.get(&owner));
             let needed = contact.map_or(self.mode, |contact| contact.mode);
             let job = Job::Mailbox(mailbox.address);
             if mailbox.next_look <= now
                 && !self.is_running(job)
-                && let Some(mode) = needed.choose(routes)
+                && let Some(mode) = needed.choose(&routes)
+                && let Some(relay) = address(relay, mode)
             {
-                due.push((job, mode, self.profile.relay.clone(), mailbox.request()));
+                due.push(Due {
+                    job,
+                    mode,
+                    relay: relay.into(),
+                    lane: mailbox.address,
+                    bytes: mailbox.request(),
+                });
             }
         }
         due
     }
 
-    fn due_messages(&self, now: u64, routes: &[Mode]) -> Vec<(Job, Mode, String, Vec<u8>)> {
+    fn due_messages(&self, now: u64, routes: &[Mode]) -> Vec<Due> {
         let mut due = Vec::new();
         for (identity, contact) in &self.contacts {
             if contact.standing(*identity) == Standing::Blocked {
                 continue;
             }
-            if let Some((message, mode)) = contact.outbox.next_allowed(routes) {
+            let relay = &contact.destination.relay;
+            let routes = leading_to(relay, routes);
+            if let Some((message, mode)) = contact.outbox.next_allowed(&routes)
+                && let Some(relay) = address(relay, mode)
+            {
                 let job = Job::Message(*identity, message.id);
                 if contact.next_try <= now && !self.is_running(job) {
-                    let relay = contact.destination.relay.clone();
-                    due.push((job, mode, relay, message.envelope.clone()));
+                    let envelope = message.envelope.clone();
+                    due.push(Due {
+                        job,
+                        mode,
+                        relay: relay.into(),
+                        lane: contact.destination.address,
+                        bytes: RelayRequest::Drop { envelope }.encode(),
+                    });
                 }
             }
-        }
-        for (.., bytes) in &mut due {
-            *bytes = RelayRequest::Drop {
-                envelope: core::mem::take(bytes),
-            }
-            .encode();
         }
         due
     }
 
     fn mailbox_answered(
         &mut self,
-        address: Address,
+        (address, mode): (Address, Mode),
         response: Option<Response>,
-        moment: Moment<'_>,
+        mut moment: Moment<'_>,
     ) {
         let now = moment.now;
         let Some(mailbox) = self
@@ -183,7 +191,16 @@ impl<S: Sessions> Client<S> {
         };
         match response {
             Some(Response::Done) => mailbox.open = true,
-            Some(Response::Empty) => mailbox.next_look = now + LOOK_AGAIN_AFTER,
+            Some(Response::Empty) => {
+                mailbox.next_look = now
+                    + match mode {
+                        Mode::Fast => LOOK_AGAIN_AFTER,
+                        Mode::Private => {
+                            let luck = u64::from(u16::from_be_bytes(moment.bytes()));
+                            LOOK_AGAIN_AFTER_TOR + luck * LOOK_AGAIN_AFTER_TOR / u64::from(u16::MAX)
+                        }
+                    };
+            }
             Some(Response::Envelope { number, envelope }) => {
                 mailbox.done = Some(number);
                 self.receive(address, &envelope, moment);

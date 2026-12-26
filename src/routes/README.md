@@ -8,14 +8,19 @@ Decides which route may carry a message, and lets it wait when none may.
 
 - `Mode`: how messages travel, ordered by protection.
 - `Queue`: waiting messages with the protection each one needs.
+- `address`: which address of a relay belongs to a route.
+- `adapters/tor`: `Tor`, a Tor program on this computer, for `Mode::Private`.
 - `adapters/direct`: a TCP connection for `Mode::Fast`. The relay sees the IP address.
 
 ## Rules
 
 - Messages wait instead of using a weaker route ([ADR-0013](../../docs/adr/0013-messages-wait.md)).
+- Private mode uses only onion services, and a separate path for each mailbox
+  ([ADR-0026](../../docs/adr/0026-tor-only-to-onion-relays.md)).
 - The protection of a waiting message can be raised, never lowered.
 - Adapters report failure. They never try another route themselves.
 
 ## Tests
 
-`cargo test --package alkanet-routes-core --package alkanet-routes-direct`
+`cargo test --package alkanet-routes-core --package alkanet-routes-direct --package alkanet-routes-tor`.
+`cargo test --package e2e-tests --test tor` lets two devices talk through a pretended Tor. No test uses the real one.
