@@ -5,7 +5,7 @@
 
 use alkanet_crypto_core::Identity;
 use alkanet_envelope_core::EventId;
-use alkanet_messaging_core::{Message, State};
+use alkanet_messaging_core::{Message, Standing, State};
 use alkanet_messaging_ui::{Backend, Chat, Panel, Screen};
 
 /// A name, and how to get from an empty screen to the scene.
@@ -13,6 +13,14 @@ type Scene = (&'static str, fn(&mut Screen));
 
 pub const SCENES: &[Scene] = &[
     ("chat", chat),
+    ("blocked", |screen| {
+        chat(screen);
+        screen.open = Some(Identity([2; 33]));
+    }),
+    ("unconfirmed", |screen| {
+        chat(screen);
+        screen.open = Some(Identity([3; 33]));
+    }),
     ("safety", |screen| {
         chat(screen);
         screen.panel = Panel::Safety("0123456789".repeat(6));
@@ -70,6 +78,11 @@ impl Backend for Pretended {
             name: name.to_owned(),
             messages: (0..).zip(talk).map(message).collect(),
             unreadable: 0,
+            standing: match number {
+                1 => Standing::Confirmed,
+                2 => Standing::Blocked,
+                _ => Standing::Unconfirmed,
+            },
         };
         vec![
             chat((1, "Ben"), &TALK),
@@ -90,8 +103,8 @@ impl Backend for Pretended {
         Ok(())
     }
 
-    fn safety_number(&self, _: Identity) -> Option<String> {
-        None
+    fn safety_number(&mut self, _: Identity) -> Result<String, String> {
+        Err("Nobody is real here.".to_owned())
     }
 
     fn forget(&mut self, _: Identity) -> Result<(), String> {

@@ -37,7 +37,7 @@ impl IdentitySigner for Pretender {
 }
 
 /// The tests do not depend on it: signatures are only compared by what they say.
-struct NotRandom;
+pub struct NotRandom;
 
 impl Random for NotRandom {
     fn fill(&mut self, bytes: &mut [u8]) {

@@ -5,7 +5,7 @@
 
 use crate::convert::key;
 use crate::random::Source;
-use alkanet_crypto_core::{CryptoError, Identity, PublicKey, Random, Signer, Verifier};
+use alkanet_crypto_core::{AccountKey, CryptoError, Identity, PublicKey, Random, Signer, Verifier};
 use libcrux_ml_dsa::ml_dsa_65;
 use libsignal_protocol::{PrivateKey, PublicKey as CurveKey};
 use sha2::{Digest, Sha256};
@@ -41,29 +41,24 @@ impl Drop for Expanded {
     }
 }
 
-impl SigningKey {
-    #[must_use]
-    pub fn new(random: &mut dyn Random) -> Self {
+impl AccountKey for SigningKey {
+    fn create(random: &mut dyn Random) -> Self {
         let mut secret = Zeroizing::new([0; 2 * SECRET]);
         random.fill(&mut *secret);
         Self::with(secret)
     }
 
-    /// Reads what [`SigningKey::save`] wrote.
-    ///
-    /// # Errors
-    /// If the length is wrong. Any other damage gives another key.
-    pub fn restore(saved: &[u8]) -> Result<Self, CryptoError> {
+    fn restore(saved: &[u8]) -> Result<Self, CryptoError> {
         let secret = saved.try_into().map_err(|_| CryptoError::Invalid)?;
         Ok(Self::with(Zeroizing::new(secret)))
     }
 
-    /// The private key. Only a [`alkanet_crypto_core::Vault`] may keep it.
-    #[must_use]
-    pub fn save(&self) -> Zeroizing<Vec<u8>> {
-        Zeroizing::new(self.secret.to_vec())
+    fn save(&self) -> Vec<u8> {
+        self.secret.to_vec()
     }
+}
 
+impl SigningKey {
     fn with(secret: Zeroizing<[u8; 2 * SECRET]>) -> Self {
         let public = hash(&public_keys(&expand(&secret)));
         Self { secret, public }

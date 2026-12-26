@@ -5,6 +5,7 @@
 
 mod keys;
 mod lists;
+mod meeting;
 mod people;
 mod random;
 mod recovery;

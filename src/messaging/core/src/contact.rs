@@ -3,6 +3,8 @@
 
 //! A person we can write to, and what was said.
 
+use crate::who::{Standing, Who};
+use alkanet_crypto_core::Identity;
 use alkanet_envelope_core::{Address, EventId};
 use alkanet_routes_core::{Mode, Queue};
 use alloc::collections::BTreeSet;
@@ -57,6 +59,7 @@ pub struct Contact {
     pub messages: Vec<Message>,
     /// How many messages arrived that could not be opened.
     pub unreadable: u32,
+    pub(crate) who: Who,
     pub(crate) destination: Destination,
     pub(crate) outbox: Queue<Outgoing>,
     pub(crate) seen: BTreeSet<EventId>,
@@ -64,17 +67,24 @@ pub struct Contact {
 }
 
 impl Contact {
-    pub(crate) fn new(name: String, mode: Mode, destination: Destination) -> Self {
+    pub(crate) fn new(name: String, mode: Mode, destination: Destination, who: Who) -> Self {
         Self {
             name,
             mode,
             messages: Vec::new(),
             unreadable: 0,
+            who,
             destination,
             outbox: Queue::default(),
             seen: BTreeSet::new(),
             next_try: 0,
         }
+    }
+
+    /// Whether this contact is who we think. `with` is the name under which we know them.
+    #[must_use]
+    pub fn standing(&self, with: Identity) -> Standing {
+        self.who.standing(with)
     }
 
     /// Moves one of our messages forward, and returns its position. Late news never moves it back.

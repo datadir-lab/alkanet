@@ -4,11 +4,12 @@
 //! Envelopes from our mailboxes.
 
 use crate::client::Client;
-use crate::contact::{Contact, Destination, Message, State};
+use crate::contact::{Destination, Message, State};
+use crate::meeting::Hello;
 use crate::records::Part;
+use crate::who::Standing;
 use alkanet_crypto_core::{CryptoError, Identity, Moment, Sessions};
 use alkanet_envelope_core::{Address, Body, Envelope, Event};
-use alloc::string::String;
 
 impl<S: Sessions> Client<S> {
     /// Handles an envelope. Whatever is wrong with it, it must not stop later ones from arriving.
@@ -32,6 +33,8 @@ impl<S: Sessions> Client<S> {
                 self.unsaved.mark(Part::Session(from));
                 self.unsaved.mark(Part::Keys);
                 match Event::decode(&event) {
+                    // Whoever has an invite may introduce themselves with it. It is no way into other chats.
+                    Ok(event) if owner.is_none() && !matches!(event.body, Body::Hello { .. }) => {}
                     Ok(event) => self.happened(address, from, event, &mut moment),
                     Err(_) => self.unreadable(owner),
                 }
@@ -43,7 +46,7 @@ impl<S: Sessions> Client<S> {
         }
     }
 
-    fn unreadable(&mut self, owner: Option<Identity>) {
+    pub(crate) fn unreadable(&mut self, owner: Option<Identity>) {
         if let Some(contact) = owner.and_then(|owner| self.contacts.get_mut(&owner)) {
             contact.unreadable += 1;
         }
@@ -63,18 +66,28 @@ impl<S: Sessions> Client<S> {
             name,
             relay,
             reply_to,
+            account,
         } = event.body
         {
-            let destination = Destination {
+            let to = Destination {
                 relay,
                 address: reply_to,
             };
-            self.introduced(address, from, name, destination);
+            let hello = Hello { name, to, account };
+            self.introduced(address, from, hello, moment);
+            return;
+        }
+        if let Body::Account(account) = &event.body {
+            self.account_shown(from, account, moment);
             return;
         }
         let Some(contact) = self.contacts.get_mut(&from) else {
             return;
         };
+        if contact.standing(from) == Standing::Blocked {
+            self.unreadable(Some(from));
+            return;
+        }
         if !contact.seen.insert(event.id) {
             return;
         }
@@ -86,7 +99,7 @@ impl<S: Sessions> Client<S> {
                 return;
             }
             Body::Text(text) | Body::Unknown { fallback: text } => text,
-            Body::Hello { .. } => return,
+            Body::Hello { .. } | Body::Account(_) => return,
         };
         let (id, at, state) = (event.id, event.at, State::Received);
         let position = contact.append(Message {
@@ -98,25 +111,5 @@ impl<S: Sessions> Client<S> {
         self.unsaved.mark(Part::Message(from, position));
         // If this fails, the author sees "sent" instead of "delivered".
         let _ = self.send(from, Body::Delivered(id), moment);
-    }
-
-    /// Someone used our invite, or a contact moved to another relay.
-    fn introduced(&mut self, address: Address, from: Identity, name: String, to: Destination) {
-        if let Some(contact) = self.contacts.get_mut(&from) {
-            contact.destination = to;
-        } else {
-            self.contacts
-                .insert(from, Contact::new(name, self.mode, to));
-        }
-        let mailbox = self
-            .mailboxes
-            .iter_mut()
-            .find(|mailbox| mailbox.address == address);
-        if let Some(mailbox) = mailbox {
-            self.unsaved.mark(Part::Mailbox(mailbox.owner, address));
-            mailbox.owner = Some(from);
-            self.unsaved.mark(Part::Mailbox(mailbox.owner, address));
-        }
-        self.unsaved.mark(Part::Contact(from));
     }
 }

@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! People whose messages are not encrypted, so that tests can change them on the way.
+
+use crate::plain::{Counter, Key, Plain};
+use alkanet_crypto_core::{AccountKey, Identity, Moment};
+use alkanet_envelope_core::{Body, Envelope, Event, EventId, Reader};
+use alkanet_identity_core::{Invite, Proof};
+use alkanet_messaging_core::{Client, CommandError, Place, Profile, Records, Standing, State};
+use alkanet_relays_core::{Request, Response};
+use alkanet_routes_core::Mode::Fast;
+
+pub const ANA: Identity = Identity([1; 33]);
+pub const BEN: Identity = Identity([2; 33]);
+pub const EVE: Identity = Identity([3; 33]);
+
+pub struct Someone {
+    pub client: Client<Plain>,
+    pub random: Counter,
+    pub now: u64,
+}
+
+impl Someone {
+    pub fn new(identity: Identity) -> Self {
+        Self::with_random(identity, u64::from(identity.0[0]) * 1_000)
+    }
+
+    pub fn with_random(identity: Identity, start: u64) -> Self {
+        let mut random = Counter(start);
+        let profile = Profile {
+            name: format!("{identity:?}"),
+            relay: "relay".to_owned(),
+        };
+        let moment = Moment {
+            now: 1,
+            random: &mut random,
+        };
+        let client = Client::new(Plain(identity), profile, Fast, moment);
+        Self {
+            client,
+            random,
+            now: 1,
+        }
+    }
+
+    pub fn act<T>(&mut self, action: impl FnOnce(&mut Client<Plain>, Moment<'_>) -> T) -> T {
+        let (now, random) = (self.now, &mut self.random);
+        action(&mut self.client, Moment { now, random })
+    }
+
+    pub fn invite(&mut self) -> Invite {
+        self.act(Client::invite).expect("keys are made")
+    }
+
+    pub fn accept(&mut self, invite: &Invite) -> Result<Identity, CommandError> {
+        self.act(|client, moment| client.accept(invite, "Friend", moment))
+    }
+
+    pub fn write(&mut self, to: Identity, text: &str) -> Result<EventId, CommandError> {
+        self.act(|client, moment| client.write(to, text, moment))
+    }
+
+    /// Receives these envelopes, and returns everything that was sent since the last time.
+    pub fn exchange(&mut self, mut incoming: Vec<Envelope>) -> Vec<Envelope> {
+        let mut sent = Vec::new();
+        for _ in 0..incoming.len() + 6 {
+            self.now += 60_000;
+            for request in self.client.due(self.now, &[Fast]) {
+                let answer = match Request::decode(&request.bytes).expect("requests are valid") {
+                    Request::Drop { envelope } => {
+                        sent.push(Envelope::decode(&envelope).expect("envelopes are valid"));
+                        Response::Done
+                    }
+                    Request::Next { address, .. } => {
+                        let ours = incoming.iter().position(|one| one.to == address);
+                        ours.map_or(Response::Empty, |index| Response::Envelope {
+                            number: self.now,
+                            envelope: incoming.remove(index).encode().expect("small enough"),
+                        })
+                    }
+                    Request::Open { .. } => Response::Done,
+                };
+                let answer = answer.encode();
+                self.act(|client, moment| client.answer(request.id, Some(&answer), moment));
+            }
+        }
+        sent
+    }
+
+    /// The relays that this app would contact now.
+    pub fn relays(&mut self) -> Vec<String> {
+        self.now += 60_000;
+        let requests = self.client.due(self.now, &[Fast]);
+        requests.into_iter().map(|request| request.relay).collect()
+    }
+
+    /// Changes what is saved while the app is closed.
+    pub fn restart(&mut self, change: impl FnOnce(&mut Records)) {
+        let mut saved = self.client.everything().expect("it can be saved");
+        change(&mut saved);
+        let restored = self.act(|_, moment| Client::restore(&saved, moment));
+        self.client = restored.expect("nothing is damaged").expect("not empty");
+    }
+
+    pub fn standing(&self, with: Identity) -> Option<Standing> {
+        let contact = self.client.contacts().get(&with);
+        contact.map(|contact| contact.standing(with))
+    }
+
+    pub fn texts(&self, with: Identity) -> Vec<&str> {
+        let messages = self.client.contacts()[&with].messages.iter();
+        let received = messages.filter(|message| message.state == State::Received);
+        received.map(|message| message.text.as_str()).collect()
+    }
+
+    /// The main key and the proof of this account, as whoever copied the device has them.
+    pub fn stolen(&self) -> (Key, Proof) {
+        let everything = self.client.everything().expect("it can be saved");
+        let place = Place {
+            chat: None,
+            key: vec![8],
+        };
+        let mut saved = Reader::new(&everything[&place][1..]);
+        let mut next = || saved.sized().expect("there are two parts");
+        let key = Key::restore(next()).expect("it is a key");
+        (key, Proof::decode(next()).expect("it is a proof"))
+    }
+}
+
+/// Two people who met without anyone in between.
+pub fn ana_and_ben() -> (Someone, Someone) {
+    let (mut ana, mut ben) = (Someone::new(ANA), Someone::new(BEN));
+    meet(&mut ana, &mut ben, ANA);
+    (ana, ben)
+}
+
+pub fn meet(host: &mut Someone, guest: &mut Someone, host_id: Identity) {
+    let invite = host.invite();
+    assert_eq!(guest.accept(&invite), Ok(host_id));
+    let hello = guest.exchange(Vec::new());
+    let answer = host.exchange(hello);
+    guest.exchange(answer);
+}
+
+/// Changes what is inside an envelope, and who it seems to come from.
+pub fn forge(envelope: &Envelope, from: Identity, to: &Envelope, body: Body) -> Envelope {
+    let mut event = Event::decode(&envelope.sealed[33..]).expect("nothing is encrypted here");
+    event.body = body;
+    let event = event.encode().expect("small enough");
+    Envelope {
+        sealed: [&from.0, event.as_slice()].concat(),
+        ..to.clone()
+    }
+}
+
+pub fn body(envelope: &Envelope) -> Body {
+    let event = Event::decode(&envelope.sealed[33..]);
+    event.expect("nothing is encrypted here").body
+}
+
+/// An event from Ana, in the mailbox that Ben made for her.
+pub fn from_ana(ana: &mut Someone, body: Body) -> Envelope {
+    ana.write(BEN, "anything").expect("Ben is known");
+    let sent = ana.exchange(Vec::new());
+    forge(&sent[0], ANA, &sent[0], body)
+}
+
+/// An envelope to the mailbox that is named in a first message.
+pub fn answer_address(hello: &Envelope) -> Envelope {
+    let Body::Hello { reply_to, .. } = body(hello) else {
+        panic!("this is not a first message");
+    };
+    Envelope {
+        to: reply_to,
+        ..hello.clone()
+    }
+}

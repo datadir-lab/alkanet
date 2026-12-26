@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Enforces ADR-0011, ADR-0012, ADR-0013, ADR-0014, ADR-0016, ADR-0018, ADR-0021 and ADR-0024.
+//! Enforces ADR-0011, ADR-0012, ADR-0013, ADR-0014, ADR-0016, ADR-0018, ADR-0021,
+//! ADR-0024 and ADR-0025.
 
 use architecture_tests::boundary::{
     is_carrier, is_cryptographic, is_no_std, keeps_messages_sealed, missing_tests, restores_std,
@@ -76,6 +77,21 @@ fn attacks_on_account_signatures_are_tested() {
     assert!(
         missing.is_empty(),
         "ADR-0024: src/crypto/adapters/signal lacks {missing:?}"
+    );
+}
+
+#[test]
+fn attacks_on_meeting_someone_are_tested() {
+    let required = [
+        "someone_in_between_is_noticed_even_if_curve25519_is_broken",
+        "another_account_than_the_invited_one_is_refused",
+        "an_invite_does_not_exchange_the_account_of_a_contact",
+        "a_contradiction_blocks_the_chat_until_it_is_deleted",
+    ];
+    let missing = missing_tests(&files("src/messaging/core", ".rs"), &required);
+    assert!(
+        missing.is_empty(),
+        "ADR-0025: src/messaging/core lacks {missing:?}"
     );
 }
 

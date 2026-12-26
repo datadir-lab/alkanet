@@ -6,6 +6,7 @@
 use crate::device::Device;
 use crate::statement::{DeviceList, MAX_DEVICES, MAX_TERMS, Proof, Term};
 use alkanet_crypto_core::{Identity, PublicKey, Verifier};
+use alkanet_envelope_core::{FormatError, Reader, Writer};
 use alloc::vec::Vec;
 
 /// How long a list counts, in milliseconds. After that, someone may be hiding a newer one from us.
@@ -55,7 +56,7 @@ impl Account {
         verifier: &impl Verifier,
     ) -> Result<Self, Refused> {
         let first = proof.terms.first().ok_or(Refused::Invalid)?;
-        if first.number != 1 || !first.is_signed(&id, &id, verifier) {
+        if first.number != 1 || first.recovery != id || !first.is_signed(&id, &id, verifier) {
             return Err(Refused::Invalid);
         }
         check(&id, &proof, 1, verifier)?;
@@ -111,6 +112,43 @@ impl Account {
     /// The person has asked, and what we know is right.
     pub const fn unblock(&mut self) {
         self.blocked = false;
+    }
+
+    /// The key with which a device signs, or `None` if the account is blocked or does not list it.
+    #[must_use]
+    pub fn key_of(&self, device: Identity) -> Option<&PublicKey> {
+        let mut devices = self.known.list.devices.iter();
+        let found = devices.find(|known| known.identity == device && !self.blocked);
+        found.map(|device| &device.key)
+    }
+
+    #[must_use]
+    pub fn save(&self) -> Vec<u8> {
+        let writer = Writer::new().byte(u8::from(self.blocked));
+        let writer = writer.number(self.counts_until);
+        writer.sized(&self.known.encode()).finish()
+    }
+
+    /// Reads what [`Account::save`] wrote. Signatures are not checked again, because a vault kept it.
+    ///
+    /// # Errors
+    /// If it is damaged.
+    pub fn restore(saved: &[u8]) -> Result<Self, FormatError> {
+        let mut reader = Reader::new(saved);
+        let blocked = match reader.byte()? {
+            0 => false,
+            1 => true,
+            _ => return Err(FormatError::Invalid),
+        };
+        let counts_until = reader.number()?;
+        let known = Proof::decode(reader.sized()?)?;
+        reader.end()?;
+        Ok(Self {
+            id: known.account().ok_or(FormatError::Invalid)?.clone(),
+            known,
+            counts_until,
+            blocked,
+        })
     }
 
     /// The devices to write to, and to accept messages from.

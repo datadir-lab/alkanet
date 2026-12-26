@@ -12,7 +12,7 @@ use crate::news::News;
 use alkanet_crypto_core::Identity;
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};
 use alkanet_identity_core::Invite;
-use alkanet_messaging_core::{Client, NotSaved, Profile, Store};
+use alkanet_messaging_core::{Client, CommandError, NotSaved, Profile, Store};
 use alkanet_messaging_driver::{Device, Surroundings};
 use alkanet_relays_core::MAX_MESSAGE;
 use alkanet_routes_core::Mode;
@@ -130,7 +130,12 @@ fn obey(device: &Device<SignalSessions>, command: &Command) -> String {
         Command::Safety { name } => with_contact(device, name, |identity| {
             let number = device.act(|client, _| client.safety_number(identity));
             number.map_or_else(
-                |error| format!("error {error:?}"),
+                |error| match error {
+                    CommandError::Unconfirmed => {
+                        format!("error {name} has not answered yet, so there is nothing to compare")
+                    }
+                    error => format!("error {error:?}"),
+                },
                 |number| format!("safety {number}"),
             )
         }),

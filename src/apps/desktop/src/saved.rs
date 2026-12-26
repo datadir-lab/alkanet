@@ -8,6 +8,7 @@ use alkanet_crypto_signal::{SignalSessions, SystemRandom};
 use alkanet_crypto_vault::{Cost, PassphraseVault};
 use alkanet_messaging_core::{Client, Profile};
 use alkanet_messaging_disk::{Disk, OpenError};
+use alkanet_messaging_driver::now;
 use alkanet_messaging_ui::Start;
 use alkanet_routes_core::Mode;
 use std::path::Path;
@@ -21,13 +22,15 @@ pub fn open(folder: &Path, start: &Start<'_>) -> Result<Opened, String> {
         None => PassphraseVault::create(start.passphrase, Cost::STANDARD, &mut SystemRandom),
     })
     .map_err(|error| explain(&error))?;
-    let restored = Client::restore(&saved).map_err(|_| explain(&OpenError::Damaged))?;
+    let restored = Client::restore(&saved, now(&mut SystemRandom))
+        .map_err(|_| explain(&OpenError::Damaged))?;
     let new = || {
         let profile = Profile {
             name: start.name.to_owned(),
             relay: start.relay.to_owned(),
         };
-        Client::new(SignalSessions::new(&mut SystemRandom), profile, Mode::Fast)
+        let sessions = SignalSessions::new(&mut SystemRandom);
+        Client::new(sessions, profile, Mode::Fast, now(&mut SystemRandom))
     };
     Ok((disk, restored.unwrap_or_else(new)))
 }

@@ -10,7 +10,7 @@ extern crate alloc;
 mod signatures;
 mod vault;
 
-pub use signatures::{IdentitySigner, PublicKey, Signer, Verifier};
+pub use signatures::{AccountKey, IdentitySigner, PublicKey, Signer, Verifier};
 pub use vault::{Drawer, Vault};
 
 use alloc::string::String;
@@ -75,8 +75,9 @@ pub enum CryptoError {
 ///
 /// Opening a message changes the session, so each message can be opened once. Implementations keep the
 /// session unchanged when they return an error.
-pub trait Sessions {
-    fn me(&self) -> Identity;
+pub trait Sessions: IdentitySigner + Verifier {
+    /// The keys that fit this [`Verifier`].
+    type Key: AccountKey;
 
     /// Creates public keys with which one other person can start a session.
     ///
@@ -116,11 +117,12 @@ pub trait Sessions {
         moment: Moment<'_>,
     ) -> Result<(Identity, Vec<u8>), CryptoError>;
 
-    /// Digits that both people compare, in person or by voice, to rule out someone in between.
+    /// Digits that both people compare, in person or by voice, to rule out someone in between. They stand
+    /// for two accounts, in any order.
     ///
     /// # Errors
-    /// If the identity is not a valid key.
-    fn safety_number(&self, other: Identity) -> Result<String, CryptoError>;
+    /// If one of them cannot be an account.
+    fn safety_number(&self, accounts: [&PublicKey; 2]) -> Result<String, CryptoError>;
 
     /// The identity and the unused private keys, but no sessions. Only a [`Vault`] may keep them.
     ///

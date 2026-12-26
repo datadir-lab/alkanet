@@ -75,6 +75,11 @@ impl<'a> Reader<'a> {
         Self(bytes)
     }
 
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     /// # Errors
     /// If fewer than `count` bytes are left.
     pub fn take(&mut self, count: usize) -> Result<&'a [u8], FormatError> {

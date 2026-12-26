@@ -5,7 +5,7 @@
 
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};
 use alkanet_messaging_core::{Changes, Client, NotSaved, Profile, State, Store};
-use alkanet_messaging_driver::{Device, Nowhere, Surroundings};
+use alkanet_messaging_driver::{Device, Nowhere, Surroundings, now};
 use alkanet_relays_core::{Limits, Mailboxes};
 use alkanet_routes_core::Mode;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -21,7 +21,7 @@ fn device(name: &str, relay: &Relay) -> (Device<SignalSessions>, Receiver<()>) {
         relay: "memory".to_owned(),
     };
     let sessions = SignalSessions::new(&mut SystemRandom);
-    let client = Client::new(sessions, profile, Mode::Fast);
+    let client = Client::new(sessions, profile, Mode::Fast, now(&mut SystemRandom));
     let (sender, news) = channel();
     let relay = Arc::clone(relay);
     let device = Device::start(
@@ -100,7 +100,12 @@ fn nothing_is_sent_until_it_is_saved() {
         name: "Ana".to_owned(),
         relay: "memory".to_owned(),
     };
-    let client = Client::new(SignalSessions::new(&mut SystemRandom), profile, Mode::Fast);
+    let client = Client::new(
+        SignalSessions::new(&mut SystemRandom),
+        profile,
+        Mode::Fast,
+        now(&mut SystemRandom),
+    );
     let surroundings = Surroundings {
         random: Box::new(SystemRandom),
         store: Box::new(FullDisk {

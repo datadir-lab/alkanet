@@ -33,6 +33,31 @@ fn events_keep_their_bytes() {
 }
 
 #[test]
+fn accounts_keep_their_bytes() {
+    let start = "01000102030405060708090a0b0c0d0e0f0000019b5a2c8d00";
+    let hello = Body::Hello {
+        name: "Ana".to_owned(),
+        relay: "r:1".to_owned(),
+        reply_to: Address([0xCD; 32]),
+        account: vec![7, 8],
+    };
+    let address = "cd".repeat(32);
+    let hello_bytes =
+        format!("040000000000000034{address}00000003723a3100000003416e61000000020708");
+    for (body, bytes) in [
+        (
+            Body::Account(vec![7, 8]),
+            "0500000000000000020708".to_owned(),
+        ),
+        (hello, hello_bytes),
+    ] {
+        let id = EventId(std::array::from_fn(|index| u8::try_from(index).unwrap()));
+        let encoded = Event { id, at: AT, body }.encode().unwrap();
+        assert!(hex(&encoded)[8..].starts_with(&format!("{start}{bytes}")));
+    }
+}
+
+#[test]
 fn envelopes_keep_their_bytes() {
     let envelope = Envelope {
         to: Address([0xAB; 32]),

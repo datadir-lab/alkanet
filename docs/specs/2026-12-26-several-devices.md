@@ -1,6 +1,6 @@
 # One account on several devices
 
-- **Status:** Accepted design, not built
+- **Status:** Accepted design. Steps 1 and 2 of section 11 are built
 - **Date:** 2026-12-26
 - **Decision:** [ADR-0022](../adr/0022-one-account-separate-devices.md); attacks are in [docs/threats](../threats/README.md)
 - **Issue:** [#18](https://github.com/datadir-lab/alkanet/issues/18)

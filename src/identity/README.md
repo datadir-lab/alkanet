@@ -7,7 +7,8 @@ How people find each other without accounts, phone numbers or a directory.
 ## Public interface
 
 - `Account`: what we know about someone's devices. `meet` starts from a trusted invite, `learn` judges news, and
-  `devices` says whom to write to. The app does not use it yet.
+  `devices` says whom to write to.
+- `Own`: our own account. `Introduction` and `Meeting`: how two accounts show themselves when a chat starts.
 - `Proof`, `Term`, `DeviceList`, `Device`: what the recovery key, the main device and each device sign.
 - `Invite`: lets one person write to us. `to_text` and `from_text` turn it into a line of text and back.
 
@@ -16,6 +17,8 @@ How people find each other without accounts, phone numbers or a directory.
 - Only the recovery key names the main device, only the main device lists devices, and each device agrees itself
   ([ADR-0022](../../docs/adr/0022-one-account-separate-devices.md)).
 - News may come from anyone, in any order. Two valid statements that contradict each other block the account.
+- Both sides sign the keys of the invite, so nobody can stand in between
+  ([ADR-0025](../../docs/adr/0025-people-sign-how-they-met.md)).
 - An invite works for one person, and the mailbox in it is used for nobody else.
 - Whoever sees an invite first can use it, so it needs a trusted channel. People compare safety numbers
   afterwards to be sure.

@@ -3,7 +3,7 @@
 
 //! Signatures for statements about accounts. Messages are never signed.
 
-use crate::{Identity, Random};
+use crate::{CryptoError, Identity, Random};
 use alloc::vec::Vec;
 use core::fmt;
 
@@ -23,6 +23,20 @@ pub trait Signer {
     fn public(&self) -> PublicKey;
 
     fn sign(&self, statement: &[u8], random: &mut dyn Random) -> Vec<u8>;
+}
+
+/// The private key of an account or a main device.
+pub trait AccountKey: Signer + Send + Sized {
+    fn create(random: &mut dyn Random) -> Self;
+
+    /// The private key as bytes. Only a [`crate::Vault`] may keep it.
+    fn save(&self) -> Vec<u8>;
+
+    /// Reads what [`AccountKey::save`] wrote.
+    ///
+    /// # Errors
+    /// If the length is wrong. Any other damage gives another key.
+    fn restore(saved: &[u8]) -> Result<Self, CryptoError>;
 }
 
 /// The private part of an [`Identity`].

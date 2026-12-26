@@ -1,36 +1,92 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Sessions without encryption, for testing the rules around them.
+//! Sessions without encryption, for testing the rules around them. Anyone can pretend to be any device, as
+//! if Curve25519 was broken. Only account keys cannot be pretended.
 
-use alkanet_crypto_core::{CryptoError, Identity, Moment, Random, Sessions};
+use alkanet_crypto_core::{
+    AccountKey, CryptoError, Identity, IdentitySigner, Moment, PublicKey, Random, Sessions, Signer,
+    Verifier,
+};
 
-/// Counts up, so that every address and event ID differs.
-pub struct Counter(pub u8);
+/// Counts up, so that every key, address and event ID differs.
+pub struct Counter(pub u64);
 
 impl Random for Counter {
     fn fill(&mut self, bytes: &mut [u8]) {
         self.0 += 1;
-        bytes.fill(self.0);
+        let number = self.0.to_be_bytes();
+        for (byte, digit) in bytes.iter_mut().zip(number.iter().rev().cycle()) {
+            *byte = *digit;
+        }
+    }
+}
+
+/// An account key whose signature repeats the statement.
+pub struct Key([u8; 8]);
+
+impl Signer for Key {
+    fn public(&self) -> PublicKey {
+        PublicKey(self.0.to_vec())
+    }
+
+    fn sign(&self, statement: &[u8], _: &mut dyn Random) -> Vec<u8> {
+        [&self.0, statement].concat()
+    }
+}
+
+impl AccountKey for Key {
+    fn create(random: &mut dyn Random) -> Self {
+        let mut bytes = [0; 8];
+        random.fill(&mut bytes);
+        Self(bytes)
+    }
+
+    fn save(&self) -> Vec<u8> {
+        self.0.to_vec()
+    }
+
+    fn restore(saved: &[u8]) -> Result<Self, CryptoError> {
+        saved.try_into().map(Self).map_err(|_| CryptoError::Invalid)
     }
 }
 
 /// Puts the sender in front of the event instead of encrypting it.
 pub struct Plain(pub Identity);
 
-impl Sessions for Plain {
-    fn me(&self) -> Identity {
+impl IdentitySigner for Plain {
+    fn identity(&self) -> Identity {
         self.0
     }
 
-    fn publish_keys(&mut self, _: Moment<'_>) -> Result<Vec<u8>, CryptoError> {
-        Ok(self.0.0.to_vec())
+    fn sign_as_identity(&self, statement: &[u8], _: &mut dyn Random) -> Vec<u8> {
+        [&self.0.0, statement].concat()
+    }
+}
+
+impl Verifier for Plain {
+    fn is_signed(&self, by: &PublicKey, statement: &[u8], signature: &[u8]) -> bool {
+        signature == [&by.0, statement].concat()
+    }
+
+    fn is_signed_by_identity(&self, by: Identity, statement: &[u8], signature: &[u8]) -> bool {
+        signature == [&by.0, statement].concat()
+    }
+}
+
+impl Sessions for Plain {
+    type Key = Key;
+
+    /// The identity, and something that differs for each invite.
+    fn publish_keys(&mut self, moment: Moment<'_>) -> Result<Vec<u8>, CryptoError> {
+        let mut fresh = [0; 8];
+        moment.random.fill(&mut fresh);
+        Ok([&self.0.0[..], &fresh].concat())
     }
 
     fn owner(&self, keys: &[u8]) -> Result<Identity, CryptoError> {
-        keys.try_into()
-            .map(Identity)
-            .map_err(|_| CryptoError::Invalid)
+        let identity = keys.first_chunk().ok_or(CryptoError::Invalid)?;
+        Ok(Identity(*identity))
     }
 
     fn start(&mut self, keys: &[u8], _: Moment<'_>) -> Result<Identity, CryptoError> {
@@ -55,8 +111,10 @@ impl Sessions for Plain {
         Ok((sender, event.to_vec()))
     }
 
-    fn safety_number(&self, _: Identity) -> Result<String, CryptoError> {
-        Ok(String::new())
+    fn safety_number(&self, accounts: [&PublicKey; 2]) -> Result<String, CryptoError> {
+        let mut accounts = accounts.map(|account| format!("{:?}", account.0));
+        accounts.sort();
+        Ok(accounts.concat())
     }
 
     fn save(&self) -> Result<Vec<u8>, CryptoError> {

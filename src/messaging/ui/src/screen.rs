@@ -4,7 +4,7 @@
 //! What is on the screen, and what happens when a person acts.
 
 use alkanet_crypto_core::Identity;
-use alkanet_messaging_core::Message;
+use alkanet_messaging_core::{Message, Standing};
 use rune::{SecretInput, TextEdit, Tx};
 
 /// One contact and the messages with them.
@@ -15,6 +15,7 @@ pub struct Chat {
     pub messages: Vec<Message>,
     /// Messages that arrived but could not be opened.
     pub unreadable: u32,
+    pub standing: Standing,
 }
 
 /// The running client. Errors are sentences for people.
@@ -33,7 +34,9 @@ pub trait Backend {
     /// If the text is too long, or the contact is unknown.
     fn write(&mut self, to: Identity, text: &str) -> Result<(), String>;
 
-    fn safety_number(&self, contact: Identity) -> Option<String>;
+    /// # Errors
+    /// If there is nothing to compare yet.
+    fn safety_number(&mut self, contact: Identity) -> Result<String, String>;
 
     /// Deletes the contact and the chat for good.
     ///
@@ -230,8 +233,10 @@ impl Screen {
     }
 
     pub(crate) fn compare(&mut self) {
-        let number = self.open.zip(self.backend.as_ref());
-        if let Some(number) = number.and_then(|(with, backend)| backend.safety_number(with)) {
+        let Some(with) = self.open else {
+            return;
+        };
+        if let Some(number) = self.attempt(|backend| backend.safety_number(with)) {
             self.show(Panel::Safety(number));
         }
     }

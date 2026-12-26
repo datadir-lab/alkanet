@@ -108,11 +108,14 @@ pub fn problem(screen: &Screen) -> Option<El> {
         let effect = "Nothing is sent, because it cannot be saved. Please restart the app.";
         Some(format!("{effect} ({reason})"))
     })?;
-    let line = text(problem)
-        .key("problem")
+    Some(warning(problem).key("problem"))
+}
+
+/// Something that a person must not overlook.
+pub fn warning(content: String) -> El {
+    text(content)
         .font(type_::BODY.lh(19.0))
         .color(Color::srgb(0xFF_8A_80))
         .w_full()
-        .wrap();
-    Some(line)
+        .wrap()
 }

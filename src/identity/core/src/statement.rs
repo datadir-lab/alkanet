@@ -189,6 +189,12 @@ pub struct Proof {
 }
 
 impl Proof {
+    /// The account that this is about: the recovery key that the first term names. It is not proved yet.
+    #[must_use]
+    pub fn account(&self) -> Option<&PublicKey> {
+        self.terms.first().map(|term| &term.recovery)
+    }
+
     #[must_use]
     pub fn encode(&self) -> Vec<u8> {
         let start = Writer::new().byte(VERSION).number(self.terms.len() as u64);

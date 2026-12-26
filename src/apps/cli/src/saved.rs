@@ -7,7 +7,7 @@ use alkanet_crypto_signal::{SignalSessions, SystemRandom};
 use alkanet_crypto_vault::{Cost, PassphraseVault};
 use alkanet_messaging_core::{Client, Profile, Store};
 use alkanet_messaging_disk::{Disk, OpenError};
-use alkanet_messaging_driver::Nowhere;
+use alkanet_messaging_driver::{Nowhere, now};
 use alkanet_routes_core::Mode;
 use std::io::{self, BufRead};
 use std::path::Path;
@@ -16,7 +16,10 @@ type Opened = (Box<dyn Store + Send>, Client<SignalSessions>);
 
 /// Opens the chats in a folder, or creates them. Without a folder, nothing is saved.
 pub fn open(folder: Option<&Path>, profile: Profile) -> Result<Opened, OpenError> {
-    let new = || Client::new(SignalSessions::new(&mut SystemRandom), profile, Mode::Fast);
+    let new = || {
+        let sessions = SignalSessions::new(&mut SystemRandom);
+        Client::new(sessions, profile, Mode::Fast, now(&mut SystemRandom))
+    };
     let Some(folder) = folder else {
         return Ok((Box::new(Nowhere), new()));
     };
@@ -27,6 +30,7 @@ pub fn open(folder: Option<&Path>, profile: Profile) -> Result<Opened, OpenError
         Some(locked) => PassphraseVault::unlock(locked, &passphrase),
         None => PassphraseVault::create(&passphrase, Cost::STANDARD, &mut SystemRandom),
     })?;
-    let restored = Client::restore(&saved).map_err(|_| OpenError::Damaged)?;
+    let restored =
+        Client::restore(&saved, now(&mut SystemRandom)).map_err(|_| OpenError::Damaged)?;
     Ok((Box::new(disk), restored.unwrap_or_else(new)))
 }

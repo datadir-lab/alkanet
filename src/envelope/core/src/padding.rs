@@ -7,7 +7,7 @@ use crate::bytes::{FormatError, Reader, Writer};
 use alloc::vec::Vec;
 
 /// Sizes after padding. An observer learns only which one was used.
-const CLASSES: [usize; 5] = [256, 1_024, 4_096, 16_384, 65_536];
+const CLASSES: [usize; 6] = [256, 1_024, 4_096, 16_384, 32_768, 65_536];
 const LENGTH: usize = 4;
 
 pub fn pad(event: &[u8]) -> Result<Vec<u8>, FormatError> {

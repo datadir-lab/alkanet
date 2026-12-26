@@ -6,11 +6,14 @@
 use crate::client::{Client, Profile};
 use crate::contact::{Contact, Destination, Message, Outgoing, State};
 use crate::records::{self, Part, Records};
+use crate::who::{NOBODY, Who};
 use crate::work::Mailbox;
-use alkanet_crypto_core::{CryptoError, Identity, Sessions};
+use alkanet_crypto_core::{CryptoError, Identity, Moment, PublicKey, Sessions};
 use alkanet_envelope_core::{Address, EventId, FormatError, Reader, Writer};
+use alkanet_identity_core::{Own, SavedAccount};
 use alkanet_relays_core::Secret;
 use alkanet_routes_core::Mode;
+use alloc::vec::Vec;
 
 /// What was saved is damaged, or from a newer version.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,37 +32,66 @@ impl From<CryptoError> for Damaged {
 }
 
 impl<S: Sessions> Client<S> {
-    /// The client that was saved, or `None` if there is none yet.
+    /// The client that was saved, or `None` if there is none yet. If it was saved before there were accounts,
+    /// it gets one now, and shows it to its contacts.
     ///
     /// # Errors
     /// If anything is missing or damaged. Continuing with a part of it could hide that messages are lost.
-    pub fn restore(saved: &Records) -> Result<Option<Self>, Damaged> {
+    pub fn restore(saved: &Records, mut moment: Moment<'_>) -> Result<Option<Self>, Damaged> {
         if saved.is_empty() {
             return Ok(None);
         }
         let get = |part: Part| saved.get(&part.place()).ok_or(Damaged);
-        let (profile, mode) = Profile::read(records::read(get(Part::Profile)?)?)?;
+        let (profile, mode, account) = Profile::read(records::read(get(Part::Profile)?)?)?;
         let mut keys = records::read(get(Part::Keys)?)?;
         let sessions = S::restore(keys.sized()?)?;
         keys.end()?;
-        let mut client = Self::new(sessions, profile, mode);
+        let own = match &account {
+            Some(account) => own(
+                account,
+                [get(Part::Account)?, get(Part::Recovery)?],
+                &sessions,
+            )?,
+            None => Own::create(&sessions, moment.again()),
+        };
+        let mut client = Self::with(sessions, own, profile, mode);
         for (place, value) in saved {
             client.add(Part::at(place)?, records::read(value)?)?;
         }
-        client.saved();
+        if account.is_some() {
+            client.saved();
+        } else {
+            client.show_new_account(&mut moment)?;
+        }
         Ok(Some(client))
+    }
+
+    fn show_new_account(&mut self, moment: &mut Moment<'_>) -> Result<(), Damaged> {
+        let contacts: Vec<Identity> = self.contacts.keys().copied().collect();
+        for contact in contacts {
+            let shown = self.show_account(contact, &NOBODY, &[], moment);
+            shown.map_err(|_| Damaged)?;
+        }
+        Ok(())
     }
 
     fn add(&mut self, part: Part, mut value: Reader<'_>) -> Result<(), Damaged> {
         match part {
-            Part::Profile | Part::Keys => return Ok(()),
+            Part::Profile | Part::Keys | Part::Account | Part::Recovery => return Ok(()),
             Part::Contact(chat) => {
                 self.contacts.insert(chat, Contact::read(&mut value)?);
             }
             Part::Session(chat) => self.sessions.restore_session(chat, value.sized()?)?,
             Part::Mailbox(owner, address) => {
                 let secret = Secret(value.fixed()?);
-                self.mailboxes.push(Mailbox::new(address, secret, owner));
+                // Mailboxes from before there were accounts have no keys here. Their invites stopped working.
+                let invite = if value.is_empty() {
+                    &[]
+                } else {
+                    value.sized()?
+                };
+                let mailbox = Mailbox::new(address, secret, owner, invite.to_vec());
+                self.mailboxes.push(mailbox);
             }
             Part::Message(chat, position) => {
                 let message = Message::read(&mut value)?;
@@ -78,33 +110,72 @@ impl<S: Sessions> Client<S> {
     }
 }
 
+/// Our own account, which has to be the one that the profile names.
+fn own<S: Sessions>(
+    account: &PublicKey,
+    [rest, recovery]: [&Vec<u8>; 2],
+    sessions: &S,
+) -> Result<Own<S::Key>, Damaged> {
+    let (mut rest, mut recovery) = (records::read(rest)?, records::read(recovery)?);
+    let saved = SavedAccount {
+        main: rest.sized()?,
+        proof: rest.sized()?,
+        recovery: recovery.sized()?,
+    };
+    rest.end()?;
+    recovery.end()?;
+    let own = Own::restore(&saved, sessions.identity())?;
+    if own.id() == account {
+        Ok(own)
+    } else {
+        Err(Damaged)
+    }
+}
+
+impl Mailbox {
+    pub(crate) fn write(&self) -> Writer {
+        let writer = records::write().fixed(&self.secret.0);
+        if self.invite.is_empty() {
+            return writer;
+        }
+        writer.sized(&self.invite)
+    }
+}
+
 impl Profile {
-    pub(crate) fn write(&self, mode: Mode) -> Writer {
+    pub(crate) fn write(&self, mode: Mode, account: &PublicKey) -> Writer {
         records::write()
             .byte(records::mode_number(mode))
             .sized(self.name.as_bytes())
             .sized(self.relay.as_bytes())
+            .sized(&account.0)
     }
 
-    fn read(mut value: Reader<'_>) -> Result<(Self, Mode), FormatError> {
+    /// The account is missing if this was saved before there were any.
+    fn read(mut value: Reader<'_>) -> Result<(Self, Mode, Option<PublicKey>), FormatError> {
         let mode = records::read_mode(&mut value)?;
         let profile = Self {
             name: value.text()?,
             relay: value.text()?,
         };
+        if value.is_empty() {
+            return Ok((profile, mode, None));
+        }
+        let account = PublicKey(value.sized()?.to_vec());
         value.end()?;
-        Ok((profile, mode))
+        Ok((profile, mode, Some(account)))
     }
 }
 
 impl Contact {
     pub(crate) fn write(&self) -> Writer {
-        records::write()
+        let writer = records::write()
             .byte(records::mode_number(self.mode))
             .number(self.unreadable.into())
             .fixed(&self.destination.address.0)
             .sized(self.destination.relay.as_bytes())
-            .sized(self.name.as_bytes())
+            .sized(self.name.as_bytes());
+        self.who.write(writer)
     }
 
     fn read(value: &mut Reader<'_>) -> Result<Self, FormatError> {
@@ -114,7 +185,8 @@ impl Contact {
             address: Address(value.fixed()?),
             relay: value.text()?,
         };
-        let mut contact = Self::new(value.text()?, mode, destination);
+        let name = value.text()?;
+        let mut contact = Self::new(name, mode, destination, Who::read(value)?);
         contact.unreadable = unreadable;
         Ok(contact)
     }

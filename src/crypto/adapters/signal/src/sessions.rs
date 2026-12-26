@@ -8,14 +8,16 @@ use crate::keys::Keys;
 use crate::public_keys::{self, KeySet, REGISTRATION};
 use crate::random::Source;
 use crate::saved::{self, Saved};
-use crate::signatures::identity_message;
+use crate::signatures::{Signatures, SigningKey, identity_message};
 use crate::store::Store;
 use crate::wrapping::{self, Message};
-use alkanet_crypto_core::{CryptoError, Identity, IdentitySigner, Moment, Random, Sessions};
+use alkanet_crypto_core::{
+    CryptoError, Identity, IdentitySigner, Moment, PublicKey, Random, Sessions, Verifier,
+};
 use libsignal_protocol::{
-    Fingerprint, GenericSignedPreKey, IdentityKeyPair, InMemIdentityKeyStore, KeyPair,
-    KyberPreKeyRecord, PreKeyRecord, PreKeySignalMessage, SessionRecord, SignalMessage,
-    SignalProtocolError, SignedPreKeyRecord, Timestamp, kem, message_decrypt_prekey,
+    Fingerprint, GenericSignedPreKey, IdentityKey, IdentityKeyPair, InMemIdentityKeyStore, KeyPair,
+    KyberPreKeyRecord, PreKeyRecord, PreKeySignalMessage, PublicKey as CurveKey, SessionRecord,
+    SignalMessage, SignalProtocolError, SignedPreKeyRecord, Timestamp, kem, message_decrypt_prekey,
     message_decrypt_signal, message_encrypt, process_prekey_bundle,
 };
 
@@ -149,10 +151,18 @@ impl IdentitySigner for SignalSessions {
     }
 }
 
-impl Sessions for SignalSessions {
-    fn me(&self) -> Identity {
-        self.me
+impl Verifier for SignalSessions {
+    fn is_signed(&self, by: &PublicKey, statement: &[u8], signature: &[u8]) -> bool {
+        Signatures.is_signed(by, statement, signature)
     }
+
+    fn is_signed_by_identity(&self, by: Identity, statement: &[u8], signature: &[u8]) -> bool {
+        Signatures.is_signed_by_identity(by, statement, signature)
+    }
+}
+
+impl Sessions for SignalSessions {
+    type Key = SigningKey;
 
     fn publish_keys(&mut self, moment: Moment<'_>) -> Result<Vec<u8>, CryptoError> {
         let keys = self
@@ -231,9 +241,16 @@ impl Sessions for SignalSessions {
         event.map(|event| (sender, event)).map_err(|e| error(&e))
     }
 
-    fn safety_number(&self, other: Identity) -> Result<String, CryptoError> {
-        let (mine, theirs) = (self.own.pair.identity_key(), key(other)?);
-        Fingerprint::new(2, SAFETY_ROUNDS, &self.me.0, mine, &other.0, &theirs)
+    /// The library makes digits from a name and a key. An account has a hash instead of a key, which has the
+    /// same length and is only hashed again here.
+    fn safety_number(&self, accounts: [&PublicKey; 2]) -> Result<String, CryptoError> {
+        let as_key = |account: &PublicKey| {
+            let key = CurveKey::from_djb_public_key_bytes(&account.0);
+            key.map(IdentityKey::new).map_err(|_| CryptoError::Invalid)
+        };
+        let [mine, theirs] = accounts;
+        let keys = [as_key(mine)?, as_key(theirs)?];
+        Fingerprint::new(2, SAFETY_ROUNDS, &mine.0, &keys[0], &theirs.0, &keys[1])
             .and_then(|fingerprint| fingerprint.display_string())
             .map_err(|_| CryptoError::Invalid)
     }

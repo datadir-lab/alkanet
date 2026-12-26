@@ -10,10 +10,14 @@ extern crate alloc;
 mod account;
 mod device;
 mod invite;
+mod meeting;
+mod own;
 mod statement;
 mod text;
 
 pub use account::{Account, LIST_COUNTS_FOR, News, Refused};
 pub use device::Device;
 pub use invite::Invite;
+pub use meeting::{Introduction, Meeting};
+pub use own::{Own, SavedAccount};
 pub use statement::{DeviceList, Issue, MAX_DEVICES, MAX_TERMS, Named, Proof, Term};

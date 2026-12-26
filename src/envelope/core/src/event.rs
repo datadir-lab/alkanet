@@ -12,7 +12,9 @@ use alloc::vec::Vec;
 const VERSION: u8 = 1;
 const TEXT: u8 = 1;
 const DELIVERED: u8 = 2;
-const HELLO: u8 = 3;
+/// 3 was a first message without an account.
+const HELLO: u8 = 4;
+const ACCOUNT: u8 = 5;
 
 /// The longest text in bytes.
 pub const MAX_TEXT: usize = 60_000;
@@ -34,12 +36,15 @@ pub enum Body {
     Text(String),
     /// The other device has the event with this ID.
     Delivered(EventId),
-    /// The first message to someone: a chosen name, and the relay and mailbox for answers.
+    /// The first message to someone: a chosen name, the relay and mailbox for answers, and our account.
     Hello {
         name: String,
         relay: String,
         reply_to: Address,
+        account: Vec<u8>,
     },
+    /// Our account, or news about it. `identity` defines the bytes.
+    Account(Vec<u8>),
     /// From a newer version. The sender wrote the fallback text for this case.
     Unknown {
         fallback: String,
@@ -60,10 +65,13 @@ impl Event {
                 name,
                 relay,
                 reply_to,
+                account,
             } => {
                 let content = Writer::new().fixed(&reply_to.0).sized(relay.as_bytes());
-                (HELLO, content.sized(name.as_bytes()).finish())
+                let content = content.sized(name.as_bytes()).sized(account);
+                (HELLO, content.finish())
             }
+            Body::Account(account) => (ACCOUNT, account.clone()),
             Body::Unknown { .. } => return Err(FormatError::Invalid),
         };
         let event = Writer::new()
@@ -104,7 +112,9 @@ fn decode_body(kind: u8, fallback: String, content: &[u8]) -> Result<Body, Forma
             reply_to: Address(reader.fixed()?),
             relay: reader.text()?,
             name: reader.text()?,
+            account: reader.sized()?.to_vec(),
         },
+        ACCOUNT => Body::Account(reader.take(content.len())?.to_vec()),
         _ => return Ok(Body::Unknown { fallback }),
     };
     if !fallback.is_empty() {
@@ -154,7 +164,9 @@ mod tests {
                 name: "Ana".to_string(),
                 relay: "relay.example:4600".to_string(),
                 reply_to: Address([3; 32]),
+                account: [4; 300].to_vec(),
             },
+            Body::Account([5; 300].to_vec()),
         ] {
             let event = event(body);
             assert_eq!(Event::decode(&event.encode().unwrap()), Ok(event));
@@ -187,7 +199,7 @@ mod tests {
             (hidden_fallback, FormatError::Invalid),
             (raw(1, 2, &[0; 15]), FormatError::WrongLength),
             (raw(1, 2, &[0; 17]), FormatError::WrongLength),
-            (raw(1, 3, &[0; 39]), FormatError::WrongLength),
+            (raw(1, 4, &[0; 43]), FormatError::WrongLength),
         ] {
             assert_eq!(Event::decode(&bytes), Err(error));
         }

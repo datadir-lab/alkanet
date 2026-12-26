@@ -3,9 +3,9 @@
 
 //! The main area: a conversation, or one of the forms.
 
-use crate::parts::{accent, button, field, note, problem, quiet_button};
+use crate::parts::{accent, button, field, note, problem, quiet_button, warning};
 use crate::screen::{Chat, Panel, Screen};
-use alkanet_messaging_core::{Message, State};
+use alkanet_messaging_core::{Message, Standing, State};
 use rune::tok::{Theme, radius, type_};
 use rune::{Color, El, ScrollSpec, col, row, spacer, text, text_input};
 
@@ -26,7 +26,8 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
         Some(problem) => area.child(problem),
         None => area,
     };
-    if screen.panel == Panel::Chat && screen.open.is_some() {
+    let writable = |chat: &Chat| chat.standing != Standing::Blocked;
+    if screen.panel == Panel::Chat && screen.open_chat().is_some_and(writable) {
         area.child(composer(screen, theme))
     } else {
         area
@@ -56,26 +57,46 @@ fn conversation(area: El, chat: &Chat, theme: &Theme) -> El {
     for (index, message) in chat.messages.iter().enumerate() {
         messages = messages.child(bubble(index, message, theme));
     }
-    let area = area
-        .child(header)
-        .child(
-            note(
-                "Encrypted. Direct connection: relays see your IP address.",
-                theme,
-            )
-            .key("mode"),
+    let area = area.child(header).child(
+        note(
+            "Encrypted. Direct connection: relays see your IP address.",
+            theme,
         )
-        .child(
-            messages
-                .scroll(ScrollSpec::stick_bottom())
-                .grow(1.0)
-                .min_h(0.0),
-        );
+        .key("mode"),
+    );
+    let area = match standing(chat) {
+        Some(explanation) if chat.standing == Standing::Blocked => {
+            area.child(warning(explanation).key("standing"))
+        }
+        Some(explanation) => area.child(note(explanation, theme).key("standing")),
+        None => area,
+    };
+    let area = area.child(
+        messages
+            .scroll(ScrollSpec::stick_bottom())
+            .grow(1.0)
+            .min_h(0.0),
+    );
     if chat.unreadable == 0 {
         return area;
     }
     let count = chat.unreadable;
     area.child(note(format!("{count} messages could not be opened."), theme).key("unreadable"))
+}
+
+/// What to tell a person before they trust the other side, if anything.
+fn standing(chat: &Chat) -> Option<String> {
+    let name = &chat.name;
+    match chat.standing {
+        Standing::Confirmed => None,
+        Standing::Unconfirmed => Some(format!(
+            "{name} has not answered yet. You can write already, and compare safety numbers afterwards."
+        )),
+        Standing::Blocked => Some(format!(
+            "Blocked. The account of {name} contradicts itself, so someone else may have its keys. Nothing \
+             is sent. Ask {name} in person or in a call, then delete this chat and start a new one."
+        )),
+    }
 }
 
 fn bubble(index: usize, message: &Message, theme: &Theme) -> El {

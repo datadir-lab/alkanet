@@ -11,6 +11,7 @@ One-to-one chats: contacts, messages, and the work needed to deliver them.
   names, and passes back the answer, or `None`. Calling `due` regularly also repeats what failed.
 - `Client::changes` and `Client::saved`: what to save. `Client::restore` brings a client back.
 - `Client::forget`: deletes a chat.
+- `Contact::standing`: whether a contact has shown their account, or is blocked.
 - `Store`: where changes are saved. `adapters/disk`: `Disk`, a folder on the disk.
 - `Contact`, `Message` and `State`: what to show.
 - `ui`: the chat screens. `Screen` holds what is shown, and an app gives it a `Backend`.
@@ -27,6 +28,8 @@ One-to-one chats: contacts, messages, and the work needed to deliver them.
 - Whatever changes a client marks what has to be saved. The simulation compares both after every step.
 - `adapters/disk` is the only place that touches files. It writes only what a `Vault` has sealed.
 - If saved data is damaged or incomplete, it is not opened, and nothing is deleted.
+- A contact is confirmed only after their account was checked. Nothing is sent to a blocked one
+  ([ADR-0025](../../docs/adr/0025-people-sign-how-they-met.md)).
 - A damaged or forged envelope is counted and skipped. It never blocks the ones behind it.
 
 ## Tests

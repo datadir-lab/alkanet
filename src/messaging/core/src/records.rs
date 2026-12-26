@@ -76,6 +76,10 @@ pub enum Part {
     Profile,
     /// The identity and unused private keys.
     Keys,
+    /// Our own account, without its recovery key.
+    Account,
+    /// Apart from the rest, because it can be written down and deleted one day.
+    Recovery,
     Contact(Identity),
     Session(Identity),
     /// A mailbox, and the contact who writes to it.
@@ -91,6 +95,8 @@ impl Part {
         let (chat, kind, name) = match self {
             Self::Profile => (None, 1, Writer::new()),
             Self::Keys => (None, 2, Writer::new()),
+            Self::Account => (None, 8, Writer::new()),
+            Self::Recovery => (None, 9, Writer::new()),
             Self::Contact(chat) => (Some(chat), 3, Writer::new()),
             Self::Session(chat) => (Some(chat), 4, Writer::new()),
             Self::Mailbox(chat, address) => (chat, 5, Writer::new().fixed(&address.0)),
@@ -107,6 +113,8 @@ impl Part {
         let part = match (reader.byte()?, place.chat) {
             (1, None) => Self::Profile,
             (2, None) => Self::Keys,
+            (8, None) => Self::Account,
+            (9, None) => Self::Recovery,
             (3, Some(chat)) => Self::Contact(chat),
             (4, Some(chat)) => Self::Session(chat),
             (5, chat) => Self::Mailbox(chat, Address(reader.fixed()?)),
@@ -120,7 +128,7 @@ impl Part {
 
     pub const fn chat(self) -> Option<Identity> {
         match self {
-            Self::Profile | Self::Keys => None,
+            Self::Profile | Self::Keys | Self::Account | Self::Recovery => None,
             Self::Mailbox(chat, _) => chat,
             Self::Contact(chat)
             | Self::Session(chat)
