@@ -4,12 +4,12 @@
 //! Turns changes into lines.
 
 use alkanet_crypto_core::Identity;
-use alkanet_messaging_core::{Contact, State};
+use alkanet_messaging_core::{Contact, Standing, State};
 use std::collections::BTreeMap;
 
 /// Remembers what was already printed.
 #[derive(Default)]
-pub struct News(BTreeMap<Identity, Vec<State>>);
+pub struct News(BTreeMap<Identity, (Option<Standing>, Vec<State>)>);
 
 impl News {
     pub fn since_last(&mut self, contacts: &BTreeMap<Identity, Contact>) -> Vec<String> {
@@ -17,10 +17,20 @@ impl News {
         let mut lines = Vec::new();
         for (identity, contact) in contacts {
             let name = printable(&contact.name);
-            let known = self.0.entry(*identity).or_insert_with(|| {
+            let (standing, known) = self.0.entry(*identity).or_insert_with(|| {
                 lines.push(format!("contact {name}"));
-                Vec::new()
+                (None, Vec::new())
             });
+            let now = contact.standing(*identity);
+            if standing.replace(now) != Some(now) {
+                lines.extend(match now {
+                    Standing::Unconfirmed => None,
+                    Standing::Confirmed => Some(format!("confirmed {name}")),
+                    Standing::Blocked => {
+                        Some(format!("blocked {name}: their account is not in order"))
+                    }
+                });
+            }
             for (index, message) in contact.messages.iter().enumerate() {
                 if known.get(index) == Some(&message.state) {
                     continue;

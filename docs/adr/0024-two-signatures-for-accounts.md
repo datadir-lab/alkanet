@@ -29,8 +29,8 @@ Post-quantum methods are new, and a flaw in one or in its code would not be surp
 - A long history of replaced phrases and main devices does not fit into one message. Sending it in parts belongs
   to [#104](https://github.com/datadir-lab/alkanet/issues/104).
 - `libcrux-ml-dsa` is at version 0.0.x, and only parts of it are formally verified. If it fails, Curve25519 still protects.
-- A quantum computer could still pretend to be a device inside a chat, because sessions identify devices with
-  Curve25519 only. Reading recorded messages is prevented by ML-KEM.
+- Sessions still identify devices with Curve25519 only. [ADR-0025](0025-people-sign-how-they-met.md) ties them to
+  these signatures.
 - Combining the two is our own design, although a simple one. It belongs to the review in
   [#52](https://github.com/datadir-lab/alkanet/issues/52).
 

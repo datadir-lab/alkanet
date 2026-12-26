@@ -16,6 +16,8 @@ fn two_people_talk_through_a_relay() {
     let invite = ana.wait_for("invite ");
     ben.type_line(&format!("accept Ana {invite}"));
     ana.wait_for("contact Ben");
+    ana.wait_for("confirmed Ben");
+    ben.wait_for("confirmed Ana");
 
     ana.type_line("send Ben Hello Ben! 🌿");
     assert_eq!(ben.wait_for("from Ana: "), "Hello Ben! 🌿");

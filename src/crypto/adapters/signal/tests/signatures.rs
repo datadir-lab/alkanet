@@ -3,7 +3,9 @@
 
 //! Attacks on signatures. See ADR-0024.
 
-use alkanet_crypto_core::{Identity, IdentitySigner, PublicKey, Random, Signer, Verifier};
+use alkanet_crypto_core::{
+    AccountKey, Identity, IdentitySigner, PublicKey, Random, Signer, Verifier,
+};
 use alkanet_crypto_signal::{SignalSessions, Signatures, SigningKey};
 use libcrux_ml_dsa::ml_dsa_65;
 use libsignal_protocol::{KeyPair, PublicKey as CurveKey};
@@ -42,7 +44,7 @@ impl CryptoRng for Numbers {}
 
 fn signed_by(start: u8) -> (PublicKey, Vec<u8>) {
     let mut random = Numbers(start);
-    let key = SigningKey::new(&mut random);
+    let key = SigningKey::create(&mut random);
     (key.public(), key.sign(STATEMENT, &mut random))
 }
 
@@ -62,7 +64,7 @@ fn a_signature_counts_for_one_key_and_one_statement() {
 fn both_signatures_must_be_valid() {
     let (ada, good) = signed_by(1);
     let mut random = Numbers(1);
-    let key = SigningKey::new(&mut random);
+    let key = SigningKey::create(&mut random);
     let other_statement = key.sign(b"another list", &mut random);
     let (mallory, forged) = signed_by(2);
     for part in PARTS.windows(2) {
@@ -126,7 +128,7 @@ fn a_changed_or_cut_signature_is_refused() {
 
 #[test]
 fn a_saved_key_is_the_same_key() {
-    let key = SigningKey::new(&mut Numbers(1));
+    let key = SigningKey::create(&mut Numbers(1));
     let restored = SigningKey::restore(&key.save()).unwrap();
     assert_eq!(restored.public(), key.public());
     let signature = restored.sign(STATEMENT, &mut Numbers(9));

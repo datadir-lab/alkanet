@@ -3,8 +3,10 @@
 
 //! What sessions promise, checked with the real library.
 
-use alkanet_crypto_core::{CryptoError, Identity, Moment, Sessions};
-use alkanet_crypto_signal::SignalSessions;
+use alkanet_crypto_core::{
+    AccountKey, CryptoError, Identity, IdentitySigner, Moment, PublicKey, Sessions, Signer,
+};
+use alkanet_crypto_signal::{SignalSessions, SigningKey};
 
 const NOW: u64 = 1_766_700_000_000;
 
@@ -29,7 +31,7 @@ impl Person {
     }
 
     fn me(&self) -> Identity {
-        self.sessions.me()
+        self.sessions.identity()
     }
 
     fn publish(&mut self) -> Vec<u8> {
@@ -212,9 +214,14 @@ fn writing_needs_a_session() {
 
 #[test]
 fn both_people_see_the_same_safety_number() {
-    let (ana, ben, eve) = (Person::new(1), Person::new(2), Person::new(3));
-    let number = ana.sessions.safety_number(ben.me()).unwrap();
-    assert_eq!(number.len(), 60);
-    assert_eq!(ben.sessions.safety_number(ana.me()), Ok(number.clone()));
-    assert_ne!(eve.sessions.safety_number(ana.me()), Ok(number));
+    let mut random = Seeded(test_support::random::Random::new(5));
+    let mut account = || SigningKey::create(&mut random).public();
+    let (ana, ben, eve) = (account(), account(), account());
+    let sessions = SignalSessions::new(&mut random);
+    let number = |mine, theirs| sessions.safety_number([mine, theirs]).unwrap();
+    assert_eq!(number(&ana, &ben).len(), 60);
+    assert_eq!(number(&ana, &ben), number(&ben, &ana));
+    assert_ne!(number(&ana, &ben), number(&ana, &eve));
+    let nobody = PublicKey(Vec::new());
+    assert!(sessions.safety_number([&ana, &nobody]).is_err());
 }

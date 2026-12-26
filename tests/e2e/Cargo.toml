@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 alkanet-crypto-core.workspace = true
 alkanet-crypto-signal.workspace = true
+alkanet-envelope-core.workspace = true
 alkanet-messaging-core.workspace = true
 alkanet-relays-core.workspace = true
 alkanet-routes-core.workspace = true
@@ -17,7 +18,6 @@ test-support.workspace = true
 
 [dev-dependencies]
 alkanet-crypto-vault.workspace = true
-alkanet-envelope-core.workspace = true
 alkanet-identity-core.workspace = true
 alkanet-messaging-disk.workspace = true
 alkanet-messaging-driver.workspace = true

@@ -6,10 +6,11 @@
 use crate::contact::{Contact, Destination, Message, State};
 use crate::records::Part;
 use crate::saving::Unsaved;
+use crate::who::{Standing, Who};
 use crate::work::{Mailbox, Running};
 use alkanet_crypto_core::{CryptoError, Identity, Moment, Sessions};
 use alkanet_envelope_core::{Address, Body, Envelope, Event, EventId, FormatError};
-use alkanet_identity_core::Invite;
+use alkanet_identity_core::{Invite, Own};
 use alkanet_relays_core::Secret;
 use alkanet_routes_core::Mode;
 use alloc::collections::BTreeMap;
@@ -36,6 +37,10 @@ pub enum CommandError {
     BadInvite,
     /// The text is too long.
     TooLong,
+    /// The other device has not shown its account yet.
+    Unconfirmed,
+    /// Something is wrong with the account of this contact, see [`Standing::Blocked`].
+    Blocked,
     Encryption(CryptoError),
 }
 
@@ -52,8 +57,9 @@ impl From<CryptoError> for CommandError {
 }
 
 /// One person's device: contacts, chats and unfinished work. It does no I/O.
-pub struct Client<S> {
+pub struct Client<S: Sessions> {
     pub(crate) sessions: S,
+    pub(crate) own: Own<S::Key>,
     pub(crate) profile: Profile,
     pub(crate) mode: Mode,
     pub(crate) contacts: BTreeMap<Identity, Contact>,
@@ -64,13 +70,21 @@ pub struct Client<S> {
 }
 
 impl<S: Sessions> Client<S> {
-    /// `mode` applies to new contacts and unused invites.
-    pub fn new(sessions: S, profile: Profile, mode: Mode) -> Self {
+    /// Creates an account with this as its only device. `mode` applies to new contacts and unused invites.
+    pub fn new(sessions: S, profile: Profile, mode: Mode, moment: Moment<'_>) -> Self {
+        let own = Own::create(&sessions, moment);
+        Self::with(sessions, own, profile, mode)
+    }
+
+    pub(crate) fn with(sessions: S, own: Own<S::Key>, profile: Profile, mode: Mode) -> Self {
         let mut unsaved = Unsaved::default();
         unsaved.mark(Part::Profile);
-        unsaved.mark(Part::Keys);
+        for part in [Part::Keys, Part::Account, Part::Recovery] {
+            unsaved.mark(part);
+        }
         Self {
             sessions,
+            own,
             profile,
             mode,
             contacts: BTreeMap::new(),
@@ -86,7 +100,7 @@ impl<S: Sessions> Client<S> {
     }
 
     pub fn me(&self) -> Identity {
-        self.sessions.me()
+        self.sessions.identity()
     }
 
     pub const fn contacts(&self) -> &BTreeMap<Identity, Contact> {
@@ -96,9 +110,16 @@ impl<S: Sessions> Client<S> {
     /// Digits to compare with a contact, see [`Sessions::safety_number`].
     ///
     /// # Errors
-    /// If the identity is not a valid key.
-    pub fn safety_number(&self, contact: Identity) -> Result<String, CryptoError> {
-        self.sessions.safety_number(contact)
+    /// If there is no such contact, or we do not know yet that this device belongs to their account.
+    pub fn safety_number(&self, with: Identity) -> Result<String, CommandError> {
+        let contact = self.contacts.get(&with);
+        let contact = contact.ok_or(CommandError::UnknownContact)?;
+        let theirs = match (contact.standing(with), contact.who.account()) {
+            (Standing::Confirmed, Some(theirs)) => theirs,
+            (Standing::Blocked, _) => return Err(CommandError::Blocked),
+            _ => return Err(CommandError::Unconfirmed),
+        };
+        Ok(self.sessions.safety_number([self.own.id(), theirs])?)
     }
 
     /// Creates an invite for one person.
@@ -108,12 +129,13 @@ impl<S: Sessions> Client<S> {
     pub fn invite(&mut self, mut moment: Moment<'_>) -> Result<Invite, CryptoError> {
         let keys = self.sessions.publish_keys(moment.again())?;
         self.unsaved.mark(Part::Keys);
-        let address = self.open_mailbox(None, &mut moment);
+        let address = self.open_mailbox(None, keys.clone(), &mut moment);
         let relay = self.profile.relay.clone();
         Ok(Invite {
             relay,
             address,
             keys,
+            account: self.own.id().clone(),
         })
     }
 
@@ -129,23 +151,29 @@ impl<S: Sessions> Client<S> {
     ) -> Result<Identity, CommandError> {
         let owner = self.sessions.owner(&invite.keys);
         let owner = owner.map_err(|_| CommandError::BadInvite)?;
-        if owner == self.me() || self.contacts.contains_key(&owner) {
+        if self.contacts.contains_key(&owner) || self.is_known(&invite.account, owner) {
             return Err(CommandError::AlreadyKnown);
         }
         let started = self.sessions.start(&invite.keys, moment.again());
         started.map_err(|_| CommandError::BadInvite)?;
+        let (account, keys) = (invite.account.clone(), invite.keys.clone());
+        let who = Who::Invited { account, keys };
         let destination = Destination {
             relay: invite.relay.clone(),
             address: invite.address,
         };
-        let contact = Contact::new(name.to_string(), self.mode, destination);
+        let contact = Contact::new(name.to_string(), self.mode, destination, who);
         self.contacts.insert(owner, contact);
         self.unsaved.mark(Part::Contact(owner));
         self.unsaved.mark(Part::Session(owner));
+        let own = self
+            .own
+            .introduce(&invite.account, &invite.keys, moment.random);
         let hello = Body::Hello {
             name: self.profile.name.clone(),
             relay: self.profile.relay.clone(),
-            reply_to: self.open_mailbox(Some(owner), &mut moment),
+            reply_to: self.open_mailbox(Some(owner), Vec::new(), &mut moment),
+            account: own.encode(),
         };
         self.send(owner, hello, &mut moment)?;
         Ok(owner)
@@ -154,13 +182,17 @@ impl<S: Sessions> Client<S> {
     /// Writes a message. It waits here until a route allows it.
     ///
     /// # Errors
-    /// If there is no such contact, or the text is too long.
+    /// If there is no such contact, their account is blocked, or the text is too long.
     pub fn write(
         &mut self,
         to: Identity,
         text: &str,
         mut moment: Moment<'_>,
     ) -> Result<EventId, CommandError> {
+        let contact = self.contacts.get(&to);
+        if contact.is_some_and(|contact| contact.standing(to) == Standing::Blocked) {
+            return Err(CommandError::Blocked);
+        }
         let id = self.send(to, Body::Text(text.to_string()), &mut moment)?;
         let contact = self
             .contacts
@@ -223,9 +255,16 @@ impl<S: Sessions> Client<S> {
         Ok(id)
     }
 
-    fn open_mailbox(&mut self, owner: Option<Identity>, moment: &mut Moment<'_>) -> Address {
+    /// `invite` has the public keys that we give away together with this mailbox, if any.
+    fn open_mailbox(
+        &mut self,
+        owner: Option<Identity>,
+        invite: Vec<u8>,
+        moment: &mut Moment<'_>,
+    ) -> Address {
         let (address, secret) = (Address(moment.bytes()), Secret(moment.bytes()));
-        self.mailboxes.push(Mailbox::new(address, secret, owner));
+        let mailbox = Mailbox::new(address, secret, owner, invite);
+        self.mailboxes.push(mailbox);
         self.unsaved.mark(Part::Mailbox(owner, address));
         address
     }

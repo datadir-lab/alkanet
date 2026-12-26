@@ -3,7 +3,7 @@
 
 //! Devices that are saved, closed and opened again.
 
-use alkanet_crypto_core::{CryptoError, Identity, Moment, Random, Sessions};
+use alkanet_crypto_core::{CryptoError, Identity, IdentitySigner, Moment, Random, Sessions};
 use alkanet_crypto_signal::SignalSessions;
 
 struct Seeded(test_support::random::Random);
@@ -37,10 +37,10 @@ fn a_conversation_continues_after_every_restart() {
     let mut random = Seeded(test_support::random::Random::new(1));
     let mut ana = SignalSessions::new(&mut random);
     let mut ben = SignalSessions::new(&mut random);
-    let (ana_id, ben_id) = (ana.me(), ben.me());
+    let (ana_id, ben_id) = (ana.identity(), ben.identity());
     let keys = ana.publish_keys(moment(&mut random)).unwrap();
     ana = restart(&ana, &[]);
-    assert_eq!(ana.me(), ana_id);
+    assert_eq!(ana.identity(), ana_id);
     assert_eq!(ben.start(&keys, moment(&mut random)), Ok(ana_id));
     let hello = ben.seal(ana_id, b"hello", moment(&mut random)).unwrap();
     let opened = ana.open(None, &hello, moment(&mut random));
@@ -67,9 +67,12 @@ fn a_forgotten_session_is_gone() {
     let mut ben = SignalSessions::new(&mut random);
     let keys = ana.publish_keys(moment(&mut random)).unwrap();
     ben.start(&keys, moment(&mut random)).unwrap();
-    ben.forget(ana.me());
-    assert_eq!(ben.save_session(ana.me()), Err(CryptoError::NoSession));
-    let sealed = ben.seal(ana.me(), b"hello", moment(&mut random));
+    ben.forget(ana.identity());
+    assert_eq!(
+        ben.save_session(ana.identity()),
+        Err(CryptoError::NoSession)
+    );
+    let sealed = ben.seal(ana.identity(), b"hello", moment(&mut random));
     assert_eq!(sealed, Err(CryptoError::NoSession));
 }
 
@@ -87,6 +90,6 @@ fn damaged_keys_are_refused() {
     for damaged in [longer, newer] {
         assert!(SignalSessions::restore(&damaged).is_err());
     }
-    let session = ana.restore_session(ana.me(), b"nonsense");
+    let session = ana.restore_session(ana.identity(), b"nonsense");
     assert_eq!(session, Err(CryptoError::Invalid));
 }

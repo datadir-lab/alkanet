@@ -36,9 +36,9 @@ impl Ben {
             now: NOW,
             random: &mut random,
         };
-        let mut ana = Client::new(Plain(ANA), profile("Ana"), Fast);
+        let mut ana = Client::new(Plain(ANA), profile("Ana"), Fast, moment.again());
         let invite = ana.invite(moment.again()).expect("keys are made");
-        let mut client = Client::new(Plain(BEN), profile("Ben"), Fast);
+        let mut client = Client::new(Plain(BEN), profile("Ben"), Fast, moment.again());
         let accepted = client.accept(&invite, "Ana", moment.again());
         assert_eq!(accepted, Ok(ANA));
         let again = client.accept(&invite, "Ana", moment.again());
@@ -218,29 +218,4 @@ fn a_delivered_message_stays_delivered() {
     assert_eq!(ben.states(), [State::Delivered]);
     ben.drop_off(&Response::Done);
     assert_eq!(ben.states(), [State::Delivered]);
-}
-
-#[test]
-fn an_invite_belongs_to_the_first_person_who_uses_it() {
-    let mut ana = Ben::new();
-    let moment = Moment {
-        now: NOW,
-        random: &mut ana.random,
-    };
-    ana.address = ana.client.invite(moment).unwrap().address;
-    for (id, request) in ana.requests(&[Fast]) {
-        if matches!(request, RelayRequest::Open { .. }) {
-            ana.answer(id, &Response::Done);
-        }
-    }
-    let hello = |name: &str| Body::Hello {
-        name: name.to_owned(),
-        relay: "relay".to_owned(),
-        reply_to: Address([8; 32]),
-    };
-    let (first, second) = (Identity([5; 33]), Identity([6; 33]));
-    ana.receive(from(first, hello("First")));
-    ana.receive(from(second, hello("Second")));
-    let contacts = ana.client.contacts();
-    assert!(contacts.contains_key(&first) && !contacts.contains_key(&second));
 }

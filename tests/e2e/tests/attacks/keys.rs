@@ -3,7 +3,9 @@
 
 //! Real signatures, made from a number so that the attacks can be repeated.
 
-use alkanet_crypto_core::{Identity, IdentitySigner, PublicKey, Random, Signer, Verifier};
+use alkanet_crypto_core::{
+    AccountKey, Identity, IdentitySigner, PublicKey, Random, Signer, Verifier,
+};
 use alkanet_crypto_signal::{SignalSessions, Signatures, SigningKey};
 
 pub const STORIES: u64 = 8;
@@ -23,7 +25,7 @@ impl Random for Same {
 
 impl Key {
     fn signing(self) -> SigningKey {
-        SigningKey::new(&mut Same(self.0))
+        SigningKey::create(&mut Same(self.0))
     }
 
     fn sessions(self) -> SignalSessions {

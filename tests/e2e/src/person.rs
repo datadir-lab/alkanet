@@ -5,6 +5,7 @@
 
 use alkanet_crypto_core::{Identity, Moment};
 use alkanet_crypto_signal::SignalSessions;
+use alkanet_envelope_core::{FormatError, Reader};
 use alkanet_messaging_core::{Client, Profile, Records, Request};
 use alkanet_routes_core::Mode;
 use test_support::random::Random;
@@ -19,6 +20,32 @@ impl alkanet_crypto_core::Random for Seeded {
     fn fill(&mut self, bytes: &mut [u8]) {
         self.0.fill(bytes);
     }
+}
+
+fn now(random: &mut Seeded) -> Moment<'_> {
+    Moment { now: START, random }
+}
+
+/// How long a record of this kind was before there were accounts. Later parts were added at the end.
+fn old_length(kind: u8, value: &[u8]) -> Result<usize, FormatError> {
+    let mut reader = Reader::new(value);
+    match kind {
+        1 => {
+            reader.take(2)?;
+            reader.sized()?;
+            reader.sized()?;
+        }
+        3 => {
+            reader.take(2 + 8 + 32)?;
+            reader.sized()?;
+            reader.sized()?;
+        }
+        5 => {
+            reader.take(1 + 32)?;
+        }
+        _ => return Ok(value.len()),
+    }
+    Ok(value.len() - reader.rest().len())
 }
 
 pub struct Person {
@@ -40,7 +67,7 @@ impl Person {
             name: name.to_owned(),
             relay,
         };
-        let client = Client::new(sessions, profile, Mode::Fast);
+        let client = Client::new(sessions, profile, Mode::Fast, now(&mut random));
         let mut person = Self {
             client,
             routes: vec![Mode::Fast],
@@ -69,11 +96,28 @@ impl Person {
     /// # Panics
     /// If the saved data is not complete.
     pub fn crash(&mut self) {
-        let restored = Client::restore(&self.saved).expect("nothing is damaged");
+        let restored =
+            Client::restore(&self.saved, now(&mut self.random)).expect("nothing is damaged");
         self.client = restored.expect("something was saved");
         self.starts += 1;
         let everything = self.client.everything().expect("keys can be written");
         assert!(self.saved == everything, "restoring lost something");
+    }
+
+    /// Turns what is saved into what the app wrote before there were accounts, and starts the new app.
+    ///
+    /// # Panics
+    /// If the saved data has another form than expected.
+    pub fn update_from_before_accounts(&mut self) {
+        self.saved.retain(|place, _| !matches!(place.key[0], 8 | 9));
+        for (place, value) in &mut self.saved {
+            let length = old_length(place.key[0], value).expect("we wrote it");
+            value.truncate(length);
+        }
+        let restored = Client::restore(&self.saved, now(&mut self.random));
+        self.client = restored.expect("nothing is damaged").expect("not empty");
+        self.starts += 1;
+        self.save();
     }
 
     #[must_use]

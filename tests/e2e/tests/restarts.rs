@@ -3,8 +3,8 @@
 
 //! Apps that crash, restart and forget, in a simulated world.
 
-use alkanet_messaging_core::Client;
 use alkanet_messaging_core::State::{Delivered, Waiting};
+use alkanet_messaging_core::{Client, Standing};
 use alkanet_routes_core::Mode::{Fast, Private};
 use e2e_tests::world::World;
 use std::time::Duration;
@@ -111,5 +111,48 @@ fn a_forgotten_chat_stays_gone_and_can_start_again() {
     world.write(ben, ana, "hello again");
     world.run_until("Ana has only the new message", |world| {
         world.received(ana, ben) == ["hello again"]
+    });
+}
+
+/// People update at different times. Until both have, the first account arrives at an app that ignores it.
+#[test]
+fn chats_from_before_accounts_continue_and_get_accounts() {
+    for_each_seed(5, |seed| {
+        let (mut world, ana, ben) = ana_and_ben(seed, Conditions::POOR);
+        world.write(ana, ben, "old");
+        world.run_until("Ben has it", |world| world.states(ana, ben) == [Delivered]);
+        let (ana_id, ben_id) = (world.person(ana).me(), world.person(ben).me());
+        let number = world.person(ana).client.safety_number(ben_id);
+
+        world.person(ben).update_from_before_accounts();
+        world.person(ana).update_from_before_accounts();
+        assert_eq!(world.standing(ana, ben_id), Some(Standing::Unconfirmed));
+        world.run_until("both know each other", |world| {
+            world.standing(ana, ben_id) == Some(Standing::Confirmed)
+                && world.standing(ben, ana_id) == Some(Standing::Confirmed)
+        });
+        let new_number = world.person(ana).client.safety_number(ben_id);
+        assert_eq!(world.person(ben).client.safety_number(ana_id), new_number);
+        assert_ne!(new_number, number, "it has to be compared again");
+        world.write(ben, ana, "new");
+        world.run_until("Ana has it", |world| world.received(ana, ben) == ["new"]);
+        assert_eq!(world.received(ben, ana), ["old"]);
+    });
+}
+
+/// Ben's account arrives while Ana's app does not know accounts yet, so it is lost.
+#[test]
+fn an_account_that_was_ignored_is_shown_again() {
+    let (mut world, ana, ben) = ana_and_ben(1, Conditions::PERFECT);
+    let (ana_id, ben_id) = (world.person(ana).me(), world.person(ben).me());
+    let chat = world.person(ben).client.contacts()[&ana_id].messages.len();
+    assert_eq!(chat, 0);
+    world.person(ben).update_from_before_accounts();
+    world.run_for(Duration::from_secs(60));
+    // Ana's app forgets what it learned, as if it had not understood it.
+    world.person(ana).update_from_before_accounts();
+    world.run_until("both know each other", |world| {
+        world.standing(ana, ben_id) == Some(Standing::Confirmed)
+            && world.standing(ben, ana_id) == Some(Standing::Confirmed)
     });
 }

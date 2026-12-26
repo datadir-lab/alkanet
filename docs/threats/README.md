@@ -43,13 +43,13 @@ side: it holds everything the attacker would have. Passing tests are not a secur
 
 | ID | Attack | Defence | State |
 |---|---|---|---|
-| T30 | Forge a list | Only the main device's signature counts, and only if the recovery key named it | Rules tested: `a_forged_list_is_refused`, `an_account_from_an_invite_cannot_be_exchanged`, `a_statement_about_one_account_does_not_count_for_another` |
+| T30 | Forge a list | Only the main device's signature counts, and only if the recovery key named it | Tested: `a_forged_list_is_refused`, `an_account_from_an_invite_cannot_be_exchanged`, `a_statement_about_one_account_does_not_count_for_another` |
 | T31 | Send an old list, to bring a removed device back | Numbers only rise | Rules tested: `an_old_list_does_not_bring_a_removed_device_back`, `a_list_from_before_a_recovery_does_not_count_after_it` |
 | T32 | Hide a removal by dropping messages | Lists expire | Rules tested: `a_hidden_removal_ends_by_itself`, `a_false_date_does_not_make_a_list_count_longer` |
 | T33 | Remove the owner's devices with a stolen one | Only the main device changes the list | Rules tested: `a_stolen_laptop_cannot_change_the_list` |
 | T34 | Show different lists to different people | Contacts compare numbers and contents in every message, and conflicts block the chat | Rules tested: `different_lists_for_different_people_block_the_chat` |
 | T35 | Keep using the list with an old main device | A higher term ends all lists of the lower one | Rules tested: `the_phrase_ends_the_power_of_a_stolen_phone`, `keys_that_were_replaced_never_get_in_again` |
-| T36 | Forge signatures with a quantum computer, or with a flaw in one method | Two methods, and both must be valid | Rules tested: `both_signatures_must_be_valid`, `a_thief_cannot_bring_their_own_keys`, `weak_keys_and_second_forms_are_refused` |
+| T36 | Forge signatures with a quantum computer, or with a flaw in one method | Two methods, and both must be valid | Tested: `both_signatures_must_be_valid`, `a_thief_cannot_bring_their_own_keys`, `weak_keys_and_second_forms_are_refused` |
 
 ## Recovery
 
@@ -76,4 +76,8 @@ side: it holds everything the attacker would have. Passing tests are not a secur
 | T66 | Cut the better route, so that a weaker one is used | Messages wait | Tested: `a_private_message_never_uses_a_fast_route` |
 | T67 | Learn IP addresses at a relay | Tor | Planned: #23 |
 | T68 | Watch the whole network and compare times | None that works for a fast messenger | Not solved: Tor does not stop this either |
-| T69 | Pretend to be a device in a chat, with a quantum computer | None. Recorded messages stay unreadable | Not solved: Signal's protocol identifies devices with Curve25519 only, and we do not design our own |
+| T69 | Get into an existing chat, with a quantum computer and an unused invite | Invites are no way into other chats. A second session is not refused yet | Planned: #109 |
+| T70 | Change an invite on its way, and stand in between with forged Curve25519 keys | Both sides sign the keys of the invite with post-quantum signatures | Tested: `someone_in_between_is_noticed_even_if_curve25519_is_broken`, `an_introduction_counts_for_one_chat_with_one_person` |
+| T71 | Exchange the account of a contact by using another invite | An account of a contact never changes | Tested: `an_invite_does_not_exchange_the_account_of_a_contact`, `an_invite_is_no_way_into_another_chat`, `an_earlier_chat_does_not_get_the_account_of_another_contact` |
+| T72 | Record traffic at a relay now, and learn who wrote with a quantum computer later | None. The content stays unreadable | Planned: #110 |
+| T73 | Remove or exchange our own account on the disk, so that everyone sees a new safety number | A missing or foreign account is damage | Tested: `a_missing_or_foreign_account_is_damage_and_not_a_new_start`, `an_exchanged_account_is_noticed_even_if_it_fits_the_device` |

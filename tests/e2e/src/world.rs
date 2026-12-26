@@ -4,7 +4,8 @@
 //! People, relays and the network between them.
 
 use crate::person::{Person, START};
-use alkanet_messaging_core::{Client, State};
+use alkanet_crypto_core::Identity;
+use alkanet_messaging_core::{Client, Standing, State};
 use alkanet_relays_core::{Limits, Mailboxes};
 use alkanet_routes_core::Mode;
 use std::time::Duration;
@@ -102,14 +103,17 @@ impl World {
             .person(guest)
             .act(now, |client, moment| client.accept(&invite, "Host", moment));
         accepted.expect("the invite is new");
-        let guest_identity = self.person(guest).me();
+        let (host_id, guest_id) = (self.person(host).me(), self.person(guest).me());
         self.run_until("both know each other", |world| {
-            world
-                .person(host)
-                .client
-                .contacts()
-                .contains_key(&guest_identity)
+            world.standing(host, guest_id) == Some(Standing::Confirmed)
+                && world.standing(guest, host_id) == Some(Standing::Confirmed)
         });
+    }
+
+    /// What `who` knows about the contact with this identity, if there is one.
+    pub fn standing(&mut self, who: Node, with: Identity) -> Option<Standing> {
+        let contact = self.person(who).client.contacts().get(&with)?;
+        Some(contact.standing(with))
     }
 
     /// # Panics

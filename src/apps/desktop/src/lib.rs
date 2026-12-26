@@ -36,6 +36,7 @@ impl Backend for Running {
                 name: contact.name.clone(),
                 messages: contact.messages.clone(),
                 unreadable: contact.unreadable,
+                standing: contact.standing(*with),
             };
             contacts.map(chat).collect()
         })
@@ -61,8 +62,9 @@ impl Backend for Running {
         written.map(drop).map_err(explain)
     }
 
-    fn safety_number(&self, contact: Identity) -> Option<String> {
-        self.0.act(|client, _| client.safety_number(contact)).ok()
+    fn safety_number(&mut self, contact: Identity) -> Result<String, String> {
+        let number = self.0.act(|client, _| client.safety_number(contact));
+        number.map_err(explain)
     }
 
     fn forget(&mut self, contact: Identity) -> Result<(), String> {
@@ -80,6 +82,10 @@ fn explain(error: CommandError) -> String {
         CommandError::UnknownContact => "This contact does not exist any more.",
         CommandError::AlreadyKnown => "You already have this contact, or this is your own invite.",
         CommandError::BadInvite => "This is not a complete invite. Please copy all of it again.",
+        CommandError::Unconfirmed => {
+            "You can compare numbers as soon as this person has been online and answered."
+        }
+        CommandError::Blocked => "This contact is blocked, so the message was not sent.",
         CommandError::TooLong => "This message is too long.",
         CommandError::Encryption(_) => "The message could not be encrypted, so it was not sent.",
     };

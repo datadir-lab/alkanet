@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! People show each other their accounts, when a chat starts.
+
+use crate::client::{Client, CommandError};
+use crate::contact::{Contact, Destination};
+use crate::records::Part;
+use crate::who::{NOBODY, Who};
+use alkanet_crypto_core::{Identity, Moment, PublicKey, Sessions};
+use alkanet_envelope_core::{Address, Body};
+use alkanet_identity_core::{Account, Introduction, Meeting, Refused};
+use alloc::string::String;
+use alloc::vec::Vec;
+
+/// The first message from someone.
+pub struct Hello {
+    pub name: String,
+    pub to: Destination,
+    /// An encoded [`Introduction`].
+    pub account: Vec<u8>,
+}
+
+impl<S: Sessions> Client<S> {
+    /// Someone used our invite, or a contact moved to another relay.
+    pub(crate) fn introduced(
+        &mut self,
+        address: Address,
+        from: Identity,
+        hello: Hello,
+        moment: &mut Moment<'_>,
+    ) {
+        let mut mailboxes = self.mailboxes.iter_mut();
+        let mailbox = mailboxes.find(|mailbox| mailbox.address == address);
+        let Some(mailbox) = mailbox.filter(|mailbox| mailbox.owner.is_none()) else {
+            if let Some(contact) = self.contacts.get_mut(&from) {
+                contact.destination = hello.to;
+                self.unsaved.mark(Part::Contact(from));
+            }
+            return;
+        };
+        let keys = mailbox.invite.clone();
+        let Some(account) = self.met(from, &hello.account, &keys, moment.now) else {
+            return;
+        };
+        let id = account.id().clone();
+        self.take_mailbox(address, from);
+        let who = Who::Known(account);
+        if let Some(contact) = self.contacts.get_mut(&from) {
+            (contact.destination, contact.who) = (hello.to, who);
+        } else {
+            let contact = Contact::new(hello.name, self.mode, hello.to, who);
+            self.contacts.insert(from, contact);
+        }
+        self.unsaved.mark(Part::Contact(from));
+        // If this fails, the other person never sees us as confirmed.
+        let _ = self.show_account(from, &id, &keys, moment);
+    }
+
+    /// Checks someone who used the invite with these keys.
+    fn met(&self, with: Identity, shown: &[u8], keys: &[u8], now: u64) -> Option<Account> {
+        let introduction = Introduction::decode(shown).ok()?;
+        // Invites from before there were accounts have no keys saved.
+        let allowed = !keys.is_empty() && !self.is_known(introduction.proof.account()?, with);
+        let known_before = self.contacts.get(&with);
+        let meeting = Meeting {
+            me: self.own.id(),
+            keys,
+            with,
+            expected: known_before.and_then(|contact| contact.who.account()),
+        };
+        let checked = introduction.check(&meeting, now, &self.sessions);
+        checked.ok().filter(|_| allowed)
+    }
+
+    /// Whether this is our own account, or that of a contact other than `except`.
+    pub(crate) fn is_known(&self, account: &PublicKey, except: Identity) -> bool {
+        let mut others = self.contacts.iter().filter(|(with, _)| **with != except);
+        account == self.own.id() || others.any(|(_, other)| other.who.account() == Some(account))
+    }
+
+    fn take_mailbox(&mut self, address: Address, owner: Identity) {
+        let mut mailboxes = self.mailboxes.iter_mut();
+        if let Some(mailbox) = mailboxes.find(|mailbox| mailbox.address == address) {
+            self.unsaved.mark(Part::Mailbox(mailbox.owner, address));
+            mailbox.owner = Some(owner);
+            mailbox.invite.clear();
+            self.unsaved.mark(Part::Mailbox(mailbox.owner, address));
+        }
+    }
+
+    /// A contact shows their account, or news about it.
+    pub(crate) fn account_shown(&mut self, from: Identity, shown: &[u8], moment: &mut Moment<'_>) {
+        let result = self.learn_account(from, shown, moment.now);
+        self.unsaved.mark(Part::Contact(from));
+        match result {
+            Err(Refused::Invalid) => self.unreadable(Some(from)),
+            // They may have shown it before our app knew accounts. Ours may be new to them as well.
+            Ok(true) => drop(self.show_account(from, &NOBODY, &[], moment)),
+            _ => {}
+        }
+    }
+
+    /// Returns whether this chat is from before there were accounts, and this is the first one shown.
+    fn learn_account(&mut self, from: Identity, shown: &[u8], now: u64) -> Result<bool, Refused> {
+        let shown = Introduction::decode(shown).map_err(|_| Refused::Invalid)?;
+        let id = shown.proof.account().ok_or(Refused::Invalid)?;
+        if self.is_known(id, from) {
+            return Err(Refused::Invalid);
+        }
+        let contact = self.contacts.get_mut(&from).ok_or(Refused::Invalid)?;
+        if let Who::Known(account) = &mut contact.who {
+            return account
+                .learn(shown.proof, now, &self.sessions)
+                .map(|_| false);
+        }
+        let meeting = contact.who.meeting(self.own.id(), from);
+        let meeting = meeting.ok_or(Refused::Invalid)?;
+        let account = shown.check(&meeting, now, &self.sessions)?;
+        let earlier = matches!(contact.who, Who::Earlier);
+        contact.who = Who::Known(account);
+        Ok(earlier)
+    }
+
+    pub(crate) fn show_account(
+        &mut self,
+        with: Identity,
+        account: &PublicKey,
+        keys: &[u8],
+        moment: &mut Moment<'_>,
+    ) -> Result<(), CommandError> {
+        let introduction = self.own.introduce(account, keys, moment.random);
+        let body = Body::Account(introduction.encode());
+        self.send(with, body, moment).map(drop)
+    }
+}

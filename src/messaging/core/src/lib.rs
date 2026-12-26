@@ -9,14 +9,17 @@ extern crate alloc;
 
 mod client;
 mod contact;
+mod meeting;
 mod receive;
 mod records;
 mod restoring;
 mod saving;
+mod who;
 mod work;
 
 pub use client::{Client, CommandError, Profile};
 pub use contact::{Contact, Message, State};
 pub use records::{Changes, NotSaved, Place, Records, Store};
 pub use restoring::Damaged;
+pub use who::Standing;
 pub use work::Request;

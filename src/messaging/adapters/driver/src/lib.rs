@@ -48,7 +48,7 @@ impl Store for Closed {
     }
 }
 
-struct Running<S> {
+struct Running<S: Sessions> {
     client: Client<S>,
     random: Box<dyn Random + Send>,
     store: Box<dyn Store + Send>,
@@ -72,7 +72,7 @@ impl<S: Sessions> Running<S> {
     }
 }
 
-struct Shared<S> {
+struct Shared<S: Sessions> {
     device: Mutex<Running<S>>,
     connection: Box<Connection>,
     changed: Box<dyn Fn() + Send + Sync>,
@@ -132,11 +132,7 @@ impl<S: Sessions + Send + 'static> Shared<S> {
     fn act<T>(&self, action: impl FnOnce(&mut Client<S>, Moment<'_>) -> T) -> T {
         let mut device = self.lock();
         let Running { client, random, .. } = &mut *device;
-        let moment = Moment {
-            now: now(),
-            random: &mut **random,
-        };
-        let result = action(client, moment);
+        let result = action(client, now(&mut **random));
         device.save();
         result
     }
@@ -149,7 +145,7 @@ impl<S: Sessions + Send + 'static> Shared<S> {
         if device.problem.is_some() {
             return Vec::new();
         }
-        device.client.due(now(), routes)
+        device.client.due(milliseconds(), routes)
     }
 
     /// A panic elsewhere must not make the chats unreadable, so a poisoned lock is still used.
@@ -175,7 +171,15 @@ fn tick<S: Sessions + Send + 'static>(shared: &Arc<Shared<S>>, routes: &[Mode]) 
     }
 }
 
-fn now() -> u64 {
+/// This moment, with the real clock.
+pub fn now(random: &mut dyn Random) -> Moment<'_> {
+    Moment {
+        now: milliseconds(),
+        random,
+    }
+}
+
+fn milliseconds() -> u64 {
     let since = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
     since.map_or(0, |since| {
         u64::try_from(since.as_millis()).unwrap_or(u64::MAX)

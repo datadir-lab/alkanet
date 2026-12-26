@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! Accounts that are damaged or exchanged on the disk.
+
+use crate::people::*;
+use crate::plain::{Counter, Plain};
+use alkanet_crypto_core::{Moment, Sessions};
+use alkanet_messaging_core::{Client, Damaged, Place, Records};
+
+/// Otherwise a lost record would quietly give everyone a new safety number.
+#[test]
+fn a_missing_or_foreign_account_is_damage_and_not_a_new_start() {
+    let (ana, ben) = ana_and_ben();
+    let saved = ben.client.everything().unwrap();
+    let foreign = ana.client.everything().unwrap();
+    let restore = |saved: &Records| {
+        let moment = Moment {
+            now: 1,
+            random: &mut Counter(0),
+        };
+        Client::<Plain>::restore(saved, moment).map(|client| client.is_some())
+    };
+    assert_eq!(restore(&saved), Ok(true));
+    for kind in [8, 9] {
+        let place = Place {
+            chat: None,
+            key: vec![kind],
+        };
+        let mut without = saved.clone();
+        without.remove(&place).expect("it was saved");
+        assert_eq!(restore(&without), Err(Damaged));
+        let mut mixed = saved.clone();
+        mixed.insert(place.clone(), foreign[&place].clone());
+        assert_eq!(restore(&mixed), Err(Damaged));
+    }
+}
+
+#[test]
+fn restoring_checks_the_identity_too() {
+    let ana = Someone::new(ANA);
+    let mut saved = ana.client.everything().unwrap();
+    let place = Place {
+        chat: None,
+        key: vec![2],
+    };
+    let other = Plain(EVE).save().unwrap();
+    let length = saved[&place].len() - other.len();
+    let mut keys = saved[&place][..length].to_vec();
+    keys.extend(other);
+    saved.insert(place, keys);
+    let moment = Moment {
+        now: 1,
+        random: &mut Counter(0),
+    };
+    assert!(Client::<Plain>::restore(&saved, moment).is_err());
+}
+
+/// Both parts of the other account fit together, and it lists this very device.
+#[test]
+fn an_exchanged_account_is_noticed_even_if_it_fits_the_device() {
+    let mut saved = Someone::new(ANA).client.everything().unwrap();
+    let other = Someone::with_random(ANA, 9_000);
+    let other = other.client.everything().unwrap();
+    for (place, value) in other {
+        if matches!(place.key[0], 8 | 9) {
+            saved.insert(place, value);
+        }
+    }
+    let moment = Moment {
+        now: 1,
+        random: &mut Counter(0),
+    };
+    assert!(Client::<Plain>::restore(&saved, moment).is_err());
+}

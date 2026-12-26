@@ -6,6 +6,7 @@
 use crate::client::{Client, CommandError};
 use crate::contact::{Contact, Message};
 use crate::records::{self, Changes, Part, Records};
+use crate::work::Mailbox;
 use alkanet_crypto_core::{CryptoError, Identity, Sessions};
 use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
@@ -79,7 +80,7 @@ impl<S: Sessions> Client<S> {
     }
 
     fn parts(&self) -> Vec<Part> {
-        let mut parts = [Part::Profile, Part::Keys].to_vec();
+        let mut parts = [Part::Profile, Part::Keys, Part::Account, Part::Recovery].to_vec();
         let mailboxes = self.mailboxes.iter();
         parts.extend(mailboxes.map(|mailbox| Part::Mailbox(mailbox.owner, mailbox.address)));
         for (chat, contact) in &self.contacts {
@@ -99,8 +100,13 @@ impl<S: Sessions> Client<S> {
     fn value(&self, part: Part) -> Result<Option<Vec<u8>>, CryptoError> {
         let contact = part.chat().and_then(|chat| self.contacts.get(&chat));
         let writer = match part {
-            Part::Profile => Some(self.profile.write(self.mode)),
+            Part::Profile => Some(self.profile.write(self.mode, self.own.id())),
             Part::Keys => Some(records::write().sized(&self.sessions.save()?)),
+            Part::Account => {
+                let own = self.own.save();
+                Some(records::write().sized(&own.main).sized(&own.proof))
+            }
+            Part::Recovery => Some(records::write().sized(&self.own.save().recovery)),
             Part::Contact(_) => contact.map(Contact::write),
             Part::Session(chat) => match self.sessions.save_session(chat) {
                 Ok(session) => Some(records::write().sized(&session)),
@@ -110,7 +116,7 @@ impl<S: Sessions> Client<S> {
             Part::Mailbox(owner, address) => {
                 let mut mailboxes = self.mailboxes.iter();
                 let wanted = mailboxes.find(|one| one.address == address && one.owner == owner);
-                wanted.map(|mailbox| records::write().fixed(&mailbox.secret.0))
+                wanted.map(Mailbox::write)
             }
             Part::Message(_, position) => {
                 let position = usize::try_from(position).unwrap_or(usize::MAX);

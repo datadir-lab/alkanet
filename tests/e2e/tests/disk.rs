@@ -8,7 +8,7 @@ use alkanet_crypto_signal::{SignalSessions, SystemRandom};
 use alkanet_crypto_vault::{Cost, PassphraseVault};
 use alkanet_messaging_core::{Client, Message, Profile, State};
 use alkanet_messaging_disk::{Disk, OpenError};
-use alkanet_messaging_driver::{Device, Surroundings};
+use alkanet_messaging_driver::{Device, Surroundings, now};
 use alkanet_relays_core::{Limits, Mailboxes};
 use alkanet_routes_core::Mode;
 use std::fs;
@@ -68,12 +68,20 @@ fn open(
         Some(locked) => PassphraseVault::unlock(locked, passphrase),
         None => PassphraseVault::create(passphrase, CHEAP, &mut SystemRandom),
     })?;
-    let restored = Client::restore(&saved).map_err(|_| OpenError::Damaged)?;
+    let restored =
+        Client::restore(&saved, now(&mut SystemRandom)).map_err(|_| OpenError::Damaged)?;
     let profile = Profile {
         name: "Hollyhock".to_owned(),
         relay: "memory".to_owned(),
     };
-    let new = || Client::new(SignalSessions::new(&mut SystemRandom), profile, Mode::Fast);
+    let new = || {
+        Client::new(
+            SignalSessions::new(&mut SystemRandom),
+            profile,
+            Mode::Fast,
+            now(&mut SystemRandom),
+        )
+    };
     Ok((disk, restored.unwrap_or_else(new)))
 }
 

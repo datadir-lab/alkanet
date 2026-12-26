@@ -6,6 +6,7 @@
 use crate::client::Client;
 use crate::contact::State;
 use crate::records::Part;
+use crate::who::Standing;
 use alkanet_crypto_core::{Identity, Moment, Sessions};
 use alkanet_envelope_core::{Address, EventId};
 use alkanet_relays_core::{Refusal, Request as RelayRequest, Response, Secret};
@@ -50,17 +51,25 @@ pub struct Mailbox {
     pub address: Address,
     pub secret: Secret,
     pub owner: Option<Identity>,
+    /// The public keys of the invite, until someone uses it. Whoever does has to sign them.
+    pub invite: Vec<u8>,
     open: bool,
     done: Option<u64>,
     next_look: u64,
 }
 
 impl Mailbox {
-    pub const fn new(address: Address, secret: Secret, owner: Option<Identity>) -> Self {
+    pub const fn new(
+        address: Address,
+        secret: Secret,
+        owner: Option<Identity>,
+        invite: Vec<u8>,
+    ) -> Self {
         Self {
             address,
             secret,
             owner,
+            invite,
             open: false,
             done: None,
             next_look: 0,
@@ -138,6 +147,9 @@ impl<S: Sessions> Client<S> {
     fn due_messages(&self, now: u64, routes: &[Mode]) -> Vec<(Job, Mode, String, Vec<u8>)> {
         let mut due = Vec::new();
         for (identity, contact) in &self.contacts {
+            if contact.standing(*identity) == Standing::Blocked {
+                continue;
+            }
             if let Some((message, mode)) = contact.outbox.next_allowed(routes) {
                 let job = Job::Message(*identity, message.id);
                 if contact.next_try <= now && !self.is_running(job) {

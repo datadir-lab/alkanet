@@ -4,12 +4,14 @@
 //! An invite for one person.
 
 use crate::text;
+use alkanet_crypto_core::PublicKey;
 use alkanet_envelope_core::{Address, FormatError, Reader, Writer};
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-const VERSION: u8 = 1;
+/// 1 did not name an account.
+const VERSION: u8 = 2;
 const PREFIX: &str = "alkanet:";
 
 /// Lets one person write to us. Whoever uses it first gets in, so it is sent over a trusted channel.
@@ -21,6 +23,8 @@ pub struct Invite {
     pub address: Address,
     /// Public keys to start an encrypted session.
     pub keys: Vec<u8>,
+    /// Who made it.
+    pub account: PublicKey,
 }
 
 impl Invite {
@@ -32,6 +36,7 @@ impl Invite {
             .fixed(&self.address.0)
             .sized(self.relay.as_bytes())
             .sized(&self.keys)
+            .sized(&self.account.0)
             .finish();
         format!("{PREFIX}{}", text::encode(&bytes))
     }
@@ -50,6 +55,7 @@ impl Invite {
             address: Address(reader.fixed()?),
             relay: reader.text()?,
             keys: reader.sized()?.to_vec(),
+            account: PublicKey(reader.sized()?.to_vec()),
         };
         reader.end()?;
         Ok(invite)
@@ -59,6 +65,7 @@ impl Invite {
 #[cfg(test)]
 mod tests {
     use super::Invite;
+    use alkanet_crypto_core::PublicKey;
     use alkanet_envelope_core::{Address, FormatError};
     use alloc::string::ToString;
     use alloc::vec::Vec;
@@ -68,6 +75,7 @@ mod tests {
             relay: "relay.example:4600".to_string(),
             address: Address([7; 32]),
             keys: (0..=255).collect(),
+            account: PublicKey([9; 32].to_vec()),
         }
     }
 
@@ -83,7 +91,8 @@ mod tests {
     #[test]
     fn rejects_anything_else() {
         let text = invite().to_text();
-        let newer = text.replacen("alkanet:AQ", "alkanet:Ag", 1);
+        let newer = text.replacen("alkanet:Ag", "alkanet:Aw", 1);
+        let older = text.replacen("alkanet:Ag", "alkanet:AQ", 1);
         assert_ne!(text, newer);
         for (text, error) in [
             ("", FormatError::Invalid),
@@ -91,7 +100,8 @@ mod tests {
             (&text[1..], FormatError::Invalid),
             (&text[..text.len() - 4], FormatError::WrongLength),
             (&text.replace('A', "+"), FormatError::Invalid),
-            (&newer, FormatError::UnknownVersion(2)),
+            (&newer, FormatError::UnknownVersion(3)),
+            (&older, FormatError::UnknownVersion(1)),
         ] {
             assert_eq!(Invite::from_text(text), Err(error), "{text}");
         }
