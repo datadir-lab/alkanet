@@ -61,6 +61,13 @@ pub fn package_name(manifest: &str) -> Option<&str> {
 /// Names of this repository's crates that a manifest depends on.
 #[must_use]
 pub fn internal_dependencies(manifest: &str) -> Vec<String> {
+    let ours = |name: &String| name.starts_with("alkanet-");
+    dependencies(manifest).into_iter().filter(ours).collect()
+}
+
+/// Names of all crates that a manifest depends on.
+#[must_use]
+pub fn dependencies(manifest: &str) -> Vec<String> {
     let mut in_dependencies = false;
     let mut found = Vec::new();
     for line in manifest.lines().map(str::trim) {
@@ -71,10 +78,8 @@ pub fn internal_dependencies(manifest: &str) -> Vec<String> {
             in_dependencies.then_some(line)
         };
         let name = name.and_then(|name| name.split([' ', '.', '=', ']']).next());
-        found.extend(
-            name.filter(|name| name.starts_with("alkanet-"))
-                .map(str::to_owned),
-        );
+        let named = |name: &&str| !name.is_empty() && !name.starts_with('#');
+        found.extend(name.filter(named).map(str::to_owned));
     }
     found
 }

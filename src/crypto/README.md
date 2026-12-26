@@ -8,6 +8,7 @@ The only place with cryptographic code. Everything else uses the interface in `c
 
 - `Sessions`: starts sessions, and seals and opens messages.
 - `Identity`: the public key of a device.
+- `adapters/signal`: `SignalSessions`, with Signal's library, and `SystemRandom`.
 - `Random` and `Moment`: randomness and time, passed in so that simulations can be repeated.
 
 ## Rules
@@ -19,4 +20,5 @@ The only place with cryptographic code. Everything else uses the interface in `c
 
 ## Tests
 
-`cargo test --package alkanet-crypto-core`. Adapters have their own tests.
+`cargo test --package alkanet-crypto-core`. The promises are tested in
+`adapters/signal/tests/sessions.rs`: `cargo test --package alkanet-crypto-signal`.

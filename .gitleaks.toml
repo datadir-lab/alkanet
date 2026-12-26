@@ -1,0 +1,13 @@
+# Secret scan, run by `cargo xtask gate commit` and `cargo xtask gate policy`.
+
+[extend]
+useDefault = true
+
+# A crate's name looks like a key to this rule. Everything else in the file is still scanned.
+[[allowlists]]
+description = "The crate libcrux-secrets"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^Cargo\.lock$''']
+regexTarget = "match"
+regexes = ['''libcrux-secrets",''']

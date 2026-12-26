@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Enforces ADR-0011, ADR-0012, ADR-0013 and ADR-0014.
+//! Enforces ADR-0011, ADR-0012, ADR-0013, ADR-0014 and ADR-0016.
 
 use architecture_tests::boundary::{
-    is_carrier, is_no_std, keeps_messages_sealed, missing_tests, restores_std,
+    is_carrier, is_cryptographic, is_no_std, keeps_messages_sealed, missing_tests, restores_std,
 };
-use architecture_tests::slice::{expected_name, internal_dependencies, place};
+use architecture_tests::slice::{dependencies, expected_name, internal_dependencies, place};
 use architecture_tests::source::{crates, files, read};
 
 #[test]
@@ -71,5 +71,18 @@ fn bridges_are_not_transports() {
             !(is_carrier(&place) && folder.contains("bridge")),
             "ADR-0014: src/{folder} mixes a bridge with what only carries messages"
         );
+    }
+}
+
+#[test]
+fn only_the_crypto_slice_uses_cryptographic_crates() {
+    for (folder, manifest) in crates() {
+        let place = place(&folder).expect("ADR-0006 checks places");
+        for dependency in dependencies(&manifest) {
+            assert!(
+                place.slice == "crypto" || !is_cryptographic(&dependency),
+                "ADR-0016: src/{folder} must use `src/crypto` instead of {dependency}"
+            );
+        }
     }
 }

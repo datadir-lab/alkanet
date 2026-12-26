@@ -2,15 +2,38 @@
 
 [advisories]
 yanked = "deny"
+ignore = [
+    # Only runs while Signal's library is compiled, and is not part of the app.
+    { id = "RUSTSEC-2026-0173", reason = "proc-macro-error2 is unmaintained, but not vulnerable" },
+]
 
 [licenses]
 # Extend this list deliberately, only with licences compatible with the AGPL.
-allow = ["AGPL-3.0-or-later"]
+allow = [
+    "AGPL-3.0-or-later",
+    "AGPL-3.0-only", # Signal's library, see ADR-0016.
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "MIT",
+    "ISC",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Zlib",
+]
 
 [bans]
 multiple-versions = "deny"
 wildcards = "deny"
+# We cannot choose the versions that Signal's library uses.
+skip-tree = [{ crate = "libsignal-protocol", reason = "see ADR-0016" }]
 
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+# Signal's library is pinned by commit. It names the other one by tag, and Cargo.lock pins the commit.
+allow-git = [
+    "https://github.com/signalapp/libsignal",
+    "https://github.com/signalapp/SparsePostQuantumRatchet",
+]
+required-git-spec = "tag"

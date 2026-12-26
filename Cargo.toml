@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
+    "src/crypto/adapters/signal",
     "src/crypto/core",
     "src/envelope/core",
     "src/relays/core",
@@ -18,7 +19,24 @@ repository = "https://github.com/datadir-lab/alkanet"
 publish = false
 
 [workspace.dependencies]
+alkanet-crypto-core = { path = "src/crypto/core", version = "0.0.0" }
 alkanet-envelope-core = { path = "src/envelope/core", version = "0.0.0" }
+test-support = { path = "tests/support", version = "0.0.0" }
+
+async-trait = "0.1.79"
+getrandom = "0.3.4"
+rand_core = "0.9.5"
+
+# Signal's library, release v0.110.0, see ADR-0016.
+[workspace.dependencies.libsignal-protocol]
+git = "https://github.com/signalapp/libsignal"
+rev = "8e12b1526f34313ca1d5a59dcea355e47caecde8"
+version = "0.1.0"
+
+[workspace.dependencies.signal-crypto]
+git = "https://github.com/signalapp/libsignal"
+rev = "8e12b1526f34313ca1d5a59dcea355e47caecde8"
+version = "0.1.0"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
@@ -32,3 +50,8 @@ dbg_macro = "warn"
 todo = "warn"
 too_many_lines = "warn"
 unwrap_used = "warn"
+
+# Cryptography is very slow without optimisation, and we do not debug other people's crates.
+[profile.dev.package."*"]
+opt-level = 1
+debug = false
