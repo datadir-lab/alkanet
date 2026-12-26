@@ -5,8 +5,9 @@
 
 use alkanet_crypto_core::Identity;
 use alkanet_envelope_core::EventId;
-use alkanet_messaging_core::{Message, Standing, State};
+use alkanet_messaging_core::{Message, Obstacle, Standing, State};
 use alkanet_messaging_ui::{Backend, Chat, Panel, Screen};
+use alkanet_routes_core::Mode;
 
 /// A name, and how to get from an empty screen to the scene.
 type Scene = (&'static str, fn(&mut Screen));
@@ -24,6 +25,10 @@ pub const SCENES: &[Scene] = &[
     ("safety", |screen| {
         chat(screen);
         screen.panel = Panel::Safety("0123456789".repeat(6));
+    }),
+    ("direct", |screen| {
+        chat(screen);
+        screen.panel = Panel::Direct;
     }),
     ("delete", |screen| {
         chat(screen);
@@ -78,6 +83,12 @@ impl Backend for Pretended {
             name: name.to_owned(),
             messages: (0..).zip(talk).map(message).collect(),
             unreadable: 0,
+            mode: if number == 2 {
+                Mode::Fast
+            } else {
+                Mode::Private
+            },
+            obstacle: (number == 3).then_some(Obstacle::TheirRelay),
             standing: match number {
                 1 => Standing::Confirmed,
                 2 => Standing::Blocked,
@@ -105,6 +116,14 @@ impl Backend for Pretended {
 
     fn safety_number(&mut self, _: Identity) -> Result<String, String> {
         Err("Nobody is real here.".to_owned())
+    }
+
+    fn set_mode(&mut self, _: Identity, _: Mode) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn is_tor_missing(&self) -> bool {
+        true
     }
 
     fn forget(&mut self, _: Identity) -> Result<(), String> {

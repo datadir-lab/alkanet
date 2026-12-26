@@ -3,6 +3,8 @@
 
 //! Modes and how they compare.
 
+use crate::relay::address;
+
 /// How messages travel. It never changes the encryption. Later entries protect more.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Mode {
@@ -14,6 +16,17 @@ pub enum Mode {
 }
 
 impl Mode {
+    /// The mode to start with, given our own relay. Without an onion address, we could receive nothing in
+    /// private mode.
+    #[must_use]
+    pub fn for_relay(relay: &str) -> Self {
+        if address(relay, Self::Private).is_some() {
+            Self::Private
+        } else {
+            Self::Fast
+        }
+    }
+
     /// The mode that applies when several are set, for example by a chat and the app.
     #[must_use]
     pub fn stricter(self, other: Self) -> Self {

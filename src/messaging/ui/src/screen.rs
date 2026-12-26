@@ -4,7 +4,8 @@
 //! What is on the screen, and what happens when a person acts.
 
 use alkanet_crypto_core::Identity;
-use alkanet_messaging_core::{Message, Standing};
+use alkanet_messaging_core::{Message, Obstacle, Standing};
+use alkanet_routes_core::Mode;
 use rune::{SecretInput, TextEdit, Tx};
 
 /// One contact and the messages with them.
@@ -16,6 +17,8 @@ pub struct Chat {
     /// Messages that arrived but could not be opened.
     pub unreadable: u32,
     pub standing: Standing,
+    pub mode: Mode,
+    pub obstacle: Option<Obstacle>,
 }
 
 /// The running client. Errors are sentences for people.
@@ -37,6 +40,15 @@ pub trait Backend {
     /// # Errors
     /// If there is nothing to compare yet.
     fn safety_number(&mut self, contact: Identity) -> Result<String, String>;
+
+    /// Changes how messages with this contact travel.
+    ///
+    /// # Errors
+    /// If the contact is unknown.
+    fn set_mode(&mut self, contact: Identity, mode: Mode) -> Result<(), String>;
+
+    /// Whether Tor was needed, and did not answer.
+    fn is_tor_missing(&self) -> bool;
 
     /// Deletes the contact and the chat for good.
     ///
@@ -72,6 +84,8 @@ pub enum Panel {
     Safety(String),
     /// The question whether to delete the open chat.
     Delete,
+    /// The question whether the open chat may go around Tor.
+    Direct,
 }
 
 pub struct Screen {
@@ -86,6 +100,7 @@ pub struct Screen {
     pub problem: Option<String>,
     /// Why changes cannot be saved at the moment.
     pub unsaved: Option<String>,
+    pub tor_missing: bool,
     /// Whether there are saved chats to unlock.
     pub locked: bool,
     pub chats: Vec<Chat>,
@@ -111,6 +126,7 @@ impl Screen {
             panel: Panel::Chat,
             problem: None,
             unsaved: None,
+            tor_missing: false,
             locked,
             chats: Vec::new(),
             open: None,
@@ -135,10 +151,11 @@ impl Screen {
             return false;
         };
         let (chats, unsaved) = (backend.chats(), backend.problem());
-        if chats == self.chats && unsaved == self.unsaved {
+        let tor_missing = backend.is_tor_missing();
+        if chats == self.chats && unsaved == self.unsaved && tor_missing == self.tor_missing {
             return false;
         }
-        (self.chats, self.unsaved) = (chats, unsaved);
+        (self.chats, self.unsaved, self.tor_missing) = (chats, unsaved, tor_missing);
         if self.open_chat().is_none() {
             self.open = self.chats.first().map(|chat| chat.with);
         }
@@ -183,6 +200,20 @@ impl Screen {
         if self.attempt(|backend| backend.forget(with)).is_some() {
             self.draft = TextEdit::default();
             self.open = None;
+            self.refresh();
+            self.show(Panel::Chat);
+        }
+    }
+
+    /// More protection applies at once. Less of it needs a confirmation first, see [`Panel::Direct`].
+    pub(crate) fn set_mode(&mut self, mode: Mode) {
+        let Some(with) = self.open else {
+            return;
+        };
+        if self
+            .attempt(|backend| backend.set_mode(with, mode))
+            .is_some()
+        {
             self.refresh();
             self.show(Panel::Chat);
         }

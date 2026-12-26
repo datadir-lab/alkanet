@@ -1,22 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! The main area: a conversation, or one of the forms.
+//! The main area: a conversation, or one of the [`forms`].
 
-use crate::parts::{accent, button, field, note, problem, quiet_button, warning};
+use crate::forms;
+use crate::parts::{accent, button, note, problem, quiet_button, warning};
 use crate::screen::{Chat, Panel, Screen};
-use alkanet_messaging_core::{Message, Standing, State};
+use alkanet_messaging_core::{Message, Obstacle, Standing, State};
+use alkanet_routes_core::Mode;
 use rune::tok::{Theme, radius, type_};
 use rune::{Color, El, ScrollSpec, col, row, spacer, text, text_input};
 
 pub fn view(screen: &Screen, theme: &Theme) -> El {
     let area = col().grow(1.0).h_full().min_w(0.0).padding(16.0).gap(12.0);
     let area = match (&screen.panel, screen.open_chat()) {
-        (Panel::NewInvite(invite), _) => new_invite(area, invite, theme),
-        (Panel::UseInvite, _) => use_invite(area, screen, theme),
-        (Panel::Safety(number), Some(chat)) => safety(area, number, chat, theme),
-        (Panel::Delete, Some(chat)) => delete(area, chat, theme),
-        (_, Some(chat)) => conversation(area, chat, theme),
+        (Panel::NewInvite(invite), _) => forms::new_invite(area, invite, theme),
+        (Panel::UseInvite, _) => forms::use_invite(area, screen, theme),
+        (Panel::Safety(number), Some(chat)) => forms::safety(area, number, chat, theme),
+        (Panel::Delete, Some(chat)) => forms::delete(area, chat, theme),
+        (Panel::Direct, Some(chat)) => forms::direct(area, chat, theme),
+        (_, Some(chat)) => conversation(area, screen, chat, theme),
         (_, None) => area.child(note(
             "Invite someone, or use an invite that you were sent.",
             theme,
@@ -34,8 +37,8 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
     }
 }
 
-fn conversation(area: El, chat: &Chat, theme: &Theme) -> El {
-    let compare = quiet_button("compare", "Compare safety number", theme);
+fn conversation(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
+    let compare = quiet_button("compare", "Compare numbers", theme);
     let delete = quiet_button("delete", "Delete chat", theme)
         .on_press(|screen: &mut Screen| screen.show(Panel::Delete));
     let header = row()
@@ -51,19 +54,20 @@ fn conversation(area: El, chat: &Chat, theme: &Theme) -> El {
                 .min_w(0.0)
                 .max_lines(1),
         )
+        .child(mode_button(chat, theme))
         .child(compare.on_press(Screen::compare))
         .child(delete);
     let mut messages = col().key("messages").w_full().gap(6.0);
     for (index, message) in chat.messages.iter().enumerate() {
         messages = messages.child(bubble(index, message, theme));
     }
-    let area = area.child(header).child(
-        note(
-            "Encrypted. Direct connection: relays see your IP address.",
-            theme,
-        )
-        .key("mode"),
-    );
+    let area = area
+        .child(header)
+        .child(note(route(chat.mode), theme).key("route"));
+    let area = match waiting(screen, chat) {
+        Some(reason) => area.child(warning(reason).key("waiting")),
+        None => area,
+    };
     let area = match standing(chat) {
         Some(explanation) if chat.standing == Standing::Blocked => {
             area.child(warning(explanation).key("standing"))
@@ -96,6 +100,39 @@ fn standing(chat: &Chat) -> Option<String> {
             "Blocked. The account of {name} contradicts itself, so someone else may have its keys. Nothing \
              is sent. Ask {name} in person or in a call, then delete this chat and start a new one."
         )),
+    }
+}
+
+const fn route(mode: Mode) -> &'static str {
+    match mode {
+        Mode::Fast => "Encrypted. Direct connection: relays see your IP address.",
+        Mode::Private => "Encrypted, and through Tor: relays do not see your IP address.",
+    }
+}
+
+fn mode_button(chat: &Chat, theme: &Theme) -> El {
+    match chat.mode {
+        Mode::Fast => quiet_button("mode", "Use Tor", theme)
+            .on_press(|screen: &mut Screen| screen.set_mode(Mode::Private)),
+        Mode::Private => quiet_button("mode", "Leave Tor", theme)
+            .on_press(|screen: &mut Screen| screen.show(Panel::Direct)),
+    }
+}
+
+/// Why messages do not move, if we know that they cannot.
+fn waiting(screen: &Screen, chat: &Chat) -> Option<String> {
+    let name = &chat.name;
+    match chat.obstacle {
+        Some(Obstacle::TheirRelay) => Some(format!(
+            "Your messages wait, because the relay of {name} has no onion address, and Tor needs one."
+        )),
+        Some(Obstacle::OurRelay) => Some(format!(
+            "You receive nothing from {name}, because your relay has no onion address, and Tor needs one."
+        )),
+        None if screen.tor_missing && chat.mode == Mode::Private => Some(
+            "Messages wait, because Tor does not run on this computer. Please start it.".to_owned(),
+        ),
+        None => None,
     }
 }
 
@@ -158,99 +195,4 @@ fn composer(screen: &Screen, theme: &Theme) -> El {
         .child(input);
     let send = button("send", "Send").on_press(Screen::send);
     row().w_full().gap(8.0).center_y().child(input).child(send)
-}
-
-fn new_invite(area: El, invite: &str, theme: &Theme) -> El {
-    let copy = invite.to_owned();
-    area.child(text("Your invite is copied").font(type_::TITLE).color(theme.text))
-        .child(note(
-            "Send it to one person, over a channel you trust. It works once, for whoever uses it first. \
-             Compare safety numbers afterwards to be sure it was them.",
-            theme,
-        ))
-        .child(
-            text(invite.to_owned())
-                .key("invite-text")
-                .font(type_::SECTION)
-                .color(theme.text_secondary)
-                .w_full()
-                .wrap_anywhere()
-                // It has thousands of characters, which would push the buttons out of the window.
-                .max_lines(3)
-                .selectable(true),
-        )
-        .child(
-            row()
-                .gap(8.0)
-                .child(quiet_button("copy", "Copy again", theme).on_press(
-                    move |_: &mut Screen, tx: &mut rune::Tx| tx.copy(copy.clone()),
-                ))
-                .child(done("Done", theme)),
-        )
-}
-
-fn use_invite(area: El, screen: &Screen, theme: &Theme) -> El {
-    let name = field(
-        "contact-name",
-        "What you call this person",
-        &screen.contact_name,
-        theme,
-        |s| &mut s.contact_name,
-    );
-    let invite = field(
-        "invite-field",
-        "Paste the invite",
-        &screen.invite,
-        theme,
-        |s| &mut s.invite,
-    );
-    let add = button("add", "Add contact").on_press(Screen::use_invite);
-    area.child(text("Use an invite").font(type_::TITLE).color(theme.text))
-        .child(name)
-        .child(invite)
-        .child(row().gap(8.0).child(add).child(done("Cancel", theme)))
-}
-
-fn safety(area: El, number: &str, chat: &Chat, theme: &Theme) -> El {
-    let digits = number
-        .as_bytes()
-        .chunks(5)
-        .map(String::from_utf8_lossy)
-        .collect::<Vec<_>>();
-    let explanation = format!(
-        "Compare these numbers with {}, in person or in a call where you know the voice. If they are \
-         the same on both devices, nobody is in between.",
-        chat.name
-    );
-    area.child(text("Safety number").font(type_::TITLE).color(theme.text))
-        .child(note(explanation, theme))
-        .child(
-            text(digits.join("  "))
-                .key("safety-number")
-                .font(type_::TITLE.lh(24.0))
-                .color(theme.text)
-                .w_full()
-                .wrap(),
-        )
-        .child(row().child(done("Done", theme)))
-}
-
-fn delete(area: El, chat: &Chat, theme: &Theme) -> El {
-    let explanation = format!(
-        "This deletes {} and all messages from this device, together with the keys that could decrypt \
-         them. It cannot be undone. {} is not told, and keeps their copy.",
-        chat.name, chat.name
-    );
-    let confirm = button("confirm-delete", "Delete for good").on_press(Screen::delete);
-    area.child(
-        text("Delete this chat?")
-            .font(type_::TITLE)
-            .color(theme.text),
-    )
-    .child(note(explanation, theme))
-    .child(row().gap(8.0).child(confirm).child(done("Cancel", theme)))
-}
-
-fn done(label: &'static str, theme: &Theme) -> El {
-    quiet_button("done", label, theme).on_press(|screen: &mut Screen| screen.show(Panel::Chat))
 }

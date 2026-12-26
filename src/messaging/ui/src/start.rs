@@ -13,7 +13,8 @@ pub const DEFAULT_RELAY: &str = "127.0.0.1:4600";
 
 const WARNINGS: [&str; 2] = [
     "This is a test version. Nobody outside has reviewed its security, so do not rely on it.",
-    "Messages are end-to-end encrypted, but the connection is direct: relays see your IP address.",
+    "Messages are end-to-end encrypted. Relays see your IP address, unless yours has an onion address: then the \
+     app uses Tor, which has to run on this computer.",
 ];
 const NEW: &str = "Your chats are saved on this device, encrypted with a passphrase of at least 12 characters. \
      Nobody can reset it. If you forget it, everything is lost.";

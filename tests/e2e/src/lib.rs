@@ -5,4 +5,5 @@
 
 pub mod person;
 pub mod process;
+pub mod tor;
 pub mod world;

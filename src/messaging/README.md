@@ -11,6 +11,7 @@ One-to-one chats: contacts, messages, and the work needed to deliver them.
   names, and passes back the answer, or `None`. Calling `due` regularly also repeats what failed.
 - `Client::changes` and `Client::saved`: what to save. `Client::restore` brings a client back.
 - `Client::forget`: deletes a chat.
+- `Client::obstacle`: why nothing can get through in the mode of a chat.
 - `Contact::standing`: whether a contact has shown their account, or is blocked.
 - `Store`: where changes are saved. `adapters/disk`: `Disk`, a folder on the disk.
 - `Contact`, `Message` and `State`: what to show.

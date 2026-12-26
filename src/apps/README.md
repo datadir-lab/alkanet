@@ -15,6 +15,7 @@ Programs that put the slices together. They contain no rules of their own.
 ## Rules
 
 - An app may use any slice. No slice may use an app.
+- An app starts in private mode if the relay has an onion address. Leaving it needs a confirmation.
 - An app says plainly what it does not protect, such as the IP address on a direct route.
 - Nothing about people, messages or addresses is written to a log.
 

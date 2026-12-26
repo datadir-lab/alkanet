@@ -4,8 +4,8 @@ A private, resilient messenger with no central point of control. It is designed 
 internet, nearby links and radio, and to show people who can read what.
 
 > **Status: early prototype.** Two people can chat, end-to-end encrypted, through a relay, and their
-> chats are saved, locked with a passphrase. Relays see your IP address, and nothing here has had an outside
-> security review. Do not rely on it for your safety.
+> chats are saved, locked with a passphrase. Tor is optional and has only been tested with a pretended one.
+> Nothing here has had an outside security review. Do not rely on it for your safety.
 
 ## Try it
 
@@ -19,6 +19,20 @@ cargo run --package alkanet-apps-desktop -- target/ben    # in a third terminal
 
 In one window choose "Invite someone", and paste the invite into the other with "Use an invite".
 Each folder holds one identity and its chats, encrypted with the passphrase that you choose.
+
+### With Tor
+
+Relays do not see your IP address if they have an onion address. Add this to the settings of the Tor program next
+to the relay, and restart it. Tor then writes the address into `hostname` in that folder.
+
+```text
+HiddenServiceDir /var/lib/tor/alkanet/
+HiddenServicePort 4600 127.0.0.1:4600
+```
+
+Everyone who uses the app needs a running Tor program as well. Enter the relay as `<address>.onion:4600`, or with
+both addresses as `relay.example:4600,<address>.onion:4600`. The app uses port 9050. If your Tor listens
+elsewhere, set `ALKANET_TOR_PORT`, for example to 9150 for Tor Browser.
 
 ## What we are building
 

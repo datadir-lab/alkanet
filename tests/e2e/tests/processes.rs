@@ -4,6 +4,8 @@
 //! The real relay and clients, over real connections on this computer.
 
 use e2e_tests::process::Program;
+use e2e_tests::tor::{Paths, onion, serve_tor};
+use std::net::TcpListener;
 
 #[test]
 fn two_people_talk_through_a_relay() {
@@ -83,4 +85,53 @@ fn a_killed_client_continues_where_it_was() {
     ana.wait_for("error no contact is called Ben");
     drop(ana);
     std::fs::remove_dir_all(&folder).expect("nothing uses the folder any more");
+}
+
+#[test]
+fn two_people_talk_through_tor_and_one_of_them_leaves_it() {
+    let port = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    let number = port.port().to_string();
+    let relay = onion();
+    let start = |name| {
+        let variables = [("ALKANET_TOR_PORT", number.as_str())];
+        Program::start_with("alkanet-cli", &[name, &relay], &variables)
+    };
+    let (mut ana, mut ben) = (start("Ana"), start("Ben"));
+    ana.wait_for("note: new contacts are reached through Tor");
+    ana.type_line("invite");
+    let invite = ana.wait_for("invite ");
+    ana.wait_for("error Tor does not run on this computer");
+    ben.type_line(&format!("accept Ana {invite}"));
+    ben.type_line("send Ana hello");
+    ben.wait_for("to Ana (waiting): hello");
+
+    serve_tor(TcpListener::bind(port).unwrap(), Paths::default());
+    ana.wait_for("tor answers");
+    ana.wait_for("from Ben: hello");
+    ben.wait_for("to Ana (delivered): hello");
+    ben.type_line("mode Ana fast");
+    ben.wait_for("mode Ana Fast");
+    // The only address of this relay is an onion address, so it is still reached through Tor.
+    ben.type_line("send Ana again");
+    ana.wait_for("from Ben: again");
+}
+
+#[test]
+fn a_relay_without_an_onion_address_is_named_as_the_reason_for_waiting() {
+    let mut relay = Program::start("alkanet-relay", &["127.0.0.1:0"]);
+    let address = relay.wait_for("listening on ");
+    let mut ana = Program::start("alkanet-cli", &["Ana", &address]);
+    ana.wait_for("note: new contacts are reached directly");
+    ana.type_line("invite");
+    let invite = ana.wait_for("invite ");
+    let mut ben = Program::start("alkanet-cli", &["Ben", &address]);
+    ben.type_line(&format!("accept Ana {invite}"));
+    ben.wait_for("confirmed Ana");
+    ben.type_line("mode Ana private");
+    ben.wait_for("mode Ana Private, but messages wait: their relay has no onion address");
+    ben.type_line("send Ana secret");
+    ben.wait_for("to Ana (waiting): secret");
 }
