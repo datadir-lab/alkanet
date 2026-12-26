@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! Chooses how messages travel, see ADR-0013: they wait instead of using a weaker route.
+
+#![no_std]
+
+extern crate alloc;
+
+mod mode;
+mod queue;
+
+pub use mode::Mode;
+pub use queue::Queue;

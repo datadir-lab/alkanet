@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! What the rest of the app needs from encryption. Adapters provide it.
+
+#![no_std]
+
+extern crate alloc;
+
+use alloc::string::String;
+use alloc::vec::Vec;
+use core::fmt;
+
+/// Random bytes, passed in so that simulations can be repeated.
+pub trait Random {
+    fn fill(&mut self, bytes: &mut [u8]);
+}
+
+/// The public identity key of a device.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Identity(pub [u8; 33]);
+
+impl fmt::Debug for Identity {
+    /// Shows only the start, so that logs do not identify people.
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "Identity({:02x}{:02x}..)", self.0[1], self.0[2])
+    }
+}
+
+/// Time and randomness for one operation.
+pub struct Moment<'a> {
+    /// Milliseconds since 1970.
+    pub now: u64,
+    pub random: &'a mut dyn Random,
+}
+
+/// Why something could not be encrypted or decrypted. It says nothing about keys or content.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CryptoError {
+    /// There is no session with this identity yet.
+    NoSession,
+    /// This message was opened before.
+    Repeated,
+    /// The message or keys are damaged, forged, or meant for someone else.
+    Invalid,
+}
+
+/// Encrypted sessions between two devices.
+///
+/// Opening a message changes the session, so each message can be opened once. Implementations keep the
+/// session unchanged when they return an error.
+pub trait Sessions {
+    fn me(&self) -> Identity;
+
+    /// Creates public keys with which one other person can start a session.
+    ///
+    /// # Errors
+    /// If the keys cannot be created.
+    fn publish_keys(&mut self, moment: Moment<'_>) -> Result<Vec<u8>, CryptoError>;
+
+    /// Starts a session from someone's public keys, and returns who they are.
+    ///
+    /// # Errors
+    /// If the keys are damaged or their signatures are wrong.
+    fn start(&mut self, keys: &[u8], moment: Moment<'_>) -> Result<Identity, CryptoError>;
+
+    /// # Errors
+    /// If there is no session with `to`.
+    fn seal(
+        &mut self,
+        to: Identity,
+        event: &[u8],
+        moment: Moment<'_>,
+    ) -> Result<Vec<u8>, CryptoError>;
+
+    /// Opens a message. `from` is the sender we expect, or `None` if anyone may start a session here.
+    ///
+    /// # Errors
+    /// If the message is damaged, was opened before, or is from someone else.
+    fn open(
+        &mut self,
+        from: Option<Identity>,
+        sealed: &[u8],
+        moment: Moment<'_>,
+    ) -> Result<(Identity, Vec<u8>), CryptoError>;
+
+    /// Digits that both people compare, in person or by voice, to rule out someone in between.
+    ///
+    /// # Errors
+    /// If the identity is not a valid key.
+    fn safety_number(&self, other: Identity) -> Result<String, CryptoError>;
+}
