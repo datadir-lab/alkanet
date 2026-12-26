@@ -7,7 +7,9 @@ mod convert;
 mod keys;
 mod public_keys;
 mod random;
+mod saved;
 mod sessions;
+mod store;
 mod wrapping;
 
 pub use random::SystemRandom;

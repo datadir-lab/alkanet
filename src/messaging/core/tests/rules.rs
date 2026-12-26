@@ -66,6 +66,24 @@ impl Sessions for Plain {
     fn safety_number(&self, _: Identity) -> Result<String, CryptoError> {
         Ok(String::new())
     }
+
+    fn save(&self) -> Result<Vec<u8>, CryptoError> {
+        Ok(self.0.0.to_vec())
+    }
+
+    fn restore(saved: &[u8]) -> Result<Self, CryptoError> {
+        Self(ANA).owner(saved).map(Self)
+    }
+
+    fn save_session(&self, _: Identity) -> Result<Vec<u8>, CryptoError> {
+        Ok(Vec::new())
+    }
+
+    fn restore_session(&mut self, _: Identity, _: &[u8]) -> Result<(), CryptoError> {
+        Ok(())
+    }
+
+    fn forget(&mut self, _: Identity) {}
 }
 
 /// Ben's device, on which Ana is a contact.

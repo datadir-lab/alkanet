@@ -21,6 +21,7 @@ What is enforced today, and by which check. A test keeps this list complete.
 | Rune is used only in `ui` parts and apps, without developer tools | ADR-0018 | `tests/architecture/tests/boundaries.rs` |
 | Plugins use only the plugin SDK, and the app uses no plugin | ADR-0019 | `tests/architecture/tests/plugins.rs` |
 | Only the plugin SDK, test kit and template have a permissive licence | ADR-0020 | `tests/architecture/tests/plugins.rs` |
+| Only the disk adapter touches files, and what it writes is sealed | ADR-0021 | `tests/architecture/tests/boundaries.rs`, tests in `src/messaging/adapters/disk` |
 | Limits on file size and complexity | ADR-0007 | `tests/architecture/tests/quality.rs`, Clippy |
 | Pull requests carry the milestone of a linked issue | ADR-0015 | `tests/architecture/tests/quality.rs`, `cargo xtask check-pr` |
 | SBOM and vulnerability scans | ADR-0008 | `tests/architecture/tests/quality.rs`, `cargo-deny`, `syft`, `grype` |

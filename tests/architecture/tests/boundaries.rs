@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Enforces ADR-0011, ADR-0012, ADR-0013, ADR-0014, ADR-0016 and ADR-0018.
+//! Enforces ADR-0011, ADR-0012, ADR-0013, ADR-0014, ADR-0016, ADR-0018 and ADR-0021.
 
 use architecture_tests::boundary::{
     is_carrier, is_cryptographic, is_no_std, keeps_messages_sealed, missing_tests, restores_std,
+    touches_files,
 };
 use architecture_tests::slice::{dependencies, expected_name, internal_dependencies, place};
 use architecture_tests::source::{crates, files, read};
@@ -82,6 +83,21 @@ fn only_the_crypto_slice_uses_cryptographic_crates() {
             assert!(
                 place.slice == "crypto" || !is_cryptographic(&dependency),
                 "ADR-0016: src/{folder} must use `src/crypto` instead of {dependency}"
+            );
+        }
+    }
+}
+
+#[test]
+fn only_the_disk_adapter_touches_files() {
+    for (folder, _) in crates() {
+        if folder == "messaging/adapters/disk" {
+            continue;
+        }
+        for (path, source) in files(&format!("src/{folder}/src"), ".rs") {
+            assert!(
+                !touches_files(&source),
+                "ADR-0021: {path} must save through `src/messaging/adapters/disk`, which seals everything"
             );
         }
     }

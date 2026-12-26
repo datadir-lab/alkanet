@@ -7,6 +7,10 @@
 
 extern crate alloc;
 
+mod vault;
+
+pub use vault::{Drawer, Vault};
+
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
@@ -59,8 +63,10 @@ pub enum CryptoError {
     NoSession,
     /// This message was opened before.
     Repeated,
-    /// The message or keys are damaged, forged, or meant for someone else.
+    /// The message or keys are damaged, forged, or meant for someone else. Also a wrong passphrase.
     Invalid,
+    /// A new passphrase is too short.
+    ShortPassphrase,
 }
 
 /// Encrypted sessions between two devices.
@@ -113,4 +119,33 @@ pub trait Sessions {
     /// # Errors
     /// If the identity is not a valid key.
     fn safety_number(&self, other: Identity) -> Result<String, CryptoError>;
+
+    /// The identity and the unused private keys, but no sessions. Only a [`Vault`] may keep them.
+    ///
+    /// # Errors
+    /// If they cannot be written as bytes.
+    fn save(&self) -> Result<Vec<u8>, CryptoError>;
+
+    /// Reads what [`Sessions::save`] wrote.
+    ///
+    /// # Errors
+    /// If it is damaged.
+    fn restore(saved: &[u8]) -> Result<Self, CryptoError>
+    where
+        Self: Sized;
+
+    /// The session with one person. Only a [`Vault`] may keep it.
+    ///
+    /// # Errors
+    /// If there is no session with this person.
+    fn save_session(&self, with: Identity) -> Result<Vec<u8>, CryptoError>;
+
+    /// Reads what [`Sessions::save_session`] wrote.
+    ///
+    /// # Errors
+    /// If it is damaged.
+    fn restore_session(&mut self, with: Identity, saved: &[u8]) -> Result<(), CryptoError>;
+
+    /// Deletes the session with one person.
+    fn forget(&mut self, with: Identity);
 }

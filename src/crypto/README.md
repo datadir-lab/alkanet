@@ -9,6 +9,8 @@ The only place with cryptographic code. Everything else uses the interface in `c
 - `Sessions`: starts sessions, and seals and opens messages.
 - `Identity`: the public key of a device.
 - `adapters/signal`: `SignalSessions`, with Signal's library, and `SystemRandom`.
+- `Vault`: seals what is saved, with a separate key for each `Drawer`.
+- `adapters/vault`: `PassphraseVault`, which a passphrase opens.
 - `Random` and `Moment`: randomness and time, passed in so that simulations can be repeated.
 
 ## Rules
@@ -16,9 +18,12 @@ The only place with cryptographic code. Everything else uses the interface in `c
 - We never write our own algorithms. Adapters wrap libraries that others have studied.
 - Errors and logs say nothing about keys or content.
 - There is no way to send without encryption.
+- `Sessions::save` returns private keys. Only a `Vault` may keep them
+  ([ADR-0021](../../docs/adr/0021-saved-data-is-sealed.md)).
 - Changes here need an owner's approval.
 
 ## Tests
 
 `cargo test --package alkanet-crypto-core`. The promises are tested in
 `adapters/signal/tests/sessions.rs`: `cargo test --package alkanet-crypto-signal`.
+`adapters/vault/tests/vault.rs` also opens data that another implementation sealed.
