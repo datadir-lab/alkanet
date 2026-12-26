@@ -219,6 +219,13 @@ impl Sessions for SignalSessions {
         wrapping::wrap(&recipient, &message)
     }
 
+    fn sender(&self, sealed: &[u8]) -> Option<Identity> {
+        match wrapping::unwrap(&self.own.pair, sealed).ok()? {
+            Message::First(message) => identity(message.identity_key()).ok(),
+            Message::Later(_) => None,
+        }
+    }
+
     fn open(
         &mut self,
         from: Option<Identity>,
@@ -228,7 +235,10 @@ impl Sessions for SignalSessions {
         let (sender, event) = match wrapping::unwrap(&self.own.pair, sealed)? {
             Message::First(message) => {
                 let sender = identity(message.identity_key())?;
-                if from.is_some_and(|expected| expected != sender) {
+                // We delete these keys when a session starts. Until we answer, its first message is repeated.
+                let number = message.signed_pre_key_id().into();
+                let is_new = self.own.signed.contains(number);
+                if from.is_some_and(|expected| expected != sender || is_new) {
                     return Err(CryptoError::Invalid);
                 }
                 (sender, self.open_first(sender, &message, moment.random))

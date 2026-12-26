@@ -63,6 +63,15 @@ impl World {
         node
     }
 
+    /// Adds someone who has the identity key of `victim`, but not their account.
+    pub fn add_thief(&mut self, victim: Node, relay: Node) -> Node {
+        let node = Node(number(self.people.len()));
+        let victim = &self.people[usize::from(victim.0)];
+        let thief = Person::thief(victim, relay.0.to_string(), self.seed + 777);
+        self.people.push(thief);
+        node
+    }
+
     /// Replaces a relay with an empty one, as if it had restarted.
     pub fn restart_relay(&mut self, relay: Node) {
         self.relays[usize::from(relay.0 - FIRST_RELAY)] = Mailboxes::new(Limits::default());

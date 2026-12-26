@@ -14,36 +14,58 @@ use alkanet_envelope_core::{Address, Body, Envelope, Event};
 impl<S: Sessions> Client<S> {
     /// Handles an envelope. Whatever is wrong with it, it must not stop later ones from arriving.
     pub(crate) fn receive(&mut self, address: Address, envelope: &[u8], mut moment: Moment<'_>) {
-        let mailbox = self
-            .mailboxes
-            .iter()
-            .find(|mailbox| mailbox.address == address);
-        let owner = mailbox.and_then(|mailbox| mailbox.owner);
-        let opened = match Envelope::decode(envelope) {
-            Ok(envelope) if envelope.to == address => {
-                self.sessions.open(owner, &envelope.sealed, moment.again())
-            }
-            _ => Err(CryptoError::Invalid),
+        let sealed = match Envelope::decode(envelope) {
+            Ok(envelope) if envelope.to == address => envelope.sealed,
+            _ => return self.unreadable(self.owner(address)),
         };
-        match opened {
+        let Some(owner) = self.owner(address) else {
+            return self.receive_first(address, &sealed, &mut moment);
+        };
+        match self.sessions.open(Some(owner), &sealed, moment.again()) {
             // It arrived before, and the relay did not hear that we have it.
             Err(CryptoError::Repeated) => {}
-            Err(_) => self.unreadable(owner),
-            Ok((from, event)) => {
-                self.unsaved.mark(Part::Session(from));
-                self.unsaved.mark(Part::Keys);
+            Err(_) => self.unreadable(Some(owner)),
+            Ok((_, event)) => {
+                self.unsaved.mark(Part::Session(owner));
                 match Event::decode(&event) {
-                    // Whoever has an invite may introduce themselves with it. It is no way into other chats.
-                    Ok(event) if owner.is_none() && !matches!(event.body, Body::Hello { .. }) => {}
-                    Ok(event) => self.happened(address, from, event, &mut moment),
-                    Err(_) => self.unreadable(owner),
-                }
-                if !self.contacts.contains_key(&from) {
-                    // Whoever does not start with an introduction gets no second chance.
-                    self.sessions.forget(from);
+                    Ok(event) => self.happened(address, owner, event, &mut moment),
+                    Err(_) => self.unreadable(Some(owner)),
                 }
             }
         }
+    }
+
+    /// Handles a message from someone who has one of our invites. It counts only if it introduces them.
+    fn receive_first(&mut self, address: Address, sealed: &[u8], moment: &mut Moment<'_>) {
+        let Some(sender) = self.sessions.sender(sealed) else {
+            return;
+        };
+        let before = self.sessions.save_session(sender);
+        let Ok((from, event)) = self.sessions.open(None, sealed, moment.again()) else {
+            return;
+        };
+        self.unsaved.mark(Part::Keys);
+        self.unsaved.mark(Part::Session(from));
+        if let Ok(event) = Event::decode(&event)
+            && matches!(event.body, Body::Hello { .. })
+        {
+            self.happened(address, from, event, moment);
+        }
+        if self.owner(address) == Some(from) {
+            return;
+        }
+        // Whoever pretends to be a contact must not exchange the session with the real one.
+        self.sessions.forget(from);
+        if let Ok(before) = before {
+            // We wrote it a moment ago. If it cannot be read, there is no session, and nothing is sent.
+            let _ = self.sessions.restore_session(from, &before);
+        }
+    }
+
+    fn owner(&self, address: Address) -> Option<Identity> {
+        let mut mailboxes = self.mailboxes.iter();
+        let mailbox = mailboxes.find(|mailbox| mailbox.address == address);
+        mailbox.and_then(|mailbox| mailbox.owner)
     }
 
     pub(crate) fn unreadable(&mut self, owner: Option<Identity>) {

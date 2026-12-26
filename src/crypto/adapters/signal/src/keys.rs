@@ -30,6 +30,10 @@ impl<T: Clone> Keys<T> {
         self.0.remove(&number);
     }
 
+    pub fn contains(&self, number: u32) -> bool {
+        self.0.contains_key(&number)
+    }
+
     pub fn len(&self) -> usize {
         self.0.len()
     }

@@ -3,6 +3,7 @@
 
 //! Conversations in a simulated world.
 
+use alkanet_messaging_core::Client;
 use alkanet_messaging_core::State::{Delivered, Sent, Waiting};
 use alkanet_routes_core::Mode::{Fast, Private};
 use e2e_tests::world::World;
@@ -169,4 +170,31 @@ fn forged_envelopes_do_not_block_real_ones() {
     let unreadable = world.person(ana).client.contacts()[&ben_identity].unreadable
         + world.person(ben).client.contacts()[&ana_identity].unreadable;
     assert_eq!(unreadable, 1, "and people can be told");
+}
+
+/// Eve has Ana's identity key, for example from a quantum computer, and an unused invite from Ben.
+#[test]
+fn a_stolen_identity_does_not_get_into_the_chat() {
+    for_each_seed(5, |seed| {
+        let (mut world, ana, ben) = ana_and_ben(seed, Conditions::PERFECT);
+        let relay = Node(1_000);
+        let eve = world.add_thief(ana, relay);
+        let now = world.now();
+        let invite = world.person(ben).act(now, Client::invite).unwrap();
+        let accepted = world
+            .person(eve)
+            .act(now, |client, moment| client.accept(&invite, "Ben", moment));
+        accepted.unwrap();
+        world.write(eve, ben, "this is Ana");
+        world.write(ana, ben, "before");
+        world.run_for(HOUR);
+        world.person(ben).crash();
+        world.write(ben, ana, "are you well?");
+        world.write(ana, ben, "after");
+        world.run_until("Ana and Ben still talk", |world| {
+            [world.states(ana, ben), world.states(ben, ana)].concat() == [Delivered; 3]
+        });
+        assert_eq!(world.received(ben, ana), ["before", "after"]);
+        assert_eq!(world.received(ana, ben), ["are you well?"]);
+    });
 }

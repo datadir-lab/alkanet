@@ -106,7 +106,12 @@ pub trait Sessions: IdentitySigner + Verifier {
         moment: Moment<'_>,
     ) -> Result<Vec<u8>, CryptoError>;
 
-    /// Opens a message. `from` is the sender we expect, or `None` if anyone may start a session here.
+    /// Who seems to have written a message that can start a session, or `None` for any other message. It may
+    /// be forged until [`Sessions::open`] accepts it, which can replace the session with this person.
+    fn sender(&self, sealed: &[u8]) -> Option<Identity>;
+
+    /// Opens a message. `from` is the sender we expect, or `None` if anyone may start a session here. A
+    /// sender we expect has a session already, and cannot start a second one.
     ///
     /// # Errors
     /// If the message is damaged, was opened before, or is from someone else.

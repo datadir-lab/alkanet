@@ -212,6 +212,37 @@ fn writing_needs_a_session() {
     assert_eq!(sealed, Err(CryptoError::NoSession));
 }
 
+/// Eve has Ana's identity key and unused keys from Ben, and can write to the mailbox that is for Ana.
+#[test]
+fn an_existing_chat_accepts_no_second_session() {
+    let (mut ana, mut ben) = ana_and_ben();
+    let saved = ana.sessions.save().unwrap();
+    let mut eve = Person::new(9);
+    eve.sessions = SignalSessions::restore(&saved).unwrap();
+    assert_eq!(eve.start(&ben.publish()), Ok(ben.me()));
+    let forged = eve.seal(ben.me(), "I am Ana");
+    assert_eq!(ben.sessions.sender(&forged), Some(ana.me()));
+    let opened = ben.open(Some(ana.me()), &forged);
+    assert_eq!(opened, Err(CryptoError::Invalid));
+    let sealed = ben.seal(ana.me(), "for Ana");
+    assert_eq!(ana.open(Some(ben.me()), &sealed).as_deref(), Ok("for Ana"));
+    assert!(eve.open(Some(ben.me()), &sealed).is_err());
+}
+
+/// Until the other side answers, every message starts the session again.
+#[test]
+fn repeated_first_messages_belong_to_the_same_session() {
+    let (mut ana, mut ben) = ana_and_ben();
+    for text in ["still", "no", "answer"] {
+        let sealed = ben.seal(ana.me(), text);
+        assert_eq!(ana.sessions.sender(&sealed), Some(ben.me()));
+        assert_eq!(ana.open(Some(ben.me()), &sealed).as_deref(), Ok(text));
+    }
+    let answer = ana.seal(ben.me(), "here");
+    assert_eq!(ana.sessions.sender(&answer), None);
+    ben.open(Some(ana.me()), &answer).unwrap();
+}
+
 #[test]
 fn both_people_see_the_same_safety_number() {
     let mut random = Seeded(test_support::random::Random::new(5));
