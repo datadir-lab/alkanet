@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! Attacks on an account from `docs/threats`. The attacker holds the keys named in each test.
+
+mod lists;
+mod people;
+mod random;
+mod recovery;

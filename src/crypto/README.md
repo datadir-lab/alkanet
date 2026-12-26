@@ -9,6 +9,7 @@ The only place with cryptographic code. Everything else uses the interface in `c
 - `Sessions`: starts sessions, and seals and opens messages.
 - `Identity`: the public key of a device.
 - `adapters/signal`: `SignalSessions`, with Signal's library, and `SystemRandom`.
+- `Signer`, `DeviceSigner`, `Verifier`: signatures for statements about accounts. No adapter provides them yet.
 - `Vault`: seals what is saved, with a separate key for each `Drawer`.
 - `adapters/vault`: `PassphraseVault`, which a passphrase opens.
 - `Random` and `Moment`: randomness and time, passed in so that simulations can be repeated.

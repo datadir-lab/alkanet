@@ -6,7 +6,7 @@
 /// What is done about an attack.
 #[derive(Debug, PartialEq, Eq)]
 pub enum State {
-    /// Names of the tests that carry it out.
+    /// Names of the tests that carry it out, against the app or only against rules that it will use.
     Tested(Vec<String>),
     /// Issues in which the defence is built.
     Planned(Vec<u32>),
@@ -50,7 +50,7 @@ fn read_state(cell: &str) -> Option<State> {
     let (kind, rest) = cell.split_once(": ")?;
     let parts = rest.split(", ");
     match kind {
-        "Tested" => {
+        "Tested" | "Rules tested" => {
             let name = |part: &str| part.strip_prefix('`')?.strip_suffix('`').map(str::to_owned);
             parts.map(name).collect::<Option<_>>().map(State::Tested)
         }
@@ -72,6 +72,7 @@ mod tests {
         let document = "| ID | Attack |\n|---|---|\n\
             | T01 | Read | Seal | Tested: `one`, `two` |\n\
             | T02 | Copy | Notice | Planned: #1, #22 |\n\
+            | T04 | Forge | Sign | Rules tested: `three` |\n\
             | T03 | Force | None | Not solved: nobody knows a way that works |\n";
         let states: Vec<_> = parse(document)
             .unwrap()
@@ -84,6 +85,7 @@ mod tests {
             [
                 State::Tested(vec!["one".to_owned(), "two".to_owned()]),
                 State::Planned(vec![1, 22]),
+                State::Tested(vec!["three".to_owned()]),
                 State::NotSolved(reason)
             ]
         );

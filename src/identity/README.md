@@ -6,14 +6,21 @@ How people find each other without accounts, phone numbers or a directory.
 
 ## Public interface
 
+- `Account`: what we know about someone's devices. `meet` starts from a trusted invite, `learn` judges news, and
+  `devices` says whom to write to. The app does not use it yet.
+- `Proof`, `Term`, `DeviceList`, `Device`: what the recovery key, the main device and each device sign.
 - `Invite`: lets one person write to us. `to_text` and `from_text` turn it into a line of text and back.
 
 ## Rules
 
+- Only the recovery key names the main device, only the main device lists devices, and each device agrees itself
+  ([ADR-0022](../../docs/adr/0022-one-account-separate-devices.md)).
+- News may come from anyone, in any order. Two valid statements that contradict each other block the account.
 - An invite works for one person, and the mailbox in it is used for nobody else.
 - Whoever sees an invite first can use it, so it needs a trusted channel. People compare safety numbers
   afterwards to be sure.
 
 ## Tests
 
-`cargo test --package alkanet-identity-core`
+`cargo test --package alkanet-identity-core`. `tests/attacks` holds the attacks from
+[docs/threats](../../docs/threats/README.md), and tries random ones with every key that was ever stolen.
