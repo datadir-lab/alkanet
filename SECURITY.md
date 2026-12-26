@@ -17,4 +17,5 @@ We will work with you on a fix and on when to publish, and credit you unless you
 ## What we do and do not protect against
 
 See the threat model in the
-[architecture design](docs/specs/2026-12-25-architecture-design.md#2-threat-model).
+[architecture design](docs/specs/2026-12-25-architecture-design.md#2-threat-model), and the
+[list of attacks](docs/threats/README.md) with what is tested, planned and not solved.

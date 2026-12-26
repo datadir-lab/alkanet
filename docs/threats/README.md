@@ -1,0 +1,75 @@
+# Threats
+
+How someone could get into an account, a device or a chat, and what stops them. The attacks come from
+[how accounts are taken over in practice](../research/12-account-takeover.md) and from our own design.
+
+- **Tested** names tests that carry out the attack. An architecture test checks that they exist.
+- **Planned** names the open issue. Until it is closed, the attack works or the feature does not exist.
+- **Not solved** says why. The app and its documentation must not promise otherwise.
+
+Whoever adds a feature adds its attacks here first, and then the tests. A test is written from the attacker's
+side: it holds everything the attacker would have. Passing tests are not a security review
+([#52](https://github.com/datadir-lab/alkanet/issues/52)).
+
+## Reaching the saved data
+
+| ID | Attack | Defence | State |
+|---|---|---|---|
+| T01 | Read the files of a closed app | Everything is sealed, and the passphrase is never saved | Tested: `chats_continue_after_closing_the_app_and_files_show_nothing` |
+| T02 | Guess the passphrase | Each guess is slow and needs memory. At least 12 characters | Tested: `a_wrong_passphrase_opens_nothing`, `a_short_passphrase_is_refused` |
+| T03 | Change or swap saved records | Every record is tied to its place | Tested: `content_cannot_be_moved_changed_or_swapped`, `any_change_to_the_locked_keys_is_noticed` |
+| T04 | Recover a deleted chat from the disk | Its key is deleted first | Tested: `a_removed_key_is_gone`, `a_forgotten_chat_has_no_key_and_no_rows` |
+| T05 | Put back older files | None yet | Planned: #99 |
+| T06 | Copy the folder and the passphrase, and run both copies | Contacts notice that one device continues twice | Planned: #106 |
+| T07 | Use a device that is unlocked and unattended | Lock after a while. Adding devices and showing the phrase need the passphrase again | Planned: #34, #103 |
+| T08 | Find messages in the system's notifications | No text in notifications unless chosen | Planned: #92 |
+| T09 | Run malware while the app is open | It sees what the person sees. Only the system can prevent this | Not solved: nothing inside an app is out of reach for it |
+| T10 | Force someone to unlock the device | Disappearing messages limit what is left to find | Not solved: a hidden or deleting passphrase can put people in more danger, so it needs advice from people who work with those affected |
+
+## Adding a device
+
+| ID | Attack | Defence | State |
+|---|---|---|---|
+| T20 | Show a false code to scan or type in | An app with an account has no place to enter one | Planned: #103 |
+| T21 | Ask for a code and a confirmation, as false support | Passphrase, a clear question, and a notice that stays until it is confirmed on every device | Planned: #103 |
+| T22 | Photograph the code and be faster | Both devices show six digits that the attacker cannot influence | Planned: #103 |
+| T23 | Use a code twice or late | It works once, for five minutes | Planned: #103 |
+| T24 | Add a device without its consent, or list someone else's | Every device signs that it joined | Planned: #18 |
+| T25 | Get someone to use the attacker's account as their own | The new device shows the account's name first | Planned: #103 |
+
+## Changing the device list
+
+| ID | Attack | Defence | State |
+|---|---|---|---|
+| T30 | Forge a list | Only the main device's signature counts, and only if the recovery key named it | Planned: #18 |
+| T31 | Send an old list, to bring a removed device back | Numbers only rise | Planned: #18 |
+| T32 | Hide a removal by dropping messages | Lists expire | Planned: #18 |
+| T33 | Remove the owner's devices with a stolen one | Only the main device changes the list | Planned: #18 |
+| T34 | Show different lists to different people | Contacts compare numbers and contents in every message, and conflicts block the chat | Planned: #18 |
+| T35 | Keep using the list with an old main device | A higher term ends all lists of the lower one | Planned: #18 |
+
+## Recovery
+
+| ID | Attack | Defence | State |
+|---|---|---|---|
+| T40 | Ask for the phrase, as false support | The app never asks for it outside of recovery, and says so where it shows it | Planned: #104 |
+| T41 | Use a phrase that leaked earlier | It can be replaced. Contacts who know the new one never follow the old one. At worst, it blocks the chat | Planned: #18, #104 |
+| T42 | Use a leaked phrase before it is replaced | Contacts are warned, verified contacts must confirm, and the replaced devices say so loudly | Planned: #104 |
+| T43 | Replace the phrase from a stolen device | It needs the old phrase, not only the device | Planned: #18 |
+| T44 | Find the phrase in photos, the clipboard or notes | No copy button, no screenshots where the system allows it, advice to use paper | Planned: #104 |
+| T45 | Guess the phrase | 128 random bits. People cannot choose their own words | Planned: #104 |
+| T46 | Read a contact backup on a relay | Encrypted with a key from the phrase, and without running sessions | Planned: #105 |
+
+## Chats and relays
+
+| ID | Attack | Defence | State |
+|---|---|---|---|
+| T60 | Use an invite before the right person | Safety numbers differ | Tested: `an_invite_belongs_to_the_first_person_who_uses_it`, `both_people_see_the_same_safety_number` |
+| T61 | Write as someone else, or change a message | Sessions authenticate both sides | Tested: `nobody_else_can_read_or_pretend`, `damage_is_noticed_and_does_no_harm` |
+| T62 | Send a message again | It opens once | Tested: `a_message_opens_once` |
+| T63 | Read at the relay, or learn who talks | Sealed twice, and mailboxes for one contact each | Tested: `relays_never_see_who_talks_or_what_they_say` |
+| T64 | Empty or take over someone's mailbox | It needs the owner's secret | Tested: `only_the_owner_can_read_or_take_over_a_mailbox` |
+| T65 | Block a chat with damaged messages | They are skipped | Tested: `forged_envelopes_do_not_block_real_ones`, `damaged_bytes_never_panic_and_have_one_form` |
+| T66 | Cut the better route, so that a weaker one is used | Messages wait | Tested: `a_private_message_never_uses_a_fast_route` |
+| T67 | Learn IP addresses at a relay | Tor | Planned: #23 |
+| T68 | Watch the whole network and compare times | None that works for a fast messenger | Not solved: Tor does not stop this either |
