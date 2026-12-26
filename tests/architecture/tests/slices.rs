@@ -56,7 +56,9 @@ fn slices_follow_the_dependency_rules() {
 
 #[test]
 fn every_slice_has_a_uniform_readme() {
-    let mut slices = vec!["xtask".to_owned(), "tests/architecture".to_owned()];
+    let mut slices = ["xtask", "tests/architecture", "tests/support"]
+        .map(str::to_owned)
+        .to_vec();
     for (folder, _) in crates() {
         let slice = folder.split('/').next().unwrap_or_default();
         slices.push(format!("src/{slice}"));
