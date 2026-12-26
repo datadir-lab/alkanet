@@ -11,6 +11,7 @@ Numbers for size and speed are starting points, not measurements.
 
 ```text
 src/                      one folder per capability, see section 2
+plugins/                  one folder per plugin, and the SDK for them
 tests/
   architecture/           rules that cross crates
   e2e/                    real clients and relays talking to each other

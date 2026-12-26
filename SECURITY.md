@@ -1,6 +1,6 @@
 # Security policy
 
-Alkanet is at the design stage. There are no supported releases yet, and no outside review has taken
+Alkanet is an early prototype. There are no supported releases yet, and no outside review has taken
 place.
 
 ## Reporting a vulnerability

@@ -3,6 +3,7 @@
 
 //! Enforces ADR-0002, ADR-0003, ADR-0005 and ADR-0010.
 
+use architecture_tests::plugin::is_permissive;
 use architecture_tests::source::{files, read};
 use architecture_tests::workflow::{commands_outside_the_gate, unlocked_actions};
 
@@ -75,8 +76,9 @@ fn licence_permissions_are_published() {
 #[test]
 fn every_source_file_states_its_licence() {
     for (path, source) in files(".", ".rs") {
+        // ADR-0020 checks what plugin authors build on.
         assert!(
-            source.starts_with(LICENCE_NOTICE),
+            is_permissive(&path) || source.starts_with(LICENCE_NOTICE),
             "ADR-0010: {path} must start with:\n{LICENCE_NOTICE}"
         );
     }

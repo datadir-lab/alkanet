@@ -83,8 +83,8 @@ When creating an issue from the command line, use the same headings as the form.
 ## Licence
 
 You keep the copyright to your work. You contribute it under [AGPL-3.0-or-later](LICENSE) with the
-[additional permissions](LICENSE-EXCEPTIONS.md) for app stores and plugins. There is no contributor
-agreement to sign.
+[additional permissions](LICENSE-EXCEPTIONS.md) for app stores and plugins. The plugin SDK, test kit
+and template are under MIT or Apache-2.0 instead. There is no contributor agreement to sign.
 
 Sign off every commit with `git commit --signoff`. It says that you have read the [DCO](DCO) and have the
 right to contribute the code, including code written with a tool. The sign-off is public. You may use a
