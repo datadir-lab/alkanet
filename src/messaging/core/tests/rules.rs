@@ -3,88 +3,18 @@
 
 //! Single rules, without real encryption. Whole conversations are in `tests/e2e`.
 
-use alkanet_crypto_core::{CryptoError, Identity, Moment, Random, Sessions};
+mod plain;
+
+use alkanet_crypto_core::{Identity, Moment};
 use alkanet_envelope_core::{Address, Body, Envelope, Event, EventId};
 use alkanet_messaging_core::{Client, CommandError, Profile, Request, State};
 use alkanet_relays_core::{Refusal, Request as RelayRequest, Response};
 use alkanet_routes_core::Mode::{self, Fast, Private};
+use plain::{Counter, Plain};
 
 const NOW: u64 = 1_000_000;
 const ANA: Identity = Identity([1; 33]);
 const BEN: Identity = Identity([2; 33]);
-
-/// Counts up, so that every address and event ID differs.
-struct Counter(u8);
-
-impl Random for Counter {
-    fn fill(&mut self, bytes: &mut [u8]) {
-        self.0 += 1;
-        bytes.fill(self.0);
-    }
-}
-
-/// Puts the sender in front of the event instead of encrypting it.
-struct Plain(Identity);
-
-impl Sessions for Plain {
-    fn me(&self) -> Identity {
-        self.0
-    }
-
-    fn publish_keys(&mut self, _: Moment<'_>) -> Result<Vec<u8>, CryptoError> {
-        Ok(self.0.0.to_vec())
-    }
-
-    fn owner(&self, keys: &[u8]) -> Result<Identity, CryptoError> {
-        keys.try_into()
-            .map(Identity)
-            .map_err(|_| CryptoError::Invalid)
-    }
-
-    fn start(&mut self, keys: &[u8], _: Moment<'_>) -> Result<Identity, CryptoError> {
-        self.owner(keys)
-    }
-
-    fn seal(&mut self, _: Identity, event: &[u8], _: Moment<'_>) -> Result<Vec<u8>, CryptoError> {
-        Ok([&self.0.0, event].concat())
-    }
-
-    fn open(
-        &mut self,
-        from: Option<Identity>,
-        sealed: &[u8],
-        _: Moment<'_>,
-    ) -> Result<(Identity, Vec<u8>), CryptoError> {
-        let (sender, event) = sealed.split_at_checked(33).ok_or(CryptoError::Invalid)?;
-        let sender = self.owner(sender)?;
-        if from.is_some_and(|from| from != sender) {
-            return Err(CryptoError::Invalid);
-        }
-        Ok((sender, event.to_vec()))
-    }
-
-    fn safety_number(&self, _: Identity) -> Result<String, CryptoError> {
-        Ok(String::new())
-    }
-
-    fn save(&self) -> Result<Vec<u8>, CryptoError> {
-        Ok(self.0.0.to_vec())
-    }
-
-    fn restore(saved: &[u8]) -> Result<Self, CryptoError> {
-        Self(ANA).owner(saved).map(Self)
-    }
-
-    fn save_session(&self, _: Identity) -> Result<Vec<u8>, CryptoError> {
-        Ok(Vec::new())
-    }
-
-    fn restore_session(&mut self, _: Identity, _: &[u8]) -> Result<(), CryptoError> {
-        Ok(())
-    }
-
-    fn forget(&mut self, _: Identity) {}
-}
 
 /// Ben's device, on which Ana is a contact.
 struct Ben {
