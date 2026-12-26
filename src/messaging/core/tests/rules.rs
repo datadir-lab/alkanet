@@ -232,7 +232,7 @@ fn a_private_chat_does_not_even_look_for_messages_on_a_fast_route() {
     ben.client.set_mode(ANA, Private).unwrap();
     assert_eq!(ben.due(&[Fast]), []);
     let requests = ben.due(&[Fast, Private]);
-    assert!(!requests.is_empty());
+    assert_ne!(requests.len(), 0);
     assert!(requests.iter().all(|request| request.mode == Private));
 }
 
