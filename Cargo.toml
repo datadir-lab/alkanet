@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["tests/architecture", "tests/support", "xtask"]
+members = ["src/envelope/core", "tests/architecture", "tests/support", "xtask"]
 
 [workspace.package]
 version = "0.0.0"
