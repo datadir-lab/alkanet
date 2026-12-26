@@ -3,9 +3,9 @@
 A private, resilient messenger with no central point of control. It is designed to work over the
 internet, nearby links and radio, and to show people who can read what.
 
-> **Status: early prototype.** Two people can chat, end-to-end encrypted, through a relay. Nothing is saved
-> yet, relays see your IP address, and nothing here has had an outside security review. Do not rely on it for
-> your safety.
+> **Status: early prototype.** Two people can chat, end-to-end encrypted, through a relay, and their
+> chats are saved, locked with a passphrase. Relays see your IP address, and nothing here has had an outside
+> security review. Do not rely on it for your safety.
 
 ## Try it
 
