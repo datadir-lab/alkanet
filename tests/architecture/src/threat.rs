@@ -72,8 +72,8 @@ mod tests {
         let document = "| ID | Attack |\n|---|---|\n\
             | T01 | Read | Seal | Tested: `one`, `two` |\n\
             | T02 | Copy | Notice | Planned: #1, #22 |\n\
-            | T04 | Forge | Sign | Rules tested: `three` |
-\n            | T03 | Force | None | Not solved: nobody knows a way that works |\n";
+            | T04 | Forge | Sign | Rules tested: `three` |\n\
+            | T03 | Force | None | Not solved: nobody knows a way that works |\n";
         let states: Vec<_> = parse(document)
             .unwrap()
             .into_iter()
