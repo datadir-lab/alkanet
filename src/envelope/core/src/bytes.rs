@@ -129,6 +129,12 @@ impl<'a> Reader<'a> {
         }
     }
 
+    /// Everything that is left.
+    #[must_use]
+    pub const fn rest(self) -> &'a [u8] {
+        self.0
+    }
+
     /// # Errors
     /// If something is left over.
     pub const fn end(self) -> Result<(), FormatError> {

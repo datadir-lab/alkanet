@@ -5,6 +5,7 @@ members = [
     "src/apps/desktop",
     "src/apps/relay",
     "src/crypto/adapters/signal",
+    "src/crypto/adapters/vault",
     "src/crypto/core",
     "src/envelope/core",
     "src/identity/core",
@@ -40,9 +41,12 @@ alkanet-routes-core = { path = "src/routes/core", version = "0.0.0" }
 alkanet-routes-direct = { path = "src/routes/adapters/direct", version = "0.0.0" }
 test-support = { path = "tests/support", version = "0.0.0" }
 
+aes-gcm-siv = "0.12.1"
+argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "zeroize"] }
 async-trait = "0.1.79"
 getrandom = "0.3.4"
 rand_core = "0.9.5"
+zeroize = "1.9.2"
 
 # Signal's library, release v0.110.0, see ADR-0016.
 [workspace.dependencies.libsignal-protocol]
@@ -90,6 +94,14 @@ unwrap_used = "warn"
 debug = false
 
 # Cryptography is about 20 times slower without optimisation. Everything else compiles faster without.
+[profile.dev.package.argon2]
+opt-level = 1
+debug = false
+
+[profile.dev.package.blake2]
+opt-level = 1
+debug = false
+
 [profile.dev.package.curve25519-dalek]
 opt-level = 1
 debug = false

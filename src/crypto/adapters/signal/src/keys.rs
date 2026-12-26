@@ -34,6 +34,10 @@ impl<T: Clone> Keys<T> {
         self.0.len()
     }
 
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = (&u32, &T)> {
+        self.0.iter()
+    }
+
     fn get(&self, number: u32, missing: SignalProtocolError) -> Result<T> {
         self.0.get(&number).cloned().ok_or(missing)
     }

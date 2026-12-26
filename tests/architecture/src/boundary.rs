@@ -10,8 +10,9 @@ use crate::slice::Place;
 const CARRIERS: [&str; 4] = ["envelope", "crypto", "routes", "relays"];
 
 /// Parts of names that cryptographic crates have.
-const CRYPTOGRAPHIC: [&str; 16] = [
+const CRYPTOGRAPHIC: [&str; 18] = [
     "aes",
+    "argon2",
     "blake",
     "chacha",
     "crypto",
@@ -23,6 +24,7 @@ const CRYPTOGRAPHIC: [&str; 16] = [
     "hpke",
     "libsignal",
     "openssl",
+    "poly1305",
     "ring",
     "sha2",
     "sha3",
@@ -48,6 +50,19 @@ pub fn is_carrier(place: &Place) -> bool {
 #[must_use]
 pub fn keeps_messages_sealed(from: &Place, to: &Place) -> bool {
     !is_carrier(from) || is_carrier(to) || to.slice == "design"
+}
+
+/// Whether source code can reach files, directly or through a database.
+#[must_use]
+pub fn touches_files(source: &str) -> bool {
+    let code = source.lines().map(str::trim);
+    let code = code.filter(|line| !line.starts_with("//"));
+    let reaches = |line: &str| {
+        ["fs::", "::fs", "File::", "redb"]
+            .iter()
+            .any(|part| line.contains(part))
+    };
+    code.into_iter().any(reaches)
 }
 
 /// Whether the root file of a `core` crate leaves out the standard library.
@@ -83,7 +98,8 @@ pub fn missing_tests<'a>(sources: &[(String, String)], names: &[&'a str]) -> Vec
 #[cfg(test)]
 mod tests {
     use super::{
-        is_carrier, is_cryptographic, is_no_std, keeps_messages_sealed, missing_tests, restores_std,
+        is_carrier, is_cryptographic, is_no_std, keeps_messages_sealed, missing_tests,
+        restores_std, touches_files,
     };
     use crate::slice::{Place, place};
 
@@ -129,6 +145,7 @@ mod tests {
             "aes-gcm",
             "ed25519-dalek",
             "signal-crypto",
+            "argon2",
         ] {
             assert!(is_cryptographic(name), "{name}");
         }
@@ -140,6 +157,21 @@ mod tests {
             "rune",
         ] {
             assert!(!is_cryptographic(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn notices_files() {
+        for source in [
+            "use std::fs;\n",
+            "    std::fs::write(path, text)\n",
+            "let file = File::open(path);\n",
+            "use redb::Database;\n",
+        ] {
+            assert!(touches_files(source), "{source}");
+        }
+        for source in ["// use std::fs;\n", "use std::io;\n", "Profile { name }\n"] {
+            assert!(!touches_files(source), "{source}");
         }
     }
 

@@ -7,11 +7,13 @@ use crate::convert::{address, error, identity, key, run, time};
 use crate::keys::Keys;
 use crate::public_keys::{self, KeySet, REGISTRATION};
 use crate::random::Source;
+use crate::saved::{self, Saved};
+use crate::store::Store;
 use crate::wrapping::{self, Message};
 use alkanet_crypto_core::{CryptoError, Identity, Moment, Random, Sessions};
 use libsignal_protocol::{
-    Fingerprint, GenericSignedPreKey, IdentityKeyPair, InMemIdentityKeyStore, InMemSessionStore,
-    KeyPair, KyberPreKeyRecord, PreKeyRecord, PreKeySignalMessage, SignalMessage,
+    Fingerprint, GenericSignedPreKey, IdentityKeyPair, InMemIdentityKeyStore, KeyPair,
+    KyberPreKeyRecord, PreKeyRecord, PreKeySignalMessage, SessionRecord, SignalMessage,
     SignalProtocolError, SignedPreKeyRecord, Timestamp, kem, message_decrypt_prekey,
     message_decrypt_signal, message_encrypt, process_prekey_bundle,
 };
@@ -19,16 +21,12 @@ use libsignal_protocol::{
 /// Rounds that make it expensive to look for a key with a similar safety number. Signal uses the same.
 const SAFETY_ROUNDS: u32 = 5200;
 
-/// The identity and sessions of one device. They are lost when this is dropped.
+/// The identity and sessions of one device. They are lost when this is dropped, unless saved.
 pub struct SignalSessions {
-    pair: IdentityKeyPair,
     me: Identity,
-    key_sets: u32,
     identities: InMemIdentityKeyStore,
-    sessions: InMemSessionStore,
-    one_time: Keys<PreKeyRecord>,
-    signed: Keys<SignedPreKeyRecord>,
-    post_quantum: Keys<KyberPreKeyRecord>,
+    sessions: Store,
+    own: Saved,
 }
 
 impl SignalSessions {
@@ -38,26 +36,32 @@ impl SignalSessions {
     /// Never, unless the library changes the length of its keys.
     #[must_use]
     pub fn new(random: &mut dyn Random) -> Self {
-        let pair = IdentityKeyPair::generate(&mut Source(random));
-        Self {
-            pair,
-            me: identity(pair.identity_key()).expect("keys have 33 bytes"),
+        let saved = Saved {
+            pair: IdentityKeyPair::generate(&mut Source(random)),
             key_sets: 0,
-            identities: InMemIdentityKeyStore::new(pair, REGISTRATION),
-            sessions: InMemSessionStore::new(),
             one_time: Keys::default(),
             signed: Keys::default(),
             post_quantum: Keys::default(),
-        }
+        };
+        Self::with(saved).expect("keys have 33 bytes")
+    }
+
+    fn with(saved: Saved) -> Result<Self, CryptoError> {
+        Ok(Self {
+            me: identity(saved.pair.identity_key())?,
+            identities: InMemIdentityKeyStore::new(saved.pair, REGISTRATION),
+            sessions: Store::default(),
+            own: saved,
+        })
     }
 
     /// How many published key sets nobody has used yet.
     #[must_use]
     pub fn unused_keys(&self) -> usize {
         let counts = [
-            self.one_time.len(),
-            self.signed.len(),
-            self.post_quantum.len(),
+            self.own.one_time.len(),
+            self.own.signed.len(),
+            self.own.post_quantum.len(),
         ];
         counts.into_iter().max().unwrap_or_default()
     }
@@ -67,10 +71,10 @@ impl SignalSessions {
         now: u64,
         random: &mut dyn Random,
     ) -> Result<KeySet, SignalProtocolError> {
-        let number = self.key_sets + 1;
+        let number = self.own.key_sets + 1;
         let made = Timestamp::from_epoch_millis(now);
         let mut random = Source(random);
-        let private = self.pair.private_key();
+        let private = self.own.pair.private_key();
         let one_time = KeyPair::generate(&mut random);
         let signed = KeyPair::generate(&mut random);
         let signature = private.calculate_signature(&signed.public_key.serialize(), &mut random)?;
@@ -102,13 +106,13 @@ impl SignalSessions {
             &address(self.me),
             &mut self.sessions,
             &mut self.identities,
-            &mut self.one_time,
-            &self.signed,
-            &mut self.post_quantum,
+            &mut self.own.one_time,
+            &self.own.signed,
+            &mut self.own.post_quantum,
             &mut Source(random),
         ))?;
         // The session exists now. Without these keys, nobody can read its first messages later.
-        self.signed.remove(message.signed_pre_key_id().into());
+        self.own.signed.remove(message.signed_pre_key_id().into());
         Ok(opened.plaintext)
     }
 
@@ -139,12 +143,12 @@ impl Sessions for SignalSessions {
             .create_keys(moment.now, moment.random)
             .map_err(|e| error(&e))?;
         let public = keys
-            .encode(self.pair.identity_key())
+            .encode(self.own.pair.identity_key())
             .map_err(|e| error(&e))?;
-        self.key_sets = keys.number;
-        self.one_time.insert(keys.number, keys.one_time);
-        self.signed.insert(keys.number, keys.signed);
-        self.post_quantum.insert(keys.number, keys.post_quantum);
+        self.own.key_sets = keys.number;
+        self.own.one_time.insert(keys.number, keys.one_time);
+        self.own.signed.insert(keys.number, keys.signed);
+        self.own.post_quantum.insert(keys.number, keys.post_quantum);
         Ok(public)
     }
 
@@ -195,7 +199,7 @@ impl Sessions for SignalSessions {
         sealed: &[u8],
         moment: Moment<'_>,
     ) -> Result<(Identity, Vec<u8>), CryptoError> {
-        let (sender, event) = match wrapping::unwrap(&self.pair, sealed)? {
+        let (sender, event) = match wrapping::unwrap(&self.own.pair, sealed)? {
             Message::First(message) => {
                 let sender = identity(message.identity_key())?;
                 if from.is_some_and(|expected| expected != sender) {
@@ -212,9 +216,33 @@ impl Sessions for SignalSessions {
     }
 
     fn safety_number(&self, other: Identity) -> Result<String, CryptoError> {
-        let (mine, theirs) = (self.pair.identity_key(), key(other)?);
+        let (mine, theirs) = (self.own.pair.identity_key(), key(other)?);
         Fingerprint::new(2, SAFETY_ROUNDS, &self.me.0, mine, &other.0, &theirs)
             .and_then(|fingerprint| fingerprint.display_string())
             .map_err(|_| CryptoError::Invalid)
+    }
+
+    fn save(&self) -> Result<Vec<u8>, CryptoError> {
+        self.own.encode().map_err(|e| error(&e))
+    }
+
+    fn restore(saved: &[u8]) -> Result<Self, CryptoError> {
+        Self::with(saved::decode(saved)?)
+    }
+
+    fn save_session(&self, with: Identity) -> Result<Vec<u8>, CryptoError> {
+        let session = self.sessions.get(&address(with));
+        let session = session.ok_or(CryptoError::NoSession)?;
+        session.serialize().map_err(|e| error(&e))
+    }
+
+    fn restore_session(&mut self, with: Identity, saved: &[u8]) -> Result<(), CryptoError> {
+        let session = SessionRecord::deserialize(saved).map_err(|e| error(&e))?;
+        self.sessions.insert(address(with), session);
+        Ok(())
+    }
+
+    fn forget(&mut self, with: Identity) {
+        self.sessions.remove(&address(with));
     }
 }
