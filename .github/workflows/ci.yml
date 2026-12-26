@@ -33,6 +33,18 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install
+      - run: bash .github/scripts/install-protoc.sh
+        shell: bash
+      # Only outside crates are worth keeping. Cargo checks them against Cargo.lock.
+      - uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            ~/.cargo/git/db
+            target
+          key: checks-${{ matrix.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'Cargo.toml') }}
+          restore-keys: checks-${{ matrix.os }}-
       - run: cargo xtask gate checks
 
   policy:

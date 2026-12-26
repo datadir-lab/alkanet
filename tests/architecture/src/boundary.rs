@@ -9,6 +9,34 @@ use crate::slice::Place;
 /// Slices that carry messages without being able to read them.
 const CARRIERS: [&str; 4] = ["envelope", "crypto", "routes", "relays"];
 
+/// Parts of names that cryptographic crates have.
+const CRYPTOGRAPHIC: [&str; 16] = [
+    "aes",
+    "blake",
+    "chacha",
+    "crypto",
+    "curve25519",
+    "dalek",
+    "ed25519",
+    "hkdf",
+    "hmac",
+    "hpke",
+    "libsignal",
+    "openssl",
+    "ring",
+    "sha2",
+    "sha3",
+    "x25519",
+];
+
+/// Whether an outside crate does cryptography, judged by its name.
+#[must_use]
+pub fn is_cryptographic(name: &str) -> bool {
+    let words = |part: &&str| name.split(['-', '_']).any(|word| word == *part);
+    let long = |part: &&str| part.len() > 4 && name.contains(*part);
+    !name.starts_with("alkanet-") && CRYPTOGRAPHIC.iter().any(|part| words(part) || long(part))
+}
+
 /// Whether a crate only carries messages.
 #[must_use]
 pub fn is_carrier(place: &Place) -> bool {
@@ -54,7 +82,9 @@ pub fn missing_tests<'a>(sources: &[(String, String)], names: &[&'a str]) -> Vec
 
 #[cfg(test)]
 mod tests {
-    use super::{is_carrier, is_no_std, keeps_messages_sealed, missing_tests, restores_std};
+    use super::{
+        is_carrier, is_cryptographic, is_no_std, keeps_messages_sealed, missing_tests, restores_std,
+    };
     use crate::slice::{Place, place};
 
     fn at(folder: &str) -> Place {
@@ -88,6 +118,28 @@ mod tests {
             ("apps/relay", "sdk"),
         ] {
             assert!(!keeps_messages_sealed(&at(from), &at(to)), "{from} -> {to}");
+        }
+    }
+
+    #[test]
+    fn recognises_cryptography_by_name() {
+        for name in [
+            "libsignal-protocol",
+            "ring",
+            "aes-gcm",
+            "ed25519-dalek",
+            "signal-crypto",
+        ] {
+            assert!(is_cryptographic(name), "{name}");
+        }
+        for name in [
+            "string-cache",
+            "alkanet-crypto-core",
+            "caesar",
+            "serde",
+            "rune",
+        ] {
+            assert!(!is_cryptographic(name), "{name}");
         }
     }
 

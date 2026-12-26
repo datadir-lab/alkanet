@@ -1,0 +1,23 @@
+[package]
+name = "alkanet-crypto-signal"
+description = "Encrypted sessions, using Signal's library."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+alkanet-crypto-core.workspace = true
+alkanet-envelope-core.workspace = true
+async-trait.workspace = true
+getrandom.workspace = true
+libsignal-protocol.workspace = true
+rand_core.workspace = true
+signal-crypto.workspace = true
+
+[dev-dependencies]
+test-support.workspace = true
+
+[lints]
+workspace = true

@@ -5,8 +5,9 @@ Thank you for helping. For anything larger than a small fix, please open an issu
 ## Setup
 
 1. Install [rustup](https://rustup.rs). The pinned toolchain installs itself.
-2. Install [lefthook](https://lefthook.dev), then run `lefthook install` once in your clone.
-3. Recommended: install the policy tools. A missing one is skipped locally and runs in CI.
+2. Install [protoc](https://protobuf.dev/installation/). Signal's library needs it to build.
+3. Install [lefthook](https://lefthook.dev), then run `lefthook install` once in your clone.
+4. Recommended: install the policy tools. A missing one is skipped locally and runs in CI.
    [cargo-deny](https://github.com/EmbarkStudios/cargo-deny),
    [gitleaks](https://github.com/gitleaks/gitleaks), [syft](https://github.com/anchore/syft),
    [grype](https://github.com/anchore/grype), [actionlint](https://github.com/rhysd/actionlint),
