@@ -34,14 +34,14 @@ impl<T> Queue<T> {
         }
     }
 
-    /// Removes and returns the messages that one of the `routes` that work now may carry.
-    pub fn take_allowed(&mut self, routes: &[Mode]) -> Vec<T> {
-        let allowed =
-            |(_, needed): &mut (T, Mode)| routes.iter().any(|route| route.satisfies(*needed));
-        self.waiting
-            .extract_if(.., allowed)
-            .map(|(message, _)| message)
-            .collect()
+    /// The next message, if one of the `routes` that work now may carry it, and the route to use.
+    ///
+    /// Later messages never overtake it. Among the allowed routes, it takes the one closest to what the
+    /// author chose. The message stays until [`Queue::remove`].
+    #[must_use]
+    pub fn next_allowed(&self, routes: &[Mode]) -> Option<(&T, Mode)> {
+        let (message, needed) = self.waiting.first()?;
+        Some((message, needed.choose(routes)?))
     }
 
     /// Removes messages, for example because their author withdrew them.
@@ -71,11 +71,16 @@ mod tests {
 
     #[test]
     fn a_message_waits_when_no_allowed_route_works() {
-        let mut queue = queue(&[(1, Private), (2, Fast), (3, Private)]);
-        assert_eq!(queue.take_allowed(&[]), []);
-        assert_eq!(queue.take_allowed(&[Fast]), [2]);
-        assert_eq!(queue.iter().count(), 2);
-        assert_eq!(queue.take_allowed(&[Fast, Private]), [1, 3]);
+        let mut queue = queue(&[(1, Private), (2, Fast)]);
+        assert_eq!(queue.next_allowed(&[]), None);
+        assert_eq!(
+            queue.next_allowed(&[Fast]),
+            None,
+            "and nothing overtakes it"
+        );
+        assert_eq!(queue.next_allowed(&[Fast, Private]), Some((&1, Private)));
+        queue.remove(|message| *message == 1);
+        assert_eq!(queue.next_allowed(&[Private, Fast]), Some((&2, Fast)));
     }
 
     #[test]
@@ -83,22 +88,25 @@ mod tests {
         let mut queue = queue(&[(1, Private)]);
         queue.tighten(Fast);
         queue.push(2, Fast);
-        assert_eq!(queue.take_allowed(&[Fast]), [2]);
-        assert_eq!(queue.iter().collect::<Vec<_>>(), [&(1, Private)]);
+        assert_eq!(queue.next_allowed(&[Fast]), None);
+        assert_eq!(
+            queue.iter().collect::<Vec<_>>(),
+            [&(1, Private), &(2, Fast)]
+        );
     }
 
     #[test]
     fn a_stricter_mode_applies_to_waiting_messages() {
         let mut queue = queue(&[(1, Fast)]);
         queue.tighten(Private);
-        assert_eq!(queue.take_allowed(&[Fast]), []);
-        assert_eq!(queue.take_allowed(&[Private]), [1]);
+        assert_eq!(queue.next_allowed(&[Fast]), None);
+        assert_eq!(queue.next_allowed(&[Private]), Some((&1, Private)));
     }
 
     #[test]
     fn a_withdrawn_message_is_not_sent() {
         let mut queue = queue(&[(1, Fast), (2, Fast)]);
         queue.remove(|message| *message == 1);
-        assert_eq!(queue.take_allowed(&[Fast]), [2]);
+        assert_eq!(queue.next_allowed(&[Fast]), Some((&2, Fast)));
     }
 }

@@ -34,6 +34,24 @@ pub struct Moment<'a> {
     pub random: &'a mut dyn Random,
 }
 
+impl Moment<'_> {
+    /// The same moment for one more operation.
+    pub fn again(&mut self) -> Moment<'_> {
+        Moment {
+            now: self.now,
+            random: &mut *self.random,
+        }
+    }
+
+    /// New random bytes, for example for an address.
+    #[must_use]
+    pub fn bytes<const N: usize>(&mut self) -> [u8; N] {
+        let mut bytes = [0; N];
+        self.random.fill(&mut bytes);
+        bytes
+    }
+}
+
 /// Why something could not be encrypted or decrypted. It says nothing about keys or content.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CryptoError {
@@ -57,6 +75,12 @@ pub trait Sessions {
     /// # Errors
     /// If the keys cannot be created.
     fn publish_keys(&mut self, moment: Moment<'_>) -> Result<Vec<u8>, CryptoError>;
+
+    /// Whose public keys these are. They may still be forged until [`Sessions::start`] accepts them.
+    ///
+    /// # Errors
+    /// If they are damaged.
+    fn owner(&self, keys: &[u8]) -> Result<Identity, CryptoError>;
 
     /// Starts a session from someone's public keys, and returns who they are.
     ///

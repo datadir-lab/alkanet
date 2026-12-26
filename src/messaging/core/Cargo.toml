@@ -1,0 +1,18 @@
+[package]
+name = "alkanet-messaging-core"
+description = "Contacts, chats, and the work needed to send and receive."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+alkanet-crypto-core.workspace = true
+alkanet-envelope-core.workspace = true
+alkanet-identity-core.workspace = true
+alkanet-relays-core.workspace = true
+alkanet-routes-core.workspace = true
+
+[lints]
+workspace = true

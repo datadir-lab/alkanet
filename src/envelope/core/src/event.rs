@@ -34,9 +34,10 @@ pub enum Body {
     Text(String),
     /// The other device has the event with this ID.
     Delivered(EventId),
-    /// The first message to someone: a chosen name, and where to send answers.
+    /// The first message to someone: a chosen name, and the relay and mailbox for answers.
     Hello {
         name: String,
+        relay: String,
         reply_to: Address,
     },
     /// From a newer version. The sender wrote the fallback text for this case.
@@ -55,9 +56,13 @@ impl Event {
             Body::Text(text) if text.len() > MAX_TEXT => return Err(FormatError::TooLarge),
             Body::Text(text) => (TEXT, text.as_bytes().to_vec()),
             Body::Delivered(id) => (DELIVERED, id.0.to_vec()),
-            Body::Hello { name, reply_to } => {
-                let content = Writer::new().fixed(&reply_to.0).sized(name.as_bytes());
-                (HELLO, content.finish())
+            Body::Hello {
+                name,
+                relay,
+                reply_to,
+            } => {
+                let content = Writer::new().fixed(&reply_to.0).sized(relay.as_bytes());
+                (HELLO, content.sized(name.as_bytes()).finish())
             }
             Body::Unknown { .. } => return Err(FormatError::Invalid),
         };
@@ -97,6 +102,7 @@ fn decode_body(kind: u8, fallback: String, content: &[u8]) -> Result<Body, Forma
         DELIVERED => Body::Delivered(EventId(reader.fixed()?)),
         HELLO => Body::Hello {
             reply_to: Address(reader.fixed()?),
+            relay: reader.text()?,
             name: reader.text()?,
         },
         _ => return Ok(Body::Unknown { fallback }),
@@ -146,6 +152,7 @@ mod tests {
             Body::Delivered(EventId([2; 16])),
             Body::Hello {
                 name: "Ana".to_string(),
+                relay: "relay.example:4600".to_string(),
                 reply_to: Address([3; 32]),
             },
         ] {
@@ -180,7 +187,7 @@ mod tests {
             (hidden_fallback, FormatError::Invalid),
             (raw(1, 2, &[0; 15]), FormatError::WrongLength),
             (raw(1, 2, &[0; 17]), FormatError::WrongLength),
-            (raw(1, 3, &[0; 40]), FormatError::WrongLength),
+            (raw(1, 3, &[0; 39]), FormatError::WrongLength),
         ] {
             assert_eq!(Event::decode(&bytes), Err(error));
         }

@@ -25,6 +25,16 @@ impl Mode {
     pub fn satisfies(self, needed: Self) -> bool {
         self >= needed
     }
+
+    /// The route to use for a message that needs this mode: the least strict that is strict enough.
+    #[must_use]
+    pub fn choose(self, routes: &[Self]) -> Option<Self> {
+        routes
+            .iter()
+            .copied()
+            .filter(|route| route.satisfies(self))
+            .min()
+    }
 }
 
 #[cfg(test)]

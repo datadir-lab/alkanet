@@ -20,7 +20,7 @@ Seen only by members of a chat.
 |---|---|
 | 1, text | UTF-8, at most 60,000 bytes |
 | 2, delivered | ID of the event that arrived |
-| 3, hello | Address for answers (32 bytes), chosen name (sized) |
+| 3, hello | Address for answers (32 bytes), its relay (sized), chosen name (sized) |
 
 Before encryption, the event gets a 4-byte length in front and zeros behind, up to 256, 1,024, 4,096,
 16,384 or 65,536 bytes.
