@@ -14,7 +14,7 @@ const AT: u64 = 0x0000_019B_5A2C_8D00;
 
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().fold(String::new(), |mut text, byte| {
-        write!(text, "{byte:02x}").unwrap();
+        write!(text, "{byte:02x}").expect("text grows");
         text
     })
 }
