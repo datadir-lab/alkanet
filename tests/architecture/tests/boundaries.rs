@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Enforces ADR-0011, ADR-0012, ADR-0013, ADR-0014 and ADR-0016.
+//! Enforces ADR-0011, ADR-0012, ADR-0013, ADR-0014, ADR-0016 and ADR-0018.
 
 use architecture_tests::boundary::{
     is_carrier, is_cryptographic, is_no_std, keeps_messages_sealed, missing_tests, restores_std,
@@ -84,5 +84,42 @@ fn only_the_crypto_slice_uses_cryptographic_crates() {
                 "ADR-0016: src/{folder} must use `src/crypto` instead of {dependency}"
             );
         }
+    }
+}
+
+#[test]
+fn rune_stays_in_screens() {
+    for (folder, manifest) in crates() {
+        let place = place(&folder).expect("ADR-0006 checks places");
+        let may_draw = place.slice == "apps" || place.part == "ui";
+        for dependency in dependencies(&manifest) {
+            assert!(
+                may_draw || !(dependency == "rune" || dependency.starts_with("rune-")),
+                "ADR-0018: src/{folder} must not depend on {dependency}. Move what draws to a `ui` part"
+            );
+        }
+    }
+}
+
+#[test]
+fn rune_is_built_without_extras() {
+    let manifest = read("Cargo.toml");
+    let (_, rune) = manifest
+        .split_once("[workspace.dependencies.rune]")
+        .expect("ADR-0018: the root Cargo.toml has a section for Rune");
+    let rune = rune.split("\n[").next().unwrap_or_default();
+    for part in ["rev = \"", "default-features = false"] {
+        assert!(rune.contains(part), "ADR-0018: Rune is missing `{part}`");
+    }
+    for extra in ["devtools", "tooling", "hot", "web-browser", "default"] {
+        let listed = format!("\"{extra}\"");
+        assert!(!rune.contains(&listed), "ADR-0018: remove {listed}");
+    }
+    for (folder, manifest) in crates() {
+        let on_by_default = manifest.lines().any(|line| line.starts_with("default = ["));
+        assert!(
+            !(dependencies(&manifest).contains(&"rune".to_owned()) && on_by_default),
+            "ADR-0018: src/{folder} must keep developer tools optional, so it has no default features"
+        );
     }
 }

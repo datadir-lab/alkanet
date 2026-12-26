@@ -1,0 +1,34 @@
+# 0018. Rune draws the screens
+
+- **Status:** Accepted
+- **Date:** 2026-12-26
+- **Enforced by:** `rune_stays_in_screens`, `rune_is_built_without_extras`
+
+## Context
+
+We want one app in Rust for desktop and phones, without a browser engine. The research is in
+[docs/research/09](../research/09-rune-and-dependencies.md).
+
+## Decision
+
+- Screens use [Rune](https://github.com/anomalyco/rune), pinned to one commit.
+- Only `ui` parts and `src/apps` may depend on it.
+- Default features are off, because they include developer tools, a browser view, media players and more. We
+  name each feature that we use, once, in the root `Cargo.toml`.
+- Developer tools are behind the feature `tools` of the desktop app, which is off by default.
+- A `ui` part gets its data through an interface, such as `Backend` in `src/messaging/ui`. It opens no
+  connections and holds no keys.
+- Screens are tested without a window: a test finds elements by key, clicks and types.
+
+## Consequences
+
+- Rune is young, has no releases and changes quickly. Updating the pin is work, and only a few folders are
+  affected.
+- It brings about 50 crates, nearly all its own, and takes minutes to compile once.
+- Tests without a window do not show whether a graphics driver works. Somebody has to open the app on each
+  system before a release.
+
+## Alternatives
+
+- **A web view.** Rejected, because it brings a browser engine and its attack surface.
+- **A native app for each system.** Rejected, because five apps would drift apart.

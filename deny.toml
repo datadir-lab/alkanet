@@ -21,6 +21,10 @@ allow = [
     "Unicode-3.0",
     "Zlib",
 ]
+exceptions = [
+    # The font that Rune includes. This licence covers fonts, not code.
+    { crate = "rune-text-fonts", allow = ["OFL-1.1"] },
+]
 
 [bans]
 multiple-versions = "deny"
@@ -31,9 +35,10 @@ skip-tree = [{ crate = "libsignal-protocol", reason = "see ADR-0016" }]
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
-# Signal's library is pinned by commit. It names the other one by tag, and Cargo.lock pins the commit.
+# Signal's library and Rune are pinned by commit. Signal's library names the other one by tag, and Cargo.lock pins the commit.
 allow-git = [
     "https://github.com/signalapp/libsignal",
     "https://github.com/signalapp/SparsePostQuantumRatchet",
+    "https://github.com/anomalyco/rune",
 ]
 required-git-spec = "tag"

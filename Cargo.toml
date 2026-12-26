@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "src/apps/cli",
+    "src/apps/desktop",
     "src/apps/relay",
     "src/crypto/adapters/signal",
     "src/crypto/core",
@@ -9,6 +10,7 @@ members = [
     "src/identity/core",
     "src/messaging/adapters/driver",
     "src/messaging/core",
+    "src/messaging/ui",
     "src/relays/core",
     "src/routes/adapters/direct",
     "src/routes/core",
@@ -32,6 +34,7 @@ alkanet-envelope-core = { path = "src/envelope/core", version = "0.0.0" }
 alkanet-identity-core = { path = "src/identity/core", version = "0.0.0" }
 alkanet-messaging-core = { path = "src/messaging/core", version = "0.0.0" }
 alkanet-messaging-driver = { path = "src/messaging/adapters/driver", version = "0.0.0" }
+alkanet-messaging-ui = { path = "src/messaging/ui", version = "0.0.0" }
 alkanet-relays-core = { path = "src/relays/core", version = "0.0.0" }
 alkanet-routes-core = { path = "src/routes/core", version = "0.0.0" }
 alkanet-routes-direct = { path = "src/routes/adapters/direct", version = "0.0.0" }
@@ -52,6 +55,23 @@ git = "https://github.com/signalapp/libsignal"
 rev = "8e12b1526f34313ca1d5a59dcea355e47caecde8"
 version = "0.1.0"
 
+# The UI, see ADR-0018. Default features include developer tools and an HTTP client.
+[workspace.dependencies.rune]
+git = "https://github.com/anomalyco/rune"
+rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+version = "0.0.1"
+default-features = false
+features = [
+    "accessibility",
+    "cpu-boot",
+    "embedded-sans",
+    "headless",
+    "metal-backend",
+    "text-edit",
+    "text-full",
+    "x11",
+]
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
@@ -65,7 +85,43 @@ todo = "warn"
 too_many_lines = "warn"
 unwrap_used = "warn"
 
-# Cryptography is very slow without optimisation, and we do not debug other people's crates.
+# We do not debug other people's crates.
 [profile.dev.package."*"]
+debug = false
+
+# Cryptography is about 20 times slower without optimisation. Everything else compiles faster without.
+[profile.dev.package.curve25519-dalek]
+opt-level = 1
+debug = false
+
+[profile.dev.package.libcrux-hacl-rs]
+opt-level = 1
+debug = false
+
+[profile.dev.package.libcrux-intrinsics]
+opt-level = 1
+debug = false
+
+[profile.dev.package.libcrux-ml-kem]
+opt-level = 1
+debug = false
+
+[profile.dev.package.libcrux-sha2]
+opt-level = 1
+debug = false
+
+[profile.dev.package.libcrux-sha3]
+opt-level = 1
+debug = false
+
+[profile.dev.package.libsignal-protocol]
+opt-level = 1
+debug = false
+
+[profile.dev.package.sha2]
+opt-level = 1
+debug = false
+
+[profile.dev.package.spqr]
 opt-level = 1
 debug = false

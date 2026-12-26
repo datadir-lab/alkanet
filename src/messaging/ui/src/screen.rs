@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! What is on the screen, and what happens when a person acts.
+
+use alkanet_crypto_core::Identity;
+use alkanet_messaging_core::Message;
+use rune::{TextEdit, Tx};
+
+/// One contact and the messages with them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Chat {
+    pub with: Identity,
+    pub name: String,
+    pub messages: Vec<Message>,
+    /// Messages that arrived but could not be opened.
+    pub unreadable: u32,
+}
+
+/// The running client. Errors are sentences for people.
+pub trait Backend {
+    fn chats(&self) -> Vec<Chat>;
+
+    /// # Errors
+    /// If keys cannot be created.
+    fn invite(&mut self) -> Result<String, String>;
+
+    /// # Errors
+    /// If the invite is damaged or was used by us before.
+    fn accept(&mut self, name: &str, invite: &str) -> Result<Identity, String>;
+
+    /// # Errors
+    /// If the text is too long, or the contact is unknown.
+    fn write(&mut self, to: Identity, text: &str) -> Result<(), String>;
+
+    fn safety_number(&self, contact: Identity) -> Option<String>;
+}
+
+/// Starts a client from a name and a relay.
+pub type Connect = Box<dyn Fn(&str, &str) -> Result<Box<dyn Backend>, String>>;
+
+/// What the main area shows.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Panel {
+    #[default]
+    Chat,
+    /// An invite that we made. It is also on the clipboard.
+    NewInvite(String),
+    /// The form to use an invite.
+    UseInvite,
+    /// The number to compare with the open contact.
+    Safety(String),
+}
+
+pub struct Screen {
+    pub name: TextEdit,
+    pub relay: TextEdit,
+    pub draft: TextEdit,
+    pub contact_name: TextEdit,
+    pub invite: TextEdit,
+    pub panel: Panel,
+    pub problem: Option<String>,
+    pub chats: Vec<Chat>,
+    pub open: Option<Identity>,
+    connect: Connect,
+    backend: Option<Box<dyn Backend>>,
+}
+
+impl Screen {
+    #[must_use]
+    pub fn new(connect: Connect) -> Self {
+        let mut relay = TextEdit::default();
+        relay.insert(crate::DEFAULT_RELAY);
+        Self {
+            name: TextEdit::default(),
+            relay,
+            draft: TextEdit::default(),
+            contact_name: TextEdit::default(),
+            invite: TextEdit::default(),
+            panel: Panel::Chat,
+            problem: None,
+            chats: Vec::new(),
+            open: None,
+            connect,
+            backend: None,
+        }
+    }
+
+    #[must_use]
+    pub fn is_connected(&self) -> bool {
+        self.backend.is_some()
+    }
+
+    #[must_use]
+    pub fn open_chat(&self) -> Option<&Chat> {
+        self.chats.iter().find(|chat| Some(chat.with) == self.open)
+    }
+
+    /// Fetches the chats. Returns whether anything changed.
+    pub fn refresh(&mut self) -> bool {
+        let Some(backend) = &self.backend else {
+            return false;
+        };
+        let chats = backend.chats();
+        if chats == self.chats {
+            return false;
+        }
+        self.chats = chats;
+        if self.open.is_none() {
+            self.open = self.chats.first().map(|chat| chat.with);
+        }
+        true
+    }
+
+    /// Starts the client with the name and relay in the form.
+    pub fn start(&mut self) {
+        let (name, relay) = (self.name.text.trim(), self.relay.text.trim());
+        if name.is_empty() || relay.is_empty() {
+            self.problem = Some("Please enter a name and a relay.".to_owned());
+            return;
+        }
+        match (self.connect)(name, relay) {
+            Ok(backend) => {
+                self.backend = Some(backend);
+                self.problem = None;
+            }
+            Err(problem) => self.problem = Some(problem),
+        }
+    }
+
+    pub(crate) fn show(&mut self, panel: Panel) {
+        self.panel = panel;
+        self.problem = None;
+    }
+
+    pub(crate) fn show_chat(&mut self, with: Identity) {
+        self.open = Some(with);
+        self.show(Panel::Chat);
+    }
+
+    pub(crate) fn make_invite(&mut self, tx: &mut Tx) {
+        if let Some(invite) = self.attempt(|backend| backend.invite()) {
+            tx.copy(invite.clone());
+            self.show(Panel::NewInvite(invite));
+        }
+    }
+
+    pub(crate) fn use_invite(&mut self) {
+        let (name, invite) = (self.contact_name.text.trim(), self.invite.text.trim());
+        if name.is_empty() || invite.is_empty() {
+            self.problem = Some("Please enter a name and paste the invite.".to_owned());
+            return;
+        }
+        let (name, invite) = (name.to_owned(), invite.to_owned());
+        if let Some(with) = self.attempt(|backend| backend.accept(&name, &invite)) {
+            self.contact_name = TextEdit::default();
+            self.invite = TextEdit::default();
+            self.refresh();
+            self.show_chat(with);
+        }
+    }
+
+    pub(crate) fn send(&mut self) {
+        let text = self.draft.text.trim().to_owned();
+        let Some(to) = self.open.filter(|_| !text.is_empty()) else {
+            return;
+        };
+        if self.attempt(|backend| backend.write(to, &text)).is_some() {
+            self.draft = TextEdit::default();
+            self.problem = None;
+            self.refresh();
+        }
+    }
+
+    pub(crate) fn compare(&mut self) {
+        let number = self.open.zip(self.backend.as_ref());
+        if let Some(number) = number.and_then(|(with, backend)| backend.safety_number(with)) {
+            self.show(Panel::Safety(number));
+        }
+    }
+
+    /// Runs an action, and shows what went wrong. What the person typed stays.
+    fn attempt<T>(
+        &mut self,
+        action: impl FnOnce(&mut dyn Backend) -> Result<T, String>,
+    ) -> Option<T> {
+        let backend = self.backend.as_mut()?;
+        action(backend.as_mut())
+            .map_err(|problem| self.problem = Some(problem))
+            .ok()
+    }
+}
