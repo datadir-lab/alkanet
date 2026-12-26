@@ -21,13 +21,25 @@ pub fn ask(relay: &str, request: &[u8], limit: usize) -> io::Result<Vec<u8>> {
             Ok(mut connection) => {
                 connection.set_read_timeout(Some(PATIENCE))?;
                 connection.set_write_timeout(Some(PATIENCE))?;
-                write(&mut connection, request)?;
-                return read(&mut connection, limit);
+                return exchange(&mut connection, request, limit);
             }
             Err(error) => last = error,
         }
     }
     Err(last)
+}
+
+/// Sends one request over a connection, and returns the answer.
+///
+/// # Errors
+/// If the connection fails, or the answer has more than `limit` bytes.
+pub fn exchange(
+    connection: &mut (impl Read + Write),
+    request: &[u8],
+    limit: usize,
+) -> io::Result<Vec<u8>> {
+    write(connection, request)?;
+    read(connection, limit)
 }
 
 /// Writes a message with its length in front.

@@ -15,6 +15,7 @@ members = [
     "src/messaging/ui",
     "src/relays/core",
     "src/routes/adapters/direct",
+    "src/routes/adapters/tor",
     "src/routes/core",
     "tests/architecture",
     "tests/e2e",
@@ -42,6 +43,7 @@ alkanet-messaging-ui = { path = "src/messaging/ui", version = "0.0.0" }
 alkanet-relays-core = { path = "src/relays/core", version = "0.0.0" }
 alkanet-routes-core = { path = "src/routes/core", version = "0.0.0" }
 alkanet-routes-direct = { path = "src/routes/adapters/direct", version = "0.0.0" }
+alkanet-routes-tor = { path = "src/routes/adapters/tor", version = "0.0.0" }
 test-support = { path = "tests/support", version = "0.0.0" }
 
 aes-gcm-siv = "0.12.1"

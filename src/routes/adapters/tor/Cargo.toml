@@ -1,0 +1,11 @@
+[package]
+name = "alkanet-routes-tor"
+description = "Connections to relays through a Tor program on this computer."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

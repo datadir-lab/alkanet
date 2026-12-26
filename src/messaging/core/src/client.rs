@@ -4,10 +4,11 @@
 //! What a person can do.
 
 use crate::contact::{Contact, Destination, Message, State};
+use crate::mailbox::Mailbox;
 use crate::records::Part;
 use crate::saving::Unsaved;
 use crate::who::{Standing, Who};
-use crate::work::{Mailbox, Running};
+use crate::work::Running;
 use alkanet_crypto_core::{CryptoError, Identity, Moment, Sessions};
 use alkanet_envelope_core::{Address, Body, Envelope, Event, EventId, FormatError};
 use alkanet_identity_core::{Invite, Own};

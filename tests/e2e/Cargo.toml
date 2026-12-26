@@ -21,6 +21,8 @@ alkanet-crypto-vault.workspace = true
 alkanet-identity-core.workspace = true
 alkanet-messaging-disk.workspace = true
 alkanet-messaging-driver.workspace = true
+alkanet-routes-direct.workspace = true
+alkanet-routes-tor.workspace = true
 
 [lints]
 workspace = true

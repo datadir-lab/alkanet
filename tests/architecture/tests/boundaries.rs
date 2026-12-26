@@ -2,7 +2,7 @@
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
 //! Enforces ADR-0011, ADR-0012, ADR-0013, ADR-0014, ADR-0016, ADR-0018, ADR-0021,
-//! ADR-0024 and ADR-0025.
+//! ADR-0024, ADR-0025 and ADR-0026.
 
 use architecture_tests::boundary::{
     is_carrier, is_cryptographic, is_no_std, keeps_messages_sealed, missing_tests, restores_std,
@@ -93,6 +93,19 @@ fn attacks_on_meeting_someone_are_tested() {
         missing.is_empty(),
         "ADR-0025: src/messaging/core lacks {missing:?}"
     );
+}
+
+#[test]
+fn attacks_on_the_tor_route_are_tested() {
+    let sources = [files("src/routes", ".rs"), files("tests/e2e/tests", ".rs")].concat();
+    let required = [
+        "nothing_connects_directly_and_messages_wait_for_tor",
+        "an_onion_address_is_never_used_directly",
+        "only_onion_services_are_reached",
+        "whatever_is_not_tor_is_refused_before_it_learns_the_relay",
+    ];
+    let missing = missing_tests(&sources, &required);
+    assert!(missing.is_empty(), "ADR-0026: {missing:?} are missing");
 }
 
 #[test]

@@ -5,8 +5,8 @@
 
 use crate::client::{Client, CommandError};
 use crate::contact::{Contact, Message};
+use crate::mailbox::Mailbox;
 use crate::records::{self, Changes, Part, Records};
-use crate::work::Mailbox;
 use alkanet_crypto_core::{CryptoError, Identity, Sessions};
 use alloc::collections::BTreeSet;
 use alloc::vec::Vec;

@@ -5,9 +5,9 @@
 
 use crate::client::{Client, Profile};
 use crate::contact::{Contact, Destination, Message, Outgoing, State};
+use crate::mailbox::Mailbox;
 use crate::records::{self, Part, Records};
 use crate::who::{NOBODY, Who};
-use crate::work::Mailbox;
 use alkanet_crypto_core::{CryptoError, Identity, Moment, PublicKey, Sessions};
 use alkanet_envelope_core::{Address, EventId, FormatError, Reader, Writer};
 use alkanet_identity_core::{Own, SavedAccount};

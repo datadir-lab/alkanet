@@ -5,7 +5,7 @@ How someone could get into an account, a device or a chat, and what stops them. 
 
 - **Tested** names tests that carry out the attack. An architecture test checks that they exist.
 - **Rules tested** means the same for rules that the app does not use yet. Until it does, the attack is planned
-  work of [#18](https://github.com/datadir-lab/alkanet/issues/18).
+  work of [#18](https://github.com/datadir-lab/alkanet/issues/18) or, for Tor, [#23](https://github.com/datadir-lab/alkanet/issues/23).
 - **Planned** names the open issue. Until it is closed, the attack works or the feature does not exist.
 - **Not solved** says why. The app and its documentation must not promise otherwise.
 
@@ -74,10 +74,13 @@ side: it holds everything the attacker would have. Passing tests are not a secur
 | T64 | Empty or take over someone's mailbox | It needs the owner's secret | Tested: `only_the_owner_can_read_or_take_over_a_mailbox` |
 | T65 | Block a chat with damaged messages | They are skipped | Tested: `forged_envelopes_do_not_block_real_ones`, `damaged_bytes_never_panic_and_have_one_form` |
 | T66 | Cut the better route, so that a weaker one is used | Messages wait | Tested: `a_private_message_never_uses_a_fast_route` |
-| T67 | Learn IP addresses at a relay | Tor | Planned: #23 |
+| T67 | Learn IP addresses at a relay | Private mode uses only Tor. The apps do not offer it yet | Rules tested: `nothing_connects_directly_and_messages_wait_for_tor`, `an_onion_address_is_never_used_directly` |
 | T68 | Watch the whole network and compare times | None that works for a fast messenger | Not solved: Tor does not stop this either |
 | T69 | Get into an existing chat, with a stolen identity key and an unused invite | A chat accepts no second session. An invite leaves the session of a contact as it is, until the account was checked | Tested: `a_stolen_identity_does_not_get_into_the_chat`, `an_existing_chat_accepts_no_second_session` |
 | T70 | Change an invite on its way, and stand in between with forged Curve25519 keys | Both sides sign the keys of the invite with post-quantum signatures | Tested: `someone_in_between_is_noticed_even_if_curve25519_is_broken`, `an_introduction_counts_for_one_chat_with_one_person` |
 | T71 | Exchange the account of a contact by using another invite | An account of a contact never changes | Tested: `an_invite_does_not_exchange_the_account_of_a_contact`, `an_invite_is_no_way_into_another_chat`, `an_earlier_chat_does_not_get_the_account_of_another_contact` |
 | T72 | Record traffic at a relay now, and learn who wrote with a quantum computer later | None. The content stays unreadable | Planned: #110 |
 | T73 | Remove or exchange our own account on the disk, so that everyone sees a new safety number | A missing or foreign account is damage | Tested: `a_missing_or_foreign_account_is_damage_and_not_a_new_start`, `an_exchanged_account_is_noticed_even_if_it_fits_the_device` |
+| T74 | Read requests at the end of the Tor network, and take over a mailbox | Only onion services are used | Rules tested: `only_onion_services_are_reached`, `a_relay_without_an_onion_address_is_not_used_in_private_mode` |
+| T75 | See at a relay which mailboxes belong to one person | Separate paths, and irregular pauses. The start of the app is not covered yet | Planned: #113 |
+| T76 | Pretend to be Tor on this computer | A program that does not keep lanes apart is refused. A better imitation learns the relays, but no messages | Not solved: whoever can start programs on this computer can do worse |

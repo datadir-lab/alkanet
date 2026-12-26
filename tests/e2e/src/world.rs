@@ -58,8 +58,7 @@ impl World {
     pub fn add_person(&mut self, name: &str, relay: Node) -> Node {
         let node = Node(number(self.people.len()));
         let seed = self.seed.wrapping_mul(1_000) + u64::from(node.0) + 1;
-        self.people
-            .push(Person::new(name, relay.0.to_string(), seed));
+        self.people.push(Person::new(name, relay_name(relay), seed));
         node
     }
 
@@ -67,7 +66,7 @@ impl World {
     pub fn add_thief(&mut self, victim: Node, relay: Node) -> Node {
         let node = Node(number(self.people.len()));
         let victim = &self.people[usize::from(victim.0)];
-        let thief = Person::thief(victim, relay.0.to_string(), self.seed + 777);
+        let thief = Person::thief(victim, relay_name(relay), self.seed + 777);
         self.people.push(thief);
         node
     }
@@ -194,7 +193,7 @@ impl World {
             let person = &mut self.people[index];
             let connection = u64::from(person.starts) << REQUEST_BITS;
             for request in person.due(now) {
-                let relay = Node(request.relay.parse().expect("relays are named by node"));
+                let relay = relay_at(&request.relay, request.mode);
                 self.network
                     .send(node, relay, &frame(connection | request.id, &request.bytes));
             }
@@ -255,6 +254,31 @@ impl World {
                 .push(format!("{} crashed, saved: {save}", who.0));
         }
     }
+}
+
+/// A direct and an onion address, both with the number of the node.
+fn relay_name(relay: Node) -> String {
+    let digits = relay.0.to_string();
+    let letters = digits.bytes().map(|digit| char::from(digit - b'0' + b'a'));
+    let onion: String = letters.chain(std::iter::repeat('z')).take(56).collect();
+    format!("{}:1,{onion}.onion:1", relay.0)
+}
+
+/// # Panics
+/// If the address does not belong to the route.
+fn relay_at(address: &str, route: Mode) -> Node {
+    let onion = address.strip_suffix(".onion:1");
+    assert_eq!(onion.is_some(), route == Mode::Private, "{address}");
+    let digits: String = match onion {
+        Some(onion) => {
+            let letters = onion.bytes().take_while(|letter| *letter != b'z');
+            letters
+                .map(|letter| char::from(letter - b'a' + b'0'))
+                .collect()
+        }
+        None => address.trim_end_matches(":1").to_owned(),
+    };
+    Node(digits.parse().expect("relays are named by node"))
 }
 
 fn frame(id: u64, bytes: &[u8]) -> Vec<u8> {

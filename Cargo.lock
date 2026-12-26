@@ -193,6 +193,10 @@ name = "alkanet-routes-direct"
 version = "0.0.0"
 
 [[package]]
+name = "alkanet-routes-tor"
+version = "0.0.0"
+
+[[package]]
 name = "anyhow"
 version = "1.0.105"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -615,6 +619,8 @@ dependencies = [
  "alkanet-messaging-driver",
  "alkanet-relays-core",
  "alkanet-routes-core",
+ "alkanet-routes-direct",
+ "alkanet-routes-tor",
  "test-support",
 ]
 
