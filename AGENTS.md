@@ -1,6 +1,6 @@
 # Guide for agents
 
-Alkanet is a private, resilient messenger. It is at the design stage.
+Alkanet is a private, resilient messenger. It is an early prototype.
 
 ## Read first
 

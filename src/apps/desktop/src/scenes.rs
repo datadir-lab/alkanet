@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! Screens with pretended people, for pictures: `--snap screen.png --scene chat`.
+
+use alkanet_crypto_core::Identity;
+use alkanet_envelope_core::EventId;
+use alkanet_messaging_core::{Message, State};
+use alkanet_messaging_ui::{Backend, Chat, Panel, Screen};
+
+/// A name, and how to get from an empty screen to the scene.
+type Scene = (&'static str, fn(&mut Screen));
+
+pub const SCENES: &[Scene] = &[
+    ("chat", chat),
+    ("safety", |screen| {
+        chat(screen);
+        screen.panel = Panel::Safety("0123456789".repeat(6));
+    }),
+    ("use-invite", |screen| {
+        chat(screen);
+        screen.panel = Panel::UseInvite;
+        screen.problem = Some("This is not a complete invite.".to_owned());
+    }),
+];
+
+const TALK: [(&str, State); 6] = [
+    ("Are you coming to the garden on Sunday?", State::Received),
+    ("Yes! I will bring the tomato plants 🍅", State::Delivered),
+    (
+        "Great. Please also bring the long hose, because the short one does not reach the beds at the \
+         back, and nobody knows where the other one went.",
+        State::Received,
+    ),
+    ("Will do", State::Delivered),
+    ("What time?", State::Sent),
+    ("I am at the gate", State::Waiting),
+];
+
+fn chat(screen: &mut Screen) {
+    *screen = Screen::new(Box::new(|_, _| Ok(Box::new(Pretended))));
+    screen.name.insert("Ana");
+    screen.start();
+    screen.refresh();
+}
+
+struct Pretended;
+
+impl Backend for Pretended {
+    fn chats(&self) -> Vec<Chat> {
+        let message = |(at, (text, state)): (u64, &(&str, State))| Message {
+            id: EventId([0; 16]),
+            at,
+            text: (*text).to_owned(),
+            state: *state,
+        };
+        let chat = |(number, name): (u8, &str), talk: &[(&str, State)]| Chat {
+            with: Identity([number; 33]),
+            name: name.to_owned(),
+            messages: (0..).zip(talk).map(message).collect(),
+            unreadable: 0,
+        };
+        vec![
+            chat((1, "Ben"), &TALK),
+            chat((2, "Chidi"), &TALK[1..2]),
+            chat((3, "Garden group host"), &[]),
+        ]
+    }
+
+    fn invite(&mut self) -> Result<String, String> {
+        Ok("alkanet:pretended".to_owned())
+    }
+
+    fn accept(&mut self, _: &str, _: &str) -> Result<Identity, String> {
+        Err("Nobody is real here.".to_owned())
+    }
+
+    fn write(&mut self, _: Identity, _: &str) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn safety_number(&self, _: Identity) -> Option<String> {
+        None
+    }
+}

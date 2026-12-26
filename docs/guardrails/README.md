@@ -18,6 +18,7 @@ What is enforced today, and by which check. A test keeps this list complete.
 | Bridges are kept apart from transports | ADR-0014 | `tests/architecture/tests/boundaries.rs` |
 | Cryptographic crates are used only in `src/crypto` | ADR-0016 | `tests/architecture/tests/boundaries.rs` |
 | Tests wait for conditions, never a fixed time | ADR-0017 | `tests/architecture/tests/quality.rs` |
+| Rune is used only in `ui` parts and apps, without developer tools | ADR-0018 | `tests/architecture/tests/boundaries.rs` |
 | Limits on file size and complexity | ADR-0007 | `tests/architecture/tests/quality.rs`, Clippy |
 | Pull requests carry the milestone of a linked issue | ADR-0015 | `tests/architecture/tests/quality.rs`, `cargo xtask check-pr` |
 | SBOM and vulnerability scans | ADR-0008 | `tests/architecture/tests/quality.rs`, `cargo-deny`, `syft`, `grype` |
