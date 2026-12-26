@@ -18,7 +18,7 @@ repository = "https://github.com/datadir-lab/alkanet"
 publish = false
 
 [workspace.dependencies]
-alkanet-envelope-core = { path = "src/envelope/core" }
+alkanet-envelope-core = { path = "src/envelope/core", version = "0.0.0" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
