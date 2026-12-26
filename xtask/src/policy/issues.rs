@@ -10,6 +10,9 @@ const CLOSES: &str = "Closes #";
 const PART_OF: &str = "Part of #";
 const IN_PROGRESS: &str = "in progress";
 
+/// How issue titles start, as in `.github/ISSUE_TEMPLATE/`.
+const KINDS: [&str; 4] = ["Bug: ", "Feature: ", "Epic: ", "Task: "];
+
 /// Numbers of the issues that the bullet points of a description link to.
 pub fn linked(body: &str) -> Vec<u64> {
     body.lines()
@@ -22,7 +25,8 @@ pub fn linked(body: &str) -> Vec<u64> {
         .collect()
 }
 
-/// Checks that a description links at least one issue, and that every linked issue is open.
+/// Checks that a description links at least one issue, and that every linked issue is open and says
+/// what kind it is.
 pub fn check(body: &str) -> Result<(), String> {
     let issues = linked(body);
     if issues.is_empty() {
@@ -33,15 +37,34 @@ pub fn check(body: &str) -> Result<(), String> {
     let repository = variable("GITHUB_REPOSITORY")?;
     for issue in issues {
         let path = format!("repos/{repository}/issues/{issue}");
-        let kind = "if .pull_request then \"a pull request\" else .state end";
-        let state = gh(&["api", &path, "--jq", kind])?;
-        if state != "open" {
-            return Err(format!(
-                "#{issue} must be an open issue, but it is {state}."
-            ));
-        }
+        let query = "(if .pull_request then \"a pull request\" else .state end) + \"\\n\" + .title";
+        check_issue(issue, &gh(&["api", &path, "--jq", query])?)?;
     }
     Ok(())
+}
+
+/// Checks the state and title of an issue, given on two lines.
+fn check_issue(issue: u64, answer: &str) -> Result<(), String> {
+    let (state, title) = answer.split_once('\n').unwrap_or((answer, ""));
+    if state != "open" {
+        return Err(format!(
+            "#{issue} must be an open issue, but it is {state}."
+        ));
+    }
+    if !has_kind(title) {
+        return Err(format!(
+            "The title of #{issue} must start with one of: {}",
+            KINDS.map(str::trim_end).join(" ")
+        ));
+    }
+    Ok(())
+}
+
+fn has_kind(title: &str) -> bool {
+    KINDS
+        .iter()
+        .filter_map(|kind| title.strip_prefix(kind))
+        .any(|rest| !rest.trim().is_empty())
 }
 
 /// Marks linked issues as in progress while a pull request is open, and clears that afterwards.
@@ -86,7 +109,7 @@ fn gh(args: &[&str]) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{check, edit, linked};
+    use super::{KINDS, check, check_issue, edit, linked};
 
     #[test]
     fn finds_linked_issues() {
@@ -110,6 +133,34 @@ mod tests {
     #[test]
     fn a_missing_link_is_an_error() {
         assert!(check("## Changes\n\n- Add a codec\n").is_err());
+    }
+
+    #[test]
+    fn a_linked_issue_is_open_and_says_its_kind() {
+        assert_eq!(check_issue(7, "open\nFeature: tor route"), Ok(()));
+        for answer in [
+            "closed\nFeature: tor route",
+            "a pull request\nTask: x",
+            "open\nTor route",
+            "open\nFeature: ",
+            "open\nfeature: tor route",
+            "",
+        ] {
+            assert!(check_issue(7, answer).is_err(), "{answer}");
+        }
+    }
+
+    #[test]
+    fn every_kind_has_an_issue_form() {
+        let forms = concat!(
+            include_str!("../../../.github/ISSUE_TEMPLATE/1-bug-report.yml"),
+            include_str!("../../../.github/ISSUE_TEMPLATE/2-feature-request.yml"),
+            include_str!("../../../.github/ISSUE_TEMPLATE/3-epic.yml"),
+            include_str!("../../../.github/ISSUE_TEMPLATE/4-task.yml"),
+        );
+        for kind in KINDS {
+            assert!(forms.contains(&format!("title: \"{kind}\"")), "{kind}");
+        }
     }
 
     #[test]
