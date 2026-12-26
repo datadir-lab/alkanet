@@ -3,18 +3,23 @@
 
 //! Connects the chat screens to a running client.
 
+mod folder;
+mod saved;
 #[cfg(feature = "tools")]
 mod scenes;
+
+pub use folder::usual as usual_folder;
 
 use alkanet_crypto_core::Identity;
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};
 use alkanet_identity_core::Invite;
-use alkanet_messaging_core::{Client, CommandError, Profile};
-use alkanet_messaging_driver::{Device, Nowhere, Surroundings};
-use alkanet_messaging_ui::{Backend, Chat, Screen};
+use alkanet_messaging_core::{Client, CommandError};
+use alkanet_messaging_driver::{Device, Surroundings};
+use alkanet_messaging_ui::{Backend, Chat, Screen, Start};
 use alkanet_relays_core::MAX_MESSAGE;
 use alkanet_routes_core::Mode;
 use rune::{AppSpec, Tx};
+use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 /// Called when a chat may have changed.
@@ -59,6 +64,15 @@ impl Backend for Running {
     fn safety_number(&self, contact: Identity) -> Option<String> {
         self.0.act(|client, _| client.safety_number(contact)).ok()
     }
+
+    fn forget(&mut self, contact: Identity) -> Result<(), String> {
+        let forgotten = self.0.act(|client, _| client.forget(contact));
+        forgotten.map_err(explain)
+    }
+
+    fn problem(&self) -> Option<String> {
+        self.0.problem().map(|problem| problem.0)
+    }
 }
 
 fn explain(error: CommandError) -> String {
@@ -72,34 +86,29 @@ fn explain(error: CommandError) -> String {
     sentence.to_owned()
 }
 
-/// A screen whose client uses a direct route.
+/// A screen whose client uses a direct route, and saves everything in `folder`.
 #[must_use]
-pub fn screen(changed: Changed) -> Screen {
-    Screen::new(Box::new(move |name, relay| {
-        let profile = Profile {
-            name: name.to_owned(),
-            relay: relay.to_owned(),
-        };
-        let sessions = SignalSessions::new(&mut SystemRandom);
+pub fn screen(changed: Changed, folder: PathBuf) -> Screen {
+    let locked = alkanet_messaging_disk::exists(&folder);
+    let connect = move |start: &Start<'_>| -> Result<Box<dyn Backend>, String> {
+        let (disk, client) = saved::open(&folder, start)?;
         let changed = Arc::clone(&changed);
-        let device = Device::start(
-            Client::new(sessions, profile, Mode::Fast),
-            Surroundings {
-                random: Box::new(SystemRandom),
-                store: Box::new(Nowhere),
-                routes: vec![Mode::Fast],
-                connection: Box::new(|request| {
-                    alkanet_routes_direct::ask(&request.relay, &request.bytes, MAX_MESSAGE).ok()
-                }),
-                changed: Box::new(move || changed()),
-            },
-        );
-        Ok(Box::new(Running(device)))
-    }))
+        let surroundings = Surroundings {
+            random: Box::new(SystemRandom),
+            store: Box::new(disk),
+            routes: vec![Mode::Fast],
+            connection: Box::new(|request| {
+                alkanet_routes_direct::ask(&request.relay, &request.bytes, MAX_MESSAGE).ok()
+            }),
+            changed: Box::new(move || changed()),
+        };
+        Ok(Box::new(Running(Device::start(client, surroundings))))
+    };
+    Screen::new(Box::new(connect), locked)
 }
 
-/// Opens the window, and returns when it is closed.
-pub fn run() {
+/// Opens the window with the chats in `folder`, and returns when it is closed.
+pub fn run(folder: PathBuf) {
     static WAKER: OnceLock<rune::Waker> = OnceLock::new();
     let changed = Arc::new(|| {
         if let Some(wake) = WAKER.get() {
@@ -116,6 +125,6 @@ pub fn run() {
         min_size: Some((640.0, 420.0)),
         ..AppSpec::without_init("Alkanet", (920.0, 620.0), alkanet_messaging_ui::view)
     }
-    .with_state(screen(changed))
+    .with_state(screen(changed, folder))
     .run();
 }

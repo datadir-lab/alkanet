@@ -8,13 +8,16 @@ use alkanet_relays_core::{Limits, MAX_MESSAGE, Mailboxes};
 use alkanet_routes_direct::{read, write};
 use rune::{Env, Key, KeyEvent, Runtime};
 use std::net::TcpListener;
+use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::thread;
 use std::time::Duration;
 
 /// The smallest window that the app allows.
 const WINDOW: (f32, f32) = (640.0, 420.0);
+const PASSPHRASE: &str = "seven quiet lanterns";
 
 /// A relay that answers one connection after the other.
 fn start_relay() -> String {
@@ -38,10 +41,44 @@ fn start_relay() -> String {
 struct App {
     runtime: Runtime<Screen>,
     news: Receiver<()>,
+    folder: Arc<Folder>,
+}
+
+/// A folder that is deleted after the test.
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new() -> Arc<Self> {
+        static NUMBER: AtomicU32 = AtomicU32::new(0);
+        let number = NUMBER.fetch_add(1, Ordering::Relaxed);
+        let name = format!("alkanet-desktop-{}-{number}", std::process::id());
+        let path = std::env::temp_dir().join(name);
+        let _ = std::fs::remove_dir_all(&path);
+        Arc::new(Self(path))
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
 }
 
 impl App {
     fn start(name: &str, relay: &str) -> Self {
+        let mut app = Self::open(Folder::new());
+        app.runtime
+            .update(|screen, _| screen.relay = rune::TextEdit::default());
+        app.fill("name", name);
+        app.fill("relay", relay);
+        app.fill("passphrase", PASSPHRASE);
+        app.fill("repeated", PASSPHRASE);
+        app.press("start");
+        app
+    }
+
+    /// Opens the window, and stays on the first screen.
+    fn open(folder: Arc<Folder>) -> Self {
         let (sender, news) = channel();
         let changed = Arc::new(move || {
             let _ = sender.send(());
@@ -50,14 +87,26 @@ impl App {
             system_dark: true,
             scale: 1.0,
         };
-        let mut screen = alkanet_desktop::screen(changed);
-        screen.relay = rune::TextEdit::default();
+        let screen = alkanet_desktop::screen(changed, folder.0.clone());
         let runtime = Runtime::new(screen, view, WINDOW, env);
-        let mut app = Self { runtime, news };
-        app.fill("name", name);
-        app.fill("relay", relay);
-        app.press("start");
-        app
+        Self {
+            runtime,
+            news,
+            folder,
+        }
+    }
+
+    /// Closes the window, and opens it again.
+    fn restart(self) -> Self {
+        let Self {
+            runtime, folder, ..
+        } = self;
+        drop(runtime);
+        Self::open(folder)
+    }
+
+    fn problem(&self) -> String {
+        self.runtime.state.problem.clone().unwrap_or_default()
     }
 
     fn draw(&mut self) {
@@ -121,8 +170,8 @@ impl App {
     }
 }
 
-#[test]
-fn two_people_chat_through_the_screen() {
+/// Ana and Ben, after Ben used Ana's invite.
+fn ana_and_ben() -> (App, App) {
     let relay = start_relay();
     let (mut ana, mut ben) = (App::start("Ana", &relay), App::start("Ben", &relay));
 
@@ -136,7 +185,12 @@ fn two_people_chat_through_the_screen() {
     ben.fill("invite-field", &invite);
     ben.press("add");
     ana.wait("Ben is a contact", |screen| screen.open_chat().is_some());
+    (ana, ben)
+}
 
+#[test]
+fn two_people_chat_through_the_screen() {
+    let (mut ana, mut ben) = ana_and_ben();
     ben.fill("draft", "Hello Ana! 🌿");
     ben.press("send");
     assert_eq!(ben.runtime.state.draft.text, "", "the field is empty again");
@@ -168,8 +222,7 @@ fn a_damaged_invite_is_explained_and_nothing_is_lost() {
     ben.fill("contact-name", "Ana");
     ben.fill("invite-field", "alkanet:abc");
     ben.press("add");
-    let problem = ben.runtime.state.problem.clone().unwrap_or_default();
-    assert!(problem.contains("not a complete invite"), "{problem}");
+    assert!(ben.problem().contains("not a complete invite"));
     assert_eq!(ben.runtime.state.contact_name.text, "Ana");
     assert!(ben.runtime.find("problem").is_some());
 }
@@ -179,4 +232,47 @@ fn starting_needs_a_name() {
     let app = App::start(" ", "127.0.0.1:1");
     assert!(!app.runtime.state.is_connected());
     assert!(app.runtime.find("problem").is_some());
+}
+
+#[test]
+fn chats_are_locked_after_closing_and_deleted_chats_stay_away() {
+    let (ana, mut ben) = ana_and_ben();
+    ben.fill("draft", "remember this");
+    ben.press("send");
+
+    let mut ben = ben.restart();
+    assert!(ben.runtime.find("name").is_none(), "only the passphrase");
+    ben.fill("passphrase", "seven quiet lantern");
+    ben.press("start");
+    assert!(ben.problem().contains("does not open"), "{}", ben.seen());
+    ben.fill("passphrase", "s");
+    ben.press("start");
+    assert!(ben.runtime.state.is_connected(), "{}", ben.seen());
+    assert!(ben.runtime.state.passphrase.is_empty());
+    assert_eq!(ben.texts(), ["remember this"]);
+
+    ben.press("delete");
+    ben.press("done");
+    assert_eq!(ben.texts(), ["remember this"], "nothing was confirmed");
+    ben.press("delete");
+    ben.press("confirm-delete");
+    assert_eq!(ben.runtime.state.chats, []);
+    let mut ben = ben.restart();
+    ben.fill("passphrase", PASSPHRASE);
+    ben.press("start");
+    assert!(ben.runtime.state.is_connected() && ben.runtime.state.chats.is_empty());
+    drop(ana);
+}
+
+#[test]
+fn a_new_passphrase_is_long_and_typed_twice() {
+    let mut app = App::open(Folder::new());
+    app.fill("name", "Ana");
+    app.fill("passphrase", "too short");
+    app.press("start");
+    assert!(app.problem().contains("different"), "{}", app.seen());
+    app.fill("repeated", "too short");
+    app.press("start");
+    assert!(app.problem().contains("12 characters"), "{}", app.seen());
+    assert!(!app.runtime.state.is_connected());
 }

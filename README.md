@@ -3,20 +3,22 @@
 A private, resilient messenger with no central point of control. It is designed to work over the
 internet, nearby links and radio, and to show people who can read what.
 
-> **Status: early prototype.** Two people can chat, end-to-end encrypted, through a relay. Nothing is saved
-> yet, relays see your IP address, and nothing here has had an outside security review. Do not rely on it for
-> your safety.
+> **Status: early prototype.** Two people can chat, end-to-end encrypted, through a relay, and their
+> chats are saved, locked with a passphrase. Relays see your IP address, and nothing here has had an outside
+> security review. Do not rely on it for your safety.
 
 ## Try it
 
 You need Rust and [`protoc`](https://protobuf.dev/installation/). The first build takes several minutes.
 
 ```sh
-cargo run --package alkanet-apps-relay      # a relay on this computer
-cargo run --package alkanet-apps-desktop    # in a second and a third terminal
+cargo run --package alkanet-apps-relay                    # a relay on this computer
+cargo run --package alkanet-apps-desktop -- target/ana    # in a second terminal
+cargo run --package alkanet-apps-desktop -- target/ben    # in a third terminal
 ```
 
 In one window choose "Invite someone", and paste the invite into the other with "Use an invite".
+Each folder holds one identity and its chats, encrypted with the passphrase that you choose.
 
 ## What we are building
 

@@ -5,7 +5,7 @@
 
 use alkanet_crypto_core::Identity;
 use alkanet_messaging_core::Message;
-use rune::{TextEdit, Tx};
+use rune::{SecretInput, TextEdit, Tx};
 
 /// One contact and the messages with them.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,10 +34,27 @@ pub trait Backend {
     fn write(&mut self, to: Identity, text: &str) -> Result<(), String>;
 
     fn safety_number(&self, contact: Identity) -> Option<String>;
+
+    /// Deletes the contact and the chat for good.
+    ///
+    /// # Errors
+    /// If the contact is unknown.
+    fn forget(&mut self, contact: Identity) -> Result<(), String>;
+
+    /// Why changes cannot be saved at the moment, if they cannot.
+    fn problem(&self) -> Option<String>;
 }
 
-/// Starts a client from a name and a relay.
-pub type Connect = Box<dyn Fn(&str, &str) -> Result<Box<dyn Backend>, String>>;
+/// What the first screen asked for. Without saved chats, all of it is new. Otherwise only the passphrase
+/// matters.
+pub struct Start<'a> {
+    pub name: &'a str,
+    pub relay: &'a str,
+    pub passphrase: &'a str,
+}
+
+/// Opens the saved chats, or creates them.
+pub type Connect = Box<dyn Fn(&Start<'_>) -> Result<Box<dyn Backend>, String>>;
 
 /// What the main area shows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -50,16 +67,24 @@ pub enum Panel {
     UseInvite,
     /// The number to compare with the open contact.
     Safety(String),
+    /// The question whether to delete the open chat.
+    Delete,
 }
 
 pub struct Screen {
     pub name: TextEdit,
     pub relay: TextEdit,
+    pub passphrase: SecretInput,
+    pub repeated: SecretInput,
     pub draft: TextEdit,
     pub contact_name: TextEdit,
     pub invite: TextEdit,
     pub panel: Panel,
     pub problem: Option<String>,
+    /// Why changes cannot be saved at the moment.
+    pub unsaved: Option<String>,
+    /// Whether there are saved chats to unlock.
+    pub locked: bool,
     pub chats: Vec<Chat>,
     pub open: Option<Identity>,
     connect: Connect,
@@ -67,18 +92,23 @@ pub struct Screen {
 }
 
 impl Screen {
+    /// `locked` says whether there are saved chats that need their passphrase.
     #[must_use]
-    pub fn new(connect: Connect) -> Self {
+    pub fn new(connect: Connect, locked: bool) -> Self {
         let mut relay = TextEdit::default();
         relay.insert(crate::DEFAULT_RELAY);
         Self {
             name: TextEdit::default(),
             relay,
+            passphrase: SecretInput::empty().single_line(),
+            repeated: SecretInput::empty().single_line(),
             draft: TextEdit::default(),
             contact_name: TextEdit::default(),
             invite: TextEdit::default(),
             panel: Panel::Chat,
             problem: None,
+            unsaved: None,
+            locked,
             chats: Vec::new(),
             open: None,
             connect,
@@ -101,30 +131,57 @@ impl Screen {
         let Some(backend) = &self.backend else {
             return false;
         };
-        let chats = backend.chats();
-        if chats == self.chats {
+        let (chats, unsaved) = (backend.chats(), backend.problem());
+        if chats == self.chats && unsaved == self.unsaved {
             return false;
         }
-        self.chats = chats;
-        if self.open.is_none() {
+        (self.chats, self.unsaved) = (chats, unsaved);
+        if self.open_chat().is_none() {
             self.open = self.chats.first().map(|chat| chat.with);
         }
         true
     }
 
-    /// Starts the client with the name and relay in the form.
+    /// Opens the client with what is in the form.
     pub fn start(&mut self) {
         let (name, relay) = (self.name.text.trim(), self.relay.text.trim());
-        if name.is_empty() || relay.is_empty() {
+        if !self.locked && (name.is_empty() || relay.is_empty()) {
             self.problem = Some("Please enter a name and a relay.".to_owned());
             return;
         }
-        match (self.connect)(name, relay) {
+        if !self.locked && !self.passphrase.ct_eq(&self.repeated) {
+            self.problem = Some("The two passphrases are different.".to_owned());
+            return;
+        }
+        let opened = self.passphrase.expose_secret(|passphrase| {
+            (self.connect)(&Start {
+                name,
+                relay,
+                passphrase,
+            })
+        });
+        match opened {
             Ok(backend) => {
                 self.backend = Some(backend);
                 self.problem = None;
+                self.passphrase.clear();
+                self.repeated.clear();
+                self.refresh();
             }
             Err(problem) => self.problem = Some(problem),
+        }
+    }
+
+    /// Deletes the open chat, after the person confirmed it.
+    pub(crate) fn delete(&mut self) {
+        let Some(with) = self.open else {
+            return;
+        };
+        if self.attempt(|backend| backend.forget(with)).is_some() {
+            self.draft = TextEdit::default();
+            self.open = None;
+            self.refresh();
+            self.show(Panel::Chat);
         }
     }
 

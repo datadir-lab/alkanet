@@ -13,6 +13,7 @@ pub struct News(BTreeMap<Identity, Vec<State>>);
 
 impl News {
     pub fn since_last(&mut self, contacts: &BTreeMap<Identity, Contact>) -> Vec<String> {
+        self.0.retain(|identity, _| contacts.contains_key(identity));
         let mut lines = Vec::new();
         for (identity, contact) in contacts {
             let name = printable(&contact.name);
