@@ -7,7 +7,7 @@ mod plain;
 
 use alkanet_crypto_core::{Identity, Moment};
 use alkanet_envelope_core::{Address, Body, Envelope, Event, EventId};
-use alkanet_messaging_core::{Client, CommandError, Profile, Request, State};
+use alkanet_messaging_core::{Client, CommandError, Obstacle, Profile, Request, State};
 use alkanet_relays_core::{Refusal, Request as RelayRequest, Response};
 use alkanet_routes_core::Mode::{self, Fast, Private};
 use plain::{Counter, Plain};
@@ -235,7 +235,9 @@ fn a_delivered_message_stays_delivered() {
 #[test]
 fn a_relay_without_an_onion_address_is_not_used_in_private_mode() {
     let mut ben = Ben::with_relay("only.direct:1");
+    assert_eq!(ben.client.obstacle(ANA), None);
     ben.client.set_mode(ANA, Private).unwrap();
+    assert_eq!(ben.client.obstacle(ANA), Some(Obstacle::OurRelay));
     ben.write("hello");
     let requests = ben.due(&[Fast, Private]);
     assert!(

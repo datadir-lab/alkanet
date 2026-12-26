@@ -5,6 +5,7 @@
 
 mod command;
 mod news;
+mod route;
 mod saved;
 
 use crate::command::Command;
@@ -12,20 +13,20 @@ use crate::news::News;
 use alkanet_crypto_core::Identity;
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};
 use alkanet_identity_core::Invite;
-use alkanet_messaging_core::{Client, CommandError, NotSaved, Profile, Store};
+use alkanet_messaging_core::{Client, CommandError, NotSaved, Obstacle, Profile, Store};
 use alkanet_messaging_driver::{Device, Surroundings};
-use alkanet_relays_core::MAX_MESSAGE;
 use alkanet_routes_core::Mode;
+use alkanet_routes_tor::Tor;
 use std::env;
 use std::io::{self, BufRead};
 use std::path::Path;
 use std::process::ExitCode;
+use std::sync::Arc;
 use std::sync::mpsc::{Sender, channel};
 use std::thread;
 
 const NOTICE: &str = "\
 note: this is a test version that nobody outside has reviewed. Do not rely on it.
-note: the route is direct, so relays see your IP address.
 note: without a folder, nothing is saved. Your identity and messages are then gone when you quit.";
 
 enum Input {
@@ -52,6 +53,7 @@ fn main() -> ExitCode {
     match saved::open(folder, profile) {
         Ok((store, client)) => {
             println!("opened {}", client.profile().name);
+            println!("note: {}", about(Mode::for_relay(&client.profile().relay)));
             run(store, client);
             ExitCode::SUCCESS
         }
@@ -65,18 +67,19 @@ fn main() -> ExitCode {
 fn run(store: Box<dyn Store + Send>, client: Client<SignalSessions>) {
     let (sender, inputs) = channel();
     let changed = sender.clone();
+    let tor = Arc::new(route::tor());
+    let used = Arc::clone(&tor);
     let surroundings = Surroundings {
         random: Box::new(SystemRandom),
         store,
-        routes: vec![Mode::Fast],
-        connection: Box::new(|request| {
-            alkanet_routes_direct::ask(&request.relay, &request.bytes, MAX_MESSAGE).ok()
-        }),
+        routes: vec![Mode::Fast, Mode::Private],
+        connection: Box::new(move |request| route::send(request, &used)),
         changed: Box::new(move || drop(changed.send(Input::Changed))),
     };
     let device = Device::start(client, surroundings);
     thread::spawn(move || read_lines(&sender));
     let mut news = News::default();
+    let mut tor_was_running = true;
     for line in device.act(|client, _| news.since_last(client.contacts())) {
         println!("{line}");
     }
@@ -93,9 +96,47 @@ fn run(store: Box<dyn Store + Send>, client: Client<SignalSessions>) {
         for line in device.act(|client, _| news.since_last(client.contacts())) {
             println!("{line}");
         }
+        if tor.is_running() != tor_was_running {
+            tor_was_running = !tor_was_running;
+            println!("{}", about_tor(&tor));
+        }
         if let Some(NotSaved(reason)) = device.problem() {
             println!("error nothing is sent, because it cannot be saved: {reason}");
         }
+    }
+}
+
+const fn about(mode: Mode) -> &'static str {
+    match mode {
+        Mode::Fast => "new contacts are reached directly, so relays see your IP address.",
+        Mode::Private => {
+            "new contacts are reached through Tor, so relays do not see your IP address."
+        }
+    }
+}
+
+fn about_tor(tor: &Tor) -> &'static str {
+    if tor.is_running() {
+        "tor answers"
+    } else {
+        "error Tor does not run on this computer, so private messages wait"
+    }
+}
+
+fn set_mode(device: &Device<SignalSessions>, name: &str, with: Identity, mode: Mode) -> String {
+    let result = device.act(|client, _| {
+        client.set_mode(with, mode)?;
+        Ok::<_, CommandError>(client.obstacle(with))
+    });
+    match result {
+        Ok(None) => format!("mode {name} {mode:?}"),
+        Ok(Some(Obstacle::TheirRelay)) => {
+            format!("mode {name} {mode:?}, but messages wait: their relay has no onion address")
+        }
+        Ok(Some(Obstacle::OurRelay)) => {
+            format!("mode {name} {mode:?}, but nothing arrives: your relay has no onion address")
+        }
+        Err(error) => format!("error {error:?}"),
     }
 }
 
@@ -126,6 +167,9 @@ fn obey(device: &Device<SignalSessions>, command: &Command) -> String {
         Command::Send { name, text } => with_contact(device, name, |identity| {
             let written = device.act(|client, moment| client.write(identity, text, moment));
             written.map_or_else(|error| format!("error {error:?}"), |_| "written".to_owned())
+        }),
+        Command::Mode { name, mode } => with_contact(device, name, |identity| {
+            set_mode(device, name, identity, *mode)
         }),
         Command::Safety { name } => with_contact(device, name, |identity| {
             let number = device.act(|client, _| client.safety_number(identity));

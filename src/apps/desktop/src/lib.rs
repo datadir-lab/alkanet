@@ -4,6 +4,7 @@
 //! Connects the chat screens to a running client.
 
 mod folder;
+mod route;
 mod saved;
 #[cfg(feature = "tools")]
 mod scenes;
@@ -16,8 +17,8 @@ use alkanet_identity_core::Invite;
 use alkanet_messaging_core::{Client, CommandError};
 use alkanet_messaging_driver::{Device, Surroundings};
 use alkanet_messaging_ui::{Backend, Chat, Screen, Start};
-use alkanet_relays_core::MAX_MESSAGE;
 use alkanet_routes_core::Mode;
+use alkanet_routes_tor::Tor;
 use rune::{AppSpec, Tx};
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
@@ -25,11 +26,14 @@ use std::sync::{Arc, OnceLock};
 /// Called when a chat may have changed.
 pub type Changed = Arc<dyn Fn() + Send + Sync>;
 
-struct Running(Device<SignalSessions>);
+struct Running {
+    device: Device<SignalSessions>,
+    tor: Arc<Tor>,
+}
 
 impl Backend for Running {
     fn chats(&self) -> Vec<Chat> {
-        self.0.act(|client, _| {
+        self.device.act(|client, _| {
             let contacts = client.contacts().iter();
             let chat = |(with, contact): (&Identity, &alkanet_messaging_core::Contact)| Chat {
                 with: *with,
@@ -37,13 +41,15 @@ impl Backend for Running {
                 messages: contact.messages.clone(),
                 unreadable: contact.unreadable,
                 standing: contact.standing(*with),
+                mode: contact.mode,
+                obstacle: client.obstacle(*with),
             };
             contacts.map(chat).collect()
         })
     }
 
     fn invite(&mut self) -> Result<String, String> {
-        let invite = self.0.act(Client::invite);
+        let invite = self.device.act(Client::invite);
         let failed = |_| "The invite could not be created.".to_owned();
         invite.map(|invite| invite.to_text()).map_err(failed)
     }
@@ -52,28 +58,39 @@ impl Backend for Running {
         let invite = Invite::from_text(invite);
         let invite = invite.map_err(|_| explain(CommandError::BadInvite))?;
         let accepted = self
-            .0
+            .device
             .act(|client, moment| client.accept(&invite, name, moment));
         accepted.map_err(explain)
     }
 
     fn write(&mut self, to: Identity, text: &str) -> Result<(), String> {
-        let written = self.0.act(|client, moment| client.write(to, text, moment));
+        let written = self
+            .device
+            .act(|client, moment| client.write(to, text, moment));
         written.map(drop).map_err(explain)
     }
 
     fn safety_number(&mut self, contact: Identity) -> Result<String, String> {
-        let number = self.0.act(|client, _| client.safety_number(contact));
+        let number = self.device.act(|client, _| client.safety_number(contact));
         number.map_err(explain)
     }
 
+    fn set_mode(&mut self, contact: Identity, mode: Mode) -> Result<(), String> {
+        let changed = self.device.act(|client, _| client.set_mode(contact, mode));
+        changed.map_err(explain)
+    }
+
+    fn is_tor_missing(&self) -> bool {
+        !self.tor.is_running()
+    }
+
     fn forget(&mut self, contact: Identity) -> Result<(), String> {
-        let forgotten = self.0.act(|client, _| client.forget(contact));
+        let forgotten = self.device.act(|client, _| client.forget(contact));
         forgotten.map_err(explain)
     }
 
     fn problem(&self) -> Option<String> {
-        self.0.problem().map(|problem| problem.0)
+        self.device.problem().map(|problem| problem.0)
     }
 }
 
@@ -99,16 +116,17 @@ pub fn screen(changed: Changed, folder: PathBuf) -> Screen {
     let connect = move |start: &Start<'_>| -> Result<Box<dyn Backend>, String> {
         let (disk, client) = saved::open(&folder, start)?;
         let changed = Arc::clone(&changed);
+        let tor = Arc::new(route::tor());
+        let used = Arc::clone(&tor);
         let surroundings = Surroundings {
             random: Box::new(SystemRandom),
             store: Box::new(disk),
-            routes: vec![Mode::Fast],
-            connection: Box::new(|request| {
-                alkanet_routes_direct::ask(&request.relay, &request.bytes, MAX_MESSAGE).ok()
-            }),
+            routes: vec![Mode::Fast, Mode::Private],
+            connection: Box::new(move |request| route::send(request, &used)),
             changed: Box::new(move || changed()),
         };
-        Ok(Box::new(Running(Device::start(client, surroundings))))
+        let device = Device::start(client, surroundings);
+        Ok(Box::new(Running { device, tor }))
     };
     Screen::new(Box::new(connect), locked)
 }

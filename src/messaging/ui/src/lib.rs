@@ -4,6 +4,7 @@
 //! The chat screens. The app provides a [`Backend`], and tests provide a pretended one.
 
 mod chat;
+mod forms;
 mod parts;
 mod screen;
 mod side;

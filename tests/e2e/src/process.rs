@@ -28,11 +28,21 @@ impl Program {
     /// If it does not build or start.
     #[must_use]
     pub fn start(name: &str, arguments: &[&str]) -> Self {
+        Self::start_with(name, arguments, &[])
+    }
+
+    /// Like [`Program::start`], with variables in its environment.
+    ///
+    /// # Panics
+    /// If it does not build or start.
+    #[must_use]
+    pub fn start_with(name: &str, arguments: &[&str], variables: &[(&str, &str)]) -> Self {
         let named = |path: &&PathBuf| path.file_stem().is_some_and(|stem| stem == name);
         let path = programs().iter().find(named);
         let mut command = Command::new(path.expect("the program was built"));
         command
             .args(arguments)
+            .envs(variables.iter().copied())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped());
         let mut child = command.spawn().expect("the program starts");

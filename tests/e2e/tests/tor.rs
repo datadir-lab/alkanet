@@ -6,71 +6,17 @@
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};
 use alkanet_messaging_core::{Client, Profile, Request, State};
 use alkanet_messaging_driver::{Device, Nowhere, Surroundings, now};
-use alkanet_relays_core::{Limits, MAX_MESSAGE, Mailboxes};
+use alkanet_relays_core::MAX_MESSAGE;
 use alkanet_routes_core::Mode;
-use alkanet_routes_direct::{ask, exchange, read, write};
+use alkanet_routes_direct::{ask, exchange};
 use alkanet_routes_tor::Tor;
+use e2e_tests::tor::{Path, Paths, onion, serve_tor};
 use std::collections::BTreeSet;
-use std::io::{ErrorKind, Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::io::ErrorKind;
+use std::net::TcpListener;
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
-use std::sync::{Arc, Mutex};
-use std::thread;
 use std::time::{Duration, Instant};
-
-/// A path that Tor keeps apart from others, and the mailbox that was used on it.
-type Path = (Vec<u8>, Vec<u8>);
-type Paths = Arc<Mutex<BTreeSet<Path>>>;
-
-fn onion() -> String {
-    format!("{}.onion:4600", "relay".repeat(12).split_at(56).0)
-}
-
-/// Forwards everything to a relay in memory, and notes which mailbox each path is used for.
-fn serve_tor(listener: TcpListener, paths: Paths) {
-    let relay = Arc::new(Mutex::new(Mailboxes::new(Limits::default())));
-    thread::spawn(move || {
-        for connection in listener.incoming().map_while(Result::ok) {
-            let (relay, paths) = (Arc::clone(&relay), Arc::clone(&paths));
-            thread::spawn(move || forward(connection, &relay, &paths));
-        }
-    });
-}
-
-fn forward(mut connection: TcpStream, relay: &Mutex<Mailboxes>, paths: &Paths) -> Option<()> {
-    let take = |connection: &mut TcpStream, length: usize| {
-        let mut bytes = vec![0; length];
-        connection.read_exact(&mut bytes).ok().map(|()| bytes)
-    };
-    take(&mut connection, 3)?;
-    connection.write_all(&[5, 2]).ok()?;
-    let name = take(&mut connection, 2)?[1];
-    take(&mut connection, name.into())?;
-    let password = take(&mut connection, 1)?[0];
-    let path = take(&mut connection, password.into())?;
-    connection.write_all(&[1, 0]).ok()?;
-    let host = take(&mut connection, 5)?[4];
-    let host = take(&mut connection, host.into())?;
-    take(&mut connection, 2)?;
-    assert!(onion().as_bytes().starts_with(&host), "only our relay");
-    connection.write_all(&[5, 0, 0, 1, 0, 0, 0, 0, 0, 0]).ok()?;
-    let request = read(&mut connection, MAX_MESSAGE).ok()?;
-    let mailbox = mailbox(&request);
-    paths.lock().unwrap().insert((path, mailbox));
-    let answer = relay.lock().unwrap().answer(&request, 1);
-    write(&mut connection, &answer).ok()
-}
-
-fn mailbox(request: &[u8]) -> Vec<u8> {
-    use alkanet_relays_core::Request;
-    match Request::decode(request).expect("requests are valid") {
-        Request::Open { address, .. } | Request::Next { address, .. } => address.0.to_vec(),
-        Request::Drop { envelope } => {
-            let envelope = alkanet_envelope_core::Envelope::decode(&envelope);
-            envelope.expect("envelopes are valid").to.0.to_vec()
-        }
-    }
-}
 
 struct Person {
     device: Device<SignalSessions>,

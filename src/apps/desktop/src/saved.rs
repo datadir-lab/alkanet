@@ -29,8 +29,9 @@ pub fn open(folder: &Path, start: &Start<'_>) -> Result<Opened, String> {
             name: start.name.to_owned(),
             relay: start.relay.to_owned(),
         };
+        let mode = Mode::for_relay(&profile.relay);
         let sessions = SignalSessions::new(&mut SystemRandom);
-        Client::new(sessions, profile, Mode::Fast, now(&mut SystemRandom))
+        Client::new(sessions, profile, mode, now(&mut SystemRandom))
     };
     Ok((disk, restored.unwrap_or_else(new)))
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Two desktop apps without windows, talking through a real relay on this computer.
+//! An app without a window, and a relay for it.
 
 use alkanet_messaging_ui::{Panel, Screen, view};
 use alkanet_relays_core::{Limits, MAX_MESSAGE, Mailboxes};
@@ -17,10 +17,10 @@ use std::time::Duration;
 
 /// The smallest window that the app allows.
 const WINDOW: (f32, f32) = (640.0, 420.0);
-const PASSPHRASE: &str = "seven quiet lanterns";
+pub const PASSPHRASE: &str = "seven quiet lanterns";
 
 /// A relay that answers one connection after the other.
-fn start_relay() -> String {
+pub fn start_relay() -> String {
     let listener = TcpListener::bind("127.0.0.1:0").expect("a port is free");
     let address = listener
         .local_addr()
@@ -38,17 +38,17 @@ fn start_relay() -> String {
 }
 
 /// An app that is used through its screen only.
-struct App {
-    runtime: Runtime<Screen>,
+pub struct App {
+    pub runtime: Runtime<Screen>,
     news: Receiver<()>,
     folder: Arc<Folder>,
 }
 
 /// A folder that is deleted after the test.
-struct Folder(PathBuf);
+pub struct Folder(PathBuf);
 
 impl Folder {
-    fn new() -> Arc<Self> {
+    pub fn new() -> Arc<Self> {
         static NUMBER: AtomicU32 = AtomicU32::new(0);
         let number = NUMBER.fetch_add(1, Ordering::Relaxed);
         let name = format!("alkanet-desktop-{}-{number}", std::process::id());
@@ -65,7 +65,7 @@ impl Drop for Folder {
 }
 
 impl App {
-    fn start(name: &str, relay: &str) -> Self {
+    pub fn start(name: &str, relay: &str) -> Self {
         let mut app = Self::open(Folder::new());
         app.runtime
             .update(|screen, _| screen.relay = rune::TextEdit::default());
@@ -78,7 +78,7 @@ impl App {
     }
 
     /// Opens the window, and stays on the first screen.
-    fn open(folder: Arc<Folder>) -> Self {
+    pub fn open(folder: Arc<Folder>) -> Self {
         let (sender, news) = channel();
         let changed = Arc::new(move || {
             let _ = sender.send(());
@@ -97,7 +97,7 @@ impl App {
     }
 
     /// Closes the window, and opens it again.
-    fn restart(self) -> Self {
+    pub fn restart(self) -> Self {
         let Self {
             runtime, folder, ..
         } = self;
@@ -105,17 +105,17 @@ impl App {
         Self::open(folder)
     }
 
-    fn problem(&self) -> String {
+    pub fn problem(&self) -> String {
         self.runtime.state.problem.clone().unwrap_or_default()
     }
 
-    fn draw(&mut self) {
+    pub fn draw(&mut self) {
         for _ in 0..30 {
             self.runtime.frame(1.0 / 30.0);
         }
     }
 
-    fn press(&mut self, key: &str) {
+    pub fn press(&mut self, key: &str) {
         self.draw();
         let place = self.runtime.find(key);
         let (x, y) =
@@ -129,14 +129,14 @@ impl App {
         self.draw();
     }
 
-    fn fill(&mut self, field: &str, content: &str) {
+    pub fn fill(&mut self, field: &str, content: &str) {
         self.press(field);
         self.runtime
             .key(KeyEvent::from(Key::Text(content.to_owned())));
         self.draw();
     }
 
-    fn wait(&mut self, what: &str, reached: impl Fn(&Screen) -> bool) {
+    pub fn wait(&mut self, what: &str, reached: impl Fn(&Screen) -> bool) {
         while !reached(&self.runtime.state) {
             let news = self.news.recv_timeout(Duration::from_secs(30));
             assert!(news.is_ok(), "still waiting for: {what}, {}", self.seen());
@@ -148,7 +148,7 @@ impl App {
     }
 
     /// What a failed test needs to tell.
-    fn seen(&self) -> String {
+    pub fn seen(&self) -> String {
         let screen = &self.runtime.state;
         let chats = screen
             .chats
@@ -163,7 +163,7 @@ impl App {
         )
     }
 
-    fn texts(&self) -> Vec<String> {
+    pub fn texts(&self) -> Vec<String> {
         let chat = self.runtime.state.open_chat();
         let messages = chat.into_iter().flat_map(|chat| &chat.messages);
         messages.map(|message| message.text.clone()).collect()
@@ -171,7 +171,7 @@ impl App {
 }
 
 /// Ana and Ben, after Ben used Ana's invite.
-fn ana_and_ben() -> (App, App) {
+pub fn ana_and_ben() -> (App, App) {
     let relay = start_relay();
     let (mut ana, mut ben) = (App::start("Ana", &relay), App::start("Ben", &relay));
 
@@ -186,93 +186,4 @@ fn ana_and_ben() -> (App, App) {
     ben.press("add");
     ana.wait("Ben is a contact", |screen| screen.open_chat().is_some());
     (ana, ben)
-}
-
-#[test]
-fn two_people_chat_through_the_screen() {
-    let (mut ana, mut ben) = ana_and_ben();
-    ben.fill("draft", "Hello Ana! 🌿");
-    ben.press("send");
-    assert_eq!(ben.runtime.state.draft.text, "", "the field is empty again");
-    ana.wait("Ben's message", |screen| {
-        !screen.chats[0].messages.is_empty()
-    });
-    assert_eq!(ana.texts(), ["Hello Ana! 🌿"]);
-
-    ana.fill("draft", "Hi Ben");
-    ana.runtime.key(KeyEvent::from(Key::Enter));
-    ana.draw();
-    ben.wait("Ana's answer", |screen| screen.chats[0].messages.len() == 2);
-    assert_eq!(ben.texts(), ["Hello Ana! 🌿", "Hi Ben"]);
-    assert!(
-        ben.runtime.find("message-1").is_some(),
-        "it is on the screen"
-    );
-
-    ana.press("compare");
-    ben.press("compare");
-    assert!(matches!(ana.runtime.state.panel, Panel::Safety(_)));
-    assert_eq!(ana.runtime.state.panel, ben.runtime.state.panel);
-}
-
-#[test]
-fn a_damaged_invite_is_explained_and_nothing_is_lost() {
-    let mut ben = App::start("Ben", "127.0.0.1:1");
-    ben.press("use-invite");
-    ben.fill("contact-name", "Ana");
-    ben.fill("invite-field", "alkanet:abc");
-    ben.press("add");
-    assert!(ben.problem().contains("not a complete invite"));
-    assert_eq!(ben.runtime.state.contact_name.text, "Ana");
-    assert!(ben.runtime.find("problem").is_some());
-}
-
-#[test]
-fn starting_needs_a_name() {
-    let app = App::start(" ", "127.0.0.1:1");
-    assert!(!app.runtime.state.is_connected());
-    assert!(app.runtime.find("problem").is_some());
-}
-
-#[test]
-fn chats_are_locked_after_closing_and_deleted_chats_stay_away() {
-    let (ana, mut ben) = ana_and_ben();
-    ben.fill("draft", "remember this");
-    ben.press("send");
-
-    let mut ben = ben.restart();
-    assert!(ben.runtime.find("name").is_none(), "only the passphrase");
-    ben.fill("passphrase", "seven quiet lantern");
-    ben.press("start");
-    assert!(ben.problem().contains("does not open"), "{}", ben.seen());
-    ben.fill("passphrase", "s");
-    ben.press("start");
-    assert!(ben.runtime.state.is_connected(), "{}", ben.seen());
-    assert!(ben.runtime.state.passphrase.is_empty());
-    assert_eq!(ben.texts(), ["remember this"]);
-
-    ben.press("delete");
-    ben.press("done");
-    assert_eq!(ben.texts(), ["remember this"], "nothing was confirmed");
-    ben.press("delete");
-    ben.press("confirm-delete");
-    assert_eq!(ben.runtime.state.chats, []);
-    let mut ben = ben.restart();
-    ben.fill("passphrase", PASSPHRASE);
-    ben.press("start");
-    assert!(ben.runtime.state.is_connected() && ben.runtime.state.chats.is_empty());
-    drop(ana);
-}
-
-#[test]
-fn a_new_passphrase_is_long_and_typed_twice() {
-    let mut app = App::open(Folder::new());
-    app.fill("name", "Ana");
-    app.fill("passphrase", "too short");
-    app.press("start");
-    assert!(app.problem().contains("different"), "{}", app.seen());
-    app.fill("repeated", "too short");
-    app.press("start");
-    assert!(app.problem().contains("12 characters"), "{}", app.seen());
-    assert!(!app.runtime.state.is_connected());
 }

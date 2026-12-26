@@ -3,11 +3,14 @@
 
 //! What a person can type.
 
+use alkanet_routes_core::Mode;
+
 pub const HELP: &str = "\
 commands:
   invite                    create an invite for one person
   accept <name> <invite>    use an invite, and call its author <name>
   send <name> <text>        write a message
+  mode <name> private|fast  use Tor, or connect directly and show your IP address
   safety <name>             show the safety number, to compare in person
   delete <name>             delete a contact and the chat for good
   quit";
@@ -17,6 +20,7 @@ pub enum Command {
     Invite,
     Accept { name: String, invite: String },
     Send { name: String, text: String },
+    Mode { name: String, mode: Mode },
     Safety { name: String },
     Delete { name: String },
     Quit,
@@ -38,6 +42,14 @@ impl Command {
                 name,
                 text: other.to_owned(),
             }),
+            "mode" => {
+                let mode = match other {
+                    "private" => Mode::Private,
+                    "fast" => Mode::Fast,
+                    _ => return None,
+                };
+                Some(Self::Mode { name, mode })
+            }
             "safety" if !name.is_empty() && other.is_empty() => Some(Self::Safety { name }),
             "delete" if !name.is_empty() && other.is_empty() => Some(Self::Delete { name }),
             _ => None,
@@ -53,7 +65,7 @@ fn split(text: &str) -> (&str, &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::Command;
+    use super::{Command, Mode};
 
     #[test]
     fn understands_every_command() {
@@ -64,6 +76,11 @@ mod tests {
             Command::parse("safety Ana"),
             Some(Command::Safety { name: name.clone() })
         );
+        for (word, mode) in [("fast", Mode::Fast), ("private", Mode::Private)] {
+            let name = name.clone();
+            let line = format!("mode Ana {word}");
+            assert_eq!(Command::parse(&line), Some(Command::Mode { name, mode }));
+        }
         let send = Command::Send {
             name: name.clone(),
             text,
@@ -84,6 +101,9 @@ mod tests {
             "send Ana",
             "accept Ana",
             "safety",
+            "mode Ana",
+            "mode Ana secret",
+            "mode private",
             "invite Ana",
             "hello",
         ] {

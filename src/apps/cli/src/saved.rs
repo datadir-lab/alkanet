@@ -17,8 +17,9 @@ type Opened = (Box<dyn Store + Send>, Client<SignalSessions>);
 /// Opens the chats in a folder, or creates them. Without a folder, nothing is saved.
 pub fn open(folder: Option<&Path>, profile: Profile) -> Result<Opened, OpenError> {
     let new = || {
+        let mode = Mode::for_relay(&profile.relay);
         let sessions = SignalSessions::new(&mut SystemRandom);
-        Client::new(sessions, profile, Mode::Fast, now(&mut SystemRandom))
+        Client::new(sessions, profile, mode, now(&mut SystemRandom))
     };
     let Some(folder) = folder else {
         return Ok((Box::new(Nowhere), new()));

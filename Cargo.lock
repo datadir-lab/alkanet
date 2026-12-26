@@ -62,6 +62,7 @@ dependencies = [
  "alkanet-relays-core",
  "alkanet-routes-core",
  "alkanet-routes-direct",
+ "alkanet-routes-tor",
 ]
 
 [[package]]
@@ -80,6 +81,7 @@ dependencies = [
  "alkanet-relays-core",
  "alkanet-routes-core",
  "alkanet-routes-direct",
+ "alkanet-routes-tor",
  "rune",
 ]
 
@@ -174,6 +176,7 @@ version = "0.0.0"
 dependencies = [
  "alkanet-crypto-core",
  "alkanet-messaging-core",
+ "alkanet-routes-core",
  "rune",
 ]
 
