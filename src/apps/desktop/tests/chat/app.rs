@@ -3,7 +3,7 @@
 
 //! An app without a window, and a relay for it.
 
-use alkanet_messaging_ui::{Screen, view};
+use alkanet_messaging_ui::{Panel, Screen, view};
 use alkanet_relays_core::{Limits, MAX_MESSAGE, Mailboxes};
 use alkanet_routes_direct::{read, write};
 use rune::{Env, Key, KeyEvent, Runtime};
@@ -45,7 +45,7 @@ pub struct App {
 }
 
 /// A folder that is deleted after the test.
-struct Folder(PathBuf);
+pub struct Folder(PathBuf);
 
 impl Folder {
     pub fn new() -> Arc<Self> {
