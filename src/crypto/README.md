@@ -20,6 +20,7 @@ The only place with cryptographic code. Everything else uses the interface in `c
 - We never write our own algorithms. Adapters wrap libraries that others have studied.
 - Errors and logs say nothing about keys or content.
 - There is no way to send without encryption.
+- A person we have a session with cannot start a second one, except with a new invite.
 - `Sessions::save` returns private keys. Only a `Vault` may keep them
   ([ADR-0021](../../docs/adr/0021-saved-data-is-sealed.md)).
 - Changes here need an owner's approval.

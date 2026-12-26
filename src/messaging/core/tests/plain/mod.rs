@@ -97,6 +97,10 @@ impl Sessions for Plain {
         Ok([&self.0.0, event].concat())
     }
 
+    fn sender(&self, sealed: &[u8]) -> Option<Identity> {
+        self.owner(sealed).ok()
+    }
+
     fn open(
         &mut self,
         from: Option<Identity>,

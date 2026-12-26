@@ -3,10 +3,10 @@
 
 //! A simulated person with a device.
 
-use alkanet_crypto_core::{Identity, Moment};
+use alkanet_crypto_core::{Identity, Moment, Sessions};
 use alkanet_crypto_signal::SignalSessions;
 use alkanet_envelope_core::{FormatError, Reader};
-use alkanet_messaging_core::{Client, Profile, Records, Request};
+use alkanet_messaging_core::{Client, Place, Profile, Records, Request};
 use alkanet_routes_core::Mode;
 use test_support::random::Random;
 
@@ -63,6 +63,26 @@ impl Person {
     pub fn new(name: &str, relay: String, seed: u64) -> Self {
         let mut random = Seeded(Random::new(seed));
         let sessions = SignalSessions::new(&mut random);
+        Self::with(sessions, name, relay, random)
+    }
+
+    /// Someone who has the identity key of `victim`, and an account of their own.
+    ///
+    /// # Panics
+    /// If the saved data has another form than expected.
+    #[must_use]
+    pub fn thief(victim: &Self, relay: String, seed: u64) -> Self {
+        let place = Place {
+            chat: None,
+            key: vec![2],
+        };
+        let mut keys = Reader::new(&victim.saved[&place][1..]);
+        let sessions = SignalSessions::restore(keys.sized().expect("keys are saved"));
+        let random = Seeded(Random::new(seed));
+        Self::with(sessions.expect("nothing is damaged"), "Ana", relay, random)
+    }
+
+    fn with(sessions: SignalSessions, name: &str, relay: String, mut random: Seeded) -> Self {
         let profile = Profile {
             name: name.to_owned(),
             relay,

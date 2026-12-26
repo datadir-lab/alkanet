@@ -76,7 +76,7 @@ side: it holds everything the attacker would have. Passing tests are not a secur
 | T66 | Cut the better route, so that a weaker one is used | Messages wait | Tested: `a_private_message_never_uses_a_fast_route` |
 | T67 | Learn IP addresses at a relay | Tor | Planned: #23 |
 | T68 | Watch the whole network and compare times | None that works for a fast messenger | Not solved: Tor does not stop this either |
-| T69 | Get into an existing chat, with a quantum computer and an unused invite | Invites are no way into other chats. A second session is not refused yet | Planned: #109 |
+| T69 | Get into an existing chat, with a stolen identity key and an unused invite | A chat accepts no second session. An invite leaves the session of a contact as it is, until the account was checked | Tested: `a_stolen_identity_does_not_get_into_the_chat`, `an_existing_chat_accepts_no_second_session` |
 | T70 | Change an invite on its way, and stand in between with forged Curve25519 keys | Both sides sign the keys of the invite with post-quantum signatures | Tested: `someone_in_between_is_noticed_even_if_curve25519_is_broken`, `an_introduction_counts_for_one_chat_with_one_person` |
 | T71 | Exchange the account of a contact by using another invite | An account of a contact never changes | Tested: `an_invite_does_not_exchange_the_account_of_a_contact`, `an_invite_is_no_way_into_another_chat`, `an_earlier_chat_does_not_get_the_account_of_another_contact` |
 | T72 | Record traffic at a relay now, and learn who wrote with a quantum computer later | None. The content stays unreadable | Planned: #110 |
