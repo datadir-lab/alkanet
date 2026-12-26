@@ -35,6 +35,24 @@ pub fn files(directory: &str, suffix: &str) -> Vec<(String, String)> {
     found
 }
 
+/// Folders below `src/` that contain a crate, with their manifests.
+#[must_use]
+pub fn crates() -> Vec<(String, String)> {
+    let src = root().join("src");
+    if !src.exists() {
+        return Vec::new();
+    }
+    files("src", "Cargo.toml")
+        .into_iter()
+        .map(|(path, manifest)| {
+            let folder = path
+                .trim_start_matches("src/")
+                .trim_end_matches("/Cargo.toml");
+            (folder.to_owned(), manifest)
+        })
+        .collect()
+}
+
 fn collect(directory: &Path, suffix: &str, found: &mut Vec<(String, String)>) {
     let entries =
         fs::read_dir(directory).unwrap_or_else(|error| panic!("{}: {error}", directory.display()));

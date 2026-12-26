@@ -3,29 +3,12 @@
 
 //! Enforces ADR-0006.
 
+use architecture_tests::readme;
 use architecture_tests::slice::{
     Place, expected_name, internal_dependencies, may_depend, package_name, place,
 };
-use architecture_tests::source::{read, root};
-use architecture_tests::{readme, source};
+use architecture_tests::source::{crates, read};
 use std::collections::BTreeMap;
-
-/// Folders below `src/` that contain a crate, with their manifests.
-fn crates() -> Vec<(String, String)> {
-    let src = root().join("src");
-    if !src.exists() {
-        return Vec::new();
-    }
-    source::files("src", "Cargo.toml")
-        .into_iter()
-        .map(|(path, manifest)| {
-            let folder = path
-                .trim_start_matches("src/")
-                .trim_end_matches("/Cargo.toml");
-            (folder.to_owned(), manifest)
-        })
-        .collect()
-}
 
 #[test]
 fn slices_follow_the_dependency_rules() {
