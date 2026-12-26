@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! Enforces ADR-0011, ADR-0012, ADR-0013 and ADR-0014.
+
+use architecture_tests::boundary::{
+    is_carrier, is_no_std, keeps_messages_sealed, missing_tests, restores_std,
+};
+use architecture_tests::slice::{expected_name, internal_dependencies, place};
+use architecture_tests::source::{crates, files, read};
+
+#[test]
+fn core_is_built_without_the_standard_library() {
+    for (folder, _) in crates() {
+        if !folder.ends_with("/core") {
+            continue;
+        }
+        let root_file = read(&format!("src/{folder}/src/lib.rs"));
+        assert!(
+            is_no_std(&root_file),
+            "ADR-0011: src/{folder}/src/lib.rs needs `#![no_std]`"
+        );
+        for (path, source) in files(&format!("src/{folder}/src"), ".rs") {
+            assert!(!restores_std(&source), "ADR-0011: {path} brings back `std`");
+        }
+    }
+}
+
+#[test]
+fn carriers_cannot_reach_readable_messages() {
+    let crates = crates();
+    let folder_of = |name: &str| {
+        let found = crates
+            .iter()
+            .find(|(folder, _)| expected_name(folder) == name);
+        found.map(|(folder, _)| folder)
+    };
+    for (folder, manifest) in &crates {
+        let from = place(folder).expect("ADR-0006 checks places");
+        for dependency in internal_dependencies(manifest) {
+            let to = folder_of(&dependency).and_then(|folder| place(folder).ok());
+            assert!(
+                to.is_some_and(|to| keeps_messages_sealed(&from, &to)),
+                "ADR-0012: src/{folder} must not depend on {dependency}"
+            );
+        }
+    }
+}
+
+#[test]
+fn waiting_is_tested_once_routes_exist() {
+    if !crates().iter().any(|(folder, _)| folder == "routes/core") {
+        return;
+    }
+    let required = [
+        "a_message_waits_when_no_allowed_route_works",
+        "a_waiting_message_keeps_its_protection",
+    ];
+    let missing = missing_tests(&files("src/routes/core", ".rs"), &required);
+    assert!(
+        missing.is_empty(),
+        "ADR-0013: src/routes/core lacks {missing:?}"
+    );
+}
+
+#[test]
+fn bridges_are_not_transports() {
+    for (folder, _) in crates() {
+        let place = place(&folder).expect("ADR-0006 checks places");
+        assert!(
+            !(is_carrier(&place) && folder.contains("bridge")),
+            "ADR-0014: src/{folder} mixes a bridge with what only carries messages"
+        );
+    }
+}

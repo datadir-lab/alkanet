@@ -12,6 +12,10 @@ What is enforced today, and by which check. A test keeps this list complete.
 | CI actions are locked to commits | ADR-0005 | `tests/architecture/tests/repository.rs`, `gh actions-lock` |
 | Vertical slices and their dependencies | ADR-0006 | `tests/architecture/tests/slices.rs` |
 | Slice READMEs share one format | ADR-0006 | `tests/architecture/tests/slices.rs` |
+| `core` is built without the standard library | ADR-0011 | `tests/architecture/tests/boundaries.rs`, the compiler |
+| Crates that carry messages cannot reach keys, contacts or chats | ADR-0012 | `tests/architecture/tests/boundaries.rs` |
+| Messages wait instead of using a weaker route | ADR-0013 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/routes/core` |
+| Bridges are kept apart from transports | ADR-0014 | `tests/architecture/tests/boundaries.rs` |
 | Limits on file size and complexity | ADR-0007 | `tests/architecture/tests/quality.rs`, Clippy |
 | SBOM and vulnerability scans | ADR-0008 | `tests/architecture/tests/quality.rs`, `cargo-deny`, `syft`, `grype` |
 | Pull request format, linked issues and assignee | ADR-0009 | `tests/architecture/tests/quality.rs`, `cargo xtask check-pr` |
@@ -22,7 +26,8 @@ What is enforced today, and by which check. A test keeps this list complete.
 | Workflows are valid and safe | | `actionlint`, `zizmor` |
 | No secrets in history | | `gitleaks` |
 
+Rules about slices are tested on examples until `src/` has its first crate.
+
 ## Planned
 
-These start with the first crate they apply to: `core` does no I/O, outside crates in `core` only
-decrease, cryptographic code lives in one place, and the UI opens no network connections.
+These start with the first crate they apply to: outside crates in `core` only decrease, cryptographic code lives in one place, and the UI opens no network connections.
