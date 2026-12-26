@@ -43,6 +43,8 @@ pub struct Destination {
 /// A sealed event on its way.
 #[derive(Clone, Debug)]
 pub struct Outgoing {
+    /// Larger than those of all messages before it in the outbox.
+    pub number: u64,
     pub id: EventId,
     pub envelope: Vec<u8>,
 }
@@ -75,13 +77,34 @@ impl Contact {
         }
     }
 
-    /// Moves one of our messages forward. Late news never moves it back.
-    pub(crate) fn advance(&mut self, id: EventId, state: State) {
-        let ours = |message: &&mut Message| message.id == id && message.state != State::Received;
-        if let Some(message) = self.messages.iter_mut().find(ours)
-            && message.state != State::Delivered
-        {
-            message.state = state;
+    /// Moves one of our messages forward, and returns its position. Late news never moves it back.
+    pub(crate) fn advance(&mut self, id: EventId, state: State) -> Option<u64> {
+        let ours = |message: &Message| message.id == id && message.state != State::Received;
+        let position = self.messages.iter().position(ours)?;
+        let message = self.messages.get_mut(position)?;
+        if message.state == State::Delivered {
+            return None;
         }
+        message.state = state;
+        u64::try_from(position).ok()
+    }
+
+    /// Queues a sealed event, and returns its number.
+    pub(crate) fn queue(&mut self, id: EventId, envelope: Vec<u8>) -> u64 {
+        let last = self.outbox.iter().last();
+        let number = last.map_or(0, |(sealed, _)| sealed.number + 1);
+        let sealed = Outgoing {
+            number,
+            id,
+            envelope,
+        };
+        self.outbox.push(sealed, self.mode);
+        number
+    }
+
+    /// Adds a message to the end, and returns its position.
+    pub(crate) fn append(&mut self, message: Message) -> u64 {
+        self.messages.push(message);
+        self.messages.len() as u64 - 1
     }
 }

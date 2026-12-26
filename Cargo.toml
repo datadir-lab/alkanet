@@ -9,6 +9,7 @@ members = [
     "src/crypto/core",
     "src/envelope/core",
     "src/identity/core",
+    "src/messaging/adapters/disk",
     "src/messaging/adapters/driver",
     "src/messaging/core",
     "src/messaging/ui",
@@ -31,9 +32,11 @@ publish = false
 [workspace.dependencies]
 alkanet-crypto-core = { path = "src/crypto/core", version = "0.0.0" }
 alkanet-crypto-signal = { path = "src/crypto/adapters/signal", version = "0.0.0" }
+alkanet-crypto-vault = { path = "src/crypto/adapters/vault", version = "0.0.0" }
 alkanet-envelope-core = { path = "src/envelope/core", version = "0.0.0" }
 alkanet-identity-core = { path = "src/identity/core", version = "0.0.0" }
 alkanet-messaging-core = { path = "src/messaging/core", version = "0.0.0" }
+alkanet-messaging-disk = { path = "src/messaging/adapters/disk", version = "0.0.0" }
 alkanet-messaging-driver = { path = "src/messaging/adapters/driver", version = "0.0.0" }
 alkanet-messaging-ui = { path = "src/messaging/ui", version = "0.0.0" }
 alkanet-relays-core = { path = "src/relays/core", version = "0.0.0" }
@@ -46,6 +49,7 @@ argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "ze
 async-trait = "0.1.79"
 getrandom = "0.3.4"
 rand_core = "0.9.5"
+redb = "5.0.1"
 zeroize = "1.9.2"
 
 # Signal's library, release v0.110.0, see ADR-0016.

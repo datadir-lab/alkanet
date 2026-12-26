@@ -9,6 +9,7 @@ use alkanet_relays_core::{Limits, Mailboxes};
 use alkanet_routes_core::Mode;
 use std::time::Duration;
 use test_support::network::{Conditions, Delivery, Network, Node};
+use test_support::random::Random;
 
 /// Relays have the nodes from here on, and people those below.
 const FIRST_RELAY: u16 = 1_000;
@@ -25,6 +26,9 @@ pub struct World {
     relays: Vec<Mailboxes>,
     events: Vec<String>,
     seed: u64,
+    /// How many of 100 answers crash the app that receives them.
+    crashes: u8,
+    luck: Random,
 }
 
 impl World {
@@ -37,6 +41,8 @@ impl World {
             relays: Vec::new(),
             events: Vec::new(),
             seed,
+            crashes: 0,
+            luck: Random::new(seed),
         }
     }
 
@@ -57,6 +63,11 @@ impl World {
     /// Replaces a relay with an empty one, as if it had restarted.
     pub fn restart_relay(&mut self, relay: Node) {
         self.relays[usize::from(relay.0 - FIRST_RELAY)] = Mailboxes::new(Limits::default());
+    }
+
+    /// Lets apps crash while they handle this share of answers, before or after saving.
+    pub const fn set_crashes(&mut self, percent: u8) {
+        self.crashes = percent;
     }
 
     /// The routes that work for a person from now on. None means offline.
@@ -199,9 +210,18 @@ impl World {
             let answer = self.relays[usize::from(to.0 - FIRST_RELAY)].answer(bytes, now);
             self.network.send(*to, *from, &frame(id, &answer));
         } else {
-            self.person(*to).act(now, |client, moment| {
+            let (crash, save) = (self.luck.chance(self.crashes), self.luck.chance(50));
+            let person = self.person(*to);
+            person.act_unsaved(now, |client, moment| {
                 client.answer(id, Some(bytes), moment);
             });
+            if save || !crash {
+                person.save();
+            }
+            if crash {
+                person.crash();
+                self.events.push(format!("{} crashed, saved: {save}", to.0));
+            }
         }
     }
 }

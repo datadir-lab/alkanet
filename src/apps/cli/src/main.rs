@@ -12,7 +12,7 @@ use alkanet_crypto_core::Identity;
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};
 use alkanet_identity_core::Invite;
 use alkanet_messaging_core::{Client, Profile};
-use alkanet_messaging_driver::Device;
+use alkanet_messaging_driver::{Device, Nowhere, Surroundings};
 use alkanet_relays_core::MAX_MESSAGE;
 use alkanet_routes_core::Mode;
 use std::env;
@@ -51,12 +51,15 @@ fn run(profile: Profile) {
     let changed = sender.clone();
     let device = Device::start(
         Client::new(SignalSessions::new(&mut SystemRandom), profile, Mode::Fast),
-        Box::new(SystemRandom),
-        vec![Mode::Fast],
-        Box::new(|request| {
-            alkanet_routes_direct::ask(&request.relay, &request.bytes, MAX_MESSAGE).ok()
-        }),
-        Box::new(move || drop(changed.send(Input::Changed))),
+        Surroundings {
+            random: Box::new(SystemRandom),
+            store: Box::new(Nowhere),
+            routes: vec![Mode::Fast],
+            connection: Box::new(|request| {
+                alkanet_routes_direct::ask(&request.relay, &request.bytes, MAX_MESSAGE).ok()
+            }),
+            changed: Box::new(move || drop(changed.send(Input::Changed))),
+        },
     );
     thread::spawn(move || read_lines(&sender));
     let mut news = News::default();

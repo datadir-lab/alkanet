@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! Which changes of a client have to be saved.
+
+use crate::client::{Client, CommandError};
+use crate::contact::{Contact, Message};
+use crate::records::{self, Changes, Part, Records};
+use alkanet_crypto_core::{CryptoError, Identity, Sessions};
+use alloc::collections::BTreeSet;
+use alloc::vec::Vec;
+
+/// What changed since it was last saved.
+#[derive(Default)]
+pub struct Unsaved {
+    parts: BTreeSet<Part>,
+    forgotten: Vec<Identity>,
+}
+
+impl Unsaved {
+    pub fn mark(&mut self, part: Part) {
+        self.parts.insert(part);
+    }
+
+    fn forget(&mut self, chat: Identity) {
+        self.parts.retain(|part| part.chat() != Some(chat));
+        self.forgotten.push(chat);
+    }
+}
+
+impl<S: Sessions> Client<S> {
+    /// What to save now. Until it is saved, nothing that [`Client::due`] returns may be sent.
+    ///
+    /// # Errors
+    /// If keys cannot be written as bytes.
+    pub fn changes(&self) -> Result<Changes, CryptoError> {
+        let mut changes = Changes {
+            forgotten: self.unsaved.forgotten.clone(),
+            ..Changes::default()
+        };
+        for part in &self.unsaved.parts {
+            let value = self.value(*part)?;
+            changes.records.insert(part.place(), value);
+        }
+        Ok(changes)
+    }
+
+    /// Call this once everything in [`Client::changes`] is saved.
+    pub fn saved(&mut self) {
+        self.unsaved = Unsaved::default();
+    }
+
+    /// Everything that has to be on disk when no changes are left. Tests compare the two.
+    ///
+    /// # Errors
+    /// If keys cannot be written as bytes.
+    pub fn everything(&self) -> Result<Records, CryptoError> {
+        let mut records = Records::new();
+        for part in self.parts() {
+            if let Some(value) = self.value(part)? {
+                records.insert(part.place(), value);
+            }
+        }
+        Ok(records)
+    }
+
+    /// Deletes a contact and the chat. The other person is not told.
+    ///
+    /// # Errors
+    /// If there is no such contact.
+    pub fn forget(&mut self, contact: Identity) -> Result<(), CommandError> {
+        let known = self.contacts.remove(&contact);
+        known.ok_or(CommandError::UnknownContact)?;
+        self.mailboxes
+            .retain(|mailbox| mailbox.owner != Some(contact));
+        self.sessions.forget(contact);
+        self.unsaved.forget(contact);
+        Ok(())
+    }
+
+    fn parts(&self) -> Vec<Part> {
+        let mut parts = [Part::Profile, Part::Keys].to_vec();
+        let mailboxes = self.mailboxes.iter();
+        parts.extend(mailboxes.map(|mailbox| Part::Mailbox(mailbox.owner, mailbox.address)));
+        for (chat, contact) in &self.contacts {
+            parts.extend([Part::Contact(*chat), Part::Session(*chat)]);
+            parts.extend(
+                (0..)
+                    .zip(&contact.messages)
+                    .map(|(at, _)| Part::Message(*chat, at)),
+            );
+            let waiting = contact.outbox.iter();
+            parts.extend(waiting.map(|(sealed, _)| Part::Outgoing(*chat, sealed.number)));
+        }
+        parts
+    }
+
+    /// The current value, or `None` if this does not exist any more.
+    fn value(&self, part: Part) -> Result<Option<Vec<u8>>, CryptoError> {
+        let contact = part.chat().and_then(|chat| self.contacts.get(&chat));
+        let writer = match part {
+            Part::Profile => Some(self.profile.write(self.mode)),
+            Part::Keys => Some(records::write().sized(&self.sessions.save()?)),
+            Part::Contact(_) => contact.map(Contact::write),
+            Part::Session(chat) => match self.sessions.save_session(chat) {
+                Ok(session) => Some(records::write().sized(&session)),
+                Err(CryptoError::NoSession) => None,
+                Err(error) => return Err(error),
+            },
+            Part::Mailbox(owner, address) => {
+                let mut mailboxes = self.mailboxes.iter();
+                let wanted = mailboxes.find(|one| one.address == address && one.owner == owner);
+                wanted.map(|mailbox| records::write().fixed(&mailbox.secret.0))
+            }
+            Part::Message(_, position) => {
+                let position = usize::try_from(position).unwrap_or(usize::MAX);
+                let message = contact.and_then(|contact| contact.messages.get(position));
+                message.map(Message::write)
+            }
+            Part::Outgoing(_, number) => contact.and_then(|contact| {
+                let mut waiting = contact.outbox.iter();
+                let wanted = waiting.find(|(sealed, _)| sealed.number == number);
+                wanted.map(|(sealed, mode)| sealed.write(*mode))
+            }),
+        };
+        Ok(writer.map(alkanet_envelope_core::Writer::finish))
+    }
+}

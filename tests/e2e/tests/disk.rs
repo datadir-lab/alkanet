@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! Clients with a real clock, real encryption and real files, and a relay in memory.
+
+use alkanet_crypto_core::Identity;
+use alkanet_crypto_signal::{SignalSessions, SystemRandom};
+use alkanet_crypto_vault::{Cost, PassphraseVault};
+use alkanet_messaging_core::{Client, Message, Profile, State};
+use alkanet_messaging_disk::{Disk, OpenError};
+use alkanet_messaging_driver::{Device, Surroundings};
+use alkanet_relays_core::{Limits, Mailboxes};
+use alkanet_routes_core::Mode;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, channel};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+type Relay = Arc<Mutex<Mailboxes>>;
+
+/// Real time after which waiting counts as a failure.
+const PATIENCE: Duration = Duration::from_secs(20);
+
+/// Fast enough for tests, and far too weak for people.
+const CHEAP: Cost = Cost {
+    memory: 64,
+    passes: 1,
+    lanes: 4,
+};
+
+/// A folder that is deleted afterwards, also if the test fails.
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new(name: &str) -> Self {
+        let path = std::env::temp_dir().join(format!("alkanet-e2e-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&path);
+        Self(path)
+    }
+
+    /// Everything in all files, one after another.
+    fn bytes(&self) -> Vec<u8> {
+        let files = fs::read_dir(&self.0).expect("the folder exists");
+        let read = |file: std::io::Result<fs::DirEntry>| fs::read(file?.path());
+        files
+            .flat_map(|file| read(file).expect("files can be read"))
+            .collect()
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+struct App {
+    device: Device<SignalSessions>,
+    news: Receiver<()>,
+}
+
+fn open(
+    folder: &Path,
+    passphrase: &str,
+) -> Result<(Disk<PassphraseVault>, Client<SignalSessions>), OpenError> {
+    let (disk, saved) = Disk::open(folder, Box::new(SystemRandom), |locked| match locked {
+        Some(locked) => PassphraseVault::unlock(locked, passphrase),
+        None => PassphraseVault::create(passphrase, CHEAP, &mut SystemRandom),
+    })?;
+    let restored = Client::restore(&saved).map_err(|_| OpenError::Damaged)?;
+    let profile = Profile {
+        name: "Hollyhock".to_owned(),
+        relay: "memory".to_owned(),
+    };
+    let new = || Client::new(SignalSessions::new(&mut SystemRandom), profile, Mode::Fast);
+    Ok((disk, restored.unwrap_or_else(new)))
+}
+
+impl App {
+    fn start(folder: &Folder, relay: &Relay) -> Self {
+        let opened = open(&folder.0, "correct passphrase");
+        let (disk, client) = opened.expect("the passphrase is right");
+        let (sender, news) = channel();
+        let relay = Arc::clone(relay);
+        let surroundings = Surroundings {
+            random: Box::new(SystemRandom),
+            store: Box::new(disk),
+            routes: vec![Mode::Fast],
+            connection: Box::new(move |request| Some(relay.lock().ok()?.answer(&request.bytes, 1))),
+            changed: Box::new(move || {
+                let _ = sender.send(());
+            }),
+        };
+        let device = Device::start(client, surroundings);
+        Self { device, news }
+    }
+
+    fn me(&self) -> Identity {
+        self.device.act(|client, _| client.me())
+    }
+
+    fn messages(&self, with: Identity) -> Vec<(State, String)> {
+        let shown = |message: &Message| (message.state, message.text.clone());
+        self.device.act(|client, _| {
+            let contact = client.contacts().get(&with);
+            contact.map_or_else(Vec::new, |contact| {
+                contact.messages.iter().map(shown).collect()
+            })
+        })
+    }
+
+    fn write(&self, to: Identity, text: &str) {
+        let written = self
+            .device
+            .act(|client, moment| client.write(to, text, moment));
+        written.expect("they know each other");
+        assert_eq!(self.device.problem(), None);
+    }
+
+    fn wait(&self, reached: impl Fn(&Self) -> bool) {
+        let deadline = Instant::now() + PATIENCE;
+        while !reached(self) {
+            assert!(Instant::now() < deadline, "still waiting");
+            let news = self.news.recv_timeout(PATIENCE);
+            news.expect("something changes within 20 seconds");
+        }
+    }
+
+    fn quit(self) {
+        drop(self.device);
+    }
+}
+
+fn contains(bytes: &[u8], text: &[u8]) -> bool {
+    bytes.windows(text.len()).any(|window| window == text)
+}
+
+/// Nothing that someone wrote, and nobody's name, relay or key may be readable.
+fn check_files(folder: &Folder, identities: [Identity; 2]) {
+    let bytes = folder.bytes();
+    assert!(bytes.len() > 1_000);
+    let texts = [
+        "lighthouse",
+        "harbour",
+        "Anemone",
+        "Hollyhock",
+        "memory",
+        "passphrase",
+    ];
+    for text in texts {
+        assert!(!contains(&bytes, text.as_bytes()), "{text} is readable");
+    }
+    for identity in identities {
+        assert!(
+            !contains(&bytes, &identity.0[1..]),
+            "an identity is readable"
+        );
+    }
+}
+
+#[test]
+fn chats_continue_after_closing_the_app_and_files_show_nothing() {
+    let relay = Arc::new(Mutex::new(Mailboxes::new(Limits::default())));
+    let folders = (Folder::new("ana"), Folder::new("ben"));
+    let (ana, ben) = (
+        App::start(&folders.0, &relay),
+        App::start(&folders.1, &relay),
+    );
+    let (ana_id, ben_id) = (ana.me(), ben.me());
+    let invite = ana.device.act(Client::invite).unwrap();
+    let accepted = ben
+        .device
+        .act(|client, moment| client.accept(&invite, "Anemone", moment));
+    assert_eq!(accepted, Ok(ana_id));
+    ben.write(ana_id, "meet at the lighthouse");
+    ana.wait(|ana| {
+        ana.messages(ben_id) == [(State::Received, "meet at the lighthouse".to_owned())]
+    });
+    ana.quit();
+
+    ben.write(ana_id, "or at the harbour");
+    ben.wait(|ben| {
+        ben.messages(ana_id)
+            .last()
+            .is_some_and(|(state, _)| *state == State::Sent)
+    });
+    ben.quit();
+    let ana = App::start(&folders.0, &relay);
+    assert_eq!(ana.me(), ana_id);
+    ana.wait(|ana| ana.messages(ben_id).len() == 2);
+    ana.write(ben_id, "harbour is fine");
+    ana.wait(|ana| {
+        ana.messages(ben_id)
+            .last()
+            .is_some_and(|(state, _)| *state == State::Sent)
+    });
+    ana.quit();
+    let ben = App::start(&folders.1, &relay);
+    ben.wait(|ben| {
+        ben.messages(ana_id).last() == Some(&(State::Received, "harbour is fine".to_owned()))
+    });
+    ben.quit();
+
+    check_files(&folders.0, [ana_id, ben_id]);
+    check_files(&folders.1, [ana_id, ben_id]);
+}
+
+#[test]
+fn a_wrong_passphrase_changes_nothing() {
+    let folder = Folder::new("wrong");
+    let short = open(&folder.0, "short").err();
+    let refused = |error| Some(OpenError::Locked(error));
+    assert_eq!(
+        short,
+        refused(alkanet_crypto_core::CryptoError::ShortPassphrase)
+    );
+    let relay = Arc::new(Mutex::new(Mailboxes::new(Limits::default())));
+    let app = App::start(&folder, &relay);
+    let me = app.me();
+    app.quit();
+    let wrong = open(&folder.0, "another passphrase").err();
+    assert_eq!(wrong, refused(alkanet_crypto_core::CryptoError::Invalid));
+    assert_eq!(App::start(&folder, &relay).me(), me);
+}

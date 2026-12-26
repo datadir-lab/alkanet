@@ -1,0 +1,20 @@
+[package]
+name = "alkanet-messaging-disk"
+description = "Keeps chats on the disk, sealed."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+alkanet-crypto-core.workspace = true
+alkanet-envelope-core.workspace = true
+alkanet-messaging-core.workspace = true
+redb.workspace = true
+
+[dev-dependencies]
+test-support.workspace = true
+
+[lints]
+workspace = true

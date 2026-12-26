@@ -5,7 +5,7 @@
 
 use alkanet_crypto_core::{Identity, Moment};
 use alkanet_crypto_signal::SignalSessions;
-use alkanet_messaging_core::{Client, Profile, Request};
+use alkanet_messaging_core::{Client, Profile, Records, Request};
 use alkanet_routes_core::Mode;
 use test_support::random::Random;
 
@@ -25,6 +25,8 @@ pub struct Person {
     pub client: Client<SignalSessions>,
     pub routes: Vec<Mode>,
     random: Seeded,
+    /// What is on the simulated disk.
+    saved: Records,
 }
 
 impl Person {
@@ -37,11 +39,37 @@ impl Person {
             relay,
         };
         let client = Client::new(sessions, profile, Mode::Fast);
-        Self {
+        let mut person = Self {
             client,
             routes: vec![Mode::Fast],
             random,
-        }
+            saved: Records::new(),
+        };
+        person.save();
+        person
+    }
+
+    /// Saves what changed, and checks that nothing was missed.
+    ///
+    /// # Panics
+    /// If something changed that the client did not report.
+    pub fn save(&mut self) {
+        let changes = self.client.changes().expect("keys can be written");
+        changes.apply(&mut self.saved);
+        self.client.saved();
+        let everything = self.client.everything().expect("keys can be written");
+        assert!(self.saved == everything, "a change was not reported");
+    }
+
+    /// Stops the app without a warning, and starts it again. Whatever was not saved is gone.
+    ///
+    /// # Panics
+    /// If the saved data is not complete.
+    pub fn crash(&mut self) {
+        let restored = Client::restore(&self.saved).expect("nothing is damaged");
+        self.client = restored.expect("something was saved");
+        let everything = self.client.everything().expect("keys can be written");
+        assert!(self.saved == everything, "restoring lost something");
     }
 
     #[must_use]
@@ -49,8 +77,19 @@ impl Person {
         self.client.me()
     }
 
-    /// Runs an action of the client at a time.
+    /// Runs an action of the client at a time, and saves the result.
     pub fn act<T>(
+        &mut self,
+        now: u64,
+        action: impl FnOnce(&mut Client<SignalSessions>, Moment<'_>) -> T,
+    ) -> T {
+        let result = self.act_unsaved(now, action);
+        self.save();
+        result
+    }
+
+    /// Runs an action without saving, for a crash right after it.
+    pub fn act_unsaved<T>(
         &mut self,
         now: u64,
         action: impl FnOnce(&mut Client<SignalSessions>, Moment<'_>) -> T,

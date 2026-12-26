@@ -4,7 +4,7 @@
 //! Runs a client in the background. Apps bring the randomness and the connection.
 
 use alkanet_crypto_core::{Moment, Random, Sessions};
-use alkanet_messaging_core::{Client, Request};
+use alkanet_messaging_core::{Changes, Client, NotSaved, Request, Store};
 use alkanet_routes_core::Mode;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -18,32 +18,84 @@ const MAX_REQUESTS: usize = 32;
 /// Sends a request over the route it names, and returns the answer, or `None` if there was none.
 pub type Connection = dyn Fn(&Request) -> Option<Vec<u8>> + Send + Sync;
 
+/// What a client needs from the app that runs it.
+pub struct Surroundings {
+    pub random: Box<dyn Random + Send>,
+    /// Where changes are saved, or [`Nowhere`].
+    pub store: Box<dyn Store + Send>,
+    /// The routes that `connection` can use.
+    pub routes: Vec<Mode>,
+    pub connection: Box<Connection>,
+    /// Called when there may be news.
+    pub changed: Box<dyn Fn() + Send + Sync>,
+}
+
+/// Forgets everything when the app is closed.
+pub struct Nowhere;
+
+impl Store for Nowhere {
+    fn save(&mut self, _: &Changes) -> Result<(), NotSaved> {
+        Ok(())
+    }
+}
+
+/// Replaces the store of a closed app, so that its files are free. Late answers change nothing then.
+struct Closed;
+
+impl Store for Closed {
+    fn save(&mut self, _: &Changes) -> Result<(), NotSaved> {
+        Err(NotSaved("The app is closed.".to_owned()))
+    }
+}
+
+struct Running<S> {
+    client: Client<S>,
+    random: Box<dyn Random + Send>,
+    store: Box<dyn Store + Send>,
+    problem: Option<NotSaved>,
+}
+
+impl<S: Sessions> Running<S> {
+    /// Saves what changed. If that fails, the next call tries again.
+    fn save(&mut self) {
+        let failed = |_| NotSaved("The keys could not be written.".to_owned());
+        let result = self.client.changes().map_err(failed).and_then(|changes| {
+            if changes.is_empty() {
+                return Ok(());
+            }
+            self.store.save(&changes)
+        });
+        if result.is_ok() {
+            self.client.saved();
+        }
+        self.problem = result.err();
+    }
+}
+
 struct Shared<S> {
-    device: Mutex<(Client<S>, Box<dyn Random + Send>)>,
+    device: Mutex<Running<S>>,
     connection: Box<Connection>,
     changed: Box<dyn Fn() + Send + Sync>,
     running: AtomicUsize,
     stopped: AtomicBool,
 }
 
-/// A running client. Dropping it stops the background work.
+/// A running client. Dropping it stops the background work and closes the store.
 pub struct Device<S: Sessions + Send + 'static>(Arc<Shared<S>>);
 
 impl<S: Sessions + Send + 'static> Device<S> {
     /// Starts the background work.
-    ///
-    /// `routes` are the ones that `connection` can use. `changed` is called when there may be news.
-    pub fn start(
-        client: Client<S>,
-        random: Box<dyn Random + Send>,
-        routes: Vec<Mode>,
-        connection: Box<Connection>,
-        changed: Box<dyn Fn() + Send + Sync>,
-    ) -> Self {
+    pub fn start(client: Client<S>, surroundings: Surroundings) -> Self {
+        let routes = surroundings.routes;
         let shared = Arc::new(Shared {
-            device: Mutex::new((client, random)),
-            connection,
-            changed,
+            device: Mutex::new(Running {
+                client,
+                random: surroundings.random,
+                store: surroundings.store,
+                problem: None,
+            }),
+            connection: surroundings.connection,
+            changed: surroundings.changed,
             running: AtomicUsize::new(0),
             stopped: AtomicBool::new(false),
         });
@@ -57,7 +109,13 @@ impl<S: Sessions + Send + 'static> Device<S> {
         Self(shared)
     }
 
-    /// Runs an action of the client now.
+    /// Why changes are not saved at the moment. Nothing is sent until they are.
+    #[must_use]
+    pub fn problem(&self) -> Option<NotSaved> {
+        self.0.lock().problem.clone()
+    }
+
+    /// Runs an action of the client now, and saves what it changed.
     pub fn act<T>(&self, action: impl FnOnce(&mut Client<S>, Moment<'_>) -> T) -> T {
         self.0.act(action)
     }
@@ -66,31 +124,42 @@ impl<S: Sessions + Send + 'static> Device<S> {
 impl<S: Sessions + Send + 'static> Drop for Device<S> {
     fn drop(&mut self) {
         self.0.stopped.store(true, Ordering::Relaxed);
+        self.0.lock().store = Box::new(Closed);
     }
 }
 
 impl<S: Sessions + Send + 'static> Shared<S> {
     fn act<T>(&self, action: impl FnOnce(&mut Client<S>, Moment<'_>) -> T) -> T {
         let mut device = self.lock();
-        let (client, random) = &mut *device;
-        action(
-            client,
-            Moment {
-                now: now(),
-                random: &mut **random,
-            },
-        )
+        let Running { client, random, .. } = &mut *device;
+        let moment = Moment {
+            now: now(),
+            random: &mut **random,
+        };
+        let result = action(client, moment);
+        device.save();
+        result
+    }
+
+    /// The requests to send now. There are none while changes are not saved: after a crash, we would not
+    /// know what we sent, and could use keys twice.
+    fn due(&self, routes: &[Mode]) -> Vec<Request> {
+        let mut device = self.lock();
+        device.save();
+        if device.problem.is_some() {
+            return Vec::new();
+        }
+        device.client.due(now(), routes)
     }
 
     /// A panic elsewhere must not make the chats unreadable, so a poisoned lock is still used.
-    fn lock(&self) -> MutexGuard<'_, (Client<S>, Box<dyn Random + Send>)> {
+    fn lock(&self) -> MutexGuard<'_, Running<S>> {
         self.device.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
 fn tick<S: Sessions + Send + 'static>(shared: &Arc<Shared<S>>, routes: &[Mode]) {
-    let due = shared.act(|client, moment| client.due(moment.now, routes));
-    for request in due {
+    for request in shared.due(routes) {
         if shared.running.fetch_add(1, Ordering::Relaxed) >= MAX_REQUESTS {
             shared.running.fetch_sub(1, Ordering::Relaxed);
             shared.act(|client, moment| client.answer(request.id, None, moment));

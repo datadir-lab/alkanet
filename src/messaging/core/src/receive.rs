@@ -5,6 +5,7 @@
 
 use crate::client::Client;
 use crate::contact::{Contact, Destination, Message, State};
+use crate::records::Part;
 use alkanet_crypto_core::{CryptoError, Identity, Moment, Sessions};
 use alkanet_envelope_core::{Address, Body, Envelope, Event};
 use alloc::string::String;
@@ -27,16 +28,27 @@ impl<S: Sessions> Client<S> {
             // It arrived before, and the relay did not hear that we have it.
             Err(CryptoError::Repeated) => {}
             Err(_) => self.unreadable(owner),
-            Ok((from, event)) => match Event::decode(&event) {
-                Ok(event) => self.happened(address, from, event, &mut moment),
-                Err(_) => self.unreadable(owner),
-            },
+            Ok((from, event)) => {
+                self.unsaved.mark(Part::Session(from));
+                self.unsaved.mark(Part::Keys);
+                match Event::decode(&event) {
+                    Ok(event) => self.happened(address, from, event, &mut moment),
+                    Err(_) => self.unreadable(owner),
+                }
+                if !self.contacts.contains_key(&from) {
+                    // Whoever does not start with an introduction gets no second chance.
+                    self.sessions.forget(from);
+                }
+            }
         }
     }
 
     fn unreadable(&mut self, owner: Option<Identity>) {
         if let Some(contact) = owner.and_then(|owner| self.contacts.get_mut(&owner)) {
             contact.unreadable += 1;
+        }
+        if let Some(owner) = owner {
+            self.unsaved.mark(Part::Contact(owner));
         }
     }
 
@@ -67,17 +79,23 @@ impl<S: Sessions> Client<S> {
             return;
         }
         let text = match event.body {
-            Body::Delivered(id) => return contact.advance(id, State::Delivered),
+            Body::Delivered(id) => {
+                if let Some(position) = contact.advance(id, State::Delivered) {
+                    self.unsaved.mark(Part::Message(from, position));
+                }
+                return;
+            }
             Body::Text(text) | Body::Unknown { fallback: text } => text,
             Body::Hello { .. } => return,
         };
         let (id, at, state) = (event.id, event.at, State::Received);
-        contact.messages.push(Message {
+        let position = contact.append(Message {
             id,
             at,
             text,
             state,
         });
+        self.unsaved.mark(Part::Message(from, position));
         // If this fails, the author sees "sent" instead of "delivered".
         let _ = self.send(from, Body::Delivered(id), moment);
     }
@@ -95,7 +113,10 @@ impl<S: Sessions> Client<S> {
             .iter_mut()
             .find(|mailbox| mailbox.address == address);
         if let Some(mailbox) = mailbox {
+            self.unsaved.mark(Part::Mailbox(mailbox.owner, address));
             mailbox.owner = Some(from);
+            self.unsaved.mark(Part::Mailbox(mailbox.owner, address));
         }
+        self.unsaved.mark(Part::Contact(from));
     }
 }

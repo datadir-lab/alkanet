@@ -1,0 +1,177 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! What is saved, as places and bytes. Adapters need no more than this.
+
+use crate::contact::State;
+use alkanet_crypto_core::Identity;
+use alkanet_envelope_core::{Address, FormatError, Reader, Writer};
+use alkanet_routes_core::Mode;
+use alloc::collections::BTreeMap;
+use alloc::string::String;
+use alloc::vec::Vec;
+
+const VERSION: u8 = 1;
+
+/// Where a record belongs.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Place {
+    /// The chat that this is part of, or `None` for the device itself.
+    pub chat: Option<Identity>,
+    pub key: Vec<u8>,
+}
+
+/// Everything that is saved. It contains private keys and messages.
+pub type Records = BTreeMap<Place, Vec<u8>>;
+
+/// What has to be saved. Apply it in this order.
+#[derive(Default)]
+pub struct Changes {
+    /// Chats to delete, together with whatever could still decrypt them.
+    pub forgotten: Vec<Identity>,
+    /// New values, or `None` for records to delete.
+    pub records: BTreeMap<Place, Option<Vec<u8>>>,
+}
+
+impl Changes {
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.forgotten.is_empty() && self.records.is_empty()
+    }
+
+    /// Makes the changes in memory.
+    pub fn apply(&self, saved: &mut Records) {
+        let forgotten = |place: &Place| {
+            place
+                .chat
+                .is_some_and(|chat| self.forgotten.contains(&chat))
+        };
+        saved.retain(|place, _| !forgotten(place));
+        for (place, value) in &self.records {
+            match value {
+                Some(value) => saved.insert(place.clone(), value.clone()),
+                None => saved.remove(place),
+            };
+        }
+    }
+}
+
+/// Why something was not saved, for people. It says nothing about content.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NotSaved(pub String);
+
+/// Keeps records when the app is closed.
+pub trait Store {
+    /// Saves all changes or none, and returns once they would survive a power failure. The only exception:
+    /// a chat may already be forgotten if this fails or is interrupted. Saving the same changes again is safe.
+    ///
+    /// # Errors
+    /// If they could not be saved. The device must not send anything then.
+    fn save(&mut self, changes: &Changes) -> Result<(), NotSaved>;
+}
+
+/// The kinds of records. Within a chat, restoring follows this order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Part {
+    Profile,
+    /// The identity and unused private keys.
+    Keys,
+    Contact(Identity),
+    Session(Identity),
+    /// A mailbox, and the contact who writes to it.
+    Mailbox(Option<Identity>, Address),
+    /// By position in the chat.
+    Message(Identity, u64),
+    /// By number, in the order of the outbox.
+    Outgoing(Identity, u64),
+}
+
+impl Part {
+    pub fn place(self) -> Place {
+        let (chat, kind, name) = match self {
+            Self::Profile => (None, 1, Writer::new()),
+            Self::Keys => (None, 2, Writer::new()),
+            Self::Contact(chat) => (Some(chat), 3, Writer::new()),
+            Self::Session(chat) => (Some(chat), 4, Writer::new()),
+            Self::Mailbox(chat, address) => (chat, 5, Writer::new().fixed(&address.0)),
+            Self::Message(chat, position) => (Some(chat), 6, Writer::new().number(position)),
+            Self::Outgoing(chat, number) => (Some(chat), 7, Writer::new().number(number)),
+        };
+        let key = Writer::new().byte(kind).fixed(&name.finish()).finish();
+        Place { chat, key }
+    }
+
+    /// Finds out what belongs in a place.
+    pub fn at(place: &Place) -> Result<Self, FormatError> {
+        let mut reader = Reader::new(&place.key);
+        let part = match (reader.byte()?, place.chat) {
+            (1, None) => Self::Profile,
+            (2, None) => Self::Keys,
+            (3, Some(chat)) => Self::Contact(chat),
+            (4, Some(chat)) => Self::Session(chat),
+            (5, chat) => Self::Mailbox(chat, Address(reader.fixed()?)),
+            (6, Some(chat)) => Self::Message(chat, reader.number()?),
+            (7, Some(chat)) => Self::Outgoing(chat, reader.number()?),
+            _ => return Err(FormatError::Invalid),
+        };
+        reader.end()?;
+        Ok(part)
+    }
+
+    pub const fn chat(self) -> Option<Identity> {
+        match self {
+            Self::Profile | Self::Keys => None,
+            Self::Mailbox(chat, _) => chat,
+            Self::Contact(chat)
+            | Self::Session(chat)
+            | Self::Message(chat, _)
+            | Self::Outgoing(chat, _) => Some(chat),
+        }
+    }
+}
+
+/// Starts a value. Every kind of record has the same version.
+pub fn write() -> Writer {
+    Writer::new().byte(VERSION)
+}
+
+pub fn read(value: &[u8]) -> Result<Reader<'_>, FormatError> {
+    let mut reader = Reader::new(value);
+    reader.version(VERSION)?;
+    Ok(reader)
+}
+
+pub const fn mode_number(mode: Mode) -> u8 {
+    match mode {
+        Mode::Fast => 1,
+        Mode::Private => 2,
+    }
+}
+
+pub fn read_mode(reader: &mut Reader<'_>) -> Result<Mode, FormatError> {
+    match reader.byte()? {
+        1 => Ok(Mode::Fast),
+        2 => Ok(Mode::Private),
+        _ => Err(FormatError::Invalid),
+    }
+}
+
+const STATES: [State; 5] = [
+    State::Waiting,
+    State::Sent,
+    State::Delivered,
+    State::Failed,
+    State::Received,
+];
+
+pub fn state_number(state: State) -> u8 {
+    let position = STATES.iter().position(|known| *known == state);
+    position
+        .and_then(|position| u8::try_from(position).ok())
+        .unwrap_or(u8::MAX)
+}
+
+pub fn read_state(reader: &mut Reader<'_>) -> Result<State, FormatError> {
+    let state = STATES.get(usize::from(reader.byte()?));
+    state.copied().ok_or(FormatError::Invalid)
+}

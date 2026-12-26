@@ -16,7 +16,9 @@ alkanet-routes-core.workspace = true
 test-support.workspace = true
 
 [dev-dependencies]
+alkanet-crypto-vault.workspace = true
 alkanet-envelope-core.workspace = true
+alkanet-messaging-disk.workspace = true
 alkanet-messaging-driver.workspace = true
 
 [lints]

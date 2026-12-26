@@ -5,6 +5,7 @@
 
 use crate::client::Client;
 use crate::contact::State;
+use crate::records::Part;
 use alkanet_crypto_core::{Identity, Moment, Sessions};
 use alkanet_envelope_core::{Address, EventId};
 use alkanet_relays_core::{Refusal, Request as RelayRequest, Response, Secret};
@@ -47,7 +48,7 @@ pub struct Running {
 #[derive(Debug)]
 pub struct Mailbox {
     pub address: Address,
-    secret: Secret,
+    pub secret: Secret,
     pub owner: Option<Identity>,
     open: bool,
     done: Option<u64>,
@@ -203,7 +204,12 @@ impl<S: Sessions> Client<S> {
                 return;
             }
         };
+        for (sealed, _) in contact.outbox.iter().filter(|(sealed, _)| sealed.id == id) {
+            self.unsaved.mark(Part::Outgoing(to, sealed.number));
+        }
         contact.outbox.remove(|message| message.id == id);
-        contact.advance(id, state);
+        if let Some(position) = contact.advance(id, state) {
+            self.unsaved.mark(Part::Message(to, position));
+        }
     }
 }
