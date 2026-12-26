@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! Whole conversations. See the README for how to write a scenario.
+
+pub mod person;
+pub mod world;

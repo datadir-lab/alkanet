@@ -6,15 +6,20 @@
 use std::env;
 use std::ops::Range;
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::thread;
 
 /// Set this to repeat a single failing run.
 pub const VARIABLE: &str = "ALKANET_SEED";
 
 /// Runs `test` with the seeds from 0 up to `count`, or only with the one in [`VARIABLE`].
 ///
+/// Seeds run at the same time on several threads. Each one is a simulation of its own, so this changes
+/// nothing about its result.
+///
 /// # Panics
 /// If the test panics, with the seed that repeats it. Also if [`VARIABLE`] is not a number.
-pub fn for_each_seed(count: u64, test: impl Fn(u64)) {
+pub fn for_each_seed(count: u64, test: impl Fn(u64) + Sync) {
     assert!(count > 0, "no seeds to run");
     let value = env::var_os(VARIABLE).map(|value| value.to_string_lossy().into_owned());
     run(chosen(value.as_deref(), count), test);
@@ -29,23 +34,46 @@ fn chosen(value: Option<&str>, count: u64) -> Range<u64> {
     })
 }
 
-fn run(seeds: Range<u64>, test: impl Fn(u64)) {
-    for seed in seeds {
-        let result = catch_unwind(AssertUnwindSafe(|| test(seed)));
-        assert!(result.is_ok(), "failed, repeat with {VARIABLE}={seed}");
-    }
+fn run(seeds: Range<u64>, test: impl Fn(u64) + Sync) {
+    let next = AtomicU64::new(seeds.start);
+    let lowest_failed = AtomicU64::new(u64::MAX);
+    let work = || {
+        loop {
+            let seed = next.fetch_add(1, Ordering::Relaxed);
+            if seed >= seeds.end || lowest_failed.load(Ordering::Relaxed) != u64::MAX {
+                return;
+            }
+            if catch_unwind(AssertUnwindSafe(|| test(seed))).is_err() {
+                lowest_failed.fetch_min(seed, Ordering::Relaxed);
+            }
+        }
+    };
+    let threads = thread::available_parallelism().map_or(1, usize::from);
+    let wanted = usize::try_from(seeds.end - seeds.start).unwrap_or(threads);
+    thread::scope(|scope| {
+        for _ in 0..threads.min(wanted) {
+            scope.spawn(work);
+        }
+    });
+    let failed = lowest_failed.into_inner();
+    assert!(
+        failed == u64::MAX,
+        "failed, repeat with {VARIABLE}={failed}"
+    );
 }
 
 #[cfg(test)]
 mod tests {
     use super::{chosen, for_each_seed, run};
-    use std::cell::RefCell;
+    use std::sync::Mutex;
 
     #[test]
     fn runs_every_seed() {
-        let seen = RefCell::new(Vec::new());
-        run(0..3, |seed| seen.borrow_mut().push(seed));
-        assert_eq!(seen.into_inner(), [0, 1, 2]);
+        let seen = Mutex::new(Vec::new());
+        run(0..100, |seed| seen.lock().unwrap().push(seed));
+        let mut seen = seen.into_inner().unwrap();
+        seen.sort_unstable();
+        assert!(seen.into_iter().eq(0..100));
     }
 
     #[test]

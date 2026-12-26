@@ -71,6 +71,24 @@ name = "alkanet-envelope-core"
 version = "0.0.0"
 
 [[package]]
+name = "alkanet-identity-core"
+version = "0.0.0"
+dependencies = [
+ "alkanet-envelope-core",
+]
+
+[[package]]
+name = "alkanet-messaging-core"
+version = "0.0.0"
+dependencies = [
+ "alkanet-crypto-core",
+ "alkanet-envelope-core",
+ "alkanet-identity-core",
+ "alkanet-relays-core",
+ "alkanet-routes-core",
+]
+
+[[package]]
 name = "alkanet-relays-core"
 version = "0.0.0"
 dependencies = [
@@ -454,6 +472,19 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "e2e-tests"
+version = "0.0.0"
+dependencies = [
+ "alkanet-crypto-core",
+ "alkanet-crypto-signal",
+ "alkanet-envelope-core",
+ "alkanet-messaging-core",
+ "alkanet-relays-core",
+ "alkanet-routes-core",
+ "test-support",
 ]
 
 [[package]]

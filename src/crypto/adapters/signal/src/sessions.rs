@@ -148,9 +148,14 @@ impl Sessions for SignalSessions {
         Ok(public)
     }
 
+    fn owner(&self, keys: &[u8]) -> Result<Identity, CryptoError> {
+        let bundle = public_keys::decode(keys)?;
+        identity(bundle.identity_key().map_err(|e| error(&e))?)
+    }
+
     fn start(&mut self, keys: &[u8], moment: Moment<'_>) -> Result<Identity, CryptoError> {
         let bundle = public_keys::decode(keys)?;
-        let them = identity(bundle.identity_key().map_err(|e| error(&e))?)?;
+        let them = self.owner(keys)?;
         run(process_prekey_bundle(
             &address(them),
             &address(self.me),

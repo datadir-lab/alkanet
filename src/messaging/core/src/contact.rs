@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! A person we can write to, and what was said.
+
+use alkanet_envelope_core::{Address, EventId};
+use alkanet_routes_core::{Mode, Queue};
+use alloc::collections::BTreeSet;
+use alloc::string::String;
+use alloc::vec::Vec;
+
+/// How far one of our messages got.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum State {
+    /// On this device, until an allowed route works.
+    Waiting,
+    /// The other person's relay has it.
+    Sent,
+    /// The other person's device has it.
+    Delivered,
+    /// It could not be delivered, and we stopped trying.
+    Failed,
+    /// Written by the other person.
+    Received,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Message {
+    pub id: EventId,
+    /// Milliseconds since 1970, according to its author.
+    pub at: u64,
+    pub text: String,
+    pub state: State,
+}
+
+/// Where a contact receives messages from us.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Destination {
+    pub relay: String,
+    pub address: Address,
+}
+
+/// A sealed event on its way.
+#[derive(Clone, Debug)]
+pub struct Outgoing {
+    pub id: EventId,
+    pub envelope: Vec<u8>,
+}
+
+#[derive(Debug)]
+pub struct Contact {
+    /// The name this person chose. It proves nothing.
+    pub name: String,
+    pub mode: Mode,
+    pub messages: Vec<Message>,
+    /// How many messages arrived that could not be opened.
+    pub unreadable: u32,
+    pub(crate) destination: Destination,
+    pub(crate) outbox: Queue<Outgoing>,
+    pub(crate) seen: BTreeSet<EventId>,
+    pub(crate) next_try: u64,
+}
+
+impl Contact {
+    pub(crate) fn new(name: String, mode: Mode, destination: Destination) -> Self {
+        Self {
+            name,
+            mode,
+            messages: Vec::new(),
+            unreadable: 0,
+            destination,
+            outbox: Queue::default(),
+            seen: BTreeSet::new(),
+            next_try: 0,
+        }
+    }
+
+    /// Moves one of our messages forward. Late news never moves it back.
+    pub(crate) fn advance(&mut self, id: EventId, state: State) {
+        let ours = |message: &&mut Message| message.id == id && message.state != State::Received;
+        if let Some(message) = self.messages.iter_mut().find(ours)
+            && message.state != State::Delivered
+        {
+            message.state = state;
+        }
+    }
+}
