@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! The message format, see `docs/protocol/message-format.md`.
+
+#![no_std]
+
+extern crate alloc;
+#[cfg(test)]
+extern crate std;
+
+mod bytes;
+mod envelope;
+mod event;
+mod padding;
+
+pub use bytes::{FormatError, Reader, Writer};
+pub use envelope::{Address, Envelope, MAX_ENVELOPE};
+pub use event::{Body, Event, EventId, MAX_TEXT};

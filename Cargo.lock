@@ -3,6 +3,10 @@
 version = 4
 
 [[package]]
+name = "alkanet-envelope-core"
+version = "0.0.0"
+
+[[package]]
 name = "architecture-tests"
 version = "0.0.0"
 
