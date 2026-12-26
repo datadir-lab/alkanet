@@ -15,8 +15,7 @@ All crates use AGPL-3.0-or-later.
 ## Consequences
 
 Anyone who offers a modified relay as a service must share its source. Software that links the SDK
-generally needs compatible terms. Wording for plugins under other licences is still open, and needs
-legal advice.
+generally needs compatible terms. Wording for plugins under other licences is still open.
 
 ## Alternatives
 

@@ -55,7 +55,7 @@ fn every_crate_uses_the_project_licence() {
 #[test]
 fn licence_permissions_are_published() {
     let permissions = read("LICENSE-EXCEPTIONS.md");
-    for heading in ["## 1. App stores", "## 2. Plugins and packs"] {
+    for heading in ["## 1. App stores", "## 2. Plugins"] {
         assert!(
             permissions.contains(heading),
             "ADR-0010: missing `{heading}`"

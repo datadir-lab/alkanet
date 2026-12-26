@@ -235,7 +235,6 @@ Versions and dates are from [crates.io](https://crates.io/) and GitHub on 2026-1
 **New crates to avoid.** Several "PQ ratchet" crates have appeared, such as `rusty-ratchet` (MPL-2.0, first published 23 Dec 2026), `pq-ratchet` (GPL-3.0) and `ic-ratchet` (AGPL-3.0). All are new with little use, and I found no audit of any.
 
 ### What AGPL means here
-*Not legal advice.*
 - Linking libsignal or SPQR would normally require the combined application to be distributed under AGPL-3.0, including offering source to network users of a modified server. For an open, transparent project that may be welcome.
 - The costs: nobody can embed our core in a permissive or proprietary app, in-process plugins may be pulled into the licence, and changing later requires replacing the crypto core. Plugins in separate WASM or process sandboxes are a less clear case. **[Inference]**
 - Signal's *specifications* are public, so an independent implementation is possible without its code. That is new cryptographic code and must be budgeted as such.

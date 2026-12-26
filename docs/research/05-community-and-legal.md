@@ -1,6 +1,6 @@
 # Community preferences, legal climate and trust
 
-Research date: 25 December 2026. Scope: what privacy, activist, self-hosting and open-source communities want from messengers, and the legal and governance risks of building one. This is information, not legal advice. Take counsel in the founding entity's jurisdiction before launch.
+Research date: 25 December 2026. Scope: what privacy, activist, self-hosting and open-source communities want from messengers, and the legal and governance risks of building one.
 
 ## How to read this document
 
@@ -215,7 +215,7 @@ Reporting duties have applied since 11 September 2026, and main obligations star
 | Charging for the software or its binaries | Manufacturer | 51 |
 
 - Stewards need a cybersecurity policy, must cooperate with authorities and, if they supply engineering, must report actively exploited vulnerabilities (point 82). They are [not subject to administrative fines](https://digital-strategy.ec.europa.eu/en/policies/cra-open-source) **[P]**.
-- **[Inf]** Selling hosted relays inside the app through a for-profit company would make that company a manufacturer. Doing it through a non-profit fits point 66. This is the clearest structural choice in this document and deserves early counsel.
+- **[Inf]** Selling hosted relays inside the app through a for-profit company would make that company a manufacturer. Doing it through a non-profit fits point 66. This is the clearest structural choice in this document.
 
 ### Digital Markets Act
 
@@ -225,7 +225,7 @@ Reporting duties have applied since 11 September 2026, and main obligations star
 
 ### France
 
-Supplying encryption tools can require a prior declaration to the national agency ANSSI ([ANSSI](https://cyber.gouv.fr/controle-relatif-un-moyen-de-cryptologie) **[Snip]**). Three of the original Telegram accusations concerned undeclared cryptology ([Paris prosecutor, Aug 2024](https://www.tribunal-de-paris.justice.fr/sites/default/files/2024-08/2024-08-28%20-%20CP%20TELEGRAM%20mise%20en%20examen.pdf) **[Snip]**). I could not establish whether free software is exempt. **Ask French counsel before distributing there.**
+Supplying encryption tools can require a prior declaration to the national agency ANSSI ([ANSSI](https://cyber.gouv.fr/controle-relatif-un-moyen-de-cryptologie) **[Snip]**). Three of the original Telegram accusations concerned undeclared cryptology ([Paris prosecutor, Aug 2024](https://www.tribunal-de-paris.justice.fr/sites/default/files/2024-08/2024-08-28%20-%20CP%20TELEGRAM%20mise%20en%20examen.pdf) **[Snip]**). I could not establish whether free software is exempt.
 
 ## B2. United Kingdom
 
@@ -298,7 +298,7 @@ No prosecution was found of developers of a free, general-purpose, open-source m
 - **Avoid single-company dependence.** In the 2025 financial year one member supplied 50% of the Matrix.org Foundation's revenue, and Element's in-kind support remained large and "unsustainable" in the Foundation's own words ([annual report](https://matrix.org/blog/2026/03/annual-report/) **[P]**). Its 2026 budget was $1.2M ([Oct 2026](https://matrix.org/blog/2026/10/30/conference-2026-wrap-up/) **[P]**).
 - **Maintenance is the unfunded part.** The same foundation says money goes to features, not specification, moderation and upkeep.
 
-**[Inf] Suggested shape, for counsel to test**
+**[Inf] Suggested shape**
 
 1. A European non-profit (Dutch *stichting*, German *gGmbH* or association, or similar) holds trademarks, signing keys and domains.
 2. Relays are run by independent operators. The foundation runs few or none.

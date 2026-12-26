@@ -64,8 +64,7 @@ audited cryptography from scratch would **increase** risk.
 - Anyone building on the SDK by linking it generally has to use compatible terms.
 - MIT and Apache-2.0 code, including Rune, can be included.
 - Packs are data and can have their own licences. The manifest records which.
-- Whether sandboxed plugins may use other licences should be stated explicitly. Get legal advice on
-  the wording.
+- Whether sandboxed plugins may use other licences should be stated explicitly.
 - Apple's App Store terms have historically conflicted with GPL-family licences. Consider this
   before accepting outside contributions if iOS is planned.
 

@@ -67,7 +67,7 @@ Confidence is given as high, medium or low where it matters.
 - RNS was MIT. It changed on 15 April 2025, effective from release 0.9.4 (repository history).
 - The current [licence](https://raw.githubusercontent.com/markqvist/Reticulum/master/LICENSE) is MIT text plus two conditions. The software must not be used in systems that include the ability to purposefully harm people. It must not be used, directly or indirectly, to create AI training datasets.
 - LXMF uses the same licence. Sideband is [CC BY-NC-SA 4.0](https://raw.githubusercontent.com/markqvist/Sideband/main/LICENSE), which bars commercial use. RNode firmware is [GPLv3](https://github.com/markqvist/RNode_Firmware).
-- **[I]** Field-of-use limits conflict with the Open Source Definition and with the GPL/AGPL ban on further restrictions. Linking RNS would restrict our licence choice and packaging. Get legal advice before any linking.
+- **[I]** Field-of-use limits conflict with the Open Source Definition and with the GPL/AGPL ban on further restrictions. Linking RNS would restrict our licence choice and packaging.
 
 **The protocol [F].** The README says the protocol was dedicated to the public domain in 2016. There is no separate formal specification: the Python code is the reference. A [manual chapter](https://reticulum.network/manual/brandolinis.html) also claims that the modern wire format builds on restricted work and that machine-generated ports infringe. It accepts independent human implementations. These claims pull in different directions, and their legal force is untested as far as this research found.
 
@@ -202,8 +202,6 @@ Preset sources: [Meshtastic](https://meshtastic.org/docs/overview/radio-settings
 **[I]** Plan for 0.5-2 km between street-level handhelds in cities. Tens of kilometres need height and line of sight. Records say nothing about street use.
 
 ## 4. Law
-
-This is not legal advice.
 
 ### 4.1 Licence-free bands
 

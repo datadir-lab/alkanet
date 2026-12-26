@@ -64,7 +64,7 @@ claim, especially ones that rest only on search excerpts.
   replaceable. Exposure of Tor and other dependencies still needs checking.
 - **LoRa can reveal location.** Keep transmission off by default. No measured evidence of delivery
   during a shutdown was found.
-- **Developer liability** is unsettled. Get legal advice before launch.
+- **Developer liability** is unsettled.
 - **Funding.** Several comparable projects are struggling.
 - **App stores.** Google Play's position on downloaded WebAssembly is unclear.
 

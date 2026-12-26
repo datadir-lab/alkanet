@@ -120,7 +120,7 @@ Sources for each row are in section 2.
 
 - **[F]** LXMF works over LoRa and packet radio, and propagation nodes store encrypted messages for offline users ([LXMF](https://github.com/markqvist/LXMF)). There is no external security audit; I saw this quoted from the [manual](https://reticulum.network/manual/whatis.html) in a search excerpt.
 - **Licence. [F]** The licence forbids use in systems that can purposefully harm people, and use in AI training data ([LICENSE](https://github.com/markqvist/Reticulum/blob/HEAD/LICENSE)). A FOSDEM 2026 session says this prevents distribution in Debian and F-Droid ([FOSDEM](https://fosdem.org/2026/schedule/event/9NCWUR-reticulum_community_meetup_implementations_migration_and_future/)). The protocol itself was dedicated to the public domain in 2016 ([manual](https://reticulum.network/manual/whatis.html)).
-- **Legal risk. [F]** The LXMF README now calls some reimplementations infringing derivatives, disputes machine-generated ports, and says users are personally liable. A Rust port exists (`lxmf` 0.20.0, EPL-2.0 or GPL-2.0-or-later) and claims to be an independent implementation ([LXMF-rs](https://github.com/FreeTAKTeam/LXMF-rs)). I did not determine whether the README's warning targets that project. **[I]** Get legal advice before shipping any Rust port. Run it as a separate process or optional plugin.
+- **Legal risk. [F]** The LXMF README now calls some reimplementations infringing derivatives, disputes machine-generated ports, and says users are personally liable. A Rust port exists (`lxmf` 0.20.0, EPL-2.0 or GPL-2.0-or-later) and claims to be an independent implementation ([LXMF-rs](https://github.com/FreeTAKTeam/LXMF-rs)). I did not determine whether the README's warning targets that project. **[I]** Run it as a separate process or optional plugin.
 
 ### Signal
 
@@ -208,7 +208,7 @@ Versions and licences are from crates.io or the repository, read 2026-12-25.
 | [libsignal](https://github.com/signalapp/libsignal) | 0.110.0, 2026-12-18 | AGPL-3.0 | Avoid as a dependency unless you choose AGPL; unsupported |
 | [Keyhive](https://github.com/inkandswitch/keyhive) | pre-alpha | Apache-2.0 | Read, do not ship |
 
-**[I] Licence effect.** MIT, Apache-2.0 and MPL-2.0 parts can all go into an app under any licence you choose, including AGPL-3.0. Linking libsignal or SimpleX code would effectively force AGPL-3.0 on the combined app. This is not legal advice.
+**[I] Licence effect.** MIT, Apache-2.0 and MPL-2.0 parts can all go into an app under any licence you choose, including AGPL-3.0. Linking libsignal or SimpleX code would effectively force AGPL-3.0 on the combined app.
 
 ---
 

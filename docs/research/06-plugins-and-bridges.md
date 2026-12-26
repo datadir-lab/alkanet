@@ -256,7 +256,7 @@ Inference throughout (medium):
 | [libsignal](https://github.com/signalapp/libsignal) | 0.110.0, Dec 2026 | AGPL-3.0 |
 | [Beeper bridge-manager](https://github.com/beeper/bridge-manager) | 0.15.0, Jul 2026 | Apache-2.0 |
 
-Inference (medium, not legal advice): if the app is not AGPL-compatible, bridges must be separate programs with a documented protocol. Choosing AGPL for the app removes most of that problem.
+Inference (medium): if the app is not AGPL-compatible, bridges must be separate programs with a documented protocol. Choosing AGPL for the app removes most of that problem.
 
 ### Where the bridge runs
 
