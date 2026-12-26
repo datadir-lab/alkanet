@@ -13,6 +13,9 @@ use std::sync::mpsc::{Receiver, channel};
 use std::thread;
 use std::time::Duration;
 
+/// The smallest window that the app allows.
+const WINDOW: (f32, f32) = (640.0, 420.0);
+
 /// A relay that answers one connection after the other.
 fn start_relay() -> String {
     let listener = TcpListener::bind("127.0.0.1:0").expect("a port is free");
@@ -49,7 +52,7 @@ impl App {
         };
         let mut screen = alkanet_desktop::screen(changed);
         screen.relay = rune::TextEdit::default();
-        let runtime = Runtime::new(screen, view, (920.0, 620.0), env);
+        let runtime = Runtime::new(screen, view, WINDOW, env);
         let mut app = Self { runtime, news };
         app.fill("name", name);
         app.fill("relay", relay);
@@ -65,10 +68,13 @@ impl App {
 
     fn press(&mut self, key: &str) {
         self.draw();
-        let (x, y) = self
-            .runtime
-            .find(key)
-            .unwrap_or_else(|| panic!("`{key}` is on the screen"));
+        let place = self.runtime.find(key);
+        let (x, y) =
+            place.unwrap_or_else(|| panic!("`{key}` is not on the screen: {}", self.seen()));
+        assert!(
+            (0.0..WINDOW.0).contains(&x) && (0.0..WINDOW.1).contains(&y),
+            "`{key}` is outside the window, at {x}, {y}"
+        );
         self.runtime.pointer_down(x, y);
         self.runtime.pointer_up(x, y);
         self.draw();
@@ -84,12 +90,28 @@ impl App {
     fn wait(&mut self, what: &str, reached: impl Fn(&Screen) -> bool) {
         while !reached(&self.runtime.state) {
             let news = self.news.recv_timeout(Duration::from_secs(30));
-            assert!(news.is_ok(), "still waiting for: {what}");
+            assert!(news.is_ok(), "still waiting for: {what}, {}", self.seen());
             self.runtime.update(|screen, _| {
                 screen.refresh();
             });
         }
         self.draw();
+    }
+
+    /// What a failed test needs to tell.
+    fn seen(&self) -> String {
+        let screen = &self.runtime.state;
+        let chats = screen
+            .chats
+            .iter()
+            .map(|chat| (&chat.name, chat.messages.len()));
+        format!(
+            "{:?}, problem {:?}, open {}, chats {:?}",
+            screen.panel,
+            screen.problem,
+            screen.open.is_some(),
+            chats.collect::<Vec<_>>()
+        )
     }
 
     fn texts(&self) -> Vec<String> {

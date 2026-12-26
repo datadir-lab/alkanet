@@ -147,6 +147,8 @@ fn new_invite(area: El, invite: &str, theme: &Theme) -> El {
                 .color(theme.text_secondary)
                 .w_full()
                 .wrap_anywhere()
+                // It has thousands of characters, which would push the buttons out of the window.
+                .max_lines(3)
                 .selectable(true),
         )
         .child(
