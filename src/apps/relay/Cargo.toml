@@ -1,0 +1,19 @@
+[package]
+name = "alkanet-apps-relay"
+description = "A relay that holds messages until their readers come online."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "alkanet-relay"
+path = "src/main.rs"
+
+[dependencies]
+alkanet-relays-core.workspace = true
+alkanet-routes-direct.workspace = true
+
+[lints]
+workspace = true

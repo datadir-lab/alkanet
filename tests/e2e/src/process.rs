@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! Real programs, started for a test and stopped after it.
+
+use std::io::{BufRead, BufReader, Write};
+use std::path::PathBuf;
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::OnceLock;
+use std::sync::mpsc::{Receiver, channel};
+use std::thread;
+use std::time::Duration;
+
+/// Real time after which waiting for a line counts as a failure.
+const PATIENCE: Duration = Duration::from_secs(30);
+
+pub struct Program {
+    child: Child,
+    input: ChildStdin,
+    lines: Receiver<String>,
+    seen: Vec<String>,
+}
+
+impl Program {
+    /// Starts one of our programs. Builds it first if necessary.
+    ///
+    /// # Panics
+    /// If it does not build or start.
+    #[must_use]
+    pub fn start(name: &str, arguments: &[&str]) -> Self {
+        let named = |path: &&PathBuf| path.file_stem().is_some_and(|stem| stem == name);
+        let path = programs().iter().find(named);
+        let mut command = Command::new(path.expect("the program was built"));
+        command
+            .args(arguments)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped());
+        let mut child = command.spawn().expect("the program starts");
+        let input = child.stdin.take().expect("input is piped");
+        let output = child.stdout.take().expect("output is piped");
+        let (sender, lines) = channel();
+        thread::spawn(move || {
+            for line in BufReader::new(output).lines().map_while(Result::ok) {
+                if sender.send(line).is_err() {
+                    return;
+                }
+            }
+        });
+        Self {
+            child,
+            input,
+            lines,
+            seen: Vec::new(),
+        }
+    }
+
+    /// # Panics
+    /// If the program has stopped.
+    pub fn type_line(&mut self, line: &str) {
+        writeln!(self.input, "{line}").expect("the program is running");
+    }
+
+    /// Waits for a line that starts with `start`, and returns the rest of it.
+    ///
+    /// # Panics
+    /// If there is none in time. Prints what the program said instead.
+    pub fn wait_for(&mut self, start: &str) -> String {
+        loop {
+            let Ok(line) = self.lines.recv_timeout(PATIENCE) else {
+                panic!(
+                    "no line starts with `{start}`. It said:\n  {}",
+                    self.seen.join("\n  ")
+                );
+            };
+            if let Some(rest) = line.strip_prefix(start) {
+                return rest.to_owned();
+            }
+            self.seen.push(line);
+        }
+    }
+}
+
+impl Drop for Program {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// Our programs, built with the same settings as this test. Cargo says where they are.
+fn programs() -> &'static [PathBuf] {
+    static PROGRAMS: OnceLock<Vec<PathBuf>> = OnceLock::new();
+    PROGRAMS.get_or_init(|| {
+        let mut build = Command::new(env!("CARGO"));
+        build.args(["build", "--locked", "--bins", "--message-format"]);
+        build.arg("json-render-diagnostics");
+        build.args(["--package", "alkanet-apps-relay"]);
+        build.args(["--package", "alkanet-apps-cli"]);
+        build.current_dir(env!("CARGO_MANIFEST_DIR"));
+        if !cfg!(debug_assertions) {
+            build.arg("--release");
+        }
+        let output = build.stderr(Stdio::inherit()).output().expect("cargo runs");
+        assert!(output.status.success(), "the programs build");
+        let messages = String::from_utf8_lossy(&output.stdout);
+        messages.lines().filter_map(executable).collect()
+    })
+}
+
+/// The path in a message from cargo, which is a line of JSON.
+fn executable(message: &str) -> Option<PathBuf> {
+    let (_, rest) = message.split_once("\"executable\":\"")?;
+    let (path, _) = rest.split_once('"')?;
+    Some(path.replace("\\\\", "\\").into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::executable;
+
+    #[test]
+    fn finds_programs_in_messages_from_cargo() {
+        let found =
+            executable(r#"{"filenames":["a"],"executable":"D:\\x\\relay.exe","fresh":true}"#);
+        assert_eq!(found.unwrap().to_str(), Some(r"D:\x\relay.exe"));
+        assert_eq!(executable(r#"{"executable":null,"fresh":true}"#), None);
+    }
+}

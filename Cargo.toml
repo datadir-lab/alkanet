@@ -1,12 +1,16 @@
 [workspace]
 resolver = "3"
 members = [
+    "src/apps/cli",
+    "src/apps/relay",
     "src/crypto/adapters/signal",
     "src/crypto/core",
     "src/envelope/core",
     "src/identity/core",
+    "src/messaging/adapters/driver",
     "src/messaging/core",
     "src/relays/core",
+    "src/routes/adapters/direct",
     "src/routes/core",
     "tests/architecture",
     "tests/e2e",
@@ -27,8 +31,10 @@ alkanet-crypto-signal = { path = "src/crypto/adapters/signal", version = "0.0.0"
 alkanet-envelope-core = { path = "src/envelope/core", version = "0.0.0" }
 alkanet-identity-core = { path = "src/identity/core", version = "0.0.0" }
 alkanet-messaging-core = { path = "src/messaging/core", version = "0.0.0" }
+alkanet-messaging-driver = { path = "src/messaging/adapters/driver", version = "0.0.0" }
 alkanet-relays-core = { path = "src/relays/core", version = "0.0.0" }
 alkanet-routes-core = { path = "src/routes/core", version = "0.0.0" }
+alkanet-routes-direct = { path = "src/routes/adapters/direct", version = "0.0.0" }
 test-support = { path = "tests/support", version = "0.0.0" }
 
 async-trait = "0.1.79"
