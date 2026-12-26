@@ -3,7 +3,9 @@
 
 //! What a person can do.
 
-use crate::contact::{Contact, Destination, Message, Outgoing, State};
+use crate::contact::{Contact, Destination, Message, State};
+use crate::records::Part;
+use crate::saving::Unsaved;
 use crate::work::{Mailbox, Running};
 use alkanet_crypto_core::{CryptoError, Identity, Moment, Sessions};
 use alkanet_envelope_core::{Address, Body, Envelope, Event, EventId, FormatError};
@@ -58,11 +60,15 @@ pub struct Client<S> {
     pub(crate) mailboxes: Vec<Mailbox>,
     pub(crate) running: BTreeMap<u64, Running>,
     pub(crate) requests: u64,
+    pub(crate) unsaved: Unsaved,
 }
 
 impl<S: Sessions> Client<S> {
     /// `mode` applies to new contacts and unused invites.
-    pub const fn new(sessions: S, profile: Profile, mode: Mode) -> Self {
+    pub fn new(sessions: S, profile: Profile, mode: Mode) -> Self {
+        let mut unsaved = Unsaved::default();
+        unsaved.mark(Part::Profile);
+        unsaved.mark(Part::Keys);
         Self {
             sessions,
             profile,
@@ -71,7 +77,12 @@ impl<S: Sessions> Client<S> {
             mailboxes: Vec::new(),
             running: BTreeMap::new(),
             requests: 0,
+            unsaved,
         }
+    }
+
+    pub const fn profile(&self) -> &Profile {
+        &self.profile
     }
 
     pub fn me(&self) -> Identity {
@@ -96,6 +107,7 @@ impl<S: Sessions> Client<S> {
     /// If keys cannot be created.
     pub fn invite(&mut self, mut moment: Moment<'_>) -> Result<Invite, CryptoError> {
         let keys = self.sessions.publish_keys(moment.again())?;
+        self.unsaved.mark(Part::Keys);
         let address = self.open_mailbox(None, &mut moment);
         let relay = self.profile.relay.clone();
         Ok(Invite {
@@ -128,6 +140,8 @@ impl<S: Sessions> Client<S> {
         };
         let contact = Contact::new(name.to_string(), self.mode, destination);
         self.contacts.insert(owner, contact);
+        self.unsaved.mark(Part::Contact(owner));
+        self.unsaved.mark(Part::Session(owner));
         let hello = Body::Hello {
             name: self.profile.name.clone(),
             relay: self.profile.relay.clone(),
@@ -152,12 +166,13 @@ impl<S: Sessions> Client<S> {
             .contacts
             .get_mut(&to)
             .ok_or(CommandError::UnknownContact)?;
-        contact.messages.push(Message {
+        let position = contact.append(Message {
             id,
             at: moment.now,
             text: text.to_string(),
             state: State::Waiting,
         });
+        self.unsaved.mark(Part::Message(to, position));
         Ok(id)
     }
 
@@ -166,13 +181,17 @@ impl<S: Sessions> Client<S> {
     ///
     /// # Errors
     /// If there is no such contact.
-    pub fn set_mode(&mut self, contact: Identity, mode: Mode) -> Result<(), CommandError> {
+    pub fn set_mode(&mut self, with: Identity, mode: Mode) -> Result<(), CommandError> {
         let contact = self
             .contacts
-            .get_mut(&contact)
+            .get_mut(&with)
             .ok_or(CommandError::UnknownContact)?;
         contact.mode = mode;
         contact.outbox.tighten(mode);
+        self.unsaved.mark(Part::Contact(with));
+        for (sealed, _) in contact.outbox.iter() {
+            self.unsaved.mark(Part::Outgoing(with, sealed.number));
+        }
         Ok(())
     }
 
@@ -193,19 +212,21 @@ impl<S: Sessions> Client<S> {
             body,
         }
         .encode()?;
+        self.unsaved.mark(Part::Session(to));
         let envelope = Envelope {
             to: contact.destination.address,
             expires_at: moment.now + EXPIRES_AFTER,
             sealed: self.sessions.seal(to, &event, moment.again())?,
         };
-        let envelope = envelope.encode()?;
-        contact.outbox.push(Outgoing { id, envelope }, contact.mode);
+        let number = contact.queue(id, envelope.encode()?);
+        self.unsaved.mark(Part::Outgoing(to, number));
         Ok(id)
     }
 
     fn open_mailbox(&mut self, owner: Option<Identity>, moment: &mut Moment<'_>) -> Address {
         let (address, secret) = (Address(moment.bytes()), Secret(moment.bytes()));
         self.mailboxes.push(Mailbox::new(address, secret, owner));
+        self.unsaved.mark(Part::Mailbox(owner, address));
         address
     }
 }

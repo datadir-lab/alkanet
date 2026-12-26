@@ -10,7 +10,7 @@ use alkanet_crypto_core::Identity;
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};
 use alkanet_identity_core::Invite;
 use alkanet_messaging_core::{Client, CommandError, Profile};
-use alkanet_messaging_driver::Device;
+use alkanet_messaging_driver::{Device, Nowhere, Surroundings};
 use alkanet_messaging_ui::{Backend, Chat, Screen};
 use alkanet_relays_core::MAX_MESSAGE;
 use alkanet_routes_core::Mode;
@@ -84,12 +84,15 @@ pub fn screen(changed: Changed) -> Screen {
         let changed = Arc::clone(&changed);
         let device = Device::start(
             Client::new(sessions, profile, Mode::Fast),
-            Box::new(SystemRandom),
-            vec![Mode::Fast],
-            Box::new(|request| {
-                alkanet_routes_direct::ask(&request.relay, &request.bytes, MAX_MESSAGE).ok()
-            }),
-            Box::new(move || changed()),
+            Surroundings {
+                random: Box::new(SystemRandom),
+                store: Box::new(Nowhere),
+                routes: vec![Mode::Fast],
+                connection: Box::new(|request| {
+                    alkanet_routes_direct::ask(&request.relay, &request.bytes, MAX_MESSAGE).ok()
+                }),
+                changed: Box::new(move || changed()),
+            },
         );
         Ok(Box::new(Running(device)))
     }))

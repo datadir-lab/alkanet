@@ -9,6 +9,9 @@ One-to-one chats: contacts, messages, and the work needed to deliver them.
 - `Client`: one person's device. `invite`, `accept`, `write` and `set_mode` are what a person can do.
 - `Client::due` and `Client::answer`: how an app moves messages. It sends each `Request` over the route it
   names, and passes back the answer, or `None`. Calling `due` regularly also repeats what failed.
+- `Client::changes` and `Client::saved`: what to save. `Client::restore` brings a client back.
+- `Client::forget`: deletes a chat.
+- `Store`: where changes are saved. `adapters/disk`: `Disk`, a folder on the disk.
 - `Contact`, `Message` and `State`: what to show.
 - `ui`: the chat screens. `Screen` holds what is shown, and an app gives it a `Backend`.
 - `adapters/driver`: `Device` does that work in the background, with threads and a real clock.
@@ -19,9 +22,15 @@ One-to-one chats: contacts, messages, and the work needed to deliver them.
 - Requests may be lost, repeated or answered late. Each message is still shown once, and in order.
 - A request names its route. Using a weaker one instead breaks
   [ADR-0013](../../docs/adr/0013-messages-wait.md).
+- A change is saved before anything is sent. If saving fails, nothing is sent
+  ([ADR-0021](../../docs/adr/0021-saved-data-is-sealed.md)).
+- Whatever changes a client marks what has to be saved. The simulation compares both after every step.
+- `adapters/disk` is the only place that touches files. It writes only what a `Vault` has sealed.
+- If saved data is damaged or incomplete, it is not opened, and nothing is deleted.
 - A damaged or forged envelope is counted and skipped. It never blocks the ones behind it.
 
 ## Tests
 
 `cargo test --package alkanet-messaging-core` for single rules, and `cargo test --package e2e-tests` for
-whole conversations and the driver.
+whole conversations, crashes, the driver and real files.
+`cargo test --package alkanet-messaging-disk` interrupts the power at every single write.
