@@ -24,6 +24,11 @@ curl -fsSL --retry 3 -o protoc.zip \
   "https://github.com/protocolbuffers/protobuf/releases/download/v$version/protoc-$version-$asset.zip"
 echo "$sum  protoc.zip" > sum
 if command -v sha256sum > /dev/null; then sha256sum --check sum; else shasum -a 256 --check sum; fi
-unzip -q protoc.zip
+# Windows runners have no unzip, but their own tar reads zip files.
+if command -v unzip > /dev/null; then
+  unzip -q protoc.zip
+else
+  "$SYSTEMROOT/System32/tar.exe" -xf protoc.zip
+fi
 
 echo "$RUNNER_TEMP/protoc/bin" >> "$GITHUB_PATH"
