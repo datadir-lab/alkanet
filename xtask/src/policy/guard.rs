@@ -56,6 +56,10 @@ fn check_command(command: &str) -> Result<(), String> {
         {
             problems.push("Add `--assignee \"@me\"`.".to_owned());
         }
+        if !command.contains("--milestone") {
+            problems
+                .push("Add `--milestone \"...\"`, the milestone of the linked issue.".to_owned());
+        }
         let inline = command.contains("## Changes") && command.contains("## Known risks");
         let from_file = command.contains("--body-file");
         if !inline && !from_file {
@@ -79,7 +83,7 @@ fn check_command(command: &str) -> Result<(), String> {
 mod tests {
     use super::{check_command, command};
 
-    const GOOD: &str = r"gh pr create --assignee @me --title x --body '## Changes\n- a\n- Closes #1\n## Known risks\n- None'";
+    const GOOD: &str = r"gh pr create --assignee @me --milestone 1 --title x --body '## Changes\n- a\n- Closes #1\n## Known risks\n- None'";
 
     #[test]
     fn reads_only_the_command() {
@@ -92,7 +96,7 @@ mod tests {
     fn allows_good_and_unrelated_commands() {
         for command in [
             GOOD,
-            r#"gh pr create --assignee \"@me\" --body-file body.md"#,
+            r#"gh pr create --assignee \"@me\" --milestone=\"1. A\" --body-file body.md"#,
             "gh pr view 1",
             "gh pr edit 1 --add-assignee @me",
         ] {
@@ -104,10 +108,11 @@ mod tests {
     fn blocks_missing_parts_and_attribution() {
         for command in [
             GOOD.replace("--assignee @me", ""),
+            GOOD.replace("--milestone 1", ""),
             GOOD.replace("## Known risks", "## Testing"),
             GOOD.replace("- Closes #1", "- b"),
             GOOD.replace("- None", "- None\\nGenerated with a tool"),
-            "gh pr create --fill --assignee @me".to_owned(),
+            "gh pr create --fill --assignee @me --milestone 1".to_owned(),
             "gh pr edit 1 --body 'Co-authored-by: x'".to_owned(),
         ] {
             assert!(check_command(&command).is_err(), "{command}");

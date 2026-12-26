@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Pull requests: title, description, linked issues, sign-off and assignee.
+//! Pull requests: title, description, linked issues, milestone, sign-off and assignee.
 
 use super::{attribution, commit, issues, signoff, variable};
 
@@ -28,12 +28,12 @@ pub fn check_environment() -> Result<(), String> {
     }
     let body = variable("PR_BODY")?;
     check_body(&body)?;
-    issues::check(&body)?;
     signoff::check_environment()?;
     if variable("PR_FROM_FORK")? == "true" {
-        // GitHub does not let outside contributors assign themselves.
-        return Ok(());
+        // GitHub does not let outside contributors assign themselves or set a milestone.
+        return issues::check(&body, None);
     }
+    issues::check(&body, Some(&variable("PR_MILESTONE")?))?;
     check_assignee(&variable("PR_AUTHOR")?, &variable("PR_ASSIGNEES")?)
 }
 

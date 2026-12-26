@@ -26,8 +26,8 @@ pub fn linked(body: &str) -> Vec<u64> {
 }
 
 /// Checks that a description links at least one issue, and that every linked issue is open and says
-/// what kind it is.
-pub fn check(body: &str) -> Result<(), String> {
+/// what kind it is. One of them must share the milestone, if there is one to compare.
+pub fn check(body: &str, milestone: Option<&str>) -> Result<(), String> {
     let issues = linked(body);
     if issues.is_empty() {
         return Err(format!(
@@ -35,17 +35,33 @@ pub fn check(body: &str) -> Result<(), String> {
         ));
     }
     let repository = variable("GITHUB_REPOSITORY")?;
+    let mut milestones = Vec::new();
     for issue in issues {
         let path = format!("repos/{repository}/issues/{issue}");
-        let query = "(if .pull_request then \"a pull request\" else .state end) + \"\\n\" + .title";
-        check_issue(issue, &gh(&["api", &path, "--jq", query])?)?;
+        let query = "[(if .pull_request then \"a pull request\" else .state end), \
+                     (.milestone.title // \"\"), .title] | join(\"\\n\")";
+        let answer = gh(&["api", &path, "--jq", query])?;
+        milestones.push(check_issue(issue, &answer)?.to_owned());
     }
-    Ok(())
+    let milestones: Vec<&str> = milestones.iter().map(String::as_str).collect();
+    milestone.map_or(Ok(()), |milestone| check_milestone(milestone, &milestones))
 }
 
-/// Checks the state and title of an issue, given on two lines.
-fn check_issue(issue: u64, answer: &str) -> Result<(), String> {
-    let (state, title) = answer.split_once('\n').unwrap_or((answer, ""));
+fn check_milestone(milestone: &str, of_issues: &[&str]) -> Result<(), String> {
+    if !milestone.is_empty() && of_issues.contains(&milestone) {
+        return Ok(());
+    }
+    Err(format!(
+        "Give the pull request the milestone of a linked issue ({}): gh pr edit --milestone \"...\"",
+        of_issues.join(", ")
+    ))
+}
+
+/// Checks an issue, given as lines with its state, milestone and title. Returns the milestone.
+fn check_issue(issue: u64, answer: &str) -> Result<&str, String> {
+    let mut lines = answer.splitn(3, '\n');
+    let mut next = || lines.next().unwrap_or_default();
+    let (state, milestone, title) = (next(), next(), next());
     if state != "open" {
         return Err(format!(
             "#{issue} must be an open issue, but it is {state}."
@@ -57,7 +73,7 @@ fn check_issue(issue: u64, answer: &str) -> Result<(), String> {
             KINDS.map(str::trim_end).join(" ")
         ));
     }
-    Ok(())
+    Ok(milestone)
 }
 
 fn has_kind(title: &str) -> bool {
@@ -109,7 +125,7 @@ fn gh(args: &[&str]) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{KINDS, check, check_issue, edit, linked};
+    use super::{KINDS, check, check_issue, check_milestone, edit, linked};
 
     #[test]
     fn finds_linked_issues() {
@@ -132,21 +148,30 @@ mod tests {
 
     #[test]
     fn a_missing_link_is_an_error() {
-        assert!(check("## Changes\n\n- Add a codec\n").is_err());
+        assert!(check("## Changes\n\n- Add a codec\n", None).is_err());
     }
 
     #[test]
     fn a_linked_issue_is_open_and_says_its_kind() {
-        assert_eq!(check_issue(7, "open\nFeature: tor route"), Ok(()));
+        let answer = "open\n1. Foundation\nFeature: tor route";
+        assert_eq!(check_issue(7, answer), Ok("1. Foundation"));
         for answer in [
-            "closed\nFeature: tor route",
-            "a pull request\nTask: x",
-            "open\nTor route",
-            "open\nFeature: ",
-            "open\nfeature: tor route",
+            "closed\n\nFeature: tor route",
+            "a pull request\n\nTask: x",
+            "open\n\nTor route",
+            "open\n\nFeature: ",
+            "open\n\nfeature: tor route",
             "",
         ] {
             assert!(check_issue(7, answer).is_err(), "{answer}");
+        }
+    }
+
+    #[test]
+    fn the_milestone_matches_a_linked_issue() {
+        assert_eq!(check_milestone("2. B", &["1. A", "2. B"]), Ok(()));
+        for (milestone, issues) in [("", ["1. A"]), ("2. B", ["1. A"]), ("", [""])] {
+            assert!(check_milestone(milestone, &issues).is_err(), "{milestone}");
         }
     }
 

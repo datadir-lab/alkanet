@@ -43,10 +43,12 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org), for 
 test, build, ci, chore, revert. Leave out tool and co-author attribution.
 
 Pull requests are squash-merged, so the title becomes the commit and follows the same rule. The
-description has exactly two sections with only bullet points, and the author is assigned:
+description has exactly two sections with only bullet points, the author is assigned, and the milestone is
+the one of a linked issue:
 
 ```sh
-gh pr create --assignee "@me" --title "feat(sync): resend envelopes" --body "## Changes
+gh pr create --assignee "@me" --milestone "3. Command-line clients" \
+  --title "feat(sync): resend envelopes" --body "## Changes
 
 - Resend envelopes that no relay confirmed
 - Closes #12

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Enforces ADR-0007, ADR-0008 and ADR-0009.
+//! Enforces ADR-0007, ADR-0008, ADR-0009 and ADR-0015.
 
 use architecture_tests::source::{files, read};
 
@@ -58,6 +58,19 @@ fn dependencies_are_listed_and_scanned() {
     for part in ["schedule:", "target/sbom/alkanet.cdx.json"] {
         assert!(ci.contains(part), "ADR-0008: ci.yml is missing `{part}`");
     }
+}
+
+#[test]
+fn pull_requests_carry_a_milestone() {
+    let workflow = read(".github/workflows/pull-request.yml");
+    for part in ["PR_MILESTONE:", " milestoned, demilestoned,"] {
+        assert!(workflow.contains(part), "ADR-0015: CI is missing `{part}`");
+    }
+    let guide = read("CONTRIBUTING.md");
+    assert!(
+        guide.contains("--milestone \""),
+        "ADR-0015: CONTRIBUTING.md"
+    );
 }
 
 #[test]
