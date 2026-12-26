@@ -39,6 +39,6 @@ Seen by relays and everyone else who carries it. At most 80,000 bytes.
 ## What a carrier can learn
 
 - The address, which stays the same for one contact in one direction. Single-use tags are planned in
-  [#24](https://github.com/datadir-lab/alkanet/issues/24).
+  [#85](https://github.com/datadir-lab/alkanet/issues/85).
 - When an envelope was dropped off, when it expires, and its size. The size shows the size class, and
   whether it starts a new session.

@@ -4,6 +4,7 @@
 //! Committed bytes. If one of these fails, old and new versions no longer understand each other.
 
 use alkanet_envelope_core::{Address, Body, Envelope, Event, EventId};
+use std::fmt::Write;
 
 const EVENT: &str =
     "0000002401000102030405060708090a0b0c0d0e0f0000019b5a2c8d000100000000000000026869";
@@ -12,7 +13,10 @@ const ENVELOPE: &str = "01ababababababababababababababababababababababababababab
 const AT: u64 = 0x0000_019B_5A2C_8D00;
 
 fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+    bytes.iter().fold(String::new(), |mut text, byte| {
+        write!(text, "{byte:02x}").unwrap();
+        text
+    })
 }
 
 #[test]
