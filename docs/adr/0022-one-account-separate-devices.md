@@ -12,19 +12,21 @@ this makes a change harder. The research is in [docs/research/11](../research/11
 
 ## Decision
 
-- An account is a recovery key. It names the main device and signs nothing else.
+- An account is a recovery key. It names the main device or its own replacement, and signs nothing else.
 - The main device signs a numbered list of all devices. Contacts receive it inside encrypted chats.
 - Every device has its own keys, sessions and mailboxes. Devices never share or copy them.
 - A message is encrypted separately for each device of the reader, and each other device of its author.
 - Only the main device adds and removes devices. The recovery key can replace the main device.
 - People compare one safety number for each account, not for each device.
-- The recovery key can be written down as a phrase. This can be skipped, after a clear warning.
+- The recovery key can be written down as a phrase, and replaced when that leaked. Writing it down can be
+  skipped, after a clear warning.
 
 The details are in the [spec](../specs/2026-12-26-several-devices.md).
 
 ## Consequences
 
 - A removed device keeps what it already received. It gets nothing from contacts who have the new list.
+- Someone who has the phrase first can take the account over. Contacts are warned, but cannot know who is right.
 - A stolen main device can only be removed with the recovery phrase. Without one, the account has to be given
   up.
 - Contacts can see how many devices an account has, and which one wrote a message.

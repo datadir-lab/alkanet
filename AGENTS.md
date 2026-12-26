@@ -12,6 +12,7 @@ Alkanet is a private, resilient messenger. It is an early prototype.
 | Changing a workflow | [ADR-0005](docs/adr/0005-workflow-lockfile.md) |
 | Making or changing a decision | [docs/adr/README.md](docs/adr/README.md) |
 | Fixing a failed architecture test | The ADR named in the failure |
+| Adding a way to get in, such as linking or recovery | [docs/threats](docs/threats/README.md) |
 | Checking what is enforced | [docs/guardrails/README.md](docs/guardrails/README.md) |
 
 ## Always
@@ -19,7 +20,7 @@ Alkanet is a private, resilient messenger. It is an early prototype.
 - Run `cargo xtask gate push` before saying that work is done, and report what it printed.
 - Work from an open issue, and link it: `- Closes #12`, or `- Part of #12` if work remains.
 - Open an issue in the right milestone for anything you find but do not finish.
-- Write the failing test first.
+- Write the failing test first. For anything that lets someone in, write the attack first.
 - Keep each capability in one slice, `src/<slice>/`, with the standard README.
 - Assign pull requests to their author, set the milestone of the linked issue, and describe only Changes and Known risks as bullet points.
 - Keep `core` free of I/O, clocks and randomness. Pass them in.
