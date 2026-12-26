@@ -3,7 +3,22 @@
 version = 4
 
 [[package]]
+name = "alkanet-crypto-core"
+version = "0.0.0"
+
+[[package]]
 name = "alkanet-envelope-core"
+version = "0.0.0"
+
+[[package]]
+name = "alkanet-relays-core"
+version = "0.0.0"
+dependencies = [
+ "alkanet-envelope-core",
+]
+
+[[package]]
+name = "alkanet-routes-core"
 version = "0.0.0"
 
 [[package]]

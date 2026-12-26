@@ -1,6 +1,14 @@
 [workspace]
 resolver = "3"
-members = ["src/envelope/core", "tests/architecture", "tests/support", "xtask"]
+members = [
+    "src/crypto/core",
+    "src/envelope/core",
+    "src/relays/core",
+    "src/routes/core",
+    "tests/architecture",
+    "tests/support",
+    "xtask",
+]
 
 [workspace.package]
 version = "0.0.0"
@@ -8,6 +16,9 @@ edition = "2024"
 license = "AGPL-3.0-or-later"
 repository = "https://github.com/datadir-lab/alkanet"
 publish = false
+
+[workspace.dependencies]
+alkanet-envelope-core = { path = "src/envelope/core", version = "0.0.0" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! Modes and how they compare.
+
+/// How messages travel. It never changes the encryption. Later entries protect more.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Mode {
+    /// Straight to the relay, which sees the IP address.
+    Fast,
+    /// Through Tor.
+    #[default]
+    Private,
+}
+
+impl Mode {
+    /// The mode that applies when several are set, for example by a chat and the app.
+    #[must_use]
+    pub fn stricter(self, other: Self) -> Self {
+        self.max(other)
+    }
+
+    /// Whether a route with this mode may carry a message that needs `needed`.
+    #[must_use]
+    pub fn satisfies(self, needed: Self) -> bool {
+        self >= needed
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Mode::{Fast, Private};
+
+    #[test]
+    fn the_stricter_mode_applies() {
+        assert_eq!(Fast.stricter(Private), Private);
+        assert_eq!(Private.stricter(Fast), Private);
+        assert_eq!(super::Mode::default(), Private);
+    }
+
+    #[test]
+    fn only_equal_or_stricter_routes_may_carry_a_message() {
+        assert!(Private.satisfies(Fast) && Private.satisfies(Private) && Fast.satisfies(Fast));
+        assert!(!Fast.satisfies(Private));
+    }
+}
