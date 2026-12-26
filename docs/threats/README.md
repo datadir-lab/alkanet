@@ -4,6 +4,8 @@ How someone could get into an account, a device or a chat, and what stops them. 
 [how accounts are taken over in practice](../research/12-account-takeover.md) and from our own design.
 
 - **Tested** names tests that carry out the attack. An architecture test checks that they exist.
+- **Rules tested** means the same for rules that the app does not use yet. Until it does, the attack is planned
+  work of [#18](https://github.com/datadir-lab/alkanet/issues/18).
 - **Planned** names the open issue. Until it is closed, the attack works or the feature does not exist.
 - **Not solved** says why. The app and its documentation must not promise otherwise.
 
@@ -34,28 +36,28 @@ side: it holds everything the attacker would have. Passing tests are not a secur
 | T21 | Ask for a code and a confirmation, as false support | Passphrase, a clear question, and a notice that stays until it is confirmed on every device | Planned: #103 |
 | T22 | Photograph the code and be faster | Both devices show six digits that the attacker cannot influence | Planned: #103 |
 | T23 | Use a code twice or late | It works once, for five minutes | Planned: #103 |
-| T24 | Add a device without its consent, or list someone else's | Every device signs that it joined | Planned: #18 |
+| T24 | Add a device without its consent, or list someone else's | Every device signs that it joined | Rules tested: `a_device_cannot_be_listed_without_its_consent`, `half_of_a_stolen_device_is_not_enough` |
 | T25 | Get someone to use the attacker's account as their own | The new device shows the account's name first | Planned: #103 |
 
 ## Changing the device list
 
 | ID | Attack | Defence | State |
 |---|---|---|---|
-| T30 | Forge a list | Only the main device's signature counts, and only if the recovery key named it | Planned: #18 |
-| T31 | Send an old list, to bring a removed device back | Numbers only rise | Planned: #18 |
-| T32 | Hide a removal by dropping messages | Lists expire | Planned: #18 |
-| T33 | Remove the owner's devices with a stolen one | Only the main device changes the list | Planned: #18 |
-| T34 | Show different lists to different people | Contacts compare numbers and contents in every message, and conflicts block the chat | Planned: #18 |
-| T35 | Keep using the list with an old main device | A higher term ends all lists of the lower one | Planned: #18 |
+| T30 | Forge a list | Only the main device's signature counts, and only if the recovery key named it | Rules tested: `a_forged_list_is_refused`, `an_account_from_an_invite_cannot_be_exchanged`, `a_statement_about_one_account_does_not_count_for_another` |
+| T31 | Send an old list, to bring a removed device back | Numbers only rise | Rules tested: `an_old_list_does_not_bring_a_removed_device_back`, `a_list_from_before_a_recovery_does_not_count_after_it` |
+| T32 | Hide a removal by dropping messages | Lists expire | Rules tested: `a_hidden_removal_ends_by_itself`, `a_false_date_does_not_make_a_list_count_longer` |
+| T33 | Remove the owner's devices with a stolen one | Only the main device changes the list | Rules tested: `a_stolen_laptop_cannot_change_the_list` |
+| T34 | Show different lists to different people | Contacts compare numbers and contents in every message, and conflicts block the chat | Rules tested: `different_lists_for_different_people_block_the_chat` |
+| T35 | Keep using the list with an old main device | A higher term ends all lists of the lower one | Rules tested: `the_phrase_ends_the_power_of_a_stolen_phone`, `keys_that_were_replaced_never_get_in_again` |
 
 ## Recovery
 
 | ID | Attack | Defence | State |
 |---|---|---|---|
 | T40 | Ask for the phrase, as false support | The app never asks for it outside of recovery, and says so where it shows it | Planned: #104 |
-| T41 | Use a phrase that leaked earlier | It can be replaced. Contacts who know the new one never follow the old one. At worst, it blocks the chat | Planned: #18, #104 |
+| T41 | Use a phrase that leaked earlier | It can be replaced. Contacts who know the new one never follow the old one. At worst, it blocks the chat | Rules tested: `a_replaced_phrase_never_takes_the_account_back` |
 | T42 | Use a leaked phrase before it is replaced | Contacts are warned, verified contacts must confirm, and the replaced devices say so loudly | Planned: #104 |
-| T43 | Replace the phrase from a stolen device | It needs the old phrase, not only the device | Planned: #18 |
+| T43 | Replace the phrase from a stolen device | It needs the old phrase, not only the device | Rules tested: `a_stolen_phone_cannot_replace_the_phrase` |
 | T44 | Find the phrase in photos, the clipboard or notes | No copy button, no screenshots where the system allows it, advice to use paper | Planned: #104 |
 | T45 | Guess the phrase | 128 random bits. People cannot choose their own words | Planned: #104 |
 | T46 | Read a contact backup on a relay | Encrypted with a key from the phrase, and without running sessions | Planned: #105 |

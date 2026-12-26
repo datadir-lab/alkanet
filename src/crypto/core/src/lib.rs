@@ -7,8 +7,10 @@
 
 extern crate alloc;
 
+mod signatures;
 mod vault;
 
+pub use signatures::{DeviceSigner, PublicKey, Signer, Verifier};
 pub use vault::{Drawer, Vault};
 
 use alloc::string::String;
