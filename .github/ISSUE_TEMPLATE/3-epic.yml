@@ -1,0 +1,33 @@
+name: Epic
+description: Group the issues of one large goal
+title: "Epic: "
+labels: ["epic"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What will people be able to do when this is finished?
+    validations:
+      required: true
+  - type: textarea
+    id: done-when
+    attributes:
+      label: Done when
+      description: How can someone check that the goal is reached?
+    validations:
+      required: true
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope
+      description: What could be expected here, but belongs somewhere else?
+    validations:
+      required: false
+  - type: textarea
+    id: references
+    attributes:
+      label: References
+      description: Specs, decisions and related issues. Add the issues themselves as sub-issues.
+    validations:
+      required: false

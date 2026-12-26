@@ -58,8 +58,18 @@ gh pr create --assignee "@me" --title "feat(sync): resend envelopes" --body "## 
 
 ## Planned work
 
-The [milestones](https://github.com/datadir-lab/alkanet/milestones) are the roadmap. Issues for planned
-work use four sections: **Context**, **Scope**, **Non-goals** and **References**.
+The [milestones](https://github.com/datadir-lab/alkanet/milestones) are the roadmap. Every issue
+uses one of the [forms](https://github.com/datadir-lab/alkanet/issues/new/choose), and its title starts with
+the kind:
+
+| Title | For |
+|---|---|
+| `Bug: ` | Something does not work as it should |
+| `Feature: ` | Something people can do that they could not do before |
+| `Epic: ` | A large goal. Its features and tasks are sub-issues |
+| `Task: ` | Other work, such as research, tooling, tests or a decision |
+
+When creating an issue from the command line, use the same headings as the form.
 
 - Every pull request links an issue. Create one first if there is none.
 - Work that is found but not done becomes a new issue in the right milestone.

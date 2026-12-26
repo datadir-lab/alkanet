@@ -19,6 +19,7 @@ What is enforced today, and by which check. A test keeps this list complete.
 | Limits on file size and complexity | ADR-0007 | `tests/architecture/tests/quality.rs`, Clippy |
 | SBOM and vulnerability scans | ADR-0008 | `tests/architecture/tests/quality.rs`, `cargo-deny`, `syft`, `grype` |
 | Pull request format, linked issues and assignee | ADR-0009 | `tests/architecture/tests/quality.rs`, `cargo xtask check-pr` |
+| Linked issues say what kind they are | | `cargo xtask check-pr` |
 | Changes to `main` need a pull request with passing checks | | GitHub ruleset `main` |
 | No `unsafe` code | | Workspace lint |
 | Conventional Commits and titles | | `cargo xtask commit-msg`, `cargo xtask check-pr` |

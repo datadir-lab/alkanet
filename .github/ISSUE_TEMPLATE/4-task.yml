@@ -1,0 +1,33 @@
+name: Task
+description: Plan work that is not a feature, such as research, tooling, tests or a decision
+title: "Task: "
+labels: ["task"]
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Why is this needed?
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What is included, as a list?
+    validations:
+      required: true
+  - type: textarea
+    id: non-goals
+    attributes:
+      label: Non-goals
+      description: What is left out on purpose?
+    validations:
+      required: false
+  - type: textarea
+    id: references
+    attributes:
+      label: References
+      description: Specs, decisions and issues this depends on.
+    validations:
+      required: false
