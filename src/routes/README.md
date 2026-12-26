@@ -8,6 +8,7 @@ Decides which route may carry a message, and lets it wait when none may.
 
 - `Mode`: how messages travel, ordered by protection.
 - `Queue`: waiting messages with the protection each one needs.
+- `adapters/direct`: a TCP connection for `Mode::Fast`. The relay sees the IP address.
 
 ## Rules
 
@@ -17,4 +18,4 @@ Decides which route may carry a message, and lets it wait when none may.
 
 ## Tests
 
-`cargo test --package alkanet-routes-core`
+`cargo test --package alkanet-routes-core --package alkanet-routes-direct`

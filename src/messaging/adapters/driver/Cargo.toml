@@ -1,0 +1,16 @@
+[package]
+name = "alkanet-messaging-driver"
+description = "Runs a client in the background with a real clock and network."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+alkanet-crypto-core.workspace = true
+alkanet-messaging-core.workspace = true
+alkanet-routes-core.workspace = true
+
+[lints]
+workspace = true

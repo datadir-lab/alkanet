@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Enforces ADR-0007, ADR-0008, ADR-0009 and ADR-0015.
+//! Enforces ADR-0007, ADR-0008, ADR-0009, ADR-0015 and ADR-0017.
 
 use architecture_tests::source::{files, read};
 
@@ -97,6 +97,20 @@ fn pull_requests_follow_one_format() {
         assert!(
             settings.contains(part),
             "ADR-0009: agent settings are missing `{part}`"
+        );
+    }
+}
+
+#[test]
+fn tests_wait_for_conditions() {
+    // Written in two parts, so that this file does not find itself.
+    let sleep = concat!("sle", "ep(");
+    for (path, content) in files(".", ".rs") {
+        let is_test = path.contains("/tests/") || path.starts_with("tests/");
+        assert!(
+            !(is_test && content.contains(sleep)),
+            "ADR-0017: {path} waits a fixed time. Wait for a condition instead, for example with \
+             `World::run_until` or `Program::wait_for`"
         );
     }
 }

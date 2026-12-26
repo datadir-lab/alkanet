@@ -17,6 +17,7 @@ test-support.workspace = true
 
 [dev-dependencies]
 alkanet-envelope-core.workspace = true
+alkanet-messaging-driver.workspace = true
 
 [lints]
 workspace = true

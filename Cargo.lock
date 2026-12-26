@@ -49,6 +49,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "alkanet-apps-cli"
+version = "0.0.0"
+dependencies = [
+ "alkanet-crypto-core",
+ "alkanet-crypto-signal",
+ "alkanet-identity-core",
+ "alkanet-messaging-core",
+ "alkanet-messaging-driver",
+ "alkanet-relays-core",
+ "alkanet-routes-core",
+ "alkanet-routes-direct",
+]
+
+[[package]]
+name = "alkanet-apps-relay"
+version = "0.0.0"
+dependencies = [
+ "alkanet-relays-core",
+ "alkanet-routes-direct",
+]
+
+[[package]]
 name = "alkanet-crypto-core"
 version = "0.0.0"
 
@@ -89,6 +111,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "alkanet-messaging-driver"
+version = "0.0.0"
+dependencies = [
+ "alkanet-crypto-core",
+ "alkanet-messaging-core",
+ "alkanet-routes-core",
+]
+
+[[package]]
 name = "alkanet-relays-core"
 version = "0.0.0"
 dependencies = [
@@ -97,6 +128,10 @@ dependencies = [
 
 [[package]]
 name = "alkanet-routes-core"
+version = "0.0.0"
+
+[[package]]
+name = "alkanet-routes-direct"
 version = "0.0.0"
 
 [[package]]
@@ -482,6 +517,7 @@ dependencies = [
  "alkanet-crypto-signal",
  "alkanet-envelope-core",
  "alkanet-messaging-core",
+ "alkanet-messaging-driver",
  "alkanet-relays-core",
  "alkanet-routes-core",
  "test-support",

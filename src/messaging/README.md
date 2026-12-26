@@ -10,6 +10,7 @@ One-to-one chats: contacts, messages, and the work needed to deliver them.
 - `Client::due` and `Client::answer`: how an app moves messages. It sends each `Request` over the route it
   names, and passes back the answer, or `None`. Calling `due` regularly also repeats what failed.
 - `Contact`, `Message` and `State`: what to show.
+- `adapters/driver`: `Device` does that work in the background, with threads and a real clock.
 
 ## Rules
 
@@ -22,4 +23,4 @@ One-to-one chats: contacts, messages, and the work needed to deliver them.
 ## Tests
 
 `cargo test --package alkanet-messaging-core` for single rules, and `cargo test --package e2e-tests` for
-whole conversations over a simulated network.
+whole conversations and the driver.
