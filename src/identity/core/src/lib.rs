@@ -16,4 +16,4 @@ mod text;
 pub use account::{Account, LIST_COUNTS_FOR, News, Refused};
 pub use device::Device;
 pub use invite::Invite;
-pub use statement::{DeviceList, Issue, MAX_DEVICES, MAX_TERMS, Proof, Term};
+pub use statement::{DeviceList, Issue, MAX_DEVICES, MAX_TERMS, Named, Proof, Term};

@@ -8,9 +8,10 @@ use crate::keys::Keys;
 use crate::public_keys::{self, KeySet, REGISTRATION};
 use crate::random::Source;
 use crate::saved::{self, Saved};
+use crate::signatures::identity_message;
 use crate::store::Store;
 use crate::wrapping::{self, Message};
-use alkanet_crypto_core::{CryptoError, Identity, Moment, Random, Sessions};
+use alkanet_crypto_core::{CryptoError, Identity, IdentitySigner, Moment, Random, Sessions};
 use libsignal_protocol::{
     Fingerprint, GenericSignedPreKey, IdentityKeyPair, InMemIdentityKeyStore, KeyPair,
     KyberPreKeyRecord, PreKeyRecord, PreKeySignalMessage, SessionRecord, SignalMessage,
@@ -130,6 +131,21 @@ impl SignalSessions {
             &mut self.identities,
             &mut Source(random),
         ))
+    }
+}
+
+impl IdentitySigner for SignalSessions {
+    fn identity(&self) -> Identity {
+        self.me
+    }
+
+    /// # Panics
+    /// Never, unless the library changes.
+    fn sign_as_identity(&self, statement: &[u8], random: &mut dyn Random) -> Vec<u8> {
+        let private = self.own.pair.private_key();
+        let signature =
+            private.calculate_signature(&identity_message(statement), &mut Source(random));
+        signature.expect("signing cannot fail").into_vec()
     }
 }
 

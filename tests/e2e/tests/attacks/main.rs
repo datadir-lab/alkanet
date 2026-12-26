@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! The attacks of `src/identity/core/tests/attacks`, with real signatures instead of pretended ones.
+
+mod keys;
+#[path = "../../../../src/identity/core/tests/attacks/lists.rs"]
+mod lists;
+#[path = "../../../../src/identity/core/tests/attacks/people.rs"]
+mod people;
+#[path = "../../../../src/identity/core/tests/attacks/random.rs"]
+mod random;
+#[path = "../../../../src/identity/core/tests/attacks/recovery.rs"]
+mod recovery;

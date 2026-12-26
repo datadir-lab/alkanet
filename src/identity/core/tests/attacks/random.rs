@@ -3,12 +3,10 @@
 
 //! An attacker who tries everything that stolen keys allow, in random order.
 
-use crate::people::{Checker, EVIL, Hand, Key, NOW, contact, identities};
+use crate::people::{Checker, EVIL, Hand, Key, NOW, STORIES, TRIES, contact, identities};
 use alkanet_identity_core::{Account, Proof, Refused};
 use test_support::random::Random;
 use test_support::seeds::for_each_seed;
-
-const TRIES: usize = 300;
 
 fn pick<T: Copy>(random: &mut Random, from: &[T]) -> T {
     let index = random.below(from.len() as u64);
@@ -81,7 +79,7 @@ fn forge(random: &mut Random, story: &Story) -> Proof {
 
 #[test]
 fn keys_that_were_replaced_never_get_in_again() {
-    for_each_seed(200, |seed| {
+    for_each_seed(STORIES, |seed| {
         let mut random = Random::new(seed);
         let story = story(&mut random);
         let last = story.proofs.last().expect("there is one").clone();
@@ -100,7 +98,7 @@ fn keys_that_were_replaced_never_get_in_again() {
 
 #[test]
 fn the_order_of_news_does_not_matter() {
-    for_each_seed(200, |seed| {
+    for_each_seed(STORIES, |seed| {
         let mut random = Random::new(seed);
         let story = story(&mut random);
         let mut ben = contact(&story.owner, story.proofs[0].clone());
@@ -117,7 +115,7 @@ fn the_order_of_news_does_not_matter() {
 
 #[test]
 fn someone_new_accepts_only_the_true_account() {
-    for_each_seed(100, |seed| {
+    for_each_seed(STORIES, |seed| {
         let mut random = Random::new(seed);
         let story = story(&mut random);
         // The first phrase stands for the account. Here, it was never stolen.

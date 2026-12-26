@@ -3,7 +3,7 @@
 
 //! A device, and its own agreement to belong to an account.
 
-use alkanet_crypto_core::{DeviceSigner, Identity, PublicKey, Verifier};
+use alkanet_crypto_core::{Identity, IdentitySigner, PublicKey, Random, Signer, Verifier};
 use alkanet_envelope_core::{FormatError, Reader, Writer};
 use alloc::vec::Vec;
 
@@ -21,15 +21,20 @@ pub struct Device {
 }
 
 impl Device {
-    /// The device agrees to belong to `account`.
-    pub fn join(account: &PublicKey, device: &impl DeviceSigner) -> Self {
-        let (identity, key) = (device.identity(), device.public());
+    /// The device agrees to belong to `account`. It holds the keys of its sessions, and one for lists.
+    pub fn join(
+        account: &PublicKey,
+        sessions: &impl IdentitySigner,
+        own: &impl Signer,
+        random: &mut dyn Random,
+    ) -> Self {
+        let (identity, key) = (sessions.identity(), own.public());
         let statement = statement(account, identity, &key);
         Self {
             identity,
             key,
-            signature: device.sign(&statement),
-            identity_signature: device.sign_as_identity(&statement),
+            signature: own.sign(&statement, random),
+            identity_signature: sessions.sign_as_identity(&statement, random),
         }
     }
 

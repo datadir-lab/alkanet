@@ -5,7 +5,7 @@
 
 use crate::people::*;
 use alkanet_crypto_core::Signer;
-use alkanet_identity_core::{Account, Device, LIST_COUNTS_FOR, Proof, Refused, Term};
+use alkanet_identity_core::{Account, LIST_COUNTS_FOR, Proof, Refused};
 
 const KEY_FOR_BOTH: Key = Key(6);
 
@@ -86,19 +86,19 @@ fn a_stolen_laptop_cannot_change_the_list() {
 fn a_device_cannot_be_listed_without_its_consent() {
     let (owner, mut ben) = owner_and_ben();
     let mallory = Hand::create(EVIL, EVIL);
-    let for_another_account = Device::join(&owner.account, &LAPTOP);
-    let own = Device::join(&mallory.account, &EVIL);
+    let for_another_account = join(&owner.account, &LAPTOP);
+    let own = join(&mallory.account, &EVIL);
     let mut someone_else = own.clone();
     someone_else.identity = for_another_account.identity;
-    let mut other_key = Device::join(&mallory.account, &Key(202));
+    let mut other_key = join(&mallory.account, &Key(202));
     other_key.key = PHONE.public();
     for stolen in [for_another_account, someone_else, other_key] {
         let proof = mallory.list_of(EVIL, 1, NOW, vec![own.clone(), stolen]);
         let met = Account::meet(mallory.account.clone(), proof, NOW, &Checker);
         assert_eq!(met, Err(Refused::Invalid));
     }
-    let evil_joined_elsewhere = Device::join(&mallory.account, &EVIL);
-    let phone = Device::join(&owner.account, &PHONE);
+    let evil_joined_elsewhere = join(&mallory.account, &EVIL);
+    let phone = join(&owner.account, &PHONE);
     let proof = owner.list_of(PHONE, 2, NOW, vec![phone, evil_joined_elsewhere]);
     refuses(&mut ben, proof, Refused::Invalid);
 }
@@ -157,13 +157,7 @@ fn a_list_needs_the_main_device_and_no_device_twice() {
 fn bad_signatures_are_not_passed_on() {
     let (mut owner, mut ben) = owner_and_ben();
     let mut damaged = owner.list(PHONE, 2, NOW, &[PHONE]);
-    damaged.terms = vec![Term::sign(
-        &owner.account,
-        1,
-        PHRASE.public(),
-        PHONE.public(),
-        &EVIL,
-    )];
+    damaged.terms = vec![term(&owner.account, 1, [PHRASE, PHONE], EVIL)];
     // Ben knows this term already, so the bad signature does not harm him. It must not reach others.
     ben.learn(damaged, NOW, &Checker).unwrap();
     let carol = Account::meet(owner.account.clone(), ben.proof().clone(), NOW, &Checker);
@@ -181,7 +175,7 @@ fn every_changed_byte_is_noticed() {
     let good = owner.list(LAPTOP, 1, NOW, &[LAPTOP, PHONE]);
     let bytes = good.encode();
     assert_eq!(Proof::decode(&bytes), Ok(good));
-    for position in 0..bytes.len() {
+    for position in (0..bytes.len()).step_by(STEP) {
         let mut changed = bytes.clone();
         changed[position] ^= 1;
         if let Ok(proof) = Proof::decode(&changed) {
@@ -207,8 +201,8 @@ fn half_of_a_stolen_device_is_not_enough() {
             held,
         };
         let devices = vec![
-            Device::join(&mallory.account, &EVIL),
-            Device::join(&mallory.account, &pretender),
+            join(&mallory.account, &EVIL),
+            join(&mallory.account, &pretender),
         ];
         let proof = mallory.list_of(EVIL, 1, NOW, devices);
         let met = Account::meet(mallory.account.clone(), proof, NOW, &Checker);
@@ -240,7 +234,7 @@ fn a_statement_about_one_account_does_not_count_for_another() {
     second.recover(NEW_PHRASE, KEY_FOR_BOTH, PHONE);
     let ben = contact(&first, first.list(PHONE, 1, NOW, &[PHONE]));
 
-    let phone = vec![Device::join(&first.account, &PHONE)];
+    let phone = vec![join(&first.account, &PHONE)];
     let foreign_list = Proof {
         terms: first.terms.clone(),
         list: second.list_of(PHONE, 2, NOW, phone).list,

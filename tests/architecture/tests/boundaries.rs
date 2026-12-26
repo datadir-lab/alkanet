@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Enforces ADR-0011, ADR-0012, ADR-0013, ADR-0014, ADR-0016, ADR-0018 and ADR-0021.
+//! Enforces ADR-0011, ADR-0012, ADR-0013, ADR-0014, ADR-0016, ADR-0018, ADR-0021 and ADR-0024.
 
 use architecture_tests::boundary::{
     is_carrier, is_cryptographic, is_no_std, keeps_messages_sealed, missing_tests, restores_std,
@@ -61,6 +61,21 @@ fn waiting_is_tested_once_routes_exist() {
     assert!(
         missing.is_empty(),
         "ADR-0013: src/routes/core lacks {missing:?}"
+    );
+}
+
+#[test]
+fn attacks_on_account_signatures_are_tested() {
+    let required = [
+        "both_signatures_must_be_valid",
+        "a_thief_cannot_bring_their_own_keys",
+        "weak_keys_and_second_forms_are_refused",
+        "other_implementations_agree",
+    ];
+    let missing = missing_tests(&files("src/crypto/adapters/signal", ".rs"), &required);
+    assert!(
+        missing.is_empty(),
+        "ADR-0024: src/crypto/adapters/signal lacks {missing:?}"
     );
 }
 

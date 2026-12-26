@@ -9,7 +9,8 @@ The only place with cryptographic code. Everything else uses the interface in `c
 - `Sessions`: starts sessions, and seals and opens messages.
 - `Identity`: the public key of a device.
 - `adapters/signal`: `SignalSessions`, with Signal's library, and `SystemRandom`.
-- `Signer`, `DeviceSigner`, `Verifier`: signatures for statements about accounts. No adapter provides them yet.
+- `Signer`, `IdentitySigner`, `Verifier`: signatures for statements about accounts. `adapters/signal` has them as
+  `SigningKey` and `Signatures` ([ADR-0024](../../docs/adr/0024-two-signatures-for-accounts.md)).
 - `Vault`: seals what is saved, with a separate key for each `Drawer`.
 - `adapters/vault`: `PassphraseVault`, which a passphrase opens.
 - `Random` and `Moment`: randomness and time, passed in so that simulations can be repeated.
@@ -27,4 +28,5 @@ The only place with cryptographic code. Everything else uses the interface in `c
 
 `cargo test --package alkanet-crypto-core`. The promises are tested in
 `adapters/signal/tests/sessions.rs`: `cargo test --package alkanet-crypto-signal`.
+`adapters/signal/tests/signatures.rs` attacks signatures, and checks one that another implementation made.
 `adapters/vault/tests/vault.rs` also opens data that another implementation sealed.

@@ -49,6 +49,7 @@ side: it holds everything the attacker would have. Passing tests are not a secur
 | T33 | Remove the owner's devices with a stolen one | Only the main device changes the list | Rules tested: `a_stolen_laptop_cannot_change_the_list` |
 | T34 | Show different lists to different people | Contacts compare numbers and contents in every message, and conflicts block the chat | Rules tested: `different_lists_for_different_people_block_the_chat` |
 | T35 | Keep using the list with an old main device | A higher term ends all lists of the lower one | Rules tested: `the_phrase_ends_the_power_of_a_stolen_phone`, `keys_that_were_replaced_never_get_in_again` |
+| T36 | Forge signatures with a quantum computer, or with a flaw in one method | Two methods, and both must be valid | Rules tested: `both_signatures_must_be_valid`, `a_thief_cannot_bring_their_own_keys`, `weak_keys_and_second_forms_are_refused` |
 
 ## Recovery
 
@@ -75,3 +76,4 @@ side: it holds everything the attacker would have. Passing tests are not a secur
 | T66 | Cut the better route, so that a weaker one is used | Messages wait | Tested: `a_private_message_never_uses_a_fast_route` |
 | T67 | Learn IP addresses at a relay | Tor | Planned: #23 |
 | T68 | Watch the whole network and compare times | None that works for a fast messenger | Not solved: Tor does not stop this either |
+| T69 | Pretend to be a device in a chat, with a quantum computer | None. Recorded messages stay unreadable | Not solved: Signal's protocol identifies devices with Curve25519 only, and we do not design our own |
