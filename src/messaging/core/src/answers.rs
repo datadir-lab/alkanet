@@ -4,7 +4,7 @@
 //! What the answers of relays mean. See `work.rs` for what we asked.
 
 use crate::client::Client;
-use crate::contact::State;
+use crate::contact::{Outgoing, State};
 use crate::records::Part;
 use alkanet_crypto_core::{Identity, Moment, Sessions};
 use alkanet_envelope_core::{Address, EventId};
@@ -121,11 +121,21 @@ impl<S: Sessions> Client<S> {
                 return;
             }
         };
-        for (sealed, _) in contact.outbox.iter().filter(|(sealed, _)| sealed.id == id) {
+        let of = contact.outbox.iter().find(|(sealed, _)| sealed.id == id);
+        let Some(of) = of.map(|(sealed, _)| sealed.of) else {
+            return;
+        };
+        // A picture without one of its pieces is worth nothing, so the others are not sent any more.
+        let is_done =
+            |sealed: &Outgoing| sealed.id == id || (state == State::Failed && sealed.of == of);
+        for (sealed, _) in contact.outbox.iter().filter(|(one, _)| is_done(one)) {
             self.unsaved.mark(Part::Outgoing(to, sealed.number));
         }
-        contact.outbox.remove(|message| message.id == id);
-        if let Some(position) = contact.advance(id, state) {
+        contact.outbox.remove(is_done);
+        if contact.outbox.iter().any(|(sealed, _)| sealed.of == of) {
+            return;
+        }
+        if let Some(position) = contact.advance(of, state) {
             self.unsaved.mark(Part::Message(to, position));
         }
     }

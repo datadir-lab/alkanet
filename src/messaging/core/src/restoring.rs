@@ -8,6 +8,7 @@ use crate::client::{Client, Profile};
 use crate::contact::{Contact, Destination, Message, Outgoing, State};
 use crate::listing::Listing;
 use crate::mailbox::{Mailbox, Offer};
+use crate::pictures::Picture;
 use crate::receipts::Receipts;
 use crate::records::{self, Part, Records};
 use crate::searching::Search;
@@ -115,6 +116,12 @@ impl<S: Sessions> Client<S> {
             Part::Outgoing(chat, number) => {
                 let (sealed, mode) = Outgoing::read(number, &mut value)?;
                 self.known(chat)?.outbox.push(sealed, mode);
+            }
+            Part::Piece(chat, position, number) => {
+                let position = usize::try_from(position).map_err(|_| Damaged)?;
+                let message = self.known(chat)?.messages.get_mut(position);
+                let picture = message.and_then(|message| message.picture.as_mut());
+                picture.ok_or(Damaged)?.add(number, value.sized()?)?;
             }
         }
         Ok(value.end()?)
@@ -238,11 +245,12 @@ impl Contact {
 
 impl Message {
     pub(crate) fn write(&self) -> Writer {
-        records::write()
+        let writer = records::write()
             .fixed(&self.id.0)
             .number(self.at)
             .byte(records::state_number(self.state))
-            .sized(self.text.as_bytes())
+            .sized(self.text.as_bytes());
+        Picture::write(self.picture.as_ref(), writer)
     }
 
     fn read(value: &mut Reader<'_>) -> Result<Self, FormatError> {
@@ -251,6 +259,7 @@ impl Message {
             at: value.number()?,
             state: records::read_state(value)?,
             text: value.text()?,
+            picture: Picture::read(value)?,
         })
     }
 }
@@ -261,14 +270,24 @@ impl Outgoing {
             .byte(records::mode_number(mode))
             .fixed(&self.id.0)
             .sized(&self.envelope)
+            .fixed(&self.of.0)
     }
 
     fn read(number: u64, value: &mut Reader<'_>) -> Result<(Self, Mode), FormatError> {
         let mode = records::read_mode(value)?;
+        let id = EventId(value.fixed()?);
+        let envelope = value.sized()?.to_vec();
+        // Before there were pictures, every event stood for itself.
+        let of = if value.is_empty() {
+            id
+        } else {
+            EventId(value.fixed()?)
+        };
         let sealed = Self {
             number,
-            id: EventId(value.fixed()?),
-            envelope: value.sized()?.to_vec(),
+            id,
+            of,
+            envelope,
         };
         Ok((sealed, mode))
     }

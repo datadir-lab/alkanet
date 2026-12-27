@@ -58,3 +58,16 @@ fn attacks_on_public_addresses_are_tested() {
     let missing = missing_tests(&files("src", ".rs"), &required);
     assert!(missing.is_empty(), "ADR-0038: src lacks {missing:?}");
 }
+
+#[test]
+fn pictures_are_part_of_the_chat() {
+    let required = [
+        "strangers_cannot_send_pictures",
+        "a_picture_cannot_be_exchanged_piece_by_piece",
+        "a_picture_cannot_take_the_place_of_a_message",
+        "a_picture_fails_as_a_whole",
+        "pictures_have_a_limit_and_nothing_is_sent_beyond_it",
+    ];
+    let missing = missing_tests(&files("src/messaging/core", ".rs"), &required);
+    assert!(missing.is_empty(), "ADR-0040: messaging lacks {missing:?}");
+}

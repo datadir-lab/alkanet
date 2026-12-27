@@ -5,6 +5,7 @@
 
 use crate::contact::{Contact, Message, State};
 use crate::mailbox::Mailbox;
+use crate::pictures::Picture;
 use crate::records::Part;
 use crate::saving::Unsaved;
 use crate::searching::Search;
@@ -161,24 +162,39 @@ impl<S: Sessions> Client<S> {
         text: &str,
         mut moment: Moment<'_>,
     ) -> Result<EventId, CommandError> {
-        let contact = self.contacts.get(&to);
-        if contact.is_some_and(|contact| contact.standing(to) == Standing::Blocked) {
-            return Err(CommandError::Blocked);
-        }
+        self.check_open(to)?;
         let id = self.send(to, Body::Text(text.to_string()), &mut moment)?;
         self.send_receipts(to, &mut moment);
-        let contact = self
-            .contacts
-            .get_mut(&to)
-            .ok_or(CommandError::UnknownContact)?;
-        let position = contact.append(Message {
+        let message = Message {
             id,
             at: moment.now,
             text: text.to_string(),
+            picture: None,
             state: State::Waiting,
-        });
-        self.unsaved.mark(Part::Message(to, position));
+        };
+        self.append(to, message)?;
         Ok(id)
+    }
+
+    pub(crate) fn check_open(&self, to: Identity) -> Result<(), CommandError> {
+        let contact = self.contacts.get(&to).ok_or(CommandError::UnknownContact)?;
+        if contact.standing(to) == Standing::Blocked {
+            return Err(CommandError::Blocked);
+        }
+        Ok(())
+    }
+
+    /// Shows a message in the chat.
+    pub(crate) fn append(&mut self, with: Identity, message: Message) -> Result<(), CommandError> {
+        let contact = self.contacts.get_mut(&with);
+        let contact = contact.ok_or(CommandError::UnknownContact)?;
+        let pieces: Vec<u8> = message.picture.iter().flat_map(Picture::numbers).collect();
+        let position = contact.append(message);
+        self.unsaved.mark(Part::Message(with, position));
+        for piece in pieces {
+            self.unsaved.mark(Part::Piece(with, position, piece));
+        }
+        Ok(())
     }
 
     /// Changes how messages to a contact travel. A stricter mode also applies to waiting messages. A
@@ -206,6 +222,17 @@ impl<S: Sessions> Client<S> {
         body: Body,
         moment: &mut Moment<'_>,
     ) -> Result<EventId, CommandError> {
+        self.send_part(to, None, body, moment)
+    }
+
+    /// Sends an event that belongs to the message `of`, or stands for itself.
+    pub(crate) fn send_part(
+        &mut self,
+        to: Identity,
+        of: Option<EventId>,
+        body: Body,
+        moment: &mut Moment<'_>,
+    ) -> Result<EventId, CommandError> {
         let contact = self
             .contacts
             .get_mut(&to)
@@ -229,7 +256,7 @@ impl<S: Sessions> Client<S> {
             expires_at: moment.now + EXPIRES_AFTER,
             sealed: self.sessions.seal(to, &event, moment.again())?,
         };
-        let number = contact.queue(id, envelope.encode()?);
+        let number = contact.queue([id, of.unwrap_or(id)], envelope.encode()?);
         self.unsaved.mark(Part::Outgoing(to, number));
         Ok(id)
     }

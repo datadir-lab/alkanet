@@ -24,6 +24,10 @@ Seen only by members of a chat.
 | 6, name | What the author calls themselves from now on, UTF-8, at most 400 bytes. Empty to say none. Ignored if a newer one is known |
 | 7, suggestion | Number (16 bytes), name of someone to meet (sized, at most 400 bytes), their invite (sized, at most 16,384 bytes). The invite is empty if they are asked later |
 | 8, agreement | Number of the suggestion (16 bytes), 4 zeros, invite for the other person (sized) |
+| 9, piece of a picture | ID of the picture (16 bytes), number of this piece counted from 0 (1 byte), number of pieces (1 byte, at most 16), then 1 to 60,000 bytes of the picture |
+
+A picture is shown under its own ID, and one "delivered" with this ID confirms all of it. Pieces that contradict earlier
+ones are ignored.
 
 Before encryption, the event gets a 4-byte length in front and zeros behind, up to 256, 1,024, 4,096,
 16,384 or 65,536 bytes.

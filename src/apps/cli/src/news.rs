@@ -47,7 +47,10 @@ impl News {
                 if known.get(index) == Some(&message.state) {
                     continue;
                 }
-                let text = printable(&message.text);
+                let text = match message.picture {
+                    Some(_) => "(a picture, which cannot be shown here)".to_owned(),
+                    None => printable(&message.text),
+                };
                 lines.push(match message.state {
                     State::Received => format!("from {name}: {text}"),
                     state => format!("to {name} ({}): {text}", describe(state)),

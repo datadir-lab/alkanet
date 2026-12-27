@@ -18,6 +18,7 @@ const ACCOUNT: u8 = 5;
 const NAME: u8 = 6;
 const SUGGEST: u8 = 7;
 const AGREE: u8 = 8;
+const PICTURE: u8 = 9;
 
 /// The longest name in bytes.
 pub const MAX_NAME: usize = 400;
@@ -27,6 +28,12 @@ pub const MAX_INVITE: usize = 16_384;
 
 /// The longest text in bytes.
 pub const MAX_TEXT: usize = 60_000;
+
+/// The longest piece of a picture in bytes.
+pub const MAX_PIECE: usize = 60_000;
+
+/// The most pieces that a picture can have.
+pub const MAX_PARTS: u8 = 16;
 
 /// Identifies an event, however often and by whichever route it arrives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -67,6 +74,14 @@ pub enum Body {
         number: [u8; 16],
         invite: String,
     },
+    /// A piece of a picture. The pieces share the ID under which the picture is shown and confirmed.
+    Picture {
+        picture: EventId,
+        /// Counted from 0.
+        part: u8,
+        parts: u8,
+        bytes: Vec<u8>,
+    },
     /// From a newer version. The sender wrote the fallback text for this case.
     Unknown {
         fallback: String,
@@ -103,6 +118,16 @@ impl Event {
                 invite,
             } => (SUGGEST, suggestion(number, name, invite)?),
             Body::Agree { number, invite } => (AGREE, suggestion(number, "", invite)?),
+            Body::Picture {
+                picture,
+                part,
+                parts,
+                bytes,
+            } => {
+                check_piece(*part, *parts, bytes)?;
+                let content = Writer::new().fixed(&picture.0).byte(*part).byte(*parts);
+                (PICTURE, content.fixed(bytes).finish())
+            }
             Body::Unknown { .. } => return Err(FormatError::Invalid),
         };
         let event = Writer::new()
@@ -151,6 +176,7 @@ fn decode_body(kind: u8, fallback: String, content: &[u8]) -> Result<Body, Forma
             account: reader.sized()?.to_vec(),
         },
         ACCOUNT => Body::Account(reader.take(content.len())?.to_vec()),
+        PICTURE => read_piece(&mut reader, content.len())?,
         SUGGEST | AGREE => {
             let (number, name) = (reader.fixed()?, reader.text()?);
             let invite = reader.text()?;
@@ -186,106 +212,33 @@ fn suggestion(number: &[u8; 16], name: &str, invite: &str) -> Result<Vec<u8>, Fo
     Ok(content.sized(invite.as_bytes()).finish())
 }
 
+fn read_piece(reader: &mut Reader<'_>, length: usize) -> Result<Body, FormatError> {
+    let picture = EventId(reader.fixed()?);
+    let (part, parts) = (reader.byte()?, reader.byte()?);
+    let bytes = reader.take(length - 18)?.to_vec();
+    check_piece(part, parts, &bytes)?;
+    Ok(Body::Picture {
+        picture,
+        part,
+        parts,
+        bytes,
+    })
+}
+
+fn check_piece(part: u8, parts: u8, bytes: &[u8]) -> Result<(), FormatError> {
+    if parts > MAX_PARTS || bytes.len() > MAX_PIECE {
+        return Err(FormatError::TooLarge);
+    }
+    if part >= parts || bytes.is_empty() {
+        return Err(FormatError::Invalid);
+    }
+    Ok(())
+}
+
 fn utf8(bytes: &[u8]) -> Result<String, FormatError> {
     String::from_utf8(bytes.to_vec()).map_err(|_| FormatError::Invalid)
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Body, Event, EventId, MAX_TEXT};
-    use crate::{Address, FormatError, Writer, padding};
-    use alloc::{string::ToString, vec::Vec};
-
-    fn event(body: Body) -> Event {
-        Event {
-            id: EventId([1; 16]),
-            at: 1_766_700_000_000,
-            body,
-        }
-    }
-
-    /// An event as another version could write it.
-    fn with_fallback(version: u8, kind: u8, fallback: &str, content: &[u8]) -> Vec<u8> {
-        let event = Writer::new()
-            .byte(version)
-            .fixed(&[1; 16])
-            .number(5)
-            .byte(kind);
-        padding::pad(&event.sized(fallback.as_bytes()).sized(content).finish()).unwrap()
-    }
-
-    fn raw(version: u8, kind: u8, content: &[u8]) -> Vec<u8> {
-        with_fallback(version, kind, "", content)
-    }
-
-    #[test]
-    fn every_kind_survives_a_round_trip() {
-        for body in [
-            Body::Text("Ahoj, čo robíš? 🌿".to_string()),
-            Body::Text(alloc::string::String::new()),
-            Body::Text("x".repeat(MAX_TEXT)),
-            Body::Delivered([EventId([2; 16])].to_vec()),
-            Body::Delivered([EventId([2; 16]), EventId([3; 16])].to_vec()),
-            Body::Hello {
-                name: "Ana".to_string(),
-                relay: "relay.example:4600".to_string(),
-                reply_to: Address([3; 32]),
-                account: [4; 300].to_vec(),
-            },
-            Body::Account([5; 300].to_vec()),
-            Body::Name("Ana".to_string()),
-            Body::Name(alloc::string::String::new()),
-            Body::Suggest {
-                number: [6; 16],
-                name: "Ben".to_string(),
-                invite: "alkanet:".to_string(),
-            },
-            Body::Agree {
-                number: [7; 16],
-                invite: "alkanet:".to_string(),
-            },
-        ] {
-            let event = event(body);
-            assert_eq!(Event::decode(&event.encode().unwrap()), Ok(event));
-        }
-    }
-
-    #[test]
-    fn short_texts_have_the_same_length() {
-        let length = |text: &str| event(Body::Text(text.to_string())).encode().unwrap().len();
-        assert_eq!(
-            length("yes"),
-            length("I will be there at eight, bring the banner")
-        );
-    }
-
-    #[test]
-    fn shows_the_fallback_of_unknown_kinds() {
-        let fallback = "a poll".to_string();
-        let decoded = Event::decode(&with_fallback(1, 200, "a poll", b"anything")).unwrap();
-        assert_eq!(decoded.body, Body::Unknown { fallback });
-        assert_eq!(decoded.encode(), Err(FormatError::Invalid));
-    }
-
-    #[test]
-    fn rejects_what_it_should() {
-        let hidden_fallback = with_fallback(1, 1, "hidden", b"hi");
-        let named = [&[0; 19][..], &[1, b'a', 0, 0, 0, 0]].concat();
-        for (bytes, error) in [
-            (raw(2, 1, b"hi"), FormatError::UnknownVersion(2)),
-            (raw(1, 1, &[0xFF]), FormatError::Invalid),
-            (hidden_fallback, FormatError::Invalid),
-            (raw(1, 2, &[0; 15]), FormatError::WrongLength),
-            (raw(1, 2, &[0; 17]), FormatError::WrongLength),
-            (raw(1, 4, &[0; 43]), FormatError::WrongLength),
-            (raw(1, 6, &[0xFF]), FormatError::Invalid),
-            (raw(1, 6, &[b'a'; 401]), FormatError::TooLarge),
-            (raw(1, 7, &[0; 23]), FormatError::WrongLength),
-            (raw(1, 8, &named), FormatError::Invalid),
-        ] {
-            assert_eq!(Event::decode(&bytes), Err(error));
-        }
-        let long = event(Body::Text("x".repeat(MAX_TEXT + 1)));
-        assert_eq!(long.encode(), Err(FormatError::TooLarge));
-    }
-}
+#[path = "event_tests.rs"]
+mod tests;

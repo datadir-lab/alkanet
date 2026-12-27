@@ -17,6 +17,9 @@ One-to-one chats: contacts, messages, and the work needed to deliver them.
 - `Client::forget`: deletes a chat.
 - `Client::obstacle`: why nothing can get through in the mode of a chat.
 - `Contact::standing`: whether a contact has shown their account, or is blocked.
+- `Client::send_picture` and `Message::picture`: pictures, in several events. `Picture::bytes` is `None` until all of it
+  is here. Whoever shows them has to treat them as dangerous
+  ([ADR-0040](../../docs/adr/0040-pictures-travel-inside-the-chat.md)).
 - `Client::mark_read` and `Contact::unread`: what is new. Nobody else is told.
 - `Store`: where changes are saved. `adapters/disk`: `Disk`, a folder on the disk. `share` and `split` let the private
   and the public account use one, and each sees only its own records.

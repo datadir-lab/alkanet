@@ -6,7 +6,7 @@
 use alkanet_crypto_core::{Identity, Moment};
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};
 use alkanet_crypto_vault::{Cost, PassphraseVault};
-use alkanet_messaging_core::{Client, Message, Names, Profile, State};
+use alkanet_messaging_core::{Client, MAX_PICTURE, Message, Names, Picture, Profile, State};
 use alkanet_messaging_disk::{Disk, OpenError};
 use alkanet_messaging_driver::{Device, Surroundings, now};
 use alkanet_routes_core::Mode;
@@ -116,6 +116,16 @@ impl App {
         })
     }
 
+    /// How much of the last picture is here.
+    fn pieces(&self, with: Identity) -> usize {
+        self.device.act(|client, _| {
+            let contact = client.contacts().get(&with);
+            let message = contact.and_then(|contact| contact.messages.last());
+            let picture = message.and_then(|message| message.picture.as_ref());
+            picture.map_or(0, Picture::arrived)
+        })
+    }
+
     fn write(&self, to: Identity, text: &str) {
         let written = self
             .device
@@ -170,6 +180,22 @@ fn check_files(folder: &Folder, identities: [Identity; 2]) {
     }
 }
 
+/// Ben uses an invite from Ana, who has to allow him.
+fn introduce(ana: &App, ben: &App) -> (Identity, Identity) {
+    let invite = ana
+        .device
+        .act(|client, moment| client.invite("Hollyhock", moment));
+    let names = Names {
+        theirs: "Anemone",
+        ours: "",
+    };
+    let accepted = ben
+        .device
+        .act(|client, moment| client.accept(&invite.expect("keys are made"), names, moment));
+    assert_eq!(accepted, Ok(ana.me()));
+    (ana.me(), ben.me())
+}
+
 #[test]
 fn chats_continue_after_closing_the_app_and_files_show_nothing() {
     let relay = Relay::default();
@@ -178,19 +204,7 @@ fn chats_continue_after_closing_the_app_and_files_show_nothing() {
         App::start(&folders.0, &relay),
         App::start(&folders.1, &relay),
     );
-    let (ana_id, ben_id) = (ana.me(), ben.me());
-    let invite = ana
-        .device
-        .act(|client, moment| client.invite("Hollyhock", moment))
-        .unwrap();
-    let names = Names {
-        theirs: "Anemone",
-        ours: "",
-    };
-    let accepted = ben
-        .device
-        .act(|client, moment| client.accept(&invite, names, moment));
-    assert_eq!(accepted, Ok(ana_id));
+    let (ana_id, ben_id) = introduce(&ana, &ben);
     ben.write(ana_id, "meet at the lighthouse");
     ana.wait(|ana| ana.allows(ben_id));
     ana.wait(|ana| {
@@ -221,6 +235,45 @@ fn chats_continue_after_closing_the_app_and_files_show_nothing() {
     });
     ben.quit();
 
+    check_files(&folders.0, [ana_id, ben_id]);
+    check_files(&folders.1, [ana_id, ben_id]);
+}
+
+/// With real encryption, and both apps closed on the way.
+#[test]
+fn a_picture_arrives_although_both_apps_are_closed_in_between() {
+    let relay = Relay::default();
+    let folders = (Folder::new("sends"), Folder::new("receives"));
+    let start = || {
+        let start = |folder| App::start(folder, &relay);
+        (start(&folders.0), start(&folders.1))
+    };
+    let (ana, ben) = start();
+    let (ana_id, ben_id) = introduce(&ana, &ben);
+    ana.wait(|ana| ana.allows(ben_id));
+    let picture = b"lighthouse".repeat(MAX_PICTURE / 10);
+    let sent = ana
+        .device
+        .act(|client, moment| client.send_picture(ben_id, &picture, moment));
+    sent.expect("it is not too large");
+    ben.wait(|ben| ben.pieces(ana_id) > 0);
+    ana.quit();
+    ben.quit();
+
+    let (ana, ben) = start();
+    ben.wait(|ben| ben.pieces(ana_id) == 16);
+    let shown = ben.device.act(|client, _| {
+        let message = client.contacts()[&ana_id].messages.last();
+        message.and_then(|message| message.picture.as_ref()?.bytes())
+    });
+    assert!(shown == Some(picture), "it is the same picture");
+    ana.wait(|ana| {
+        ana.messages(ben_id)
+            .last()
+            .is_some_and(|(state, _)| *state == State::Sent)
+    });
+    ana.quit();
+    ben.quit();
     check_files(&folders.0, [ana_id, ben_id]);
     check_files(&folders.1, [ana_id, ben_id]);
 }

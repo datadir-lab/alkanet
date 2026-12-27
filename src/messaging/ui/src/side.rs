@@ -8,7 +8,7 @@ use crate::parts::{accent, avatar, heading, round_button};
 use crate::screen::{Panel, Screen};
 use crate::signs::PLUS;
 use crate::{tr, tr_count};
-use alkanet_messaging_core::Standing;
+use alkanet_messaging_core::{Message, Standing};
 use rune::tok::{Theme, radius, type_};
 use rune::{Color, El, ScrollSpec, col, row, text};
 
@@ -84,7 +84,7 @@ fn summary(chat: &Chat, theme: &Theme) -> El {
         (Standing::Requested, _) => (tr!("side.request").to_owned(), theme.text),
         (_, Some(met)) => (tr!("side.suggestion", name = met.name), theme.text),
         _ => (
-            last.map_or_else(|| begun(chat).to_owned(), |message| message.text.clone()),
+            last.map_or_else(|| begun(chat).to_owned(), said),
             theme.text_secondary,
         ),
     };
@@ -158,5 +158,13 @@ fn label(chat: &Chat) -> String {
     match chat.unread {
         0 => chat.title().to_owned(),
         count => tr_count!("side.unread", count as u64, name = chat.name),
+    }
+}
+
+fn said(message: &Message) -> String {
+    if message.picture.is_some() {
+        tr!("side.picture").to_owned()
+    } else {
+        message.text.clone()
     }
 }

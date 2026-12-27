@@ -58,6 +58,24 @@ fn accounts_keep_their_bytes() {
 }
 
 #[test]
+fn pieces_of_pictures_keep_their_bytes() {
+    let event = Event {
+        id: EventId([1; 16]),
+        at: AT,
+        body: Body::Picture {
+            picture: EventId([0xAB; 16]),
+            part: 2,
+            parts: 3,
+            bytes: vec![7, 8],
+        },
+    };
+    let picture = "ab".repeat(16);
+    let expected = format!("0900000000000000 14{picture}02030708").replace(' ', "");
+    let encoded = hex(&event.encode().unwrap());
+    assert!(encoded[8 + 50..].starts_with(&expected), "{encoded}");
+}
+
+#[test]
 fn envelopes_keep_their_bytes() {
     let envelope = Envelope {
         to: Address([0xAB; 32]),
