@@ -8,6 +8,7 @@ use alkanet_messaging_core::{Doubt, Standing, State};
 use alkanet_messaging_ui::{Panel, Screen};
 
 fn invite_for(ana: &mut App, name: &str) -> String {
+    ana.press("new-chat");
     ana.press("invite");
     ana.fill("guest-name", name);
     ana.press("make-invite");
@@ -20,6 +21,7 @@ fn invite_for(ana: &mut App, name: &str) -> String {
 
 /// Uses an invite, and tells this name.
 fn use_invite(guest: &mut App, invite: &str, ours: &str) {
+    guest.press("new-chat");
     guest.press("use-invite");
     guest.fill("contact-name", "Ana");
     guest.fill("invite-field", invite);
@@ -91,9 +93,10 @@ fn our_name_is_filled_in_and_can_be_left_out() {
     let relay = start_relay();
     let (mut ana, mut ben) = (App::start("Ana", &relay), App::start("Benedikt", &relay));
     let invite = invite_for(&mut ana, "Ben");
+    ben.press("new-chat");
     ben.press("use-invite");
     assert_eq!(ben.runtime.state.own_name.text, "Benedikt");
-    ben.press("done");
+    ben.press("back");
     use_invite(&mut ben, &invite, "");
     ana.wait("Ben used it", |screen| screen.open_chat().is_some());
     assert_eq!(ana.runtime.state.chats[0].claimed, "");
@@ -104,12 +107,13 @@ fn our_name_is_filled_in_and_can_be_left_out() {
 fn an_unused_invite_can_be_withdrawn() {
     let relay = start_relay();
     let mut ana = App::start("Ana", &relay);
+    ana.press("new-chat");
     ana.press("invite");
     ana.press("make-invite");
     assert!(ana.problem().contains("who the invite is for"));
-    ana.press("done");
+    ana.press("back");
     invite_for(&mut ana, "Ben");
-    ana.press("invite");
+    ana.press("new-chat");
     assert_eq!(ana.runtime.state.invites[0].days, 14);
     ana.press("withdraw-0");
     assert_eq!(ana.runtime.state.invites, []);

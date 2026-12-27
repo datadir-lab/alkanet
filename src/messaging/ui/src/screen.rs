@@ -4,6 +4,7 @@
 //! What is on the screen, and what happens when a person acts.
 
 use crate::backend::{Backend, Connect};
+use crate::chats;
 use crate::checking::Checked;
 use crate::checks::Refused;
 use crate::inputs::Input;
@@ -23,6 +24,10 @@ pub struct Chat {
     pub claimed: String,
     pub doubts: Vec<Doubt>,
     pub messages: Vec<Message>,
+    /// How many of them are new to us.
+    pub unread: usize,
+    /// The time now, in minutes since 1970.
+    pub minute: u64,
     /// Messages that arrived but could not be opened.
     pub unreadable: u32,
     pub standing: Standing,
@@ -44,7 +49,9 @@ pub struct Chat {
 pub enum Panel {
     #[default]
     Chat,
-    /// The question who an invite is for, and the invites that were not used yet.
+    /// The ways to start a chat, and the invites that were not used yet.
+    New,
+    /// The question who an invite is for.
     Invite,
     /// An invite that we made. It is also on the clipboard.
     NewInvite(String),
@@ -70,6 +77,13 @@ pub enum Panel {
     Delete,
     /// The question whether the open chat may go around Tor.
     Direct,
+}
+
+/// Which window has the focus.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Attention {
+    Here,
+    Elsewhere,
 }
 
 pub struct Screen {
@@ -105,6 +119,9 @@ pub struct Screen {
     pub tor_missing: bool,
     /// Whether there are saved chats to unlock.
     pub locked: bool,
+    /// Our own name.
+    pub me: String,
+    pub(crate) attention: Attention,
     pub chats: Vec<Chat>,
     pub open: Option<Identity>,
     /// The fewest characters of a new passphrase.
@@ -141,6 +158,8 @@ impl Screen {
             unsaved: None,
             tor_missing: false,
             locked,
+            me: String::new(),
+            attention: Attention::Here,
             chats: Vec::new(),
             open: None,
             shortest,
@@ -164,8 +183,11 @@ impl Screen {
         let Some(backend) = &self.backend else {
             return false;
         };
+        let mut chats = backend.chats();
+        chats::sort(&mut chats);
+        self.me = backend.me();
         let now = (
-            (backend.chats(), backend.invites()),
+            (chats, backend.invites()),
             (backend.problem(), backend.is_tor_missing()),
         );
         let shown = (
@@ -179,6 +201,7 @@ impl Screen {
         if self.open_chat().is_none() {
             self.open = self.chats.first().map(|chat| chat.with);
         }
+        self.look();
         true
     }
 
@@ -219,6 +242,7 @@ impl Screen {
     pub(crate) fn show_chat(&mut self, with: Identity) {
         self.open = Some(with);
         self.show(Panel::Chat);
+        self.look();
     }
 
     pub(crate) fn send(&mut self) {

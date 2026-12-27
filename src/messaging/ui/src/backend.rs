@@ -42,6 +42,9 @@ pub trait Backend {
     /// If the text is too long, or the contact is unknown.
     fn write(&mut self, to: Identity, text: &str) -> Result<(), String>;
 
+    /// The person has seen everything in this chat. Nobody is told.
+    fn mark_read(&mut self, with: Identity);
+
     /// Our own code, for contacts to compare.
     ///
     /// # Errors

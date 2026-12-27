@@ -34,6 +34,7 @@ What is enforced today, and by which check. A test keeps this list complete.
 | An introduction needs both people, and is no check | ADR-0037 | `tests/architecture/tests/meeting.rs`, which requires tests in `src/messaging/core` |
 | A public address leads only to its owner, and lets nobody in | ADR-0038 | `tests/architecture/tests/meeting.rs`, which requires tests in `src` |
 | Nobody learns our name unless we choose it | ADR-0036 | `tests/architecture/tests/meeting.rs`, which requires tests in `src/messaging/core` |
+| Warnings stay visible in a chat, and reading is told to nobody | ADR-0039 | `tests/architecture/tests/screens.rs`, which requires tests in `src/` |
 | Private mode uses only Tor, and only onion relays | ADR-0026 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/routes` and `tests/e2e` |
 | Requests to relays are encrypted to the key of the relay | ADR-0027 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/crypto/adapters/signal` and `tests/e2e` |
 | Private mode is tested with the official Tor program | ADR-0028 | `tests/architecture/tests/boundaries.rs`, which requires tests in `tests/tor` |

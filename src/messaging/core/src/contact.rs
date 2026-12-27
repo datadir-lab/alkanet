@@ -81,6 +81,8 @@ pub struct Contact {
     pub(crate) request: Option<Vec<u8>>,
     /// Whether we asked at their public address, and they have not accepted us yet.
     pub asked: bool,
+    /// How many of the messages we have looked at.
+    pub(crate) read: usize,
     pub(crate) receipts: Receipts,
     pub(crate) who: Who,
     pub(crate) destination: Destination,
@@ -105,6 +107,7 @@ impl Contact {
             promises: Vec::new(),
             request: None,
             asked: false,
+            read: 0,
             receipts: Receipts::default(),
             who,
             destination,

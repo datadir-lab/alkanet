@@ -12,6 +12,7 @@ mod people;
 mod plain;
 mod pretending;
 mod public;
+mod reading;
 mod receipts;
 mod repeating;
 mod saved;

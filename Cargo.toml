@@ -80,6 +80,7 @@ features = [
     "cpu-boot",
     "embedded-sans",
     "headless",
+    "icons",
     "metal-backend",
     "text-edit",
     "text-full",

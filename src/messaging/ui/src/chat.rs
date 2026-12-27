@@ -1,148 +1,103 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! The main area: a conversation, or one of the [`forms`].
+//! A conversation. What needs an answer or an action is above the messages, and everything else about the contact
+//! is one press on their name away.
 
-use crate::about;
-use crate::checking;
-use crate::forms;
-use crate::introducing;
-use crate::invites;
-use crate::parts::{accent, button, note, problem, quiet_button, warning};
-use crate::screen::{Chat, Panel, Screen};
-use crate::telling;
+use crate::chats::ago;
+use crate::parts::{accent, avatar, note, pill, problem, warning};
+use crate::screen::{Chat, Screen};
+use crate::signs::{DELIVERED, FAILED, NEXT, SEND, SENT, WAITING, sign};
+use crate::{checking, introducing, invites};
 use crate::{tr, tr_count};
 use alkanet_messaging_core::{Message, Obstacle, Standing, State};
 use alkanet_routes_core::Mode;
-use rune::tok::{Theme, radius, type_};
-use rune::{Color, El, ScrollSpec, col, row, spacer, text, text_input};
+use rune::tok::{Theme, type_};
+use rune::{Color, El, Icon, ScrollSpec, col, hairline, row, spacer, text, text_input};
 
-pub fn view(screen: &Screen, theme: &Theme) -> El {
-    let area = col().grow(1.0).h_full().min_w(0.0).padding(16.0).gap(12.0);
-    let area = match (&screen.panel, screen.open_chat()) {
-        (Panel::Invite, _) => invites::invite(area, screen, theme),
-        (Panel::NewInvite(invite), _) => invites::new_invite(area, invite, theme),
-        (Panel::Me, _) => telling::me(area, screen, theme),
-        (Panel::UseInvite, _) => invites::use_invite(area, screen, theme),
-        (Panel::HowToCheck, Some(chat)) => checking::how(area, chat, theme),
-        (Panel::Check(way), Some(chat)) => checking::check(area, screen, chat, *way, theme),
-        (Panel::Different(way), Some(chat)) => checking::different(area, chat, *way, theme),
-        (Panel::Introduce, Some(chat)) => introducing::choose(area, screen, chat, theme),
-        (Panel::IntroduceTo(_), Some(_)) => introducing::names(area, screen, theme),
-        (Panel::Meet(suggestion), Some(chat)) => {
-            introducing::meet(area, screen, (chat, suggestion), theme)
-        }
-        (Panel::About, Some(chat)) => about::view(area, screen, chat, theme),
-        (Panel::Delete, Some(chat)) => forms::delete(area, chat, theme),
-        (Panel::Direct, Some(chat)) => forms::direct(area, chat, theme),
-        (_, Some(chat)) if chat.standing == Standing::Requested => {
-            invites::request(area, screen, chat, theme)
-        }
-        (_, Some(chat)) => conversation(area, screen, chat, theme),
-        (_, None) => area.child(note(tr!("chat.empty"), theme)),
-    };
-    let area = match problem(screen) {
-        Some(problem) => area.child(problem),
-        None => area,
-    };
-    let writable = |chat: &Chat| !matches!(chat.standing, Standing::Blocked | Standing::Requested);
-    if screen.panel == Panel::Chat && screen.open_chat().is_some_and(writable) {
-        area.child(composer(screen, theme))
-    } else {
-        area
-    }
-}
+/// In minutes. After a longer pause, the time is written between two messages.
+const PAUSE: u64 = 60;
 
-fn conversation(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
-    let mut messages = col().key("messages").w_full().gap(6.0);
-    for (index, message) in chat.messages.iter().enumerate() {
-        messages = messages.child(bubble(index, message, theme));
-    }
+pub fn view(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     let area = area
         .child(header(chat, theme))
-        .child(note(route(chat.mode), theme).key("route"));
-    let area = match waiting(screen, chat) {
-        Some(reason) => area.child(warning(reason).key(tr!("chat.state.waiting"))),
-        None => area,
-    };
-    let area = match standing(chat) {
-        Some(explanation) if chat.standing == Standing::Blocked => {
-            area.child(warning(explanation).key("standing"))
-        }
-        Some(explanation) => area.child(note(explanation, theme).key("standing")),
-        None => area,
-    };
-    // Who introduced someone says the same, and more.
-    let is_new = chat.introduced_by.is_some() && chat.checked.is_none();
-    let area = match checking::state(chat).filter(|_| !is_new) {
-        Some(state) => area.child(note(state, theme).key("checked")),
-        None => area,
-    };
-    let area =
-        introducing::suggestions(introducing::origin(area, screen, chat, theme), chat, theme);
-    let area = match invites::doubt(chat) {
-        Some(doubt) => area.child(warning(doubt).key("doubt")),
-        None => area,
-    };
+        .child(hairline(theme.card_border));
+    let area = notices(area, screen, chat, theme);
     let area = area.child(
-        messages
+        messages(screen, chat, theme)
             .scroll(ScrollSpec::stick_bottom())
             .grow(1.0)
             .min_h(0.0),
     );
-    if chat.unreadable == 0 {
-        return area;
+    let area = match problem(screen) {
+        Some(problem) => area.child(row().w_full().px(16.0).py(6.0).child(problem)),
+        None => area,
+    };
+    if chat.standing == Standing::Blocked {
+        area
+    } else {
+        area.child(composer(screen, theme))
     }
-    let count = chat.unreadable;
-    area.child(note(tr_count!("chat.unreadable", u64::from(count)), theme).key("unreadable"))
 }
 
 fn header(chat: &Chat, theme: &Theme) -> El {
-    let check = quiet_button("check", tr!("chat.check"), theme);
-    let more = quiet_button("about", tr!("chat.more"), theme)
-        .on_press(|screen: &mut Screen| screen.open_about());
+    let name = text(chat.name.clone())
+        .key("open-name")
+        .font(type_::TITLE.lh(18.0))
+        .color(theme.text)
+        .max_lines(1);
+    let state = text(state(chat))
+        .key("checked")
+        .font(type_::LABEL.lh(16.0))
+        .color(theme.text_secondary)
+        .max_lines(1);
     row()
+        .key("about")
+        .role("button")
+        .label(tr!("chat.about", name = chat.name))
+        .focusable(true)
         .w_full()
-        .gap(8.0)
+        .h(60.0)
+        .px(16.0)
+        .gap(12.0)
         .center_y()
-        .child(
-            text(chat.name.clone())
-                .key("open-name")
-                .font(type_::TITLE)
-                .color(theme.text)
-                .grow(1.0)
-                .min_w(0.0)
-                .max_lines(1),
-        )
-        .child(mode_button(chat, theme))
-        .child(check.on_press(Screen::start_check))
-        .child(more)
+        .on_press(Screen::open_about)
+        .child(avatar(&chat.name, chat.color(), 38.0))
+        .child(col().grow(1.0).min_w(0.0).gap(1.0).child(name).child(state))
+        .child(sign(&NEXT, 16.0, theme.text_secondary))
 }
 
-/// What to tell a person before they trust the other side, if anything.
-fn standing(chat: &Chat) -> Option<String> {
-    let name = &chat.name;
-    match chat.standing {
-        Standing::Confirmed | Standing::Requested => None,
-        Standing::Unconfirmed => Some(tr!("chat.unconfirmed", name = name)),
-        Standing::Blocked => Some(tr!("chat.blocked", name = name)),
-    }
+/// Who this is and how messages travel, as briefly as possible.
+fn state(chat: &Chat) -> String {
+    let who = match chat.standing {
+        Standing::Blocked => tr!("chat.short.blocked"),
+        Standing::Unconfirmed | Standing::Requested => tr!("chat.short.unconfirmed"),
+        Standing::Confirmed => checking::brief(chat),
+    };
+    let route = match chat.mode {
+        Mode::Fast => tr!("chat.short.fast"),
+        Mode::Private => tr!("chat.short.private"),
+    };
+    tr!("chat.short", who = who, route = route)
 }
 
-fn route(mode: Mode) -> &'static str {
-    match mode {
-        Mode::Fast => tr!("chat.route.fast"),
-        Mode::Private => tr!("chat.route.private"),
+/// Only what a person has to know or do now.
+fn notices(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
+    let mut notices = col().w_full().px(16.0).gap(8.0);
+    let mut count = 0;
+    let blocked = (chat.standing == Standing::Blocked)
+        .then(|| ("standing", tr!("chat.blocked", name = chat.name)));
+    let waiting = waiting(screen, chat).map(|reason| ("waiting", reason));
+    let doubt = invites::doubt(chat).map(|doubt| ("doubt", doubt));
+    for (key, text) in [blocked, waiting, doubt].into_iter().flatten() {
+        notices = notices.child(warning(text).key(key));
+        count += 1;
     }
-}
-
-fn mode_button(chat: &Chat, theme: &Theme) -> El {
-    match chat.mode {
-        Mode::Fast => quiet_button("mode", tr!("chat.use-tor"), theme)
-            .on_press(|screen: &mut Screen| screen.set_mode(Mode::Private)),
-        Mode::Private => quiet_button("mode", tr!("chat.leave-tor"), theme)
-            .on_press(|screen: &mut Screen| screen.show(Panel::Direct)),
+    if count == 0 && chat.suggestions.is_empty() {
+        return area;
     }
+    area.child(introducing::suggestions(notices, chat, theme).py(10.0))
+        .child(hairline(theme.card_border))
 }
 
 /// Why messages do not move, if we know that they cannot.
@@ -158,43 +113,85 @@ fn waiting(screen: &Screen, chat: &Chat) -> Option<String> {
     }
 }
 
+fn messages(screen: &Screen, chat: &Chat, theme: &Theme) -> El {
+    let mut messages = col().key("messages").w_full().px(16.0).py(12.0).gap(4.0);
+    messages = messages.child(pill(tr!("chat.encrypted").to_owned(), theme));
+    if let Some(origin) = introducing::brief(screen, chat) {
+        messages = messages.child(pill(origin, theme).key("origin"));
+    }
+    let mut before = None;
+    for (index, message) in chat.messages.iter().enumerate() {
+        let age = chat.age(message);
+        if before.is_none_or(|before: u64| before.saturating_sub(age) >= PAUSE) {
+            messages = messages.child(pill(ago(age), theme));
+        }
+        before = Some(age);
+        messages = messages.child(bubble(index, message, theme));
+    }
+    if chat.standing == Standing::Unconfirmed {
+        let waiting = tr!("chat.unconfirmed.short", name = chat.name);
+        messages = messages.child(pill(waiting, theme).key("standing"));
+    }
+    match chat.unreadable {
+        0 => messages,
+        count => messages
+            .child(note(tr_count!("chat.unreadable", u64::from(count)), theme).key("unreadable")),
+    }
+}
+
 fn bubble(index: usize, message: &Message, theme: &Theme) -> El {
     let received = message.state == State::Received;
     let color = if received { theme.card } else { accent() };
     let content = text(message.text.clone())
         .font(type_::BODY.lh(19.0))
         .color(if received { theme.text } else { Color::WHITE })
+        .shrink()
+        .min_w(0.0)
         .wrap()
         .selectable(true);
-    let bubble = col()
+    let bubble = row()
         .px(12.0)
         .py(8.0)
-        .radius(radius::LG)
+        .gap(8.0)
+        .items_end()
+        .radius(16.0)
         .fill(color)
         .max_w(460.0)
+        .shrink()
+        .min_w(0.0)
         .child(content);
     let line = row()
         .key(format!("message-{index}"))
         .w_full()
         .gap(8.0)
         .center_y();
-    if received {
+    let Some((which, label)) = progress(message.state) else {
         return line.child(bubble).child(spacer());
-    }
-    let state = text(describe(message.state))
-        .font(type_::SECTION)
-        .color(theme.text_secondary);
-    line.child(spacer()).child(state).child(bubble)
+    };
+    let mark = row()
+        .role("image")
+        .label(label)
+        .h(17.0)
+        .center_y()
+        .child(sign(which, 14.0, Color::WHITE));
+    let line = line.child(spacer());
+    let line = if message.state == State::Failed {
+        line.child(text(label).font(type_::LABEL).color(crate::fields::wrong()))
+    } else {
+        line
+    };
+    line.child(bubble.child(mark))
 }
 
-fn describe(state: State) -> &'static str {
-    match state {
-        State::Waiting => tr!("chat.state.waiting"),
-        State::Sent => tr!("chat.state.sent"),
-        State::Delivered => tr!("chat.state.delivered"),
-        State::Failed => tr!("chat.state.failed"),
-        State::Received => "",
-    }
+/// How far one of our messages got.
+fn progress(state: State) -> Option<(&'static Icon, &'static str)> {
+    Some(match state {
+        State::Waiting => (&WAITING, tr!("chat.state.waiting")),
+        State::Sent => (&SENT, tr!("chat.state.sent")),
+        State::Delivered => (&DELIVERED, tr!("chat.state.delivered")),
+        State::Failed => (&FAILED, tr!("chat.state.failed")),
+        State::Received => return None,
+    })
 }
 
 fn composer(screen: &Screen, theme: &Theme) -> El {
@@ -208,13 +205,38 @@ fn composer(screen: &Screen, theme: &Theme) -> El {
         .on_submit(|screen: &mut Screen, _| screen.send());
     let input = row()
         .grow(1.0)
+        .min_w(0.0)
         .min_h(40.0)
-        .px(12.0)
+        .px(16.0)
         .py(9.0)
-        .radius(radius::LG)
+        .radius(20.0)
         .fill(theme.card)
         .border(1.0, theme.card_border)
         .child(input);
-    let send = button("send", tr!("chat.send")).on_press(Screen::send);
-    row().w_full().gap(8.0).center_y().child(input).child(send)
+    let is_empty = screen.draft.text.trim().is_empty();
+    let send = row()
+        .key("send")
+        .role("button")
+        .label(tr!("chat.send"))
+        .focusable(true)
+        .w(40.0)
+        .h(40.0)
+        .center()
+        .radius(20.0)
+        .fill(if is_empty {
+            theme.control_track
+        } else {
+            accent()
+        })
+        .press_scale(0.95)
+        .on_press(Screen::send)
+        .child(sign(&SEND, 20.0, Color::WHITE));
+    row()
+        .w_full()
+        .px(16.0)
+        .py(12.0)
+        .gap(8.0)
+        .items_end()
+        .child(input)
+        .child(send)
 }

@@ -18,6 +18,7 @@ mod mailbox;
 mod meeting;
 mod names;
 mod public;
+mod reading;
 mod receipts;
 mod receive;
 mod records;

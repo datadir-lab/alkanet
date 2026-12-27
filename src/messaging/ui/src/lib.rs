@@ -4,8 +4,10 @@
 //! The chat screens. The app provides a [`Backend`], and tests provide a pretended one.
 
 mod about;
+mod area;
 mod backend;
 mod chat;
+mod chats;
 mod checking;
 mod checks;
 mod fields;
@@ -13,9 +15,11 @@ mod forms;
 mod inputs;
 mod introducing;
 mod invites;
+mod new_chat;
 mod parts;
 mod screen;
 mod side;
+mod signs;
 mod start;
 mod telling;
 pub mod words;
@@ -37,7 +41,7 @@ pub fn view(screen: &Screen, cx: &mut Cx<Screen>) -> El {
             .h_full()
             .fill(theme.bg)
             .child(side::view(screen, &theme))
-            .child(chat::view(screen, &theme))
+            .child(area::view(screen, &theme))
     } else {
         start::view(screen, cx.window_size(), &theme)
     }

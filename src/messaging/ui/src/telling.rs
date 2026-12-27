@@ -4,13 +4,12 @@
 //! Choosing who knows our name. See ADR-0036.
 
 use crate::fields::field;
-use crate::forms::done;
 use crate::inputs::Input;
-use crate::parts::{button, note, quiet_button};
+use crate::parts::{avatar, button, heading, note, quiet_button, section};
 use crate::screen::{Chat, Panel, Screen};
 use crate::tr;
-use rune::tok::{Theme, type_};
-use rune::{El, ScrollSpec, TextEdit, Tx, col, row, text};
+use rune::tok::Theme;
+use rune::{El, TextEdit, Tx, col, row};
 
 impl Screen {
     fn me(&self) -> TextEdit {
@@ -55,17 +54,21 @@ impl Screen {
 /// Our own name, and what each contact knows.
 pub fn me(area: El, screen: &Screen, theme: &Theme) -> El {
     let save = button("rename", tr!("button.save")).on_press(Screen::rename);
-    let cancel = done(tr!("button.cancel"), theme);
     let mut contacts = col().key("who-knows").w_full().gap(6.0);
     for chat in &screen.chats {
         contacts = contacts.child(note(knows(chat), theme));
     }
-    let title = text(tr!("me.title")).font(type_::TITLE).color(theme.text);
+    let title = row()
+        .w_full()
+        .gap(16.0)
+        .center_y()
+        .child(avatar(&screen.me, 0, 64.0))
+        .child(heading(tr!("me.title"), theme).grow(1.0).min_w(0.0));
     area.child(title)
         .child(note(tr!("me.text"), theme))
         .child(field(screen, Input::Name, theme))
-        .child(row().gap(8.0).child(save).child(cancel))
-        .child(contacts.scroll(ScrollSpec::default()).grow(1.0).min_h(0.0))
+        .child(row().child(save))
+        .child(contacts)
 }
 
 fn knows(chat: &Chat) -> String {
@@ -78,7 +81,7 @@ fn knows(chat: &Chat) -> String {
 }
 
 /// What the open contact knows, and how to change it.
-pub fn tell(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
+pub fn tell(screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     let tell = quiet_button("tell-name", tr!("told.tell"), theme);
     let tell = tell.on_press(|screen: &mut Screen| {
         let name = screen.own_name.text.trim().to_owned();
@@ -91,7 +94,8 @@ pub fn tell(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
         let hide = quiet_button("hide-name", tr!("told.hide"), theme);
         buttons.child(hide.on_press(|screen: &mut Screen| screen.tell("")))
     };
-    area.child(note(knows(chat), theme).key("knows"))
+    section(tr!("about.names"), theme)
+        .child(note(knows(chat), theme).key("knows"))
         .child(field(screen, Input::Own, theme))
         .child(buttons)
 }

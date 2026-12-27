@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! The main area: a conversation, or a page about something else.
+
+use crate::parts::{note, problem, round_button};
+use crate::screen::{Panel, Screen};
+use crate::signs::BACK;
+use crate::{about, chat, checking, forms, introducing, invites, new_chat, telling, tr};
+use alkanet_messaging_core::Standing;
+use rune::tok::Theme;
+use rune::{El, ScrollSpec, col, row};
+
+/// Longer lines are hard to read.
+const WIDTH: f32 = 480.0;
+
+pub fn view(screen: &Screen, theme: &Theme) -> El {
+    let area = col().grow(1.0).h_full().min_w(0.0);
+    let body = col().w_full().max_w(WIDTH).gap(14.0);
+    let body = match (&screen.panel, screen.open_chat()) {
+        (Panel::New, _) | (_, None) if !screen.panel.is_independent() => {
+            new_chat::view(body, screen, theme)
+        }
+        (Panel::Invite, _) => invites::invite(body, screen, theme),
+        (Panel::NewInvite(invite), _) => invites::new_invite(body, invite, theme),
+        (Panel::Me, _) => telling::me(body, screen, theme),
+        (Panel::UseInvite, _) => invites::use_invite(body, screen, theme),
+        (Panel::HowToCheck, Some(chat)) => checking::how(body, chat, theme),
+        (Panel::Check(way), Some(chat)) => checking::check(body, screen, chat, *way, theme),
+        (Panel::Different(way), Some(chat)) => checking::different(body, chat, *way, theme),
+        (Panel::Introduce, Some(chat)) => introducing::choose(body, screen, chat, theme),
+        (Panel::IntroduceTo(_), Some(_)) => introducing::names(body, screen, theme),
+        (Panel::Meet(suggestion), Some(chat)) => {
+            introducing::meet(body, screen, (chat, suggestion), theme)
+        }
+        (Panel::About, Some(chat)) => about::view(body, screen, chat, theme),
+        (Panel::Delete, Some(chat)) => forms::delete(body, chat, theme),
+        (Panel::Direct, Some(chat)) => forms::direct(body, chat, theme),
+        (_, Some(chat)) if chat.standing == Standing::Requested => {
+            invites::request(body, screen, chat, theme)
+        }
+        (_, Some(chat)) => return chat::view(area, screen, chat, theme),
+        (_, None) => body.child(note(tr!("new.first"), theme)),
+    };
+    let body = match problem(screen) {
+        Some(problem) => body.child(problem),
+        None => body,
+    };
+    area.child(page(screen, body, theme))
+}
+
+/// With an arrow that leads back, always at the same place.
+fn page(screen: &Screen, body: El, theme: &Theme) -> El {
+    let bar = row().w_full().h(56.0).px(12.0).center_y();
+    let bar = if screen.panel == Panel::Chat {
+        bar
+    } else {
+        bar.child(round_button("back", &BACK, tr!("button.back"), theme).on_press(Screen::back))
+    };
+    let body = row()
+        .w_full()
+        .px(20.0)
+        .pb(24.0)
+        .child(row().grow(1.0))
+        .child(body.shrink().min_w(0.0))
+        .child(row().grow(1.0));
+    let body = col().key("page").w_full().child(body);
+    let body = body.scroll(ScrollSpec::default()).grow(1.0).min_h(0.0);
+    col().w_full().h_full().child(bar).child(body)
+}
+
+impl Panel {
+    /// Whether it needs no open chat.
+    const fn is_independent(&self) -> bool {
+        matches!(
+            self,
+            Self::Invite | Self::NewInvite(_) | Self::Me | Self::UseInvite
+        )
+    }
+
+    /// Where the arrow leads.
+    const fn before(&self) -> Self {
+        match self {
+            Self::Invite | Self::UseInvite => Self::New,
+            Self::HowToCheck | Self::Introduce | Self::Delete | Self::Direct => Self::About,
+            Self::Check(_) | Self::Different(_) => Self::HowToCheck,
+            Self::IntroduceTo(_) => Self::Introduce,
+            _ => Self::Chat,
+        }
+    }
+}
+
+impl Screen {
+    pub(crate) fn back(&mut self) {
+        match self.panel.before() {
+            Panel::About => self.open_about(),
+            before => self.show(before),
+        }
+    }
+}

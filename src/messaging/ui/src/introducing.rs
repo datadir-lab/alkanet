@@ -6,13 +6,13 @@
 use crate::fields::field;
 use crate::forms::done;
 use crate::inputs::Input;
-use crate::parts::{button, note, quiet_button};
+use crate::parts::{button, heading, note, quiet_button};
 use crate::screen::{Chat, Panel, Screen};
 use crate::tr;
 use alkanet_crypto_core::Identity;
 use alkanet_messaging_core::{Names, Standing, Suggestion};
-use rune::tok::{Theme, type_};
-use rune::{El, ScrollSpec, TextEdit, Tx, col, row, text};
+use rune::tok::Theme;
+use rune::{El, TextEdit, Tx, col, row};
 
 impl Screen {
     fn name_of(&self, with: Identity) -> Option<&str> {
@@ -80,10 +80,6 @@ impl Screen {
     }
 }
 
-fn title(content: impl Into<String>, theme: &Theme) -> El {
-    text(content.into()).font(type_::TITLE).color(theme.text)
-}
-
 /// Whom to introduce the open contact to.
 pub fn choose(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     let possible = |other: &&Chat| other.with != chat.with && other.standing == Standing::Confirmed;
@@ -108,9 +104,9 @@ pub fn choose(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     } else {
         tr!("introduce.text", name = chat.name)
     };
-    area.child(title(tr!("introduce.title", name = chat.name), theme))
+    area.child(heading(tr!("introduce.title", name = chat.name), theme))
         .child(note(explanation, theme))
-        .child(others.scroll(ScrollSpec::default()).min_h(0.0))
+        .child(others)
         .child(row().child(done(tr!("button.cancel"), theme)))
 }
 
@@ -119,7 +115,7 @@ pub fn names(area: El, screen: &Screen, theme: &Theme) -> El {
     let (first, second) = pair(screen);
     let send = button("send-introduction", tr!("introduce.send")).on_press(Screen::introduce);
     let explanation = tr!("introduce.order", first = first, second = second);
-    area.child(title(
+    area.child(heading(
         tr!("introduce.pair", first = first, second = second),
         theme,
     ))
@@ -193,7 +189,7 @@ pub fn meet(
         tr!("meet.first", friend = friend, name = name)
     };
     let area = area
-        .child(title(tr!("meet.title", name = name), theme))
+        .child(heading(tr!("meet.title", name = name), theme))
         .child(note(what_happens, theme))
         .child(note(tr!("meet.careful", friend = friend), theme))
         .child(field(screen, Input::Contact, theme));
@@ -207,6 +203,15 @@ pub fn meet(
     let ignore = quiet_button("ignore", tr!("meet.ignore"), theme).on_press(Screen::ignore);
     let later = done(tr!("meet.later"), theme);
     area.child(row().gap(8.0).child(agree).child(ignore).child(later))
+}
+
+/// The same as [`origin`] in a few words, for the conversation.
+pub fn brief(screen: &Screen, chat: &Chat) -> Option<String> {
+    let friend = chat.introduced_by.filter(|_| chat.checked.is_none())?;
+    Some(match screen.name_of(friend) {
+        Some(friend) => tr!("origin.short", friend = friend),
+        None => tr!("origin.short.deleted").to_owned(),
+    })
 }
 
 /// Who introduced the open contact, until we have compared codes with them.

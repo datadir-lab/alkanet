@@ -246,6 +246,7 @@ pub fn ana_and_ben() -> (App, App) {
 /// The second one uses an invite of the first one.
 pub fn become_contacts((ana, ana_name): (&mut App, &str), (ben, ben_name): (&mut App, &str)) {
     let before = ana.runtime.state.chats.len();
+    ana.press("new-chat");
     ana.press("invite");
     ana.fill("guest-name", ben_name);
     ana.press("make-invite");
@@ -253,6 +254,7 @@ pub fn become_contacts((ana, ana_name): (&mut App, &str), (ben, ben_name): (&mut
         panic!("the invite is shown");
     };
     ana.press("done");
+    ben.press("new-chat");
     ben.press("use-invite");
     ben.fill("contact-name", ana_name);
     ben.fill("invite-field", &invite);

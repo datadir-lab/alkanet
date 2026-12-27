@@ -4,7 +4,8 @@
 //! Shows every scene in a pretended language that puts all texts in brackets. What has none was written in the
 //! code. See ADR-0034.
 
-use crate::scenes::{Pretended, SCENES};
+use crate::pretended::Pretended;
+use crate::scenes::SCENES;
 use alkanet_messaging_ui::words::WORDS;
 use alkanet_messaging_ui::{Backend, Screen, view};
 use rune::{Env, Runtime};
@@ -19,7 +20,7 @@ fn of_people() -> Vec<String> {
         "alkanet:pretended",
     ];
     let mut texts = typed.map(str::to_owned).to_vec();
-    for chat in Pretended.chats() {
+    for chat in (Pretended { is_alone: false }).chats() {
         texts.extend(chat.messages.into_iter().map(|message| message.text));
         texts.extend([chat.name, chat.claimed]);
     }
@@ -31,14 +32,18 @@ fn has_words(text: &str) -> bool {
     text.chars().collect::<Vec<_>>().windows(3).any(letters)
 }
 
-fn screen_for(scene: fn(&mut Screen)) -> Runtime<Screen> {
-    let mut screen = Screen::new(Box::new(|_| Ok(Box::new(Pretended))), false, 12);
+pub fn screen_for(scene: fn(&mut Screen), window: (f32, f32)) -> Runtime<Screen> {
+    let mut screen = Screen::new(
+        Box::new(|_| Ok(Box::new(Pretended { is_alone: false }))),
+        false,
+        12,
+    );
     scene(&mut screen);
     let env = Env {
         system_dark: true,
         scale: 1.0,
     };
-    let mut runtime = Runtime::new(screen, view, (920.0, 2000.0), env);
+    let mut runtime = Runtime::new(screen, view, window, env);
     runtime.frame(1.0);
     runtime
 }
@@ -50,7 +55,7 @@ fn every_text_on_every_screen_can_be_translated() {
     let of_people = of_people();
     let mut seen = 0;
     for (name, scene) in SCENES {
-        for element in screen_for(*scene).elements() {
+        for element in screen_for(*scene, (920.0, 2000.0)).elements() {
             for text in [element.text, element.label].into_iter().flatten() {
                 let is_translated = text.starts_with('[') && text.ends_with(']');
                 let is_fine = is_translated || !has_words(&text) || of_people.contains(&text);
