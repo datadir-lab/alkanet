@@ -17,6 +17,23 @@ pub fn exists(folder: &Path) -> bool {
     folder.join(KEYS).exists()
 }
 
+/// Whether a folder holds exactly these files, with these hashes. An additional file counts as a difference, because
+/// a program can load what lies next to it. See ADR-0029.
+#[must_use]
+pub fn holds_exactly(
+    folder: &Path,
+    files: &[(&str, [u8; 32])],
+    hash: impl Fn(&[u8]) -> [u8; 32],
+) -> bool {
+    let Ok(entries) = fs::read_dir(folder) else {
+        return false;
+    };
+    let is_same = |(name, sum): &(&str, [u8; 32])| {
+        fs::read(folder.join(name)).is_ok_and(|bytes| hash(&bytes) == *sum)
+    };
+    !files.is_empty() && entries.count() == files.len() && files.iter().all(is_same)
+}
+
 pub fn database(folder: &Path) -> PathBuf {
     folder.join(DATABASE)
 }
@@ -73,5 +90,38 @@ impl KeyFile for KeyFolder {
         #[cfg(unix)]
         File::open(&self.0)?.sync_all()?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{fs, holds_exactly};
+
+    /// Good enough to tell the files of this test apart.
+    fn hash(bytes: &[u8]) -> [u8; 32] {
+        let mut hash = [0; 32];
+        hash[..bytes.len()].copy_from_slice(bytes);
+        hash
+    }
+
+    #[test]
+    fn a_changed_missing_or_additional_file_is_noticed() {
+        let folder = std::env::temp_dir().join(format!("alkanet-exact-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let files = [("program", hash(b"one")), ("library", hash(b"two"))];
+        assert!(!holds_exactly(&folder, &files, hash), "no folder");
+        fs::create_dir_all(&folder).unwrap();
+        let write = |name: &str, text: &str| fs::write(folder.join(name), text).unwrap();
+        write("program", "one");
+        assert!(!holds_exactly(&folder, &files, hash), "one is missing");
+        write("library", "two");
+        assert!(holds_exactly(&folder, &files, hash));
+        assert!(!holds_exactly(&folder, &[], hash), "nothing is expected");
+        write("library", "three");
+        assert!(!holds_exactly(&folder, &files, hash), "one is changed");
+        write("library", "two");
+        write("planted", "");
+        assert!(!holds_exactly(&folder, &files, hash), "one more");
+        fs::remove_dir_all(&folder).unwrap();
     }
 }

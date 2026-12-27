@@ -3,18 +3,40 @@
 
 //! Sends requests over the route that they name, and never over another one.
 
+use alkanet_crypto_signal::sha256;
 use alkanet_messaging_core::Request;
+use alkanet_messaging_disk::holds_exactly;
 use alkanet_relays_core::MAX_MESSAGE;
 use alkanet_routes_core::Mode;
-use alkanet_routes_tor::{Tor, USUAL_PORT};
+use alkanet_routes_tor::{Own, Tor, USUAL_PORT, pinned};
 use std::env;
+use std::path::Path;
 
 /// For a Tor program that listens elsewhere, such as the one in Tor Browser with 9150.
 const PORT: &str = "ALKANET_TOR_PORT";
 
-pub fn tor() -> Tor {
-    let port = env::var(PORT).ok().and_then(|port| port.parse().ok());
-    Tor::new(port.unwrap_or(USUAL_PORT))
+/// The Tor program that someone names, or our own, or one that already runs.
+pub fn tor(data: &Path) -> Tor {
+    let named = env::var(PORT).ok().and_then(|port| port.parse().ok());
+    if let Some(port) = named {
+        return Tor::new(port);
+    }
+    own(data).unwrap_or_else(|| Tor::new(USUAL_PORT))
+}
+
+/// The plugin next to this app. People can remove it.
+fn own(data: &Path) -> Option<Tor> {
+    let app = env::current_exe().ok()?;
+    let folder = app.parent()?.join("plugins").join("tor");
+    let is_genuine = |folder: &Path| holds_exactly(folder, &pinned(), sha256);
+    folder.is_dir().then(|| {
+        Tor::own(Own {
+            folder,
+            data: data.join("tor"),
+            is_genuine: Box::new(is_genuine),
+            more: Vec::new(),
+        })
+    })
 }
 
 pub fn send(request: &Request, tor: &Tor) -> Option<Vec<u8>> {

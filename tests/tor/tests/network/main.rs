@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Enforces ADR-0028: private mode works with the official Tor program, on a private network.
+//! Enforces ADR-0028 and ADR-0029: private mode works with the official Tor program, on a private network.
 //!
 //! One network starts, all tests run on it, and it is stopped, also when a test fails.
 
 mod chats;
 mod killed;
+mod own;
 mod safety;
 
 use std::process::ExitCode;
@@ -26,6 +27,7 @@ const TOGETHER: &[Test] = &[
     test!(chats::two_people_talk_with_the_command_line_client),
     test!(safety::tor_keeps_lanes_apart),
     test!(safety::tor_refuses_everything_but_onion_services),
+    test!(own::our_own_tor_starts_when_needed_survives_a_crash_and_stops_with_us),
     test!(killed::tor_stops_when_its_owner_is_killed),
 ];
 

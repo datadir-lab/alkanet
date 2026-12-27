@@ -5,6 +5,7 @@
 //! relays (ADR-0027).
 
 mod convert;
+mod hash;
 mod keys;
 mod public_keys;
 mod random;
@@ -15,6 +16,7 @@ mod signatures;
 mod store;
 mod wrapping;
 
+pub use hash::sha256;
 pub use random::SystemRandom;
 pub use requests::{RelayIdentity, Requests};
 pub use sessions::SignalSessions;

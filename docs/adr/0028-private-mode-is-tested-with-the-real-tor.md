@@ -14,7 +14,7 @@ would depend on it, disturb it and show our traffic to others.
 
 - `tests/tor` starts a whole Tor network on one computer: its own authorities, relays, onion services and a client.
   This adds a layer to [ADR-0017](0017-test-beds.md).
-- It uses the official program of the Tor Project. `tests/tor/tor.sha256` pins the version and hash for each system.
+- It uses the official program of the Tor Project. `plugins/tor/tor.sha256` pins the version and hash for each system.
   `cargo xtask tor` downloads it, and unpacks nothing with another hash.
 - The network starts once, all tests run on it, and it is stopped. If the test run is killed, each Tor program
   notices that and stops itself.
@@ -25,8 +25,8 @@ would depend on it, disturb it and show our traffic to others.
 
 - `cargo test` takes about two minutes longer, most of which is waiting for the network.
 - The first run downloads about 20 MB. Tests need `openssl`, which makes the keys of the authorities.
-- Someone has to raise the pinned version. [#119](https://github.com/datadir-lab/alkanet/issues/119) adds a check
-  for new ones.
+- Someone has to raise the pinned version. [ADR-0029](0029-the-tor-plugin-brings-a-pinned-program.md) adds a
+  check for new ones.
 - A small network on one computer says nothing about speed, blocking or attacks on the public network.
 
 ## Alternatives

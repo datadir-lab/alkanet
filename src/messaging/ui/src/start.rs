@@ -11,7 +11,7 @@ use rune::{El, col, row, text};
 const WARNINGS: [&str; 2] = [
     "This is a test version. Nobody outside has reviewed its security, so do not rely on it.",
     "Messages are end-to-end encrypted. Relays see your IP address, unless yours has an onion address: then the \
-     app uses Tor, which has to run on this computer.",
+     app uses Tor.",
 ];
 const NEW: &str = "Your chats are saved on this device, encrypted with a passphrase of at least 12 characters. \
      Nobody can reset it. If you forget it, everything is lost.";

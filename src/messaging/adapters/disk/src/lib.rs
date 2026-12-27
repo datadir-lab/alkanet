@@ -9,7 +9,7 @@ mod row;
 #[cfg(test)]
 mod tests;
 
-pub use files::exists;
+pub use files::{exists, holds_exactly};
 
 use crate::files::{KeyFile, KeyFolder};
 use alkanet_crypto_core::{CryptoError, Drawer, Identity, Random, Vault};

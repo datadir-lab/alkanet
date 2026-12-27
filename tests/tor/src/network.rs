@@ -16,7 +16,7 @@ use std::sync::Mutex;
 
 const AUTHORITIES: usize = 3;
 const RELAYS: usize = 6;
-const SERVICES: usize = 5;
+const SERVICES: usize = 6;
 const READY: &str = "Bootstrapped 100%";
 
 /// Stops everything when it is dropped. If this process is killed instead, each Tor notices it and stops itself.
@@ -163,6 +163,24 @@ impl Network {
     fn keep(&self, program: Program) {
         let mut programs = self.programs.lock().expect("nobody panics here");
         programs.push(program);
+    }
+
+    /// For files of a test. It is removed at the end.
+    #[must_use]
+    pub fn folder(&self) -> &Path {
+        &self.folder
+    }
+
+    /// What makes a Tor program use this network instead of the public one.
+    #[must_use]
+    pub fn options(&self) -> Vec<(String, String)> {
+        let options = self
+            .everyone
+            .lines()
+            .filter_map(|line| line.split_once(' '));
+        options
+            .map(|(name, value)| (name.to_owned(), value.to_owned()))
+            .collect()
     }
 
     /// The processes of the network.

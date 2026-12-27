@@ -130,7 +130,7 @@ fn waiting(screen: &Screen, chat: &Chat) -> Option<String> {
             "You receive nothing from {name}, because your relay has no onion address, and Tor needs one."
         )),
         None if screen.tor_missing && chat.mode == Mode::Private => Some(
-            "Messages wait, because Tor does not run on this computer. Please start it.".to_owned(),
+            "Messages wait, because Tor does not run on this computer. Please start it, or install the app again.".to_owned(),
         ),
         None => None,
     }

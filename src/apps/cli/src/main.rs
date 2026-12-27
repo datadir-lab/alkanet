@@ -58,7 +58,7 @@ fn main() -> ExitCode {
         Ok((store, client)) => {
             println!("opened {}", client.profile().name);
             println!("note: {}", about(Mode::for_relay(&client.profile().relay)));
-            run(store, client);
+            run(store, client, folder);
             ExitCode::SUCCESS
         }
         Err(error) => {
@@ -68,10 +68,10 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(store: Box<dyn Store + Send>, client: Client<SignalSessions>) {
+fn run(store: Box<dyn Store + Send>, client: Client<SignalSessions>, folder: Option<&Path>) {
     let (sender, inputs) = channel();
     let changed = sender.clone();
-    let tor = Arc::new(route::tor());
+    let tor = Arc::new(route::tor(folder));
     let used = Arc::clone(&tor);
     let surroundings = Surroundings {
         random: Box::new(SystemRandom),
