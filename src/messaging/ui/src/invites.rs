@@ -3,9 +3,12 @@
 
 //! Making invites, using them, and agreeing to whoever used one. See ADR-0030.
 
+use crate::fields::field;
 use crate::forms::done;
-use crate::parts::{button, field, note, quiet_button, warning};
+use crate::inputs::Input;
+use crate::parts::{button, note, quiet_button, warning};
 use crate::screen::{Chat, Panel, Screen};
+use crate::{tr, tr_count};
 use alkanet_envelope_core::Address;
 use alkanet_messaging_core::{Doubt, Names};
 use rune::tok::{Theme, type_};
@@ -25,11 +28,10 @@ pub struct Unused {
 
 impl Screen {
     pub(crate) fn make_invite(&mut self, tx: &mut Tx) {
-        let name = self.guest_name.text.trim().to_owned();
-        if name.is_empty() {
-            self.problem = Some("Please enter who the invite is for.".to_owned());
+        if !self.are_complete(&[Input::Guest], tx) {
             return;
         }
+        let name = self.guest_name.text.trim().to_owned();
         if let Some(invite) = self.attempt(|backend| backend.invite(&name)) {
             tx.copy(invite.clone());
             self.guest_name = TextEdit::default();
@@ -52,23 +54,25 @@ impl Screen {
         self.show(Panel::UseInvite);
     }
 
-    pub(crate) fn use_invite(&mut self) {
-        let (name, invite) = (self.contact_name.text.trim(), self.invite.text.trim());
-        if name.is_empty() || invite.is_empty() {
-            self.problem = Some("Please enter a name and paste the invite.".to_owned());
+    pub(crate) fn use_invite(&mut self, tx: &mut Tx) {
+        if !self.are_complete(&[Input::Contact, Input::Invite], tx) {
             return;
         }
-        let (name, invite) = (name.to_owned(), invite.to_owned());
-        let ours = self.own_name.text.trim().to_owned();
         let names = Names {
-            theirs: &name,
-            ours: &ours,
+            theirs: self.contact_name.text.trim(),
+            ours: self.own_name.text.trim(),
         };
-        if let Some(with) = self.attempt(|backend| backend.accept(names, &invite)) {
-            self.contact_name = TextEdit::default();
-            self.invite = TextEdit::default();
-            self.refresh();
-            self.show_chat(with);
+        let Some(backend) = &mut self.backend else {
+            return;
+        };
+        match backend.accept(names, self.invite.text.trim()) {
+            Ok(with) => {
+                self.contact_name = TextEdit::default();
+                self.invite = TextEdit::default();
+                self.refresh();
+                self.show_chat(with);
+            }
+            Err(problem) => self.refuse(Input::Invite, problem, tx),
         }
     }
 
@@ -84,22 +88,16 @@ impl Screen {
 }
 
 pub fn invite(area: El, screen: &Screen, theme: &Theme) -> El {
-    let name = field(
-        "guest-name",
-        "Who is it for?",
-        &screen.guest_name,
-        theme,
-        |s| &mut s.guest_name,
-    );
-    let make = button("make-invite", "Copy invite").on_press(Screen::make_invite);
+    let make = button("make-invite", tr!("invite.button")).on_press(Screen::make_invite);
     let area = area
-        .child(title("Invite someone", theme))
-        .child(note(
-            "You will see this name for them. The invite does not contain it.",
-            theme,
-        ))
-        .child(name)
-        .child(row().gap(8.0).child(make).child(done("Cancel", theme)));
+        .child(title(tr!("invite.title"), theme))
+        .child(field(screen, Input::Guest, theme))
+        .child(
+            row()
+                .gap(8.0)
+                .child(make)
+                .child(done(tr!("button.cancel"), theme)),
+        );
     if screen.invites.is_empty() {
         return area;
     }
@@ -107,22 +105,19 @@ pub fn invite(area: El, screen: &Screen, theme: &Theme) -> El {
     for (index, invite) in screen.invites.iter().enumerate() {
         unused = unused.child(unused_invite(index, invite, theme));
     }
-    area.child(note("Not used yet:", theme))
+    area.child(note(tr!("invite.unused"), theme))
         .child(unused.scroll(ScrollSpec::default()).grow(1.0).min_h(0.0))
 }
 
 fn unused_invite(index: usize, invite: &Unused, theme: &Theme) -> El {
     let address = invite.address;
     let left = match invite.days {
-        _ if invite.spoiled => format!(
-            "{}, does not work any more, because someone sent something damaged. Please make a new one",
-            invite.name
-        ),
-        0 => format!("{}, ends as soon as you are online", invite.name),
-        1 => format!("{}, for one more day", invite.name),
-        days => format!("{}, for {days} more days", invite.name),
+        _ if invite.spoiled => tr!("invite.spoiled", name = invite.name),
+        0 => tr!("invite.ends", name = invite.name),
+        days => tr_count!("invite.days", days, name = invite.name),
     };
-    let withdraw = quiet_button("withdraw", "Withdraw", theme).key(format!("withdraw-{index}"));
+    let withdraw =
+        quiet_button("withdraw", tr!("invite.withdraw"), theme).key(format!("withdraw-{index}"));
     row()
         .w_full()
         .gap(8.0)
@@ -133,12 +128,8 @@ fn unused_invite(index: usize, invite: &Unused, theme: &Theme) -> El {
 
 pub fn new_invite(area: El, invite: &str, theme: &Theme) -> El {
     let copy = invite.to_owned();
-    area.child(title("Your invite is copied", theme))
-        .child(note(
-            "Send it to one person, over a channel you trust. It works once, for 14 days. You will be asked \
-             before whoever uses it becomes a contact.",
-            theme,
-        ))
+    area.child(title(tr!("new-invite.title"), theme))
+        .child(note(tr!("new-invite.text"), theme))
         .child(
             text(invite.to_owned())
                 .key("invite-text")
@@ -154,91 +145,58 @@ pub fn new_invite(area: El, invite: &str, theme: &Theme) -> El {
             row()
                 .gap(8.0)
                 .child(
-                    quiet_button("copy", "Copy again", theme)
+                    quiet_button("copy", tr!("new-invite.copy"), theme)
                         .on_press(move |_: &mut Screen, tx: &mut Tx| tx.copy(copy.clone())),
                 )
-                .child(done("Done", theme)),
+                .child(done(tr!("button.done"), theme)),
         )
 }
 
 pub fn use_invite(area: El, screen: &Screen, theme: &Theme) -> El {
-    let name = field(
-        "contact-name",
-        "What you call this person",
-        &screen.contact_name,
-        theme,
-        |s| &mut s.contact_name,
-    );
-    let invite = field(
-        "invite-field",
-        "Paste the invite",
-        &screen.invite,
-        theme,
-        |s| &mut s.invite,
-    );
-    let own = field(
-        "own-name",
-        "Your name is not sent",
-        &screen.own_name,
-        theme,
-        |s| &mut s.own_name,
-    );
-    let add = button("add", "Ask to be a contact").on_press(Screen::use_invite);
-    area.child(title("Use an invite", theme))
-        .child(name)
-        .child(invite)
-        .child(note(
-            "They will see this name for you. Empty it to send none. They also get the address of your relay \
-             and a code for your account, and nothing else.",
-            theme,
-        ))
-        .child(own)
-        .child(row().gap(8.0).child(add).child(done("Cancel", theme)))
+    let add = button("add", tr!("use-invite.button")).on_press(Screen::use_invite);
+    area.child(title(tr!("use-invite.title"), theme))
+        .child(field(screen, Input::Contact, theme))
+        .child(field(screen, Input::Invite, theme))
+        .child(field(screen, Input::Own, theme))
+        .child(
+            row()
+                .gap(8.0)
+                .child(add)
+                .child(done(tr!("button.cancel"), theme)),
+        )
 }
 
 /// Someone used our invite. What they wrote themselves is hidden at first, because it could be abuse.
 pub fn request(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     let name = &chat.name;
     let area = area
-        .child(title(format!("Was it {name}?"), theme))
-        .child(note(
-            format!(
-                "Someone used the invite you made for {name}. Ask {name} in person or another way whether it was \
-                 them. Until you accept, they get no answer. If you decline, they are not told."
-            ),
-            theme,
-        ));
+        .child(title(tr!("request.title", name = name), theme))
+        .child(note(tr!("request.text", name = name), theme));
     let area = match doubt(chat) {
         Some(doubt) => area.child(warning(doubt).key("doubt")),
         None => area,
     };
     let area = if chat.claimed.is_empty() {
-        area.child(note("They did not say their name.", theme))
+        area.child(note(tr!("request.unnamed"), theme))
     } else if screen.revealed == Some(chat.with) {
-        let claimed = format!("They call themselves: {}", chat.claimed);
+        let claimed = tr!("about.claimed", name = chat.claimed);
         area.child(note(claimed, theme).key("claimed"))
     } else {
-        let show = quiet_button("reveal", "Show the name they chose", theme);
+        let show = quiet_button("reveal", tr!("request.reveal"), theme);
         let with = chat.with;
         let show = show.on_press(move |screen: &mut Screen| screen.revealed = Some(with));
         area.child(row().child(show))
     };
-    let decline = quiet_button("decline", "Decline", theme).on_press(Screen::delete);
-    let accept = button("allow", "Yes, accept").on_press(Screen::allow);
+    let decline = quiet_button("decline", tr!("request.decline"), theme).on_press(Screen::delete);
+    let accept = button("allow", tr!("request.accept")).on_press(Screen::allow);
     area.child(row().gap(8.0).child(accept).child(decline))
 }
 
 /// Why the name of someone could mislead, if it could.
 pub fn doubt(chat: &Chat) -> Option<String> {
     Some(match chat.doubts.first()? {
-        Doubt::Resembles(other) => format!(
-            "Careful: this name can be mistaken for your contact {other}. Anyone can choose any name."
-        ),
-        Doubt::Official => {
-            "Careful: this name sounds like support or staff. Alkanet never contacts you in a chat, and nobody \
-             needs your passphrase."
-                .to_owned()
-        }
+        Doubt::Resembles(other) => tr!("doubt.resembles", name = other),
+        Doubt::Official => tr!("doubt.official").to_owned(),
     })
 }
 

@@ -4,20 +4,23 @@
 //! Connects the chat screens to a running client.
 
 mod folder;
+#[cfg(test)]
+mod language_tests;
 mod route;
 mod saved;
-#[cfg(feature = "tools")]
+#[cfg(any(test, feature = "tools"))]
 mod scenes;
 
 pub use folder::usual as usual_folder;
 
 use alkanet_crypto_core::Identity;
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};
+use alkanet_crypto_vault::MIN_PASSPHRASE;
 use alkanet_envelope_core::Address;
 use alkanet_identity_core::Invite;
 use alkanet_messaging_core::{Check, CommandError, Compared, Names, OpenInvite, Way};
 use alkanet_messaging_driver::{Device, Surroundings};
-use alkanet_messaging_ui::{Backend, Chat, Checked, Screen, Start, Unused};
+use alkanet_messaging_ui::{Backend, Chat, Checked, Refusal, Screen, Start, Unused, tr};
 use alkanet_routes_core::Mode;
 use alkanet_routes_tor::Tor;
 use rune::{AppSpec, Tx};
@@ -90,7 +93,7 @@ impl Backend for Running {
         let invite = self
             .device
             .act(|client, moment| client.invite(name, moment));
-        let failed = |_| "The invite could not be created.".to_owned();
+        let failed = |_| tr!("error.no-invite").to_owned();
         invite.map(|invite| invite.to_text()).map_err(failed)
     }
 
@@ -151,18 +154,18 @@ impl Backend for Running {
 
 fn explain(error: CommandError) -> String {
     let sentence = match error {
-        CommandError::UnknownContact => "This contact does not exist any more.",
-        CommandError::AlreadyKnown => "You already have this contact, or this is your own invite.",
-        CommandError::Expired => "This invite is too old. Please ask for a new one.",
-        CommandError::UnknownInvite => "This invite was used a moment ago, or does not exist.",
-        CommandError::NotAllowed => "You have not accepted this person yet.",
-        CommandError::BadInvite => "This is not a complete invite. Please copy all of it again.",
+        CommandError::UnknownContact => tr!("error.unknown-contact"),
+        CommandError::AlreadyKnown => tr!("error.already-known"),
+        CommandError::Expired => tr!("error.expired"),
+        CommandError::UnknownInvite => tr!("error.unknown-invite"),
+        CommandError::NotAllowed => tr!("error.not-allowed"),
+        CommandError::BadInvite => tr!("error.bad-invite"),
         CommandError::Unconfirmed => {
-            "You can compare codes as soon as this person has been online and answered."
+            tr!("check.too-early")
         }
-        CommandError::Blocked => "This contact is blocked, so the message was not sent.",
-        CommandError::TooLong => "This message is too long.",
-        CommandError::Encryption(_) => "The message could not be encrypted, so it was not sent.",
+        CommandError::Blocked => tr!("error.blocked"),
+        CommandError::TooLong => tr!("error.too-long"),
+        CommandError::Encryption(_) => tr!("error.encryption"),
     };
     sentence.to_owned()
 }
@@ -171,7 +174,7 @@ fn explain(error: CommandError) -> String {
 #[must_use]
 pub fn screen(changed: Changed, folder: PathBuf) -> Screen {
     let locked = alkanet_messaging_disk::exists(&folder);
-    let connect = move |start: &Start<'_>| -> Result<Box<dyn Backend>, String> {
+    let connect = move |start: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
         let (disk, client) = saved::open(&folder, start)?;
         let changed = Arc::clone(&changed);
         let tor = Arc::new(route::tor(&folder));
@@ -186,7 +189,7 @@ pub fn screen(changed: Changed, folder: PathBuf) -> Screen {
         let device = Device::start(client, surroundings);
         Ok(Box::new(Running { device, tor }))
     };
-    Screen::new(Box::new(connect), locked)
+    Screen::new(Box::new(connect), locked, MIN_PASSPHRASE)
 }
 
 /// Opens the window with the chats in `folder`, and returns when it is closed.
@@ -197,6 +200,7 @@ pub fn run(folder: PathBuf) {
             wake();
         }
     });
+    alkanet_messaging_ui::words::use_system_language();
     AppSpec {
         setup: Some(|_, waker| {
             let _ = WAKER.set(waker);
@@ -205,7 +209,7 @@ pub fn run(folder: PathBuf) {
         #[cfg(feature = "tools")]
         scenes: scenes::SCENES,
         min_size: Some((640.0, 420.0)),
-        ..AppSpec::without_init("Alkanet", (920.0, 620.0), alkanet_messaging_ui::view)
+        ..AppSpec::without_init(tr!("app.name"), (920.0, 620.0), alkanet_messaging_ui::view)
     }
     .with_state(screen(changed, folder))
     .run();

@@ -25,6 +25,8 @@ Alkanet is a private, resilient messenger. It is an early prototype.
 - Write the failing test first. For anything that lets someone in, write the attack first.
 - Keep each capability in one slice, `src/<slice>/`, with the standard README.
 - Assign pull requests to their author, set the milestone of the linked issue, and describe only Changes and Known risks as bullet points.
+- Put texts for people into `src/messaging/ui/locales`, and name them with `tr!`. Use `field` for every input
+  ([ADR-0034](docs/adr/0034-texts-come-from-language-files.md), [ADR-0035](docs/adr/0035-forms-explain-themselves.md)).
 - Keep `core` free of I/O, clocks and randomness. Pass them in.
 - Keep a message waiting rather than sending it with less protection.
 - Say what is unverified. Passing tests is not a security review.

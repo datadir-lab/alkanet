@@ -6,6 +6,7 @@
 mod about;
 mod app;
 mod checking;
+mod forms;
 mod strangers;
 
 use alkanet_messaging_core::State;
@@ -45,14 +46,7 @@ fn a_damaged_invite_is_explained_and_nothing_is_lost() {
     ben.press("add");
     assert!(ben.problem().contains("not a complete invite"));
     assert_eq!(ben.runtime.state.contact_name.text, "Ana");
-    assert!(ben.runtime.find("problem").is_some());
-}
-
-#[test]
-fn starting_needs_a_name() {
-    let app = App::start(" ", &nowhere());
-    assert!(!app.runtime.state.is_connected());
-    assert!(app.runtime.find("problem").is_some());
+    assert!(ben.runtime.find("problem-invite-field").is_some());
 }
 
 #[test]
@@ -97,12 +91,16 @@ fn a_new_passphrase_is_long_and_typed_twice() {
     let key = &nowhere()["127.0.0.1:1".len()..];
     app.fill("relay", key);
     app.fill("passphrase", "too short");
-    app.press("start");
-    assert!(app.problem().contains("different"), "{}", app.seen());
-    app.fill("repeated", "too short");
-    app.press("start");
     assert!(app.problem().contains("12 characters"), "{}", app.seen());
+    app.fill("passphrase", " but longer");
+    app.fill("repeated", "too short");
+    assert!(app.problem().contains("different"), "{}", app.seen());
+    app.press("start");
     assert!(!app.runtime.state.is_connected());
+    app.fill("repeated", " but longer");
+    assert_eq!(app.problem(), "");
+    app.press("start");
+    assert!(app.runtime.state.is_connected());
 }
 
 /// More protection applies at once, and less only after a question.

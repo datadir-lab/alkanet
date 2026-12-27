@@ -6,7 +6,8 @@
 use alkanet_crypto_core::Identity;
 use alkanet_envelope_core::{Address, EventId};
 use alkanet_messaging_core::{Compared, Doubt, Message, Names, Obstacle, Standing, State, Way};
-use alkanet_messaging_ui::{Backend, Chat, Panel, Screen, Unused};
+use alkanet_messaging_ui::words::WORDS;
+use alkanet_messaging_ui::{Backend, Chat, Input, Panel, Screen, Unused};
 use alkanet_routes_core::Mode;
 
 /// A name, and how to get from an empty screen to the scene.
@@ -47,8 +48,24 @@ pub const SCENES: &[Scene] = &[
         chat(screen);
         screen.panel = Panel::Delete;
     }),
-    ("new", |screen| start(screen, false)),
-    ("locked", |screen| start(screen, true)),
+    ("new", |screen| pretend(screen, false)),
+    ("new-tip", |screen| {
+        pretend(screen, false);
+        screen.tip = Some(Input::Relay);
+    }),
+    ("new-problems", |screen| {
+        pretend(screen, false);
+        screen.relay = rune::TextEdit::new("relay.example:4600");
+        screen.passphrase.insert("pretended");
+        screen.tried = true;
+    }),
+    ("new-longer", |screen| {
+        pretend(screen, false);
+        screen.tried = true;
+        let longer = WORDS.find_locale("en-XA");
+        WORDS.set_locale(longer.unwrap_or_default());
+    }),
+    ("locked", |screen| pretend(screen, true)),
     ("request", |screen| {
         chat(screen);
         screen.open = Some(Identity([4; 33]));
@@ -58,11 +75,15 @@ pub const SCENES: &[Scene] = &[
         chat(screen);
         screen.panel = Panel::Invite;
     }),
+    ("new-invite", |screen| {
+        chat(screen);
+        screen.panel = Panel::NewInvite("alkanet:pretended".to_owned());
+    }),
     ("use-invite", |screen| {
         chat(screen);
         screen.own_name = rune::TextEdit::new("Ana");
         screen.panel = Panel::UseInvite;
-        screen.problem = Some("This is not a complete invite.".to_owned());
+        screen.tried = true;
     }),
 ];
 
@@ -79,19 +100,17 @@ const TALK: [(&str, State); 6] = [
     ("I am at the gate", State::Waiting),
 ];
 
-fn start(screen: &mut Screen, locked: bool) {
-    *screen = Screen::new(Box::new(|_| Ok(Box::new(Pretended))), locked);
-    screen.passphrase.insert("pretended words");
-    screen.problem = Some("This passphrase does not open your chats.".to_owned());
+fn pretend(screen: &mut Screen, locked: bool) {
+    *screen = Screen::new(Box::new(|_| Ok(Box::new(Pretended))), locked, 12);
 }
 
 fn chat(screen: &mut Screen) {
-    *screen = Screen::new(Box::new(|_| Ok(Box::new(Pretended))), true);
-    screen.start();
+    pretend(screen, true);
+    let _ = screen.enter();
     screen.refresh();
 }
 
-struct Pretended;
+pub struct Pretended;
 
 impl Backend for Pretended {
     fn chats(&self) -> Vec<Chat> {

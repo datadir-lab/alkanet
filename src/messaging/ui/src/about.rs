@@ -6,6 +6,7 @@
 use crate::forms::done;
 use crate::parts::{note, quiet_button};
 use crate::screen::{Chat, Panel, Screen};
+use crate::tr;
 use rune::tok::{Theme, type_};
 use rune::{El, row, text};
 
@@ -23,32 +24,32 @@ pub fn view(area: El, chat: &Chat, theme: &Theme) -> El {
     let name = &chat.name;
     let title = text(name.clone()).font(type_::TITLE).color(theme.text);
     let claimed = if chat.claimed.is_empty() {
-        "They did not say what they call themselves.".to_owned()
+        tr!("about.unnamed").to_owned()
     } else {
-        format!("They call themselves: {}", chat.claimed)
+        tr!("about.claimed", name = chat.claimed)
     };
-    let delete = quiet_button("delete", "Delete chat", theme);
+    let delete = quiet_button("delete", tr!("about.delete"), theme);
     let delete = delete.on_press(|screen: &mut Screen| screen.show(Panel::Delete));
     let area = area.child(title).child(note(claimed, theme));
-    receipts(area, chat, theme).child(row().gap(8.0).child(delete).child(done("Back", theme)))
+    receipts(area, chat, theme).child(
+        row()
+            .gap(8.0)
+            .child(delete)
+            .child(done(tr!("button.back"), theme)),
+    )
 }
 
 fn receipts(area: El, chat: &Chat, theme: &Theme) -> El {
     let name = &chat.name;
     let (explanation, label) = if chat.receipts {
         (
-            format!(
-                "{name} is told when messages have arrived, some minutes later. This shows roughly when this device \
-                 is on."
-            ),
-            "Stop telling them",
+            tr!("about.receipts.on", name = name),
+            tr!("about.receipts.stop"),
         )
     } else {
         (
-            format!(
-                "{name} is not told whether messages have arrived, and does not know that you chose this."
-            ),
-            "Tell them",
+            tr!("about.receipts.off", name = name),
+            tr!("about.receipts.start"),
         )
     };
     let allowed = !chat.receipts;

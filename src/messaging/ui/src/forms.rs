@@ -5,41 +5,44 @@
 
 use crate::parts::{button, note, quiet_button};
 use crate::screen::{Chat, Panel, Screen};
+use crate::tr;
 use alkanet_routes_core::Mode;
 use rune::tok::{Theme, type_};
 use rune::{El, row, text};
 
 pub fn delete(area: El, chat: &Chat, theme: &Theme) -> El {
-    let explanation = format!(
-        "This deletes {} and all messages from this device, together with the keys that could decrypt \
-         them. It cannot be undone. {} is not told, and keeps their copy.",
-        chat.name, chat.name
-    );
-    let confirm = button("confirm-delete", "Delete for good").on_press(Screen::delete);
+    let explanation = tr!("delete.text", name = chat.name);
+    let confirm = button("confirm-delete", tr!("delete.button")).on_press(Screen::delete);
     area.child(
-        text("Delete this chat?")
+        text(tr!("delete.title"))
             .font(type_::TITLE)
             .color(theme.text),
     )
     .child(note(explanation, theme))
-    .child(row().gap(8.0).child(confirm).child(done("Cancel", theme)))
+    .child(
+        row()
+            .gap(8.0)
+            .child(confirm)
+            .child(done(tr!("button.cancel"), theme)),
+    )
 }
 
 pub fn direct(area: El, chat: &Chat, theme: &Theme) -> El {
-    let explanation = format!(
-        "Your relay and the relay of {}, and whoever can watch them, will then see your IP address. It can \
-         show where you are. What you write stays encrypted. Messages that already wait keep waiting for Tor.",
-        chat.name
-    );
-    let confirm = button("confirm-direct", "Connect directly")
+    let explanation = tr!("direct.text", name = chat.name);
+    let confirm = button("confirm-direct", tr!("direct.button"))
         .on_press(|screen: &mut Screen| screen.set_mode(Mode::Fast));
     area.child(
-        text("Leave Tor for this chat?")
+        text(tr!("direct.title"))
             .font(type_::TITLE)
             .color(theme.text),
     )
     .child(note(explanation, theme))
-    .child(row().gap(8.0).child(confirm).child(done("Cancel", theme)))
+    .child(
+        row()
+            .gap(8.0)
+            .child(confirm)
+            .child(done(tr!("button.cancel"), theme)),
+    )
 }
 
 pub fn done(label: &'static str, theme: &Theme) -> El {

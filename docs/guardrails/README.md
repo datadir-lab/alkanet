@@ -28,6 +28,8 @@ What is enforced today, and by which check. A test keeps this list complete.
 | Nobody becomes a contact or gets an answer before a person agrees | ADR-0030 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/messaging/core` |
 | Nothing makes a contact look checked except the right code | ADR-0031 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/messaging/core` |
 | Receipts do not tell when we are there | ADR-0032 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/messaging/core` |
+| Texts of screens can be translated | ADR-0034 | `tests/architecture/tests/screens.rs`, a test in `src/apps/desktop` |
+| Forms use the one field that explains what is wrong | ADR-0035 | `tests/architecture/tests/screens.rs` |
 | Checks say how long they take, stay below five minutes, and test what a change can break | ADR-0033 | `cargo xtask gate`, `tests/architecture/tests/repository.rs`, tests in `xtask` |
 | Private mode uses only Tor, and only onion relays | ADR-0026 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/routes` and `tests/e2e` |
 | Requests to relays are encrypted to the key of the relay | ADR-0027 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/crypto/adapters/signal` and `tests/e2e` |
