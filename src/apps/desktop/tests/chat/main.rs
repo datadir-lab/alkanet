@@ -4,6 +4,7 @@
 //! Two desktop apps without windows, talking through a real relay on this computer.
 
 mod app;
+mod checking;
 mod strangers;
 
 use alkanet_messaging_core::State;
@@ -32,11 +33,6 @@ fn two_people_chat_through_the_screen() {
         ben.runtime.find("message-1").is_some(),
         "it is on the screen"
     );
-
-    ana.press("compare");
-    ben.press("compare");
-    assert!(matches!(ana.runtime.state.panel, Panel::Safety(_)));
-    assert_eq!(ana.runtime.state.panel, ben.runtime.state.panel);
 }
 
 #[test]

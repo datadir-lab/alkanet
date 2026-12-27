@@ -67,7 +67,7 @@ side: it holds everything the attacker would have. Passing tests are not a secur
 
 | ID | Attack | Defence | State |
 |---|---|---|---|
-| T60 | Use an invite before the right person | We are asked first (T82), and safety numbers differ | Tested: `an_invite_belongs_to_the_first_person_who_uses_it`, `both_people_see_the_same_safety_number` |
+| T60 | Use an invite before the right person | We are asked first (T82), and codes differ | Tested: `an_invite_belongs_to_the_first_person_who_uses_it`, `every_account_has_its_own_code` |
 | T61 | Write as someone else, or change a message | Sessions authenticate both sides | Tested: `nobody_else_can_read_or_pretend`, `damage_is_noticed_and_does_no_harm` |
 | T62 | Send a message again | It opens once | Tested: `a_message_opens_once` |
 | T63 | Read at the relay, or learn who talks | Sealed twice, and mailboxes for one contact each | Tested: `relays_never_see_who_talks_or_what_they_say` |
@@ -80,7 +80,7 @@ side: it holds everything the attacker would have. Passing tests are not a secur
 | T70 | Change an invite on its way, and stand in between with forged Curve25519 keys | Both sides sign the keys of the invite with post-quantum signatures | Tested: `someone_in_between_is_noticed_even_if_curve25519_is_broken`, `an_introduction_counts_for_one_chat_with_one_person` |
 | T71 | Exchange the account of a contact by using another invite | An account of a contact never changes | Tested: `an_invite_does_not_exchange_the_account_of_a_contact`, `an_invite_is_no_way_into_another_chat`, `an_earlier_chat_does_not_get_the_account_of_another_contact` |
 | T72 | Record traffic at a relay now, and learn who wrote with a quantum computer later | None. The content stays unreadable | Planned: #110 |
-| T73 | Remove or exchange our own account on the disk, so that everyone sees a new safety number | A missing or foreign account is damage | Tested: `a_missing_or_foreign_account_is_damage_and_not_a_new_start`, `an_exchanged_account_is_noticed_even_if_it_fits_the_device` |
+| T73 | Remove or exchange our own account on the disk, so that everyone sees a new code | A missing or foreign account is damage | Tested: `a_missing_or_foreign_account_is_damage_and_not_a_new_start`, `an_exchanged_account_is_noticed_even_if_it_fits_the_device` |
 | T74 | Read requests at the end of the Tor network, and take over a mailbox | Only onion services are used | Tested: `only_onion_services_are_reached`, `a_relay_without_an_onion_address_is_not_used_in_private_mode` |
 | T75 | See at a relay which mailboxes belong to one person | Separate paths, and irregular pauses. The start of the app is not covered yet | Planned: #113 |
 | T76 | Pretend to be Tor on this computer | A program that does not keep lanes apart is refused. A better imitation learns which relays we use, but cannot read or change requests | Not solved: whoever can start programs on this computer can do worse |
@@ -113,7 +113,7 @@ From [first contact in practice](../research/13-first-contact.md).
 | T96 | List or search everyone who uses the app | There is no directory, and mailboxes have random addresses | Not solved: a relay still sees how many mailboxes it has, and nobody has measured what that tells |
 | T97 | Fill the mailbox of an unused invite, and see from the free space that we were there | None yet | Planned: #127 |
 | T98 | Introduce two people, and stay in between | Introductions do not exist yet. They will not count as a check | Planned: #126 |
-| T99 | Get someone to mark an impostor as checked, with codes in the chat, an imitated voice or haste | The app only warns so far | Planned: #124 |
+| T99 | Get someone to mark an impostor as checked, with codes in the chat, an imitated voice or haste | The other code has to be entered, never one from a chat, and a call counts less. People can still lie to the app | Tested: `someone_who_passes_everything_on_is_found_by_comparing`, `a_code_from_a_chat_proves_nothing`, `nothing_can_be_confirmed_without_the_code`, `a_call_counts_less_and_does_not_replace_a_meeting` |
 | T100 | Learn from receipts when a contact is there | None yet | Planned: #127 |
 | T101 | Learn a place or a camera from a picture, or keep getting new pictures | Pictures do not exist yet | Planned: #125 |
 | T102 | Take over a public address, or flood it | Public addresses do not exist yet | Planned: #128 |

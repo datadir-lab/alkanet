@@ -5,6 +5,7 @@
 
 use alkanet_messaging_core::Standing;
 use alkanet_messaging_core::State::{Delivered, Waiting};
+use alkanet_messaging_core::{Check, Compared, Way};
 use alkanet_routes_core::Mode::{Fast, Private};
 use e2e_tests::online::NAMES;
 use e2e_tests::world::World;
@@ -128,7 +129,7 @@ fn chats_from_before_accounts_continue_and_get_accounts() {
         world.write(ana, ben, "old");
         world.run_until("Ben has it", |world| world.states(ana, ben) == [Delivered]);
         let (ana_id, ben_id) = (world.person(ana).me(), world.person(ben).me());
-        let number = world.person(ana).client.safety_number(ben_id);
+        let before = world.person(ben).client.code();
 
         world.person(ben).update_from_before_accounts();
         world.person(ana).update_from_before_accounts();
@@ -137,9 +138,14 @@ fn chats_from_before_accounts_continue_and_get_accounts() {
             world.standing(ana, ben_id) == Some(Standing::Confirmed)
                 && world.standing(ben, ana_id) == Some(Standing::Confirmed)
         });
-        let new_number = world.person(ana).client.safety_number(ben_id);
-        assert_eq!(world.person(ben).client.safety_number(ana_id), new_number);
-        assert_ne!(new_number, number, "it has to be compared again");
+        let code = world.person(ben).client.code().unwrap();
+        assert_ne!(Ok(&code), before.as_ref(), "it has to be compared again");
+        let check = Check {
+            way: Way::Call,
+            at: 1,
+        };
+        let compared = world.person(ana).client.compare(ben_id, &code, check);
+        assert_eq!(compared, Ok(Compared::Same));
         world.write(ben, ana, "new");
         world.run_until("Ana has it", |world| world.received(ana, ben) == ["new"]);
         assert_eq!(world.received(ben, ana), ["old"]);

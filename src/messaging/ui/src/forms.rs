@@ -1,37 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! What replaces a conversation for a moment: numbers to compare, and questions.
+//! What replaces a conversation for a moment: questions before something that cannot be undone.
 
 use crate::parts::{button, note, quiet_button};
 use crate::screen::{Chat, Panel, Screen};
 use alkanet_routes_core::Mode;
 use rune::tok::{Theme, type_};
 use rune::{El, row, text};
-
-pub fn safety(area: El, number: &str, chat: &Chat, theme: &Theme) -> El {
-    let digits = number
-        .as_bytes()
-        .chunks(5)
-        .map(String::from_utf8_lossy)
-        .collect::<Vec<_>>();
-    let explanation = format!(
-        "Compare these numbers with {}, best in person. If they are the same on both devices, nobody is in \
-         between. Numbers sent in this chat prove nothing, and a voice in a call can be imitated.",
-        chat.name
-    );
-    area.child(text("Safety number").font(type_::TITLE).color(theme.text))
-        .child(note(explanation, theme))
-        .child(
-            text(digits.join("  "))
-                .key("safety-number")
-                .font(type_::TITLE.lh(24.0))
-                .color(theme.text)
-                .w_full()
-                .wrap(),
-        )
-        .child(row().child(done("Done", theme)))
-}
 
 pub fn delete(area: El, chat: &Chat, theme: &Theme) -> El {
     let explanation = format!(

@@ -244,18 +244,19 @@ impl Sessions for SignalSessions {
         event.map(|event| (sender, event)).map_err(|e| error(&e))
     }
 
-    /// The library makes digits from a name and a key. An account has a hash instead of a key, which has the
-    /// same length and is only hashed again here.
-    fn safety_number(&self, accounts: [&PublicKey; 2]) -> Result<String, CryptoError> {
-        let as_key = |account: &PublicKey| {
-            let key = CurveKey::from_djb_public_key_bytes(&account.0);
-            key.map(IdentityKey::new).map_err(|_| CryptoError::Invalid)
-        };
-        let [mine, theirs] = accounts;
-        let keys = [as_key(mine)?, as_key(theirs)?];
-        Fingerprint::new(2, SAFETY_ROUNDS, &mine.0, &keys[0], &theirs.0, &keys[1])
+    /// The library makes half of the digits from each side, so with the same account twice, one half is its
+    /// code. An account has a hash instead of a key, which has the same length and is only hashed again here.
+    fn safety_code(&self, account: &PublicKey) -> Result<String, CryptoError> {
+        let key = CurveKey::from_djb_public_key_bytes(&account.0);
+        let key = key
+            .map(IdentityKey::new)
+            .map_err(|_| CryptoError::Invalid)?;
+        let name = &account.0;
+        let mut digits = Fingerprint::new(2, SAFETY_ROUNDS, name, &key, name, &key)
             .and_then(|fingerprint| fingerprint.display_string())
-            .map_err(|_| CryptoError::Invalid)
+            .map_err(|_| CryptoError::Invalid)?;
+        digits.truncate(digits.len() / 2);
+        Ok(digits)
     }
 
     fn save(&self) -> Result<Vec<u8>, CryptoError> {

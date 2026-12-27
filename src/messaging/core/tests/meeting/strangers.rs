@@ -7,7 +7,7 @@ use crate::people::*;
 use crate::plain;
 use alkanet_envelope_core::{Address, Body, Envelope, EventId};
 use alkanet_identity_core::Invite;
-use alkanet_messaging_core::{CommandError, Doubt, Standing};
+use alkanet_messaging_core::{Check, CommandError, Doubt, Standing, Way};
 use alkanet_relays_core::Request;
 use alkanet_routes_core::Mode::Fast;
 
@@ -62,8 +62,15 @@ fn nobody_becomes_a_contact_before_we_agree() {
     assert_eq!(ana.standing(EVE), Some(Standing::Requested));
     let contact = &ana.client.contacts()[&EVE];
     assert_eq!((&*contact.name, &*contact.claimed), ("Ben", "Ben, really"));
-    let number = ana.client.safety_number(EVE);
-    assert_eq!(number, Err(CommandError::Unconfirmed));
+    let compared = ana.client.compare(
+        EVE,
+        "",
+        Check {
+            way: Way::Call,
+            at: 1,
+        },
+    );
+    assert_eq!(compared, Err(CommandError::Unconfirmed));
     assert_eq!(ana.write(EVE, "hi"), Err(CommandError::NotAllowed));
     assert_eq!(ana.exchange(Vec::new()), []);
 }

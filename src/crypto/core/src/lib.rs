@@ -127,12 +127,12 @@ pub trait Sessions: IdentitySigner + Verifier + RequestSealer {
         moment: Moment<'_>,
     ) -> Result<(Identity, Vec<u8>), CryptoError>;
 
-    /// Digits that both people compare, in person or by voice, to rule out someone in between. They stand
-    /// for two accounts, in any order.
+    /// Digits that stand for one account. People read them to each other, to find out whether someone else is
+    /// in between.
     ///
     /// # Errors
-    /// If one of them cannot be an account.
-    fn safety_number(&self, accounts: [&PublicKey; 2]) -> Result<String, CryptoError>;
+    /// If this is not an account.
+    fn safety_code(&self, account: &PublicKey) -> Result<String, CryptoError>;
 
     /// The identity and the unused private keys, but no sessions. Only a [`Vault`] may keep them.
     ///

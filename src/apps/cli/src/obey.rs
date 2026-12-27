@@ -7,7 +7,7 @@ use crate::command::Command;
 use alkanet_crypto_core::Identity;
 use alkanet_crypto_signal::SignalSessions;
 use alkanet_identity_core::Invite;
-use alkanet_messaging_core::{CommandError, Names, Obstacle, OpenInvite};
+use alkanet_messaging_core::{Check, CommandError, Compared, Names, Obstacle, OpenInvite, Way};
 use alkanet_messaging_driver::Device;
 use alkanet_routes_core::Mode;
 
@@ -44,14 +44,12 @@ pub fn obey(device: &Device<SignalSessions>, command: &Command) -> String {
         Command::Mode { name, mode } => with_contact(device, name, |identity| {
             set_mode(device, name, identity, *mode)
         }),
-        Command::Safety { name } => with_contact(device, name, |identity| {
-            match device.act(|client, _| client.safety_number(identity)) {
-                Ok(number) => format!("safety {number}"),
-                Err(CommandError::Unconfirmed) => {
-                    format!("error {name} has not answered yet, so there is nothing to compare")
-                }
-                Err(error) => format!("error {error:?}"),
-            }
+        Command::Code => match device.act(|client, _| client.code()) {
+            Ok(code) => format!("code {code}"),
+            Err(error) => format!("error {error:?}"),
+        },
+        Command::Check { name, way, code } => with_contact(device, name, |identity| {
+            check(device, name, identity, (*way, code))
         }),
         Command::Delete { name } => with_contact(device, name, |identity| {
             let deleted = device.act(|client, _| client.forget(identity));
@@ -63,6 +61,33 @@ pub fn obey(device: &Device<SignalSessions>, command: &Command) -> String {
 
 fn said<T>(result: Result<T, CommandError>, done: String) -> String {
     result.map_or_else(|error| format!("error {error:?}"), |_| done)
+}
+
+fn check(
+    device: &Device<SignalSessions>,
+    name: &str,
+    with: Identity,
+    (way, code): (Way, &str),
+) -> String {
+    let compared = device.act(|client, moment| {
+        let at = moment.now;
+        client.compare(with, code, Check { way, at })
+    });
+    match compared {
+        Ok(Compared::Same) => format!("checked {name}"),
+        Ok(Compared::Different) => {
+            format!(
+                "different: this may not be {name}. Check every digit, and write nothing private"
+            )
+        }
+        Ok(Compared::Incomplete) => "error a code has 30 digits".to_owned(),
+        Ok(Compared::Own) => "error this is your own code".to_owned(),
+        Ok(Compared::FromChat) => "error a code from a chat proves nothing".to_owned(),
+        Err(CommandError::Unconfirmed) => {
+            format!("error {name} has not answered yet, so there is nothing to compare")
+        }
+        Err(error) => format!("error {error:?}"),
+    }
 }
 
 fn withdraw(device: &Device<SignalSessions>, name: &str) -> String {

@@ -1,6 +1,6 @@
 # First contact and what others learn about us
 
-- **Status:** Step 1 is built. Steps 2 to 4 are planned
+- **Status:** Steps 1 and 2 are built. Steps 3 and 4 are planned
 - **Decision:** [ADR-0030](../adr/0030-people-agree-before-they-are-contacts.md)
 - **Research:** [First contact, impersonation and what others learn about us](../research/13-first-contact.md)
 - **Attacks and tests:** [docs/threats](../threats/README.md), T82 to T105
@@ -23,8 +23,9 @@ A request carries no text of its own. A text would reach us before we agree, and
 
 ## Step 2: guided check
 
-People compare codes step by step, not with a switch. The app records how and when. Codes sent in the same chat, a
-call alone, and introductions do not count. See [#124](https://github.com/datadir-lab/alkanet/issues/124).
+People enter the code that the other one sees, instead of pressing a switch. The app records how and when. Codes sent
+in a chat and introductions do not count, and a call counts less. See
+[ADR-0031](../adr/0031-people-compare-codes-step-by-step.md).
 
 ## Step 3: name and picture
 

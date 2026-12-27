@@ -7,6 +7,7 @@
 
 extern crate alloc;
 
+mod checking;
 mod client;
 mod contact;
 mod inviting;
@@ -20,6 +21,7 @@ mod saving;
 mod who;
 mod work;
 
+pub use checking::{Check, Compared, Way};
 pub use client::{Client, CommandError, Obstacle, Profile};
 pub use contact::{Contact, Message, State};
 pub use inviting::{Names, OpenInvite};

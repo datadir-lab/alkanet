@@ -5,7 +5,7 @@
 
 use alkanet_crypto_core::Identity;
 use alkanet_envelope_core::{Address, EventId};
-use alkanet_messaging_core::{Doubt, Message, Names, Obstacle, Standing, State};
+use alkanet_messaging_core::{Compared, Doubt, Message, Names, Obstacle, Standing, State, Way};
 use alkanet_messaging_ui::{Backend, Chat, Panel, Screen, Unused};
 use alkanet_routes_core::Mode;
 
@@ -22,9 +22,18 @@ pub const SCENES: &[Scene] = &[
         chat(screen);
         screen.open = Some(Identity([3; 33]));
     }),
-    ("safety", |screen| {
+    ("how-to-check", |screen| {
         chat(screen);
-        screen.panel = Panel::Safety("0123456789".repeat(6));
+        screen.panel = Panel::HowToCheck;
+    }),
+    ("check", |screen| {
+        chat(screen);
+        screen.own_code = "0123456789".repeat(3);
+        screen.panel = Panel::Check(Way::Call);
+    }),
+    ("different", |screen| {
+        chat(screen);
+        screen.panel = Panel::Different(Way::Call);
     }),
     ("direct", |screen| {
         chat(screen);
@@ -95,6 +104,7 @@ impl Backend for Pretended {
             doubts: Vec::from_iter((number == 4).then(|| Doubt::Resembles("Ben".to_owned()))),
             messages: (0..).zip(talk).map(message).collect(),
             unreadable: 0,
+            checked: None,
             mode: if number == 2 {
                 Mode::Fast
             } else {
@@ -151,8 +161,12 @@ impl Backend for Pretended {
         Ok(())
     }
 
-    fn safety_number(&mut self, _: Identity) -> Result<String, String> {
-        Err("Nobody is real here.".to_owned())
+    fn code(&self) -> Result<String, String> {
+        Ok("0123456789".repeat(3))
+    }
+
+    fn compare(&mut self, _: Identity, _: &str, _: Way) -> Result<Compared, String> {
+        Ok(Compared::Different)
     }
 
     fn set_mode(&mut self, _: Identity, _: Mode) -> Result<(), String> {

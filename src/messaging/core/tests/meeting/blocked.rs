@@ -8,7 +8,7 @@ use crate::plain::{self, Counter};
 use alkanet_crypto_core::Moment;
 use alkanet_envelope_core::{Body, Envelope};
 use alkanet_identity_core::{DeviceList, Introduction, Issue, Proof};
-use alkanet_messaging_core::{Client, CommandError, Request, Standing};
+use alkanet_messaging_core::{Check, Client, CommandError, Request, Standing, Way};
 use alkanet_relays_core::Request as RelayRequest;
 use alkanet_routes_core::Mode::{Fast, Private};
 
@@ -42,8 +42,15 @@ fn a_contradiction_blocks_the_chat_until_it_is_deleted() {
     let blocked = |ben: &mut Someone| {
         assert_eq!(ben.standing(ANA), Some(Standing::Blocked));
         assert_eq!(ben.write(ANA, "secret"), Err(CommandError::Blocked));
-        let number = ben.client.safety_number(ANA);
-        assert_eq!(number, Err(CommandError::Blocked));
+        let compared = ben.client.compare(
+            ANA,
+            "",
+            Check {
+                way: Way::Call,
+                at: 1,
+            },
+        );
+        assert_eq!(compared, Err(CommandError::Blocked));
     };
     blocked(&mut ben);
     let after = from_ana(&mut ana, Body::Text("trust me".to_owned()));

@@ -5,6 +5,7 @@
 
 mod backend;
 mod chat;
+mod checking;
 mod forms;
 mod invites;
 mod parts;
@@ -13,6 +14,7 @@ mod side;
 mod start;
 
 pub use backend::{Backend, Connect, Start};
+pub use checking::Checked;
 pub use invites::Unused;
 pub use screen::{Chat, Panel, Screen};
 

@@ -152,10 +152,9 @@ impl Sessions for Plain {
         Ok((sender, event.to_vec()))
     }
 
-    fn safety_number(&self, accounts: [&PublicKey; 2]) -> Result<String, CryptoError> {
-        let mut accounts = accounts.map(|account| format!("{:?}", account.0));
-        accounts.sort();
-        Ok(accounts.concat())
+    fn safety_code(&self, account: &PublicKey) -> Result<String, CryptoError> {
+        let numbers = account.0.iter().map(|byte| format!("{byte:03}"));
+        Ok(numbers.collect())
     }
 
     fn save(&self) -> Result<Vec<u8>, CryptoError> {
