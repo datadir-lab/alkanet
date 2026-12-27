@@ -8,7 +8,7 @@
 use crate::fields::field;
 use crate::forms::done;
 use crate::inputs::Input;
-use crate::parts::{button, note, quiet_button};
+use crate::parts::{button, heading, note, quiet_button};
 use crate::screen::{Chat, Panel, Screen};
 use crate::{tr, tr_count};
 use alkanet_messaging_core::{Compared, Standing, Way};
@@ -72,6 +72,15 @@ impl Screen {
     }
 }
 
+/// The same as [`state`] in a few words, for the line below the name.
+pub fn brief(chat: &Chat) -> &'static str {
+    match chat.checked.map(|checked| checked.way) {
+        None => tr!("check.short.none"),
+        Some(Way::Together) => tr!("check.short.together"),
+        Some(Way::Call) => tr!("check.short.call"),
+    }
+}
+
 /// Whether we know who this is. People should see it before they write something private.
 pub fn state(chat: &Chat) -> Option<String> {
     let name = &chat.name;
@@ -97,7 +106,7 @@ pub fn how(area: El, chat: &Chat, theme: &Theme) -> El {
         let choice = quiet_button(key, label, theme);
         choice.on_press(move |screen: &mut Screen| screen.show(Panel::Check(way)))
     };
-    area.child(title(tr!("check.how.title", name = name), theme))
+    area.child(heading(tr!("check.how.title", name = name), theme))
         .child(note(tr!("check.how.text", name = name), theme))
         .child(
             row()
@@ -116,7 +125,7 @@ pub fn check(area: El, screen: &Screen, chat: &Chat, way: Way, theme: &Theme) ->
     };
     let compare = button("compare", tr!("check.button"));
     let compare = compare.on_press(move |screen: &mut Screen, tx: &mut Tx| screen.compare(way, tx));
-    area.child(title(tr!("check.title", name = name), theme))
+    area.child(heading(tr!("check.title", name = name), theme))
         .child(note(explanation, theme))
         .child(note(tr!("check.own"), theme))
         .child(
@@ -140,7 +149,7 @@ pub fn different(area: El, chat: &Chat, way: Way, theme: &Theme) -> El {
     let name = &chat.name;
     let again = button("again", tr!("check.different.again"));
     let again = again.on_press(move |screen: &mut Screen| screen.show(Panel::Check(way)));
-    area.child(title(tr!("check.different.title"), theme))
+    area.child(heading(tr!("check.different.title"), theme))
         .child(crate::parts::warning(tr!("check.different.text", name = name)).key("different"))
         .child(
             row()
@@ -153,8 +162,4 @@ pub fn different(area: El, chat: &Chat, way: Way, theme: &Theme) -> El {
 fn in_groups(code: &str) -> String {
     let groups = code.as_bytes().chunks(5).map(String::from_utf8_lossy);
     groups.collect::<Vec<_>>().join("  ")
-}
-
-fn title(content: impl Into<String>, theme: &Theme) -> El {
-    text(content.into()).font(type_::TITLE).color(theme.text)
 }

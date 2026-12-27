@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Enforces ADR-0034 and ADR-0035.
+//! Enforces ADR-0034, ADR-0035 and ADR-0039.
 
+use architecture_tests::boundary::missing_tests;
 use architecture_tests::source::{files, read};
 use architecture_tests::text::{keys, texts_in_code};
 
 const LANGUAGES: &str = "src/messaging/ui/locales/app";
 /// Files without texts for people, although they look like it.
-const EXCEPTIONS: [&str; 2] = [
+const EXCEPTIONS: [&str; 3] = [
     // Names of folders.
     "src/apps/desktop/src/folder.rs",
     // Pretended people for pictures.
     "src/apps/desktop/src/scenes.rs",
+    "src/apps/desktop/src/pretended.rs",
 ];
 
 fn screens() -> Vec<(String, String)> {
@@ -99,4 +101,15 @@ fn forms_use_the_one_field() {
             "ADR-0035: {path} has its own input. Use `field`"
         );
     }
+}
+
+#[test]
+fn easy_screens_keep_their_warnings() {
+    let required = [
+        "warnings_are_visible_without_pressing_anything",
+        "messages_stay_new_while_the_window_is_in_the_background",
+        "nobody_is_told_that_we_looked",
+    ];
+    let missing = missing_tests(&files("src", ".rs"), &required);
+    assert!(missing.is_empty(), "ADR-0039: src lacks {missing:?}");
 }

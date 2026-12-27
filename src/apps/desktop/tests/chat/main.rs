@@ -8,6 +8,7 @@ mod app;
 mod checking;
 mod forms;
 mod introducing;
+mod list;
 mod strangers;
 
 use alkanet_messaging_core::State;
@@ -41,6 +42,7 @@ fn two_people_chat_through_the_screen() {
 #[test]
 fn a_damaged_invite_is_explained_and_nothing_is_lost() {
     let mut ben = App::start("Ben", &nowhere());
+    ben.press("new-chat");
     ben.press("use-invite");
     ben.fill("contact-name", "Ana");
     ben.fill("invite-field", "alkanet:abc");
@@ -110,6 +112,7 @@ fn leaving_tor_needs_a_confirmation() {
     let (_ana, mut ben) = ana_and_ben();
     let mode = |app: &App| app.runtime.state.chats[0].mode;
     assert_eq!(mode(&ben), Mode::Fast);
+    ben.press("about");
     ben.press("mode");
     assert_eq!(mode(&ben), Mode::Private);
     assert!(
@@ -119,11 +122,13 @@ fn leaving_tor_needs_a_confirmation() {
     ben.fill("draft", "only over Tor");
     ben.press("send");
 
+    ben.press("about");
     ben.press("mode");
     assert_eq!(ben.runtime.state.panel, Panel::Direct);
     assert_eq!(mode(&ben), Mode::Private, "nothing was confirmed");
     ben.press("done");
     assert_eq!(mode(&ben), Mode::Private);
+    ben.press("about");
     ben.press("mode");
     ben.press("confirm-direct");
     assert_eq!(mode(&ben), Mode::Fast);

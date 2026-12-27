@@ -6,10 +6,14 @@
 mod folder;
 #[cfg(test)]
 mod language_tests;
+#[cfg(any(test, feature = "tools"))]
+mod pretended;
 mod route;
 mod saved;
 #[cfg(any(test, feature = "tools"))]
 mod scenes;
+#[cfg(test)]
+mod warning_tests;
 
 pub use folder::usual as usual_folder;
 
@@ -49,6 +53,8 @@ impl Backend for Running {
                 claimed: contact.claimed.clone(),
                 doubts: doubts.remove(with).unwrap_or_default(),
                 messages: contact.messages.clone(),
+                unread: contact.unread(),
+                minute: moment.now / 60_000,
                 unreadable: contact.unreadable,
                 standing: contact.standing(*with),
                 checked: contact.check.map(|check| Checked {
@@ -114,6 +120,11 @@ impl Backend for Running {
             .device
             .act(|client, moment| client.write(to, text, moment));
         written.map(drop).map_err(explain)
+    }
+
+    fn mark_read(&mut self, with: Identity) {
+        // Whoever is gone has nothing to read.
+        let _ = self.device.act(|client, _| client.mark_read(with));
     }
 
     fn code(&self) -> Result<String, String> {
@@ -253,5 +264,6 @@ pub fn run(folder: PathBuf) {
         ..AppSpec::without_init(tr!("app.name"), (920.0, 620.0), alkanet_messaging_ui::view)
     }
     .with_state(screen(changed, folder))
+    .on_focus(|screen: &mut Screen, focused, _| screen.set_focused(focused))
     .run();
 }

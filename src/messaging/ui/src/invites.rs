@@ -7,13 +7,13 @@ use crate::fields::field;
 use crate::forms::done;
 use crate::inputs::Input;
 use crate::introducing;
-use crate::parts::{button, note, quiet_button, warning};
+use crate::parts::{button, heading, note, quiet_button, warning};
 use crate::screen::{Chat, Panel, Screen};
 use crate::{tr, tr_count};
 use alkanet_envelope_core::Address;
 use alkanet_messaging_core::{Doubt, Names};
 use rune::tok::{Theme, type_};
-use rune::{El, ScrollSpec, TextEdit, Tx, col, row, text};
+use rune::{El, TextEdit, Tx, col, row, text};
 
 /// An invite that nobody has used yet.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -56,7 +56,7 @@ impl Screen {
     }
 
     pub(crate) fn use_invite(&mut self, tx: &mut Tx) {
-        if !self.are_complete(&[Input::Contact, Input::Invite], tx) {
+        if !self.are_complete(&[Input::Invite, Input::Contact], tx) {
             return;
         }
         let names = Names {
@@ -90,24 +90,19 @@ impl Screen {
 
 pub fn invite(area: El, screen: &Screen, theme: &Theme) -> El {
     let make = button("make-invite", tr!("invite.button")).on_press(Screen::make_invite);
-    let area = area
-        .child(title(tr!("invite.title"), theme))
+    area.child(heading(tr!("invite.title"), theme))
+        .child(note(tr!("invite.text"), theme))
         .child(field(screen, Input::Guest, theme))
-        .child(
-            row()
-                .gap(8.0)
-                .child(make)
-                .child(done(tr!("button.cancel"), theme)),
-        );
-    if screen.invites.is_empty() {
-        return area;
-    }
+        .child(row().child(make))
+}
+
+/// The invites that nobody has used yet.
+pub fn unused(screen: &Screen, theme: &Theme) -> El {
     let mut unused = col().key("unused").w_full().gap(6.0);
     for (index, invite) in screen.invites.iter().enumerate() {
         unused = unused.child(unused_invite(index, invite, theme));
     }
-    area.child(note(tr!("invite.unused"), theme))
-        .child(unused.scroll(ScrollSpec::default()).grow(1.0).min_h(0.0))
+    unused
 }
 
 fn unused_invite(index: usize, invite: &Unused, theme: &Theme) -> El {
@@ -129,7 +124,7 @@ fn unused_invite(index: usize, invite: &Unused, theme: &Theme) -> El {
 
 pub fn new_invite(area: El, invite: &str, theme: &Theme) -> El {
     let copy = invite.to_owned();
-    area.child(title(tr!("new-invite.title"), theme))
+    area.child(heading(tr!("new-invite.title"), theme))
         .child(note(tr!("new-invite.text"), theme))
         .child(
             text(invite.to_owned())
@@ -155,23 +150,18 @@ pub fn new_invite(area: El, invite: &str, theme: &Theme) -> El {
 
 pub fn use_invite(area: El, screen: &Screen, theme: &Theme) -> El {
     let add = button("add", tr!("use-invite.button")).on_press(Screen::use_invite);
-    area.child(title(tr!("use-invite.title"), theme))
-        .child(field(screen, Input::Contact, theme))
+    area.child(heading(tr!("use-invite.title"), theme))
         .child(field(screen, Input::Invite, theme))
+        .child(field(screen, Input::Contact, theme))
         .child(field(screen, Input::Own, theme))
-        .child(
-            row()
-                .gap(8.0)
-                .child(add)
-                .child(done(tr!("button.cancel"), theme)),
-        )
+        .child(row().child(add))
 }
 
 /// Someone used our invite. What they wrote themselves is hidden at first, because it could be abuse.
 pub fn request(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     let name = &chat.name;
     let area = area
-        .child(title(tr!("request.title", name = name), theme))
+        .child(heading(tr!("request.title", name = name), theme))
         .child(note(request_text(chat), theme));
     let area = introducing::origin(area, screen, chat, theme);
     let area = match doubt(chat) {
@@ -210,8 +200,4 @@ pub fn doubt(chat: &Chat) -> Option<String> {
         Doubt::Resembles(other) => tr!("doubt.resembles", name = other),
         Doubt::Official => tr!("doubt.official").to_owned(),
     })
-}
-
-fn title(content: impl Into<String>, theme: &Theme) -> El {
-    text(content.into()).font(type_::TITLE).color(theme.text)
 }

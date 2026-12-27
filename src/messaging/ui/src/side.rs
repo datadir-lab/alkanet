@@ -1,53 +1,68 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! The list of contacts.
+//! The list of chats, like in other messengers.
 
-use crate::parts::quiet_button;
+use crate::chats::ago;
+use crate::parts::{accent, avatar, heading, round_button};
 use crate::screen::{Chat, Panel, Screen};
-use crate::tr;
+use crate::signs::PLUS;
+use crate::{tr, tr_count};
 use alkanet_messaging_core::Standing;
 use rune::tok::{Theme, radius, type_};
 use rune::{Color, El, ScrollSpec, col, row, text};
 
+const WIDTH: f32 = 280.0;
+
 pub fn view(screen: &Screen, theme: &Theme) -> El {
-    let mut contacts = col().key("contacts").w_full().gap(2.0);
+    let mut chats = col().key("contacts").w_full().gap(2.0);
     for (index, chat) in screen.chats.iter().enumerate() {
-        contacts = contacts.child(contact(index, chat, screen.open == Some(chat.with), theme));
+        let is_open = screen.panel == Panel::Chat && screen.open == Some(chat.with);
+        chats = chats.child(contact(index, chat, is_open, theme));
     }
-    let invite = quiet_button("invite", tr!("side.invite"), theme)
-        .on_press(|screen: &mut Screen| screen.show(Panel::Invite));
-    let accept =
-        quiet_button("use-invite", tr!("side.use-invite"), theme).on_press(Screen::open_use_invite);
-    let me = quiet_button("me", tr!("side.me"), theme).on_press(Screen::open_me);
     col()
-        .w(220.0)
+        .w(WIDTH)
         .h_full()
-        .padding(12.0)
-        .gap(8.0)
+        .padding(10.0)
+        .gap(10.0)
         .fill(theme.card)
-        .child(text(tr!("app.name")).font(type_::TITLE).color(theme.text))
-        .child(contacts.scroll(ScrollSpec::default()).grow(1.0).min_h(0.0))
-        .child(invite.w_full())
-        .child(accept.w_full())
-        .child(me.w_full())
+        .child(header(screen, theme))
+        .child(chats.scroll(ScrollSpec::default()).grow(1.0).min_h(0.0))
+}
+
+fn header(screen: &Screen, theme: &Theme) -> El {
+    let me = row()
+        .key("me")
+        .role("button")
+        .label(tr!("side.me"))
+        .focusable(true)
+        .radius(18.0)
+        .on_press(Screen::open_me)
+        .child(avatar(&screen.me, 0, 36.0));
+    let new = round_button("new-chat", &PLUS, tr!("side.new"), theme)
+        .on_press(|screen: &mut Screen| screen.show(Panel::New));
+    row()
+        .w_full()
+        .px(4.0)
+        .gap(10.0)
+        .center_y()
+        .child(me)
+        .child(heading(tr!("side.title"), theme).grow(1.0).min_w(0.0))
+        .child(new)
 }
 
 fn contact(index: usize, chat: &Chat, open: bool, theme: &Theme) -> El {
     let with = chat.with;
-    let last = chat.messages.last();
-    let last = match chat.standing {
-        Standing::Requested => tr!("side.request"),
-        _ => last.map_or("", |message| message.text.as_str()),
-    };
-    let last = last.lines().next().unwrap_or_default().to_owned();
     row()
         .key(format!("contact-{index}"))
         .role("button")
-        .label(chat.name.clone())
+        .label(label(chat))
         .focusable(true)
         .w_full()
-        .padding(8.0)
+        .px(8.0)
+        .py(9.0)
+        .gap(10.0)
+        .center_y()
         .radius(radius::MD)
         .fill(if open {
             theme.control_off
@@ -55,17 +70,90 @@ fn contact(index: usize, chat: &Chat, open: bool, theme: &Theme) -> El {
             Color::TRANSPARENT
         })
         .on_press(move |screen: &mut Screen| screen.show_chat(with))
+        .child(avatar(&chat.name, chat.color(), 42.0))
+        .child(summary(chat, theme))
+}
+
+/// The name and the last message, with when it was.
+fn summary(chat: &Chat, theme: &Theme) -> El {
+    let last = chat.messages.last();
+    let (line, color) = match (chat.standing, chat.suggestions.first()) {
+        (Standing::Requested, _) => (tr!("side.request").to_owned(), theme.text),
+        (_, Some(met)) => (tr!("side.suggestion", name = met.name), theme.text),
+        _ => (
+            last.map_or_else(|| begun(chat).to_owned(), |message| message.text.clone()),
+            theme.text_secondary,
+        ),
+    };
+    let when = last.map(|message| ago(chat.age(message)));
+    let above = row()
+        .w_full()
+        .gap(6.0)
+        .center_y()
         .child(
-            col()
-                .gap(2.0)
-                .w_full()
-                .child(text(chat.name.clone()).font(type_::LABEL).color(theme.text))
-                .child(
-                    text(last)
-                        .font(type_::BODY)
-                        .color(theme.text_secondary)
-                        .w_full()
-                        .max_lines(1),
-                ),
+            text(chat.name.clone())
+                .font(type_::TITLE)
+                .color(theme.text)
+                .grow(1.0)
+                .min_w(0.0)
+                .max_lines(1),
         )
+        .child(
+            text(when.unwrap_or_default())
+                .font(type_::SECTION)
+                .color(theme.text_secondary),
+        );
+    let below = row().w_full().gap(6.0).center_y().child(
+        text(line)
+            .font(type_::BODY)
+            .color(color)
+            .grow(1.0)
+            .min_w(0.0)
+            .max_lines(1),
+    );
+    let below = if chat.is_new() {
+        below.child(badge(chat))
+    } else {
+        below
+    };
+    col()
+        .gap(3.0)
+        .grow(1.0)
+        .min_w(0.0)
+        .child(above)
+        .child(below)
+}
+
+/// What to say about a chat without messages.
+fn begun(chat: &Chat) -> &'static str {
+    match chat.standing {
+        Standing::Unconfirmed => tr!("chat.short.unconfirmed"),
+        Standing::Blocked => tr!("chat.short.blocked"),
+        Standing::Confirmed | Standing::Requested => tr!("side.begun"),
+    }
+}
+
+/// How many messages are new. A request has none, but also waits for us.
+fn badge(chat: &Chat) -> El {
+    let count = match chat.unread {
+        0 => String::new(),
+        count @ 1..100 => count.to_string(),
+        _ => "99+".to_owned(),
+    };
+    let size = if count.is_empty() { 10.0 } else { 18.0 };
+    row()
+        .h(size)
+        .min_w(size)
+        .px(if count.len() > 1 { 5.0 } else { 0.0 })
+        .center()
+        .radius(size / 2.0)
+        .fill(accent())
+        .child(text(count).font(type_::SECTION).color(Color::WHITE))
+}
+
+fn label(chat: &Chat) -> String {
+    match chat.unread {
+        0 => chat.name.clone(),
+        count => tr_count!("side.unread", count as u64, name = chat.name),
+    }
 }

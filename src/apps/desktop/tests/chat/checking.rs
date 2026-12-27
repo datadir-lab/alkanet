@@ -16,6 +16,7 @@ fn wait_for_both(ana: &mut App, ben: &mut App) {
 }
 
 fn start(app: &mut App, way: &str) -> String {
+    app.press("about");
     app.press("check");
     app.press(way);
     app.runtime.state.own_code.clone()
