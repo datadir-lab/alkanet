@@ -60,7 +60,8 @@ impl Step {
                 "warnings",
             ]],
             Self::Build => &[&["cargo", "build", "--workspace", "--all-targets", "--locked"]],
-            Self::Test => &[&["cargo", "test", "--workspace", "--locked", "--quiet"]],
+            // See `programs`.
+            Self::Test => &[],
             Self::Dependencies => &[&["cargo-deny", "--workspace", "check"]],
             Self::Vulnerabilities => LIST_AND_SCAN,
             Self::Workflows => &[&["actionlint"]],
@@ -108,7 +109,7 @@ pub fn for_gate(name: &str) -> Option<Vec<Step>> {
         "commit" => Some(COMMIT.to_vec()),
         "checks" => Some(CHECKS.to_vec()),
         "policy" => Some(POLICY.to_vec()),
-        "push" => Some([CHECKS, POLICY].concat()),
+        "push" | "all" => Some([CHECKS, POLICY].concat()),
         _ => None,
     }
 }
