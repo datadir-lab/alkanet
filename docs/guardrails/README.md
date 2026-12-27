@@ -28,6 +28,7 @@ What is enforced today, and by which check. A test keeps this list complete.
 | Private mode uses only Tor, and only onion relays | ADR-0026 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/routes` and `tests/e2e` |
 | Requests to relays are encrypted to the key of the relay | ADR-0027 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/crypto/adapters/signal` and `tests/e2e` |
 | Private mode is tested with the official Tor program | ADR-0028 | `tests/architecture/tests/boundaries.rs`, which requires tests in `tests/tor` |
+| No native program is started except the pinned Tor | ADR-0029 | `tests/architecture/tests/plugins.rs`, `cargo xtask tor-release` |
 | Limits on file size and complexity | ADR-0007 | `tests/architecture/tests/quality.rs`, Clippy |
 | Pull requests carry the milestone of a linked issue | ADR-0015 | `tests/architecture/tests/quality.rs`, `cargo xtask check-pr` |
 | SBOM and vulnerability scans | ADR-0008 | `tests/architecture/tests/quality.rs`, `cargo-deny`, `syft`, `grype` |

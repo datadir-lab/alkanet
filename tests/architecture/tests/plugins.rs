@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Enforces ADR-0019 and ADR-0020.
+//! Enforces ADR-0019, ADR-0020 and ADR-0029.
 
+use architecture_tests::adr::defines_test;
 use architecture_tests::plugin::{PERMISSIVE_NOTICE, is_permissive, problems, uses_a_plugin};
 use architecture_tests::source::{crates, files, read};
 
@@ -39,4 +40,54 @@ fn only_plugin_tools_are_permissive() {
         root.contains("license = \"AGPL-3.0-or-later\""),
         "ADR-0020: the app stays AGPL"
     );
+}
+
+#[test]
+fn only_the_pinned_tor_is_started() {
+    let launcher = "src/routes/adapters/tor/src/own.rs";
+    for (path, source) in files("src", ".rs") {
+        let starts = source.contains("Command::new(");
+        let is_test = path.contains("/tests/");
+        assert!(
+            !starts || is_test || path == launcher,
+            "ADR-0029: {path} must not start other programs"
+        );
+    }
+    let launcher = read(launcher);
+    assert!(
+        launcher.contains("if !(self.own.is_genuine)(&self.own.folder)"),
+        "ADR-0029: the program is checked before each start"
+    );
+    for app in ["cli", "desktop"] {
+        let route = read(&format!("src/apps/{app}/src/route.rs"));
+        assert!(
+            route.contains("holds_exactly(folder, &pinned(), sha256)")
+                && route.contains("more: Vec::new()"),
+            "ADR-0029: src/apps/{app} starts Tor only as it was pinned"
+        );
+    }
+}
+
+#[test]
+fn the_pinned_tor_is_compared_with_the_signed_list() {
+    let steps = read("xtask/src/gate/steps.rs");
+    let policy = steps.split("const POLICY").nth(1).unwrap_or_default();
+    assert!(
+        policy.contains("Step::TorRelease") && steps.contains("\"tor-release\""),
+        "ADR-0029: the gate compares our hashes with those that the Tor Project signed"
+    );
+    let release = read("xtask/src/tor/release.rs");
+    for test in ["only_the_right_key_counts", "every_line_has_to_be_signed"] {
+        assert!(defines_test(&release, test), "ADR-0029: {test} is missing");
+    }
+    // An archive that we download, but whose program the app refuses, would only be noticed by people.
+    let accepted = read("src/routes/adapters/tor/programs.sha256");
+    for line in read("plugins/tor/tor.sha256").lines() {
+        let system = line.split("tor-expert-bundle-").nth(1).unwrap_or_default();
+        let system = system.rsplit_once('-').unwrap_or_default().0;
+        assert!(
+            !system.is_empty() && accepted.contains(&format!("  {system}/tor")),
+            "ADR-0029: the app accepts no program for `{line}`"
+        );
+    }
 }

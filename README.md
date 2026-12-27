@@ -35,8 +35,16 @@ The relay needs a key that stays the same. `cargo run --package alkanet-apps-rel
 Keep it in the variable `ALKANET_RELAY_KEY` of the relay, and show it to nobody. The relay then always prints the same
 public key after `#`.
 
-Everyone who uses the app needs a running Tor program as well, version 0.4.9.13 or later. Earlier ones can mix paths
-that must stay apart. Enter the relay as `<address>.onion:4600#<key>`, or with both addresses as
+The app starts its own Tor program if the Tor plugin is installed:
+
+```sh
+cargo xtask plugins target/debug
+```
+
+It downloads the official program once and checks it. Without the plugin, everyone needs a running Tor program,
+version 0.4.9.13 or later. Earlier ones can mix paths that must stay apart.
+
+Enter the relay as `<address>.onion:4600#<key>`, or with both addresses as
 `relay.example:4600,<address>.onion:4600#<key>`. The app uses port 9050. If your Tor listens
 elsewhere, set `ALKANET_TOR_PORT`, for example to 9150 for Tor Browser.
 

@@ -19,7 +19,9 @@ harness = false
 e2e-tests.workspace = true
 
 [dev-dependencies]
+alkanet-crypto-signal.workspace = true
 alkanet-messaging-core.workspace = true
+alkanet-messaging-disk.workspace = true
 alkanet-routes-tor.workspace = true
 
 [lints]

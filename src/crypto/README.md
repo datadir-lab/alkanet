@@ -13,6 +13,7 @@ The only place with cryptographic code. Everything else uses the interface in `c
   `SigningKey` and `Signatures` ([ADR-0024](../../docs/adr/0024-two-signatures-for-accounts.md)).
 - `RequestSealer`: encrypts requests to relays and opens their answers. `adapters/signal` has it as `Requests`, and
   `RelayIdentity` for the relay ([ADR-0027](../../docs/adr/0027-requests-to-relays-are-encrypted.md)).
+- `sha256` in `adapters/signal`: to compare a file with a known hash.
 - `Vault`: seals what is saved, with a separate key for each `Drawer`.
 - `adapters/vault`: `PassphraseVault`, which a passphrase opens.
 - `Random` and `Moment`: randomness and time, passed in so that simulations can be repeated.

@@ -18,11 +18,8 @@ To add a test, write a function that takes a `&Network`, and list it in `tests/n
 ## Rules
 
 - All tests share one network. None of them may stop or change it for the others.
-- Only the program in `tor.sha256` runs ([ADR-0028](../../docs/adr/0028-private-mode-is-tested-with-the-real-tor.md)).
+- Only the program of [the Tor plugin](../../plugins/tor/README.md) runs ([ADR-0028](../../docs/adr/0028-private-mode-is-tested-with-the-real-tor.md)).
 - Nothing connects to another computer.
-- To raise the version, get `sha256sums-signed-build.txt` and its `.asc` from
-  `https://dist.torproject.org/torbrowser/<version>/`. Check the signature with the key of the Tor Browser
-  Developers, `EF6E 286D DA85 EA2A 4BA7 DE68 4E2C 6E87 9329 8290`. Then copy the lines.
 
 ## Tests
 

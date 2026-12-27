@@ -1,12 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Connections through a Tor program on this computer, for the mode `Private`. See ADR-0026.
+//! Connections through a Tor program on this computer, for the mode `Private`. See ADR-0026 and
+//! ADR-0029.
 //!
 //! We speak SOCKS 5 (RFC 1928 and 1929) with it. This crate connects to nothing but this computer, and
 //! never looks up a name itself.
 
-use std::fmt::Write as _;
+mod own;
+mod pins;
+
+pub use own::Own;
+pub use pins::{Pin, pinned};
+
+use crate::own::Launcher;
+use std::fmt::{self, Debug, Formatter, Write as _};
 use std::io::{self, ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -25,18 +33,48 @@ const CONNECT: u8 = 1;
 const NAME: u8 = 3;
 
 /// The Tor program of this computer.
-#[derive(Debug)]
 pub struct Tor {
-    port: u16,
+    source: Source,
     running: AtomicBool,
 }
 
+enum Source {
+    /// Someone else started it.
+    Port(u16),
+    Own(Launcher),
+}
+
+impl Debug for Tor {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.debug_struct("Tor").finish_non_exhaustive()
+    }
+}
+
 impl Tor {
+    /// A Tor program that already listens on this port.
     #[must_use]
     pub const fn new(port: u16) -> Self {
         Self {
-            port,
+            source: Source::Port(port),
             running: AtomicBool::new(true),
+        }
+    }
+
+    /// Our own Tor program. It starts when it is needed first, and again if it ended. It stops with this value.
+    #[must_use]
+    pub const fn own(own: Own) -> Self {
+        Self {
+            source: Source::Own(Launcher::new(own)),
+            running: AtomicBool::new(true),
+        }
+    }
+
+    /// The process of our own program, once it was needed.
+    #[must_use]
+    pub fn process(&self) -> Option<u32> {
+        match &self.source {
+            Source::Port(_) => None,
+            Source::Own(launcher) => launcher.process(),
         }
     }
 
@@ -66,7 +104,11 @@ impl Tor {
     /// Opens a connection to Tor. The name and password are not secret: Tor keeps connections with different
     /// ones apart.
     fn greet(&self, lane: &[u8]) -> io::Result<TcpStream> {
-        let tor = SocketAddr::from((Ipv4Addr::LOCALHOST, self.port));
+        let port = match &self.source {
+            Source::Port(port) => *port,
+            Source::Own(launcher) => launcher.port()?,
+        };
+        let tor = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
         let mut connection = TcpStream::connect_timeout(&tor, PATIENCE)?;
         connection.set_read_timeout(Some(PATIENCE))?;
         connection.set_write_timeout(Some(PATIENCE))?;

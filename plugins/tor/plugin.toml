@@ -1,0 +1,9 @@
+name = "tor"
+title = "Tor"
+description = "Hides your IP address from relays."
+# The version of Tor. The version in tor.sha256 is the one of Tor Browser, which Tor is released with.
+version = "0.4.9.18"
+licence = "BSD-3-Clause, and GPL-3.0 for the build with proof of work"
+source = "https://gitlab.torproject.org/tpo/core/tor"
+# Not a plugin in the sandbox, but a native program. The only one, see ADR-0029.
+kind = "program"

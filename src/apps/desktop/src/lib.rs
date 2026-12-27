@@ -116,7 +116,7 @@ pub fn screen(changed: Changed, folder: PathBuf) -> Screen {
     let connect = move |start: &Start<'_>| -> Result<Box<dyn Backend>, String> {
         let (disk, client) = saved::open(&folder, start)?;
         let changed = Arc::clone(&changed);
-        let tor = Arc::new(route::tor());
+        let tor = Arc::new(route::tor(&folder));
         let used = Arc::clone(&tor);
         let surroundings = Surroundings {
             random: Box::new(SystemRandom),

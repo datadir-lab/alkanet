@@ -16,6 +16,7 @@ pub enum Step {
     WorkflowLock,
     StagedSecrets,
     Secrets,
+    TorRelease,
 }
 
 type Commands = &'static [&'static [&'static str]];
@@ -76,6 +77,7 @@ impl Step {
                 "--no-banner",
             ]],
             Self::Secrets => &[&["gitleaks", "git", "--redact", "--no-banner"]],
+            Self::TorRelease => &[&["cargo", "xtask", "tor-release"]],
         }
     }
 
@@ -83,6 +85,7 @@ impl Step {
     pub const fn probe(self) -> Option<&'static [&'static str]> {
         match self {
             Self::WorkflowLock => Some(&["gh", "actions-lock", "--help"]),
+            Self::TorRelease => Some(&["gpg", "--version"]),
             _ => None,
         }
     }
@@ -97,6 +100,7 @@ const POLICY: &[Step] = &[
     Step::WorkflowSecurity,
     Step::WorkflowLock,
     Step::Secrets,
+    Step::TorRelease,
 ];
 
 pub fn for_gate(name: &str) -> Option<Vec<Step>> {
