@@ -156,6 +156,7 @@ impl<S: Sessions> Client<S> {
             return Err(CommandError::Blocked);
         }
         let id = self.send(to, Body::Text(text.to_string()), &mut moment)?;
+        self.send_receipts(to, &mut moment);
         let contact = self
             .contacts
             .get_mut(&to)

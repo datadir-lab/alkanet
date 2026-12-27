@@ -60,6 +60,12 @@ pub trait Backend {
     /// If the contact is unknown.
     fn set_mode(&mut self, contact: Identity, mode: Mode) -> Result<(), String>;
 
+    /// Chooses whether a contact is told that messages arrived.
+    ///
+    /// # Errors
+    /// If the contact is unknown.
+    fn set_receipts(&mut self, with: Identity, allowed: bool) -> Result<(), String>;
+
     /// Whether Tor was needed, and did not answer.
     fn is_tor_missing(&self) -> bool;
 

@@ -7,7 +7,7 @@ use alkanet_crypto_signal::sha256;
 use alkanet_messaging_core::State;
 use alkanet_messaging_disk::holds_exactly;
 use alkanet_routes_tor::{Own, Tor, pinned};
-use e2e_tests::online::{Person, states};
+use e2e_tests::online::{Person, own_states, states};
 use e2e_tests::relay::Relay;
 use e2e_tests::tor::Paths;
 use std::process::Command;
@@ -43,7 +43,11 @@ pub fn our_own_tor_starts_when_needed_survives_a_crash_and_stops_with_us(network
     );
     let ana_id = ben.meet(&ana, "first");
     ana.allow();
-    ben.wait("Ben knows", |client| states(client) == [State::Delivered]);
+    ana.wait("Ana has it", |client| states(client) == [State::Received]);
+    ana.reply("thanks");
+    ben.wait("Ben knows", |client| {
+        own_states(client) == [State::Delivered]
+    });
 
     let first = tor.process().expect("it runs");
     assert_ne!(connections::of(&[first]), [], "it listens");
@@ -53,7 +57,15 @@ pub fn our_own_tor_starts_when_needed_survives_a_crash_and_stops_with_us(network
         .act(|client, moment| client.write(ana_id, "second", moment));
     written.expect("they are contacts");
     let both = [State::Delivered, State::Delivered];
-    ben.wait("Ben knows both", |client| states(client) == both);
+    let received = |client: &_| {
+        states(client)
+            .iter()
+            .filter(|one| **one == State::Received)
+            .count()
+    };
+    ana.wait("Ana has both", |client| received(client) == 2);
+    ana.reply("thanks again");
+    ben.wait("Ben knows both", |client| own_states(client) == both);
     let second = tor.process().expect("it runs again");
     assert_ne!(first, second);
     assert_ne!(connections::of(&[second]), [], "it listens");

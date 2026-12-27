@@ -4,6 +4,7 @@
 //! A person we can write to, and what was said.
 
 use crate::checking::Check;
+use crate::receipts::Receipts;
 use crate::who::{Standing, Who};
 use alkanet_crypto_core::{Identity, PublicKey};
 use alkanet_envelope_core::{Address, EventId};
@@ -66,6 +67,7 @@ pub struct Contact {
     pub check: Option<Check>,
     /// The keys of the invite that they used, until we agree to have this contact.
     pub(crate) request: Option<Vec<u8>>,
+    pub(crate) receipts: Receipts,
     pub(crate) who: Who,
     pub(crate) destination: Destination,
     pub(crate) outbox: Queue<Outgoing>,
@@ -83,6 +85,7 @@ impl Contact {
             unreadable: 0,
             check: None,
             request: None,
+            receipts: Receipts::default(),
             who,
             destination,
             outbox: Queue::default(),

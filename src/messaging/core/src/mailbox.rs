@@ -17,6 +17,8 @@ pub struct Offer {
     /// The public keys in the invite. Whoever uses it has to sign them.
     pub keys: Vec<u8>,
     pub expires_at: u64,
+    /// Someone sent something else than a request. Nobody can use the invite any more.
+    pub spoiled: bool,
 }
 
 /// A place where one contact, or whoever uses an invite, leaves messages for us.
@@ -55,6 +57,11 @@ impl Mailbox {
     pub fn has_ended(&self, now: u64) -> bool {
         let offer = self.offer.as_ref();
         offer.is_some_and(|offer| offer.expires_at <= now)
+    }
+
+    /// Whether we stay away. Whoever writes to it could otherwise see from the free space that we were there.
+    pub fn is_spoiled(&self) -> bool {
+        self.offer.as_ref().is_some_and(|offer| offer.spoiled)
     }
 
     pub fn request(&self) -> Vec<u8> {

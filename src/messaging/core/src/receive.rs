@@ -16,10 +16,17 @@ impl<S: Sessions> Client<S> {
     pub(crate) fn receive(&mut self, address: Address, envelope: &[u8], mut moment: Moment<'_>) {
         let sealed = match Envelope::decode(envelope) {
             Ok(envelope) if envelope.to == address => envelope.sealed,
-            _ => return self.unreadable(self.owner(address)),
+            _ => {
+                self.spoil(address);
+                return self.unreadable(self.owner(address));
+            }
         };
         let Some(owner) = self.owner(address) else {
-            return self.receive_first(address, &sealed, &mut moment);
+            self.receive_first(address, &sealed, &mut moment);
+            if self.owner(address).is_none() {
+                self.spoil(address);
+            }
+            return;
         };
         match self.sessions.open(Some(owner), &sealed, moment.again()) {
             // It arrived before, and the relay did not hear that we have it.
@@ -114,9 +121,11 @@ impl<S: Sessions> Client<S> {
             return;
         }
         let text = match event.body {
-            Body::Delivered(id) => {
-                if let Some(position) = contact.advance(id, State::Delivered) {
-                    self.unsaved.mark(Part::Message(from, position));
+            Body::Delivered(ids) => {
+                for id in ids {
+                    if let Some(position) = contact.advance(id, State::Delivered) {
+                        self.unsaved.mark(Part::Message(from, position));
+                    }
                 }
                 return;
             }
@@ -131,7 +140,6 @@ impl<S: Sessions> Client<S> {
             state,
         });
         self.unsaved.mark(Part::Message(from, position));
-        // If this fails, the author sees "sent" instead of "delivered".
-        let _ = self.send(from, Body::Delivered(id), moment);
+        self.arrived(from, id, moment);
     }
 }

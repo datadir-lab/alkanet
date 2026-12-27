@@ -72,8 +72,10 @@ fn two_devices_talk_in_the_background() {
     wait(&ben_news, || {
         states(&ben, ana_identity) == [State::Received]
     });
+    ben.act(|client, moment| client.write(ana_identity, "hi", moment))
+        .unwrap();
     wait(&ana_news, || {
-        states(&ana, ben_identity) == [State::Delivered]
+        states(&ana, ben_identity) == [State::Delivered, State::Received]
     });
 }
 

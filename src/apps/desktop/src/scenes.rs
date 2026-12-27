@@ -39,6 +39,10 @@ pub const SCENES: &[Scene] = &[
         chat(screen);
         screen.panel = Panel::Direct;
     }),
+    ("about", |screen| {
+        chat(screen);
+        screen.panel = Panel::About;
+    }),
     ("delete", |screen| {
         chat(screen);
         screen.panel = Panel::Delete;
@@ -104,6 +108,7 @@ impl Backend for Pretended {
             doubts: Vec::from_iter((number == 4).then(|| Doubt::Resembles("Ben".to_owned()))),
             messages: (0..).zip(talk).map(message).collect(),
             unreadable: 0,
+            receipts: true,
             checked: None,
             mode: if number == 2 {
                 Mode::Fast
@@ -135,6 +140,7 @@ impl Backend for Pretended {
             address: Address([0; 32]),
             name: name.to_owned(),
             days,
+            spoiled: days == 1,
         };
         [("Omar", 13), ("Lara from the library", 1)]
             .map(unused)
@@ -170,6 +176,10 @@ impl Backend for Pretended {
     }
 
     fn set_mode(&mut self, _: Identity, _: Mode) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn set_receipts(&mut self, _: Identity, _: bool) -> Result<(), String> {
         Ok(())
     }
 

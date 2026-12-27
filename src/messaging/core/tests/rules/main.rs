@@ -208,7 +208,7 @@ fn a_delivered_message_stays_delivered() {
     ben.write("hello");
     ben.drop_off(&Response::Refused(Refusal::Full));
     let id = ben.client.contacts()[&ANA].messages[0].id;
-    ben.receive(from(ANA, Body::Delivered(id)));
+    ben.receive(from(ANA, Body::Delivered(vec![id])));
     assert_eq!(ben.states(), [State::Delivered]);
     ben.drop_off(&Response::Done);
     assert_eq!(ben.states(), [State::Delivered]);

@@ -76,7 +76,8 @@ fn leading_to(relay: &str, routes: &[Mode]) -> Vec<Mode> {
 
 impl<S: Sessions> Client<S> {
     /// The requests to send now, given the routes that work. Call it regularly and after every command.
-    pub fn due(&mut self, moment: Moment<'_>, routes: &[Mode]) -> Vec<Request> {
+    pub fn due(&mut self, mut moment: Moment<'_>, routes: &[Mode]) -> Vec<Request> {
+        self.send_due_receipts(&mut moment);
         let Moment { now, random } = moment;
         self.running.retain(|_, running| running.until > now);
         let mut found = self.due_mailboxes(now, routes);
@@ -148,7 +149,7 @@ impl<S: Sessions> Client<S> {
         for mailbox in &self.mailboxes {
             let contact = mailbox.owner.and_then(|owner| self.contacts.get(&owner));
             // Whoever we have not agreed to cannot send us more, nor see from the relay whether we are there.
-            if contact.is_some_and(|contact| contact.request.is_some()) {
+            if mailbox.is_spoiled() || contact.is_some_and(|contact| contact.request.is_some()) {
                 continue;
             }
             let needed = contact.map_or(self.mode, |contact| contact.mode);

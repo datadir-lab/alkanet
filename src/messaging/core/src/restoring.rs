@@ -7,6 +7,7 @@ use crate::checking::Check;
 use crate::client::{Client, Profile};
 use crate::contact::{Contact, Destination, Message, Outgoing, State};
 use crate::mailbox::{Mailbox, Offer};
+use crate::receipts::Receipts;
 use crate::records::{self, Part, Records};
 use crate::who::{NOBODY, Who};
 use alkanet_crypto_core::{CryptoError, Identity, Moment, PublicKey, Sessions};
@@ -140,7 +141,9 @@ impl Mailbox {
             return writer;
         };
         let writer = writer.sized(&offer.keys).number(offer.expires_at);
-        writer.sized(offer.name.as_bytes())
+        writer
+            .sized(offer.name.as_bytes())
+            .byte(offer.spoiled.into())
     }
 }
 
@@ -151,6 +154,7 @@ impl Offer {
             name: String::new(),
             keys: Vec::new(),
             expires_at: 0,
+            spoiled: false,
         };
         if !value.is_empty() {
             offer.keys = value.sized()?.to_vec();
@@ -158,6 +162,9 @@ impl Offer {
         if !value.is_empty() {
             offer.expires_at = value.number()?;
             offer.name = value.text()?;
+        }
+        if !value.is_empty() {
+            offer.spoiled = value.byte()? != 0;
         }
         Ok(offer)
     }
@@ -198,7 +205,7 @@ impl Contact {
             .sized(self.name.as_bytes());
         let writer = self.who.write(writer).sized(self.claimed.as_bytes());
         let writer = writer.sized(self.request.as_deref().unwrap_or_default());
-        Check::write(self.check, writer)
+        self.receipts.write(Check::write(self.check, writer))
     }
 
     fn read(value: &mut Reader<'_>) -> Result<Self, FormatError> {
@@ -219,6 +226,9 @@ impl Contact {
         }
         if !value.is_empty() {
             contact.check = Check::read(value)?;
+        }
+        if !value.is_empty() {
+            contact.receipts = Receipts::read(value)?;
         }
         Ok(contact)
     }

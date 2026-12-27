@@ -21,7 +21,7 @@ pub fn obey(device: &Device<SignalSessions>, command: &Command) -> String {
         }
         Command::Invites => {
             let open = device.act(|client, _| client.open_invites());
-            let names: Vec<_> = open.into_iter().map(|invite| invite.name).collect();
+            let names: Vec<_> = open.into_iter().map(unused).collect();
             format!("unused invites: {}", names.join(", "))
         }
         Command::Withdraw { name } => withdraw(device, name),
@@ -51,6 +51,11 @@ pub fn obey(device: &Device<SignalSessions>, command: &Command) -> String {
         Command::Check { name, way, code } => with_contact(device, name, |identity| {
             check(device, name, identity, (*way, code))
         }),
+        Command::Receipts { name, allowed } => with_contact(device, name, |identity| {
+            let changed = device.act(|client, _| client.set_receipts(identity, *allowed));
+            let word = if *allowed { "on" } else { "off" };
+            said(changed, format!("receipts {name} {word}"))
+        }),
         Command::Delete { name } => with_contact(device, name, |identity| {
             let deleted = device.act(|client, _| client.forget(identity));
             said(deleted, format!("deleted {name}"))
@@ -61,6 +66,15 @@ pub fn obey(device: &Device<SignalSessions>, command: &Command) -> String {
 
 fn said<T>(result: Result<T, CommandError>, done: String) -> String {
     result.map_or_else(|error| format!("error {error:?}"), |_| done)
+}
+
+/// An invite that nobody has used yet.
+fn unused(invite: OpenInvite) -> String {
+    if invite.spoiled {
+        format!("{} (damaged, make a new one)", invite.name)
+    } else {
+        invite.name
+    }
 }
 
 fn check(

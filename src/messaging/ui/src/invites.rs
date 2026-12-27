@@ -19,6 +19,8 @@ pub struct Unused {
     pub name: String,
     /// How many days it still works, rounded up.
     pub days: u64,
+    /// Someone sent something else than a request, so it does not work any more.
+    pub spoiled: bool,
 }
 
 impl Screen {
@@ -112,6 +114,10 @@ pub fn invite(area: El, screen: &Screen, theme: &Theme) -> El {
 fn unused_invite(index: usize, invite: &Unused, theme: &Theme) -> El {
     let address = invite.address;
     let left = match invite.days {
+        _ if invite.spoiled => format!(
+            "{}, does not work any more, because someone sent something damaged. Please make a new one",
+            invite.name
+        ),
         0 => format!("{}, ends as soon as you are online", invite.name),
         1 => format!("{}, for one more day", invite.name),
         days => format!("{}, for {days} more days", invite.name),

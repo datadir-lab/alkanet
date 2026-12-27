@@ -3,7 +3,7 @@
 
 //! Enforces ADR-0011, ADR-0012, ADR-0013, ADR-0014, ADR-0016, ADR-0018, ADR-0021,
 //! ADR-0024, ADR-0025, ADR-0026, ADR-0027, ADR-0028,
-//! ADR-0030 and ADR-0031.
+//! ADR-0030, ADR-0031 and ADR-0032.
 
 use architecture_tests::boundary::{
     is_carrier, is_cryptographic, is_no_std, keeps_messages_sealed, missing_tests, restores_std,
@@ -125,6 +125,21 @@ fn attacks_on_checking_someone_are_tested() {
     assert!(
         missing.is_empty(),
         "ADR-0031: src/messaging/core lacks {missing:?}"
+    );
+}
+
+#[test]
+fn attacks_with_receipts_are_tested() {
+    let required = [
+        "receipts_wait_and_come_together",
+        "receipts_come_at_irregular_times",
+        "without_receipts_nothing_is_told_not_even_later",
+        "an_invite_is_looked_into_only_until_the_first_message",
+    ];
+    let missing = missing_tests(&files("src/messaging/core", ".rs"), &required);
+    assert!(
+        missing.is_empty(),
+        "ADR-0032: src/messaging/core lacks {missing:?}"
     );
 }
 

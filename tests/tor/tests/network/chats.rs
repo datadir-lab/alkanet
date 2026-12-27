@@ -5,7 +5,7 @@
 
 use alkanet_messaging_core::{Client, State};
 use alkanet_routes_tor::Tor;
-use e2e_tests::online::{Person, states};
+use e2e_tests::online::{Person, own_states, states};
 use e2e_tests::process::Program;
 use e2e_tests::relay::Relay;
 use e2e_tests::tor::Paths;
@@ -32,7 +32,10 @@ pub fn two_people_talk_and_each_mailbox_has_its_own_circuit(network: &Network) {
     let _ = ben.meet(&ana, "over the real Tor");
     ana.allow();
     ana.wait("Ana has it", |client| states(client) == [State::Received]);
-    ben.wait("Ben knows", |client| states(client) == [State::Delivered]);
+    ana.reply("thanks");
+    ben.wait("Ben knows", |client| {
+        own_states(client) == [State::Delivered]
+    });
 
     let nobody = trap.accept().expect_err("nobody came directly");
     assert_eq!(nobody.kind(), ErrorKind::WouldBlock);
@@ -64,7 +67,11 @@ pub fn messages_wait_while_tor_is_off(network: &Network) {
 
     let running = network.run(&own.settings);
     ana.allow();
-    ben.wait("Ben knows", |client| states(client) == [State::Delivered]);
+    ana.wait("Ana has it", |client| states(client) == [State::Received]);
+    ana.reply("thanks");
+    ben.wait("Ben knows", |client| {
+        own_states(client) == [State::Delivered]
+    });
     drop(running);
     let written = ben
         .device
@@ -72,13 +79,20 @@ pub fn messages_wait_while_tor_is_off(network: &Network) {
     written.expect("they are contacts");
     ben.wait("Ben tried again", |_| !tor.is_running());
     let both = [State::Delivered, State::Waiting];
-    assert_eq!(ben.device.act(|client, _| states(client)), both);
+    assert_eq!(ben.device.act(|client, _| own_states(client)), both);
 
     let _running = network.run(&own.settings);
     let both = [State::Delivered, State::Delivered];
-    ben.wait("Ben knows both", |client| states(client) == both);
-    let has_both = |client: &Client<_>| states(client) == [State::Received, State::Received];
+    let has_both = |client: &Client<_>| {
+        states(client)
+            .iter()
+            .filter(|one| **one == State::Received)
+            .count()
+            == 2
+    };
     ana.wait("Ana has both", has_both);
+    ana.reply("thanks again");
+    ben.wait("Ben knows both", |client| own_states(client) == both);
 }
 
 pub fn two_people_talk_with_the_command_line_client(network: &Network) {
@@ -102,5 +116,6 @@ pub fn two_people_talk_with_the_command_line_client(network: &Network) {
     ben.wait_for("confirmed Ana");
     ben.type_line("send Ana hello");
     ana.wait_for("from Ben: hello");
+    ana.type_line("send Ben hi");
     ben.wait_for("to Ana (delivered): hello");
 }

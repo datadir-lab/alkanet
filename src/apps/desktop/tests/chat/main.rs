@@ -3,6 +3,7 @@
 
 //! Two desktop apps without windows, talking through a real relay on this computer.
 
+mod about;
 mod app;
 mod checking;
 mod strangers;
@@ -71,9 +72,11 @@ fn chats_are_locked_after_closing_and_deleted_chats_stay_away() {
     assert!(ben.runtime.state.passphrase.is_empty());
     assert_eq!(ben.texts(), ["remember this"]);
 
+    ben.press("about");
     ben.press("delete");
     ben.press("done");
     assert_eq!(ben.texts(), ["remember this"], "nothing was confirmed");
+    ben.press("about");
     ben.press("delete");
     ben.press("confirm-delete");
     assert_eq!(ben.runtime.state.chats, []);

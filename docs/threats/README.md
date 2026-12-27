@@ -111,10 +111,10 @@ From [first contact in practice](../research/13-first-contact.md).
 | T94 | Learn from an invite how many others there are, or find more in common between two | Numbers are random, and nothing else is shared | Tested: `public_keys_do_not_tell_how_many_were_made`, `two_invites_have_only_the_account_the_relay_and_the_device_in_common` |
 | T95 | Two contacts, or a contact and a space, find out that they know the same person | Contacts can. Spaces get separate accounts | Planned: #37 |
 | T96 | List or search everyone who uses the app | There is no directory, and mailboxes have random addresses | Not solved: a relay still sees how many mailboxes it has, and nobody has measured what that tells |
-| T97 | Fill the mailbox of an unused invite, and see from the free space that we were there | None yet | Planned: #127 |
+| T97 | Fill a mailbox, and see from the free space that we were there | Relays count per day, and the first message that is no request ends an invite | Tested: `a_full_mailbox_does_not_tell_whether_its_owner_was_there`, `an_invite_is_looked_into_only_until_the_first_message` |
 | T98 | Introduce two people, and stay in between | Introductions do not exist yet. They will not count as a check | Planned: #126 |
 | T99 | Get someone to mark an impostor as checked, with codes in the chat, an imitated voice or haste | The other code has to be entered, never one from a chat, and a call counts less. People can still lie to the app | Tested: `someone_who_passes_everything_on_is_found_by_comparing`, `a_code_from_a_chat_proves_nothing`, `nothing_can_be_confirmed_without_the_code`, `a_call_counts_less_and_does_not_replace_a_meeting` |
-| T100 | Learn from receipts when a contact is there | None yet | Planned: #127 |
+| T100 | Learn from receipts when a contact is there | They come late and together, and can be switched off. With them, a contact still sees that we were there in the last minutes | Tested: `receipts_wait_and_come_together`, `receipts_come_at_irregular_times`, `without_receipts_nothing_is_told_not_even_later`, `receipts_for_one_and_for_many_messages_have_the_same_size` |
 | T101 | Learn a place or a camera from a picture, or keep getting new pictures | Pictures do not exist yet | Planned: #125 |
 | T102 | Take over a public address, or flood it | Public addresses do not exist yet | Planned: #128 |
 | T103 | Join a space under a false name, and copy the list of members | Spaces do not exist yet | Planned: #36, #37 |

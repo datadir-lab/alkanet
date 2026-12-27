@@ -178,7 +178,7 @@ fn envelopes_expire() {
 fn a_relay_refuses_more_than_it_wants_to_hold() {
     let mut relay = relay(Limits {
         mailboxes: 1,
-        envelopes_per_mailbox: 1,
+        envelopes_per_day: 1,
         keep_for: 50,
     });
     let full = Response::Refused(Refusal::Full);
@@ -189,11 +189,47 @@ fn a_relay_refuses_more_than_it_wants_to_hold() {
     assert_eq!(ask(&mut relay, 0, &another), full);
     assert_eq!(ask(&mut relay, 0, &drop_off("one", 100)), Response::Done);
     assert_eq!(ask(&mut relay, 0, &drop_off("two", 100)), full);
-    assert_eq!(
-        ask(&mut relay, 50, &drop_off("two", 100)),
-        Response::Done,
-        "one expired"
-    );
+    let (last, tomorrow) = (24 * 3_600_000 - 1, 24 * 3_600_000);
+    assert_eq!(ask(&mut relay, last, &drop_off("two", u64::MAX)), full);
+    let taken = ask(&mut relay, tomorrow, &drop_off("two", u64::MAX));
+    assert_eq!(taken, Response::Done, "a day passed");
+}
+
+/// Eve fills Ana's mailbox, and watches whether there is space again.
+#[test]
+fn a_full_mailbox_does_not_tell_whether_its_owner_was_there() {
+    let seen_by_eve = |ana_is_there: bool, repeated: bool| {
+        let mut relay = relay(Limits {
+            envelopes_per_day: 3,
+            ..Limits::default()
+        });
+        let mut done = None;
+        (0..6)
+            .map(|round| {
+                let text = if repeated {
+                    "same".to_owned()
+                } else {
+                    format!("{round}")
+                };
+                let seen = ask(&mut relay, round, &drop_off(&text, u64::MAX));
+                if ana_is_there {
+                    while let Response::Envelope { number, .. } =
+                        ask(&mut relay, round, &next(done))
+                    {
+                        done = Some(number);
+                    }
+                }
+                seen
+            })
+            .collect::<Vec<_>>()
+    };
+    for repeated in [false, true] {
+        assert_eq!(seen_by_eve(true, repeated), seen_by_eve(false, repeated));
+        assert_eq!(
+            seen_by_eve(true, repeated)[5],
+            Response::Refused(Refusal::Full)
+        );
+    }
 }
 
 #[test]
