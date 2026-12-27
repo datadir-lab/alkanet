@@ -123,7 +123,8 @@ impl Mailboxes {
         if mailbox.waiting.len() >= self.limits.envelopes_per_mailbox {
             return Err(Refusal::Full);
         }
-        self.dropped += 1;
+        // Never used before, also not before a restart: a late request would delete the wrong envelope.
+        self.dropped = now.max(self.dropped + 1);
         let delete_at = decoded
             .expires_at
             .min(now.saturating_add(self.limits.keep_for));

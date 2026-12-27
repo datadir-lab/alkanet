@@ -1,7 +1,7 @@
 # Relay protocol, version 1
 
 A client sends a request, and the relay answers with one response. Each has a 4-byte length in front, at
-most 80,100. Numbers are big-endian, and "sized" means a 4-byte length followed by that many bytes. The
+most 80,200. Numbers are big-endian, and "sized" means a 4-byte length followed by that many bytes. The
 reference is `src/relays/core`.
 
 Every request and response starts with the version, `1`, and its kind, one byte each.
@@ -25,4 +25,28 @@ Every request and response starts with the version, `1`, and its kind, one byte 
 - The first request for an unused address creates the mailbox and sets its secret.
 - An envelope is deleted when its reader finishes it, when it expires, or after 14 days by default.
 - Dropping off the same envelope again while it waits changes nothing, so clients can safely repeat.
-- The protocol has no encryption of its own. Over a direct connection, an observer sees what the relay sees.
+- The number of an envelope is at least the time in milliseconds since 1970, and never repeats.
+
+## Encryption
+
+Both are encrypted ([ADR-0027](../adr/0027-requests-to-relays-are-encrypted.md)). The reference is
+`src/crypto/adapters/signal/src/requests.rs`.
+
+An address is `host:port#key`, or `host:port,onion:port#key`. The key is a Curve25519 public key, as 64 digits from
+`0` to `f`.
+
+| Encrypted request | Bytes |
+|---|---|
+| Version, `1` | 1 |
+| Algorithms, `1`: HPKE base mode with X25519, HKDF-SHA256 and AES-256-GCM | 1 |
+| HPKE encapsulated key | 32 |
+| HPKE ciphertext of a new random key (32) and the request. `info` is `Alkanet relay request 1`, `aad` is the byte `1` | |
+
+| Encrypted answer | Bytes |
+|---|---|
+| Version, `1` | 1 |
+| Random nonce | 12 |
+| AES-256-GCM ciphertext and tag (16), with the key from the request. `aad` is `Alkanet relay answer 1` | |
+
+- A relay closes the connection without an answer if it cannot open a request.
+- A client treats an answer that it cannot open as none.

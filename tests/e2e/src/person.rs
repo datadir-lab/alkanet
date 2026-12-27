@@ -167,6 +167,7 @@ impl Person {
     }
 
     pub fn due(&mut self, now: u64) -> Vec<Request> {
-        self.client.due(now, &self.routes)
+        let random = &mut self.random;
+        self.client.due(Moment { now, random }, &self.routes)
     }
 }

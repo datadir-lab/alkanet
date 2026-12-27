@@ -5,6 +5,7 @@
 
 use alkanet_messaging_core::Client;
 use alkanet_messaging_core::State::{Delivered, Sent, Waiting};
+use alkanet_relays_core::Request;
 use alkanet_routes_core::Mode::{Fast, Private};
 use e2e_tests::world::World;
 use std::time::Duration;
@@ -129,14 +130,72 @@ fn relays_never_see_who_talks_or_what_they_say() {
     let identities = [world.person(ana).me(), world.person(ben).me()];
     let mut hidden: Vec<&[u8]> = vec![b"meet at the old mill", b"old mill", b"Ana", b"Ben"];
     hidden.extend(identities.iter().map(|identity| &identity.0[1..]));
-    let wire = world.wire.concat();
-    assert!(wire.len() > 1_000, "something was recorded");
+    let read = world.read_by_relays.concat();
+    assert!(read.len() > 1_000, "something was recorded");
     for secret in hidden {
         assert!(
-            !wire.windows(secret.len()).any(|part| part == secret),
+            !read.windows(secret.len()).any(|part| part == secret),
             "{secret:?}"
         );
     }
+}
+
+/// The secret of a mailbox would let them fetch and delete messages.
+#[test]
+fn someone_on_the_way_to_a_relay_sees_no_mailbox() {
+    let (mut world, ana, ben) = ana_and_ben(5, Conditions::PERFECT);
+    world.write(ana, ben, "hello");
+    world.run_until("Ben has it", |world| world.states(ana, ben) == [Delivered]);
+    let mut hidden = Vec::new();
+    for bytes in &world.read_by_relays {
+        if let Ok(Request::Open { address, secret }) = Request::decode(bytes) {
+            hidden.extend([address.0, secret.0]);
+        }
+    }
+    assert!(hidden.len() >= 4, "both opened a mailbox");
+    let wire = world.wire.concat();
+    for secret in hidden {
+        assert!(!wire.windows(8).any(|part| part == &secret[..8]));
+    }
+}
+
+/// They cannot read a request, but can send it again. The worst moment is after a restart of the relay, when
+/// its numbers could start again.
+#[test]
+fn repeated_requests_do_not_delete_new_messages() {
+    let (mut world, ana, ben) = ana_and_ben(6, Conditions::PERFECT);
+    let texts = ["one", "two", "three"];
+    for text in texts {
+        world.write(ana, ben, text);
+    }
+    world.run_until("Ben has them", |world| world.received(ben, ana) == texts);
+    let recorded = world.wire.clone();
+    world.set_routes(ben, &[]);
+    let relays = [Node(1_000), Node(1_001)];
+    for relay in relays {
+        world.restart_relay(relay);
+    }
+    world.run_for(HOUR);
+    // Ben opens his mailbox again, and is offline when Ana's messages arrive there.
+    world.set_routes(ben, &[Fast]);
+    world.run_for(Duration::from_secs(60));
+    world.set_routes(ben, &[]);
+    for text in texts {
+        world.write(ana, ben, text);
+    }
+    world.run_until("the relay has them", |world| {
+        world.states(ana, ben)[3..] == [Sent; 3]
+    });
+    for bytes in recorded {
+        for relay in relays {
+            world.send_from_outside(relay, &bytes);
+        }
+    }
+    world.run_for(HOUR);
+    world.set_routes(ben, &[Fast]);
+    world.run_until("nothing is missing", |world| {
+        world.received(ben, ana) == [texts, texts].concat()
+    });
 }
 
 #[test]
@@ -144,22 +203,21 @@ fn forged_envelopes_do_not_block_real_ones() {
     let (mut world, ana, ben) = ana_and_ben(4, Conditions::PERFECT);
     world.write(ana, ben, "first");
     world.run_until("Ben has it", |world| world.states(ana, ben) == [Delivered]);
-    let dropped = world.wire.iter().find_map(|bytes| {
-        let request = alkanet_relays_core::Request::decode(bytes).ok()?;
-        let alkanet_relays_core::Request::Drop { envelope } = request else {
+    let dropped = world.read_by_relays.iter().find_map(|bytes| {
+        let request = Request::decode(bytes).ok()?;
+        let Request::Drop { envelope } = request else {
             return None;
         };
         alkanet_envelope_core::Envelope::decode(&envelope).ok()
     });
     let mut forged = dropped.expect("a message was dropped off");
     forged.sealed[40] ^= 1;
-    let forged = alkanet_relays_core::Request::Drop {
+    let forged = Request::Drop {
         envelope: forged.encode().unwrap(),
     };
     let relays = [Node(1_000), Node(1_001)];
     for relay in relays {
-        let framed = [&[0xFF; 8], forged.encode().as_slice()].concat();
-        world.network.send(Node(0), relay, &framed);
+        world.ask_from_outside(relay, &forged);
     }
     world.write(ana, ben, "second");
     world.write(ben, ana, "third");

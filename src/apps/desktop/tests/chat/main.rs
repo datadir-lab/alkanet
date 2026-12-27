@@ -8,7 +8,7 @@ mod app;
 use alkanet_messaging_core::State;
 use alkanet_messaging_ui::Panel;
 use alkanet_routes_core::Mode;
-use app::{App, Folder, PASSPHRASE, ana_and_ben};
+use app::{App, Folder, PASSPHRASE, ana_and_ben, nowhere};
 use rune::{Key, KeyEvent};
 
 #[test]
@@ -40,7 +40,7 @@ fn two_people_chat_through_the_screen() {
 
 #[test]
 fn a_damaged_invite_is_explained_and_nothing_is_lost() {
-    let mut ben = App::start("Ben", "127.0.0.1:1");
+    let mut ben = App::start("Ben", &nowhere());
     ben.press("use-invite");
     ben.fill("contact-name", "Ana");
     ben.fill("invite-field", "alkanet:abc");
@@ -52,7 +52,7 @@ fn a_damaged_invite_is_explained_and_nothing_is_lost() {
 
 #[test]
 fn starting_needs_a_name() {
-    let app = App::start(" ", "127.0.0.1:1");
+    let app = App::start(" ", &nowhere());
     assert!(!app.runtime.state.is_connected());
     assert!(app.runtime.find("problem").is_some());
 }
@@ -91,6 +91,11 @@ fn chats_are_locked_after_closing_and_deleted_chats_stay_away() {
 fn a_new_passphrase_is_long_and_typed_twice() {
     let mut app = App::open(Folder::new());
     app.fill("name", "Ana");
+    app.fill("relay", "127.0.0.1:1");
+    app.press("start");
+    assert!(app.problem().contains("not complete"), "{}", app.seen());
+    let key = &nowhere()["127.0.0.1:1".len()..];
+    app.fill("relay", key);
     app.fill("passphrase", "too short");
     app.press("start");
     assert!(app.problem().contains("different"), "{}", app.seen());

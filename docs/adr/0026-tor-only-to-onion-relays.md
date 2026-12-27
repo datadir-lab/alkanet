@@ -18,7 +18,7 @@ vulnerability in `rsa`.
 ## Decision
 
 - Private mode connects only to version 3 onion services. Our requests contain secrets of mailboxes, and this way
-  only the relay can read them.
+  the Tor network cannot read them.
 - A relay can have a direct and an onion address. The mode chooses which one is used. An onion address is never
   looked up or used directly, also when it is damaged.
 - `src/routes/adapters/tor` speaks SOCKS 5 with a Tor program on the same computer, and connects to nothing else.
@@ -37,8 +37,9 @@ vulnerability in `rsa`.
 - Tor bridges for censored networks are a setting of the Tor program, not of our app.
 - All mailboxes are still opened at the same moment when the app starts, and someone who watches the whole
   network can compare times. Both are listed in [docs/threats](../threats/README.md).
-- We trust the program on this port. Another one that pretends to be Tor could learn which relays we use, but
-  not read messages.
+- We trust the program on this port with knowing which relays we use. Before
+  [ADR-0027](0027-requests-to-relays-are-encrypted.md) it could also read secrets of mailboxes, which this
+  decision first denied.
 
 ## Alternatives
 

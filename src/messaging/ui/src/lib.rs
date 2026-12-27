@@ -11,7 +11,6 @@ mod side;
 mod start;
 
 pub use screen::{Backend, Chat, Connect, Panel, Screen, Start};
-pub use start::DEFAULT_RELAY;
 
 use rune::{Cx, El, tok};
 

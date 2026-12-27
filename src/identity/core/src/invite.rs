@@ -17,7 +17,7 @@ const PREFIX: &str = "alkanet:";
 /// Lets one person write to us. Whoever uses it first gets in, so it is sent over a trusted channel.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Invite {
-    /// The relay with our mailbox, as host and port.
+    /// The relay with our mailbox, with its key.
     pub relay: String,
     /// A mailbox made only for this person.
     pub address: Address,

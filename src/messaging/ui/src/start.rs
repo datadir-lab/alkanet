@@ -8,9 +8,6 @@ use crate::parts::{button, field, note, problem, secret_field};
 use rune::tok::{Theme, type_};
 use rune::{El, col, row, text};
 
-/// A relay on the same computer, for trying things out.
-pub const DEFAULT_RELAY: &str = "127.0.0.1:4600";
-
 const WARNINGS: [&str; 2] = [
     "This is a test version. Nobody outside has reviewed its security, so do not rely on it.",
     "Messages are end-to-end encrypted. Relays see your IP address, unless yours has an onion address: then the \
@@ -58,7 +55,7 @@ fn who(screen: &Screen, theme: &Theme) -> El {
     );
     let relay = field(
         "relay",
-        "Relay, as host and port",
+        "Relay address, from whoever runs it",
         &screen.relay,
         theme,
         |s| &mut s.relay,

@@ -13,4 +13,4 @@ mod relay;
 
 pub use mode::Mode;
 pub use queue::Queue;
-pub use relay::address;
+pub use relay::{address, key, read_key, with_key, write_key};

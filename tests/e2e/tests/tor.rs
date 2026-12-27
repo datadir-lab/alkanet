@@ -10,6 +10,7 @@ use alkanet_relays_core::MAX_MESSAGE;
 use alkanet_routes_core::Mode;
 use alkanet_routes_direct::{ask, exchange};
 use alkanet_routes_tor::Tor;
+use e2e_tests::relay::Relay;
 use e2e_tests::tor::{Path, Paths, onion, serve_tor};
 use std::collections::BTreeSet;
 use std::io::ErrorKind;
@@ -73,7 +74,8 @@ fn states(client: &Client<SignalSessions>) -> Vec<State> {
 fn nothing_connects_directly_and_messages_wait_for_tor() {
     let trap = TcpListener::bind("127.0.0.1:0").unwrap();
     trap.set_nonblocking(true).unwrap();
-    let relay = format!("{},{}", trap.local_addr().unwrap(), onion());
+    let server = Relay::default();
+    let relay = server.address(&format!("{},{}", trap.local_addr().unwrap(), onion()));
     // The port is free again at once, so Tor is not running yet.
     let port = TcpListener::bind("127.0.0.1:0")
         .unwrap()
@@ -95,7 +97,8 @@ fn nothing_connects_directly_and_messages_wait_for_tor() {
     assert_eq!(ben.device.act(|client, _| states(client)), [State::Waiting]);
 
     let paths = Paths::default();
-    serve_tor(TcpListener::bind(port).unwrap(), Arc::clone(&paths));
+    let listener = TcpListener::bind(port).unwrap();
+    serve_tor(listener, server, Arc::clone(&paths));
     ana.wait("Ana has it", |client| states(client) == [State::Received]);
     ben.wait("Ben knows", |client| states(client) == [State::Delivered]);
     assert!(tor.is_running());

@@ -41,10 +41,14 @@ fn main() -> ExitCode {
         [name, relay] => (name, relay, None),
         [name, relay, folder] => (name, relay, Some(Path::new(folder))),
         _ => {
-            eprintln!("usage: alkanet-cli <name> <relay host:port> [folder for saved chats]");
+            eprintln!("usage: alkanet-cli <name> <relay> [folder for saved chats]");
             return ExitCode::FAILURE;
         }
     };
+    if alkanet_routes_core::key(relay).is_none() {
+        eprintln!("the relay needs its key: host:port#key. A relay prints this when it starts.");
+        return ExitCode::FAILURE;
+    }
     println!("{NOTICE}\n{}", command::HELP);
     let profile = Profile {
         name: name.clone(),

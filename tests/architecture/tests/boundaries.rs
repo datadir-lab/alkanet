@@ -2,7 +2,7 @@
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
 //! Enforces ADR-0011, ADR-0012, ADR-0013, ADR-0014, ADR-0016, ADR-0018, ADR-0021,
-//! ADR-0024, ADR-0025 and ADR-0026.
+//! ADR-0024, ADR-0025, ADR-0026 and ADR-0027.
 
 use architecture_tests::boundary::{
     is_carrier, is_cryptographic, is_no_std, keeps_messages_sealed, missing_tests, restores_std,
@@ -106,6 +106,21 @@ fn attacks_on_the_tor_route_are_tested() {
     ];
     let missing = missing_tests(&sources, &required);
     assert!(missing.is_empty(), "ADR-0026: {missing:?} are missing");
+}
+
+#[test]
+fn attacks_on_the_way_to_a_relay_are_tested() {
+    let folders = ["src/crypto/adapters/signal", "src/routes/core", "tests/e2e"];
+    let sources = folders.map(|folder| files(folder, ".rs")).concat();
+    let required = [
+        "nobody_on_the_way_can_read_or_change_a_request",
+        "an_answer_cannot_be_forged_or_used_for_another_request",
+        "someone_on_the_way_to_a_relay_sees_no_mailbox",
+        "repeated_requests_do_not_delete_new_messages",
+        "a_relay_without_a_whole_key_is_not_used",
+    ];
+    let missing = missing_tests(&sources, &required);
+    assert!(missing.is_empty(), "ADR-0027: {missing:?} are missing");
 }
 
 #[test]

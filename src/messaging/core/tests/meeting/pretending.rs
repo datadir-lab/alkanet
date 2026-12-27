@@ -4,7 +4,7 @@
 //! Ben knows Ana, and gives Eve an invite. Eve uses it to get into the chat with Ana.
 
 use crate::people::*;
-use crate::plain::{Counter, Key, Plain};
+use crate::plain::{self, Counter, Key, Plain};
 use alkanet_crypto_core::{AccountKey, Identity, PublicKey, Signer};
 use alkanet_envelope_core::{Body, Envelope, Reader};
 use alkanet_identity_core::{Device, DeviceList, Introduction, Invite, Issue, Proof};
@@ -27,7 +27,7 @@ fn first_message(eve: &mut Someone, invite: &Invite) -> Envelope {
 fn an_invite_does_not_exchange_the_account_of_a_contact() {
     let (_, mut ben) = ana_and_ben();
     let number = ben.client.safety_number(ANA);
-    let relay = "Eve's relay";
+    let relay = plain::relay("Eve's relay");
     let mut eve = with_anas_identity();
     let invite = ben.invite();
     let mut hello = first_message(&mut eve, &invite);
@@ -38,7 +38,7 @@ fn an_invite_does_not_exchange_the_account_of_a_contact() {
         ..
     } = body(&hello)
     {
-        let relay = relay.to_owned();
+        let relay = relay.clone();
         let changed = Body::Hello {
             name,
             relay,
@@ -50,7 +50,7 @@ fn an_invite_does_not_exchange_the_account_of_a_contact() {
     ben.exchange(vec![hello]);
     assert_eq!(ben.client.safety_number(ANA), number);
     ben.write(ANA, "for Ana").unwrap();
-    assert!(!ben.relays().contains(&relay.to_owned()));
+    assert!(!ben.relays().contains(&"Eve's relay".to_owned()));
 }
 
 #[test]
@@ -130,7 +130,7 @@ fn a_contact_can_move_to_another_relay() {
     let number = ben.client.safety_number(ANA);
     let moved = Body::Hello {
         name: "Ana".to_owned(),
-        relay: "new relay".to_owned(),
+        relay: plain::relay("new relay"),
         reply_to: alkanet_envelope_core::Address([8; 32]),
         account: Vec::new(),
     };

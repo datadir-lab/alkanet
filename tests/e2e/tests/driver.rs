@@ -6,31 +6,29 @@
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};
 use alkanet_messaging_core::{Changes, Client, NotSaved, Profile, State, Store};
 use alkanet_messaging_driver::{Device, Nowhere, Surroundings, now};
-use alkanet_relays_core::{Limits, Mailboxes};
 use alkanet_routes_core::Mode;
+use e2e_tests::relay::Relay;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
-
-type Relay = Arc<Mutex<Mailboxes>>;
 
 fn device(name: &str, relay: &Relay) -> (Device<SignalSessions>, Receiver<()>) {
     let profile = Profile {
         name: name.to_owned(),
-        relay: "memory".to_owned(),
+        relay: relay.address("memory"),
     };
     let sessions = SignalSessions::new(&mut SystemRandom);
     let client = Client::new(sessions, profile, Mode::Fast, now(&mut SystemRandom));
     let (sender, news) = channel();
-    let relay = Arc::clone(relay);
+    let relay = relay.clone();
     let device = Device::start(
         client,
         Surroundings {
             random: Box::new(SystemRandom),
             store: Box::new(Nowhere),
             routes: vec![Mode::Fast],
-            connection: Box::new(move |request| Some(relay.lock().ok()?.answer(&request.bytes, 1))),
+            connection: Box::new(move |request| relay.answer(&request.bytes, 1)),
             changed: Box::new(move || {
                 let _ = sender.send(());
             }),
@@ -48,7 +46,7 @@ fn wait(news: &Receiver<()>, reached: impl Fn() -> bool) {
 
 #[test]
 fn two_devices_talk_in_the_background() {
-    let relay = Arc::new(Mutex::new(Mailboxes::new(Limits::default())));
+    let relay = Relay::default();
     let ((ana, ana_news), (ben, ben_news)) = (device("Ana", &relay), device("Ben", &relay));
     let invite = ana.act(Client::invite).unwrap();
     let ana_identity = ben
@@ -98,7 +96,7 @@ fn nothing_is_sent_until_it_is_saved() {
     let (tried, full) = (sender.clone(), Arc::new(AtomicBool::new(true)));
     let profile = Profile {
         name: "Ana".to_owned(),
-        relay: "memory".to_owned(),
+        relay: Relay::default().address("memory"),
     };
     let client = Client::new(
         SignalSessions::new(&mut SystemRandom),

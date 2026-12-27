@@ -7,10 +7,10 @@ use crate::client::Client;
 use crate::contact::State;
 use crate::records::Part;
 use crate::who::Standing;
-use alkanet_crypto_core::{Identity, Moment, Sessions};
+use alkanet_crypto_core::{AnswerKey, Identity, Moment, RelayKey, Sessions};
 use alkanet_envelope_core::{Address, EventId};
 use alkanet_relays_core::{Refusal, Request as RelayRequest, Response};
-use alkanet_routes_core::{Mode, address};
+use alkanet_routes_core::{Mode, address, key};
 use alloc::string::String;
 use alloc::vec::Vec;
 
@@ -36,6 +36,7 @@ pub struct Request {
     /// Requests with different lanes must not share a path through Tor. The relay could otherwise tell that
     /// they come from one person.
     pub lane: Address,
+    /// Encrypted for the relay.
     pub bytes: Vec<u8>,
 }
 
@@ -47,10 +48,11 @@ pub enum Job {
     Message(Identity, EventId),
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Running {
     job: Job,
     mode: Mode,
+    answer: AnswerKey,
     until: u64,
 }
 
@@ -59,6 +61,7 @@ struct Due {
     job: Job,
     mode: Mode,
     relay: String,
+    key: RelayKey,
     lane: Address,
     bytes: Vec<u8>,
 }
@@ -73,7 +76,8 @@ fn leading_to(relay: &str, routes: &[Mode]) -> Vec<Mode> {
 
 impl<S: Sessions> Client<S> {
     /// The requests to send now, given the routes that work. Call it regularly and after every command.
-    pub fn due(&mut self, now: u64, routes: &[Mode]) -> Vec<Request> {
+    pub fn due(&mut self, moment: Moment<'_>, routes: &[Mode]) -> Vec<Request> {
+        let Moment { now, random } = moment;
         self.running.retain(|_, running| running.until > now);
         let mut found = self.due_mailboxes(now, routes);
         found.extend(self.due_messages(now, routes));
@@ -83,16 +87,27 @@ impl<S: Sessions> Client<S> {
                 job,
                 mode,
                 relay,
+                key,
                 lane,
                 bytes,
             } = due;
+            let sealed = self.sessions.seal_request(key, &bytes, random);
+            // The relay's address has a key that is none. The message waits.
+            let Ok((bytes, answer)) = sealed else {
+                continue;
+            };
             self.requests += 1;
             let until = now
                 + match mode {
                     Mode::Fast => GIVE_UP_AFTER,
                     Mode::Private => GIVE_UP_AFTER_TOR,
                 };
-            let running = Running { job, mode, until };
+            let running = Running {
+                job,
+                mode,
+                answer,
+                until,
+            };
             self.running.insert(self.requests, running);
             requests.push(Request {
                 id: self.requests,
@@ -110,7 +125,10 @@ impl<S: Sessions> Client<S> {
         let Some(running) = self.running.remove(&id) else {
             return;
         };
-        let response = answer.and_then(|bytes| Response::decode(bytes).ok());
+        let response = answer.and_then(|sealed| {
+            let opened = self.sessions.open_answer(&running.answer, sealed);
+            Response::decode(&opened.ok()?).ok()
+        });
         match running.job {
             Job::Mailbox(address) => {
                 self.mailbox_answered((address, running.mode), response, moment);
@@ -134,12 +152,13 @@ impl<S: Sessions> Client<S> {
             if mailbox.next_look <= now
                 && !self.is_running(job)
                 && let Some(mode) = needed.choose(&routes)
-                && let Some(relay) = address(relay, mode)
+                && let (Some(host), Some(key)) = (address(relay, mode), key(relay))
             {
                 due.push(Due {
                     job,
                     mode,
-                    relay: relay.into(),
+                    relay: host.into(),
+                    key: RelayKey(key),
                     lane: mailbox.address,
                     bytes: mailbox.request(),
                 });
@@ -157,7 +176,7 @@ impl<S: Sessions> Client<S> {
             let relay = &contact.destination.relay;
             let routes = leading_to(relay, routes);
             if let Some((message, mode)) = contact.outbox.next_allowed(&routes)
-                && let Some(relay) = address(relay, mode)
+                && let (Some(host), Some(key)) = (address(relay, mode), key(relay))
             {
                 let job = Job::Message(*identity, message.id);
                 if contact.next_try <= now && !self.is_running(job) {
@@ -165,7 +184,8 @@ impl<S: Sessions> Client<S> {
                     due.push(Due {
                         job,
                         mode,
-                        relay: relay.into(),
+                        relay: host.into(),
+                        key: RelayKey(key),
                         lane: contact.destination.address,
                         bytes: RelayRequest::Drop { envelope }.encode(),
                     });
@@ -208,6 +228,7 @@ impl<S: Sessions> Client<S> {
             Some(Response::Refused(Refusal::NoAccess)) => {
                 // The relay lost the mailbox, for example in a restart.
                 mailbox.open = false;
+                mailbox.done = None;
                 mailbox.next_look = now + RETRY_AFTER;
             }
             Some(Response::Refused(_)) | None => mailbox.next_look = now + RETRY_AFTER,

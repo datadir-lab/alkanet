@@ -17,6 +17,7 @@ cargo run --package alkanet-apps-desktop -- target/ana    # in a second terminal
 cargo run --package alkanet-apps-desktop -- target/ben    # in a third terminal
 ```
 
+The relay prints a line that starts with `people enter:`. Copy the address after it into both windows.
 In one window choose "Invite someone", and paste the invite into the other with "Use an invite".
 Each folder holds one identity and its chats, encrypted with the passphrase that you choose.
 
@@ -30,8 +31,13 @@ HiddenServiceDir /var/lib/tor/alkanet/
 HiddenServicePort 4600 127.0.0.1:4600
 ```
 
-Everyone who uses the app needs a running Tor program as well. Enter the relay as `<address>.onion:4600`, or with
-both addresses as `relay.example:4600,<address>.onion:4600`. The app uses port 9050. If your Tor listens
+The relay needs a key that stays the same. `cargo run --package alkanet-apps-relay -- new-key` prints a secret one.
+Keep it in the variable `ALKANET_RELAY_KEY` of the relay, and show it to nobody. The relay then always prints the same
+public key after `#`.
+
+Everyone who uses the app needs a running Tor program as well, version 0.4.9.13 or later. Earlier ones can mix paths
+that must stay apart. Enter the relay as `<address>.onion:4600#<key>`, or with both addresses as
+`relay.example:4600,<address>.onion:4600#<key>`. The app uses port 9050. If your Tor listens
 elsewhere, set `ALKANET_TOR_PORT`, for example to 9150 for Tor Browser.
 
 ## What we are building

@@ -89,7 +89,9 @@ dependencies = [
 name = "alkanet-apps-relay"
 version = "0.0.0"
 dependencies = [
+ "alkanet-crypto-signal",
  "alkanet-relays-core",
+ "alkanet-routes-core",
  "alkanet-routes-direct",
 ]
 

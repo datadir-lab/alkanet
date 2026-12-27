@@ -9,8 +9,8 @@ use core::fmt;
 
 const VERSION: u8 = 1;
 
-/// The largest encoded request or response.
-pub const MAX_MESSAGE: usize = MAX_ENVELOPE + 100;
+/// The largest encoded request or response, also when it is encrypted.
+pub const MAX_MESSAGE: usize = MAX_ENVELOPE + 200;
 
 /// Opens a mailbox for reading. Only its owner knows it.
 #[derive(Clone, Copy)]

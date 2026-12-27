@@ -8,7 +8,8 @@ Decides which route may carry a message, and lets it wait when none may.
 
 - `Mode`: how messages travel, ordered by protection.
 - `Queue`: waiting messages with the protection each one needs.
-- `address`: which address of a relay belongs to a route.
+- `address` and `key`: which address of a relay belongs to a route, and the key of the relay. Without a key, no
+  route leads there ([ADR-0027](../../docs/adr/0027-requests-to-relays-are-encrypted.md)).
 - `adapters/tor`: `Tor`, a Tor program on this computer, for `Mode::Private`.
 - `adapters/direct`: a TCP connection for `Mode::Fast`. The relay sees the IP address.
 

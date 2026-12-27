@@ -7,9 +7,11 @@
 
 extern crate alloc;
 
+mod requests;
 mod signatures;
 mod vault;
 
+pub use requests::{AnswerKey, RelayKey, RequestSealer};
 pub use signatures::{AccountKey, IdentitySigner, PublicKey, Signer, Verifier};
 pub use vault::{Drawer, Vault};
 
@@ -75,7 +77,7 @@ pub enum CryptoError {
 ///
 /// Opening a message changes the session, so each message can be opened once. Implementations keep the
 /// session unchanged when they return an error.
-pub trait Sessions: IdentitySigner + Verifier {
+pub trait Sessions: IdentitySigner + Verifier + RequestSealer {
     /// The keys that fit this [`Verifier`].
     type Key: AccountKey;
 

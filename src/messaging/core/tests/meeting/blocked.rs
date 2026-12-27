@@ -4,7 +4,7 @@
 //! What happens when an account contradicts itself.
 
 use crate::people::*;
-use crate::plain::Counter;
+use crate::plain::{self, Counter};
 use alkanet_crypto_core::Moment;
 use alkanet_envelope_core::{Body, Envelope};
 use alkanet_identity_core::{DeviceList, Introduction, Issue, Proof};
@@ -51,13 +51,9 @@ fn a_contradiction_blocks_the_chat_until_it_is_deleted() {
     ben.exchange(vec![after]);
     assert_eq!(ben.texts(ANA), ["before"]);
     ben.now += 60_000;
-    let requests = ben.client.due(ben.now, &all);
-    let sends = |request: &Request| {
-        matches!(
-            RelayRequest::decode(&request.bytes),
-            Ok(RelayRequest::Drop { .. })
-        )
-    };
+    let requests = ben.act(|client, moment| client.due(moment, &all));
+    let sends =
+        |request: &Request| matches!(plain::request(&request.bytes), RelayRequest::Drop { .. });
     assert!(!requests.iter().any(sends), "waiting messages stay here");
 
     let saved = ben.client.everything().unwrap();
