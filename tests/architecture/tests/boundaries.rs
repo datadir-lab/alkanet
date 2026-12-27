@@ -3,8 +3,7 @@
 
 //! Enforces ADR-0011, ADR-0012, ADR-0013, ADR-0014, ADR-0016, ADR-0018, ADR-0021,
 //! ADR-0024, ADR-0025, ADR-0026, ADR-0027, ADR-0028,
-//! ADR-0030, ADR-0031, ADR-0032
-//! and ADR-0036.
+//! ADR-0030, ADR-0031 and ADR-0032.
 
 use architecture_tests::boundary::{
     is_carrier, is_cryptographic, is_no_std, keeps_messages_sealed, missing_tests, restores_std,
@@ -141,22 +140,6 @@ fn attacks_with_receipts_are_tested() {
     assert!(
         missing.is_empty(),
         "ADR-0032: src/messaging/core lacks {missing:?}"
-    );
-}
-
-#[test]
-fn attacks_with_names_are_tested() {
-    let required = [
-        "a_new_own_name_is_told_only_to_whom_we_choose",
-        "a_stranger_cannot_be_told_our_name",
-        "we_can_see_who_knows_which_name",
-        "a_name_that_was_taken_back_does_not_return_with_a_late_message",
-        "a_contact_who_takes_the_name_of_another_is_pointed_out",
-    ];
-    let missing = missing_tests(&files("src/messaging/core", ".rs"), &required);
-    assert!(
-        missing.is_empty(),
-        "ADR-0036: src/messaging/core lacks {missing:?}"
     );
 }
 

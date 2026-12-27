@@ -46,7 +46,17 @@ impl<S: Sessions> Client<S> {
     ///
     /// # Errors
     /// If keys cannot be created.
-    pub fn invite(&mut self, name: &str, mut moment: Moment<'_>) -> Result<Invite, CryptoError> {
+    pub fn invite(&mut self, name: &str, moment: Moment<'_>) -> Result<Invite, CryptoError> {
+        self.invite_through(None, name, moment)
+    }
+
+    /// The same, for someone whom `introduced_by` wants us to meet.
+    pub(crate) fn invite_through(
+        &mut self,
+        introduced_by: Option<Identity>,
+        name: &str,
+        mut moment: Moment<'_>,
+    ) -> Result<Invite, CryptoError> {
         let keys = self.sessions.publish_keys(moment.again())?;
         self.unsaved.mark(Part::Keys);
         let expires_at = moment.now + LASTS;
@@ -55,6 +65,7 @@ impl<S: Sessions> Client<S> {
             keys: keys.clone(),
             expires_at,
             spoiled: false,
+            introduced_by,
         };
         let address = self.open_mailbox(None, Some(offer), &mut moment);
         Ok(Invite {

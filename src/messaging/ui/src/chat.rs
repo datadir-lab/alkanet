@@ -6,6 +6,7 @@
 use crate::about;
 use crate::checking;
 use crate::forms;
+use crate::introducing;
 use crate::invites;
 use crate::parts::{accent, button, note, problem, quiet_button, warning};
 use crate::screen::{Chat, Panel, Screen};
@@ -26,6 +27,11 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
         (Panel::HowToCheck, Some(chat)) => checking::how(area, chat, theme),
         (Panel::Check(way), Some(chat)) => checking::check(area, screen, chat, *way, theme),
         (Panel::Different(way), Some(chat)) => checking::different(area, chat, *way, theme),
+        (Panel::Introduce, Some(chat)) => introducing::choose(area, screen, chat, theme),
+        (Panel::IntroduceTo(_), Some(_)) => introducing::names(area, screen, theme),
+        (Panel::Meet(suggestion), Some(chat)) => {
+            introducing::meet(area, screen, (chat, suggestion), theme)
+        }
         (Panel::About, Some(chat)) => about::view(area, screen, chat, theme),
         (Panel::Delete, Some(chat)) => forms::delete(area, chat, theme),
         (Panel::Direct, Some(chat)) => forms::direct(area, chat, theme),
@@ -66,10 +72,14 @@ fn conversation(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
         Some(explanation) => area.child(note(explanation, theme).key("standing")),
         None => area,
     };
-    let area = match checking::state(chat) {
+    // Who introduced someone says the same, and more.
+    let is_new = chat.introduced_by.is_some() && chat.checked.is_none();
+    let area = match checking::state(chat).filter(|_| !is_new) {
         Some(state) => area.child(note(state, theme).key("checked")),
         None => area,
     };
+    let area =
+        introducing::suggestions(introducing::origin(area, screen, chat, theme), chat, theme);
     let area = match invites::doubt(chat) {
         Some(doubt) => area.child(warning(doubt).key("doubt")),
         None => area,

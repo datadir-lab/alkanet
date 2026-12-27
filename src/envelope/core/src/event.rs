@@ -16,9 +16,14 @@ const DELIVERED: u8 = 2;
 const HELLO: u8 = 4;
 const ACCOUNT: u8 = 5;
 const NAME: u8 = 6;
+const SUGGEST: u8 = 7;
+const AGREE: u8 = 8;
 
 /// The longest name in bytes.
 pub const MAX_NAME: usize = 400;
+
+/// The longest invite inside an event, in bytes.
+pub const MAX_INVITE: usize = 16_384;
 
 /// The longest text in bytes.
 pub const MAX_TEXT: usize = 60_000;
@@ -51,6 +56,17 @@ pub enum Body {
     Account(Vec<u8>),
     /// What the author calls themselves from now on. Empty if they do not want to say it any more.
     Name(String),
+    /// The author wants us to meet someone. The invite is empty if they have to agree after us.
+    Suggest {
+        number: [u8; 16],
+        name: String,
+        invite: String,
+    },
+    /// We agree to a suggestion, and this invite is for the other person.
+    Agree {
+        number: [u8; 16],
+        invite: String,
+    },
     /// From a newer version. The sender wrote the fallback text for this case.
     Unknown {
         fallback: String,
@@ -81,6 +97,12 @@ impl Event {
             Body::Account(account) => (ACCOUNT, account.clone()),
             Body::Name(name) if name.len() > MAX_NAME => return Err(FormatError::TooLarge),
             Body::Name(name) => (NAME, name.as_bytes().to_vec()),
+            Body::Suggest {
+                number,
+                name,
+                invite,
+            } => (SUGGEST, suggestion(number, name, invite)?),
+            Body::Agree { number, invite } => (AGREE, suggestion(number, "", invite)?),
             Body::Unknown { .. } => return Err(FormatError::Invalid),
         };
         let event = Writer::new()
@@ -129,6 +151,22 @@ fn decode_body(kind: u8, fallback: String, content: &[u8]) -> Result<Body, Forma
             account: reader.sized()?.to_vec(),
         },
         ACCOUNT => Body::Account(reader.take(content.len())?.to_vec()),
+        SUGGEST | AGREE => {
+            let (number, name) = (reader.fixed()?, reader.text()?);
+            let invite = reader.text()?;
+            if suggestion(&number, &name, &invite)? != content {
+                return Err(FormatError::Invalid);
+            }
+            match (kind, name.is_empty()) {
+                (SUGGEST, _) => Body::Suggest {
+                    number,
+                    name,
+                    invite,
+                },
+                (_, true) => Body::Agree { number, invite },
+                _ => return Err(FormatError::Invalid),
+            }
+        }
         _ => return Ok(Body::Unknown { fallback }),
     };
     if !fallback.is_empty() {
@@ -137,6 +175,15 @@ fn decode_body(kind: u8, fallback: String, content: &[u8]) -> Result<Body, Forma
     }
     reader.end()?;
     Ok(body)
+}
+
+/// Both kinds have the same parts. Only a suggestion has a name.
+fn suggestion(number: &[u8; 16], name: &str, invite: &str) -> Result<Vec<u8>, FormatError> {
+    if name.len() > MAX_NAME || invite.len() > MAX_INVITE {
+        return Err(FormatError::TooLarge);
+    }
+    let content = Writer::new().fixed(number).sized(name.as_bytes());
+    Ok(content.sized(invite.as_bytes()).finish())
 }
 
 fn utf8(bytes: &[u8]) -> Result<String, FormatError> {
@@ -188,6 +235,15 @@ mod tests {
             Body::Account([5; 300].to_vec()),
             Body::Name("Ana".to_string()),
             Body::Name(alloc::string::String::new()),
+            Body::Suggest {
+                number: [6; 16],
+                name: "Ben".to_string(),
+                invite: "alkanet:".to_string(),
+            },
+            Body::Agree {
+                number: [7; 16],
+                invite: "alkanet:".to_string(),
+            },
         ] {
             let event = event(body);
             assert_eq!(Event::decode(&event.encode().unwrap()), Ok(event));
@@ -214,6 +270,7 @@ mod tests {
     #[test]
     fn rejects_what_it_should() {
         let hidden_fallback = with_fallback(1, 1, "hidden", b"hi");
+        let named = [&[0; 19][..], &[1, b'a', 0, 0, 0, 0]].concat();
         for (bytes, error) in [
             (raw(2, 1, b"hi"), FormatError::UnknownVersion(2)),
             (raw(1, 1, &[0xFF]), FormatError::Invalid),
@@ -223,6 +280,8 @@ mod tests {
             (raw(1, 4, &[0; 43]), FormatError::WrongLength),
             (raw(1, 6, &[0xFF]), FormatError::Invalid),
             (raw(1, 6, &[b'a'; 401]), FormatError::TooLarge),
+            (raw(1, 7, &[0; 23]), FormatError::WrongLength),
+            (raw(1, 8, &named), FormatError::Invalid),
         ] {
             assert_eq!(Event::decode(&bytes), Err(error));
         }

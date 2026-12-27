@@ -146,6 +146,12 @@ impl<S: Sessions> Client<S> {
         let text = match event.body {
             Body::Delivered(ids) => return self.confirmed(from, ids),
             Body::Name(name) => return self.renamed(from, &name, event.at),
+            Body::Suggest {
+                number,
+                name,
+                invite,
+            } => return self.suggested(from, number, &name, invite),
+            Body::Agree { number, invite } => return self.agreed(from, number, &invite, moment),
             Body::Text(text) | Body::Unknown { fallback: text } => text,
             Body::Hello { .. } | Body::Account(_) => return,
         };

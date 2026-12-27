@@ -22,6 +22,8 @@ Seen only by members of a chat.
 | 2, delivered | IDs of the events that arrived, at least one |
 | 3, hello | Address for answers (32 bytes), its relay (sized), chosen name (sized, may be empty) |
 | 6, name | What the author calls themselves from now on, UTF-8, at most 400 bytes. Empty to say none. Ignored if a newer one is known |
+| 7, suggestion | Number (16 bytes), name of someone to meet (sized, at most 400 bytes), their invite (sized, at most 16,384 bytes). The invite is empty if they are asked later |
+| 8, agreement | Number of the suggestion (16 bytes), 4 zeros, invite for the other person (sized) |
 
 Before encryption, the event gets a 4-byte length in front and zeros behind, up to 256, 1,024, 4,096,
 16,384 or 65,536 bytes.

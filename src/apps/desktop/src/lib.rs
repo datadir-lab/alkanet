@@ -18,7 +18,7 @@ use alkanet_crypto_signal::{SignalSessions, SystemRandom};
 use alkanet_crypto_vault::MIN_PASSPHRASE;
 use alkanet_envelope_core::Address;
 use alkanet_identity_core::Invite;
-use alkanet_messaging_core::{Check, CommandError, Compared, Names, OpenInvite, Way};
+use alkanet_messaging_core::{Check, CommandError, Compared, Names, OpenInvite, Suggestion, Way};
 use alkanet_messaging_driver::{Device, Surroundings};
 use alkanet_messaging_ui::{Backend, Chat, Checked, Refusal, Screen, Start, Unused, tr};
 use alkanet_routes_core::Mode;
@@ -58,6 +58,8 @@ impl Backend for Running {
                 mode: contact.mode,
                 receipts: contact.gets_receipts(),
                 told: contact.told.clone(),
+                introduced_by: contact.introduced_by,
+                suggestions: contact.suggestions.clone(),
                 obstacle: client.obstacle(*with),
             };
             contacts.map(chat).collect()
@@ -141,6 +143,31 @@ impl Backend for Running {
             .device
             .act(|client, moment| client.tell_name(with, name, moment));
         told.map_err(explain)
+    }
+
+    fn introduce(&mut self, pair: [(Identity, &str); 2]) -> Result<(), String> {
+        let asked = self
+            .device
+            .act(|client, moment| client.introduce(pair, moment));
+        asked.map_err(explain)
+    }
+
+    fn meet(
+        &mut self,
+        from: Identity,
+        suggestion: &Suggestion,
+        names: Names<'_>,
+    ) -> Result<Option<Identity>, String> {
+        let which = (from, suggestion.number);
+        let met = self
+            .device
+            .act(|client, moment| client.meet(which, names, moment));
+        met.map_err(explain)
+    }
+
+    fn ignore(&mut self, from: Identity, suggestion: &Suggestion) {
+        let number = suggestion.number;
+        self.device.act(|client, _| client.ignore(from, number));
     }
 
     fn set_receipts(&mut self, with: Identity, allowed: bool) -> Result<(), String> {

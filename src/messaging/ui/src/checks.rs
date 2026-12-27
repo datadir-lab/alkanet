@@ -69,6 +69,7 @@ impl Screen {
             Input::Contact => tr!("contact.missing"),
             Input::Invite => tr!("invite-text.missing"),
             Input::Code => tr!("code.incomplete"),
+            Input::First | Input::Second => tr!("introduce.missing"),
             Input::Own => return None,
         };
         if is_empty {

@@ -5,7 +5,9 @@
 
 use alkanet_crypto_core::Identity;
 use alkanet_envelope_core::{Address, EventId};
-use alkanet_messaging_core::{Compared, Doubt, Message, Names, Obstacle, Standing, State, Way};
+use alkanet_messaging_core::{
+    Compared, Doubt, Message, Names, Obstacle, Standing, State, Suggestion, Way,
+};
 use alkanet_messaging_ui::words::WORDS;
 use alkanet_messaging_ui::{Backend, Chat, Input, Panel, Screen, Unused};
 use alkanet_routes_core::Mode;
@@ -50,6 +52,22 @@ pub const SCENES: &[Scene] = &[
         screen.own_name = rune::TextEdit::new("Ana");
         screen.panel = Panel::About;
     }),
+    ("introduced", |screen| {
+        chat(screen);
+        screen.open = Some(Identity([5; 33]));
+    }),
+    ("introduce", |screen| {
+        chat(screen);
+        screen.panel = Panel::Introduce;
+    }),
+    ("introduce-to", |screen| {
+        chat(screen);
+        screen.panel = Panel::IntroduceTo(Identity([5; 33]));
+        screen.first_name = rune::TextEdit::new("Ben from the garden");
+        screen.tried = true;
+    }),
+    ("meet-first", |screen| meet(screen, "")),
+    ("meet-second", |screen| meet(screen, "alkanet:pretended")),
     ("delete", |screen| {
         chat(screen);
         screen.panel = Panel::Delete;
@@ -116,6 +134,22 @@ fn chat(screen: &mut Screen) {
     screen.refresh();
 }
 
+/// Someone whom a contact wants us to meet.
+fn suggested(invite: &str) -> Suggestion {
+    Suggestion {
+        number: [0; 16],
+        name: "Lena from the choir".to_owned(),
+        invite: invite.to_owned(),
+    }
+}
+
+fn meet(screen: &mut Screen, invite: &str) {
+    chat(screen);
+    screen.contact_name = rune::TextEdit::new("Lena from the choir");
+    screen.own_name = rune::TextEdit::new("Ana");
+    screen.panel = Panel::Meet(suggested(invite));
+}
+
 pub struct Pretended;
 
 impl Backend for Pretended {
@@ -134,6 +168,8 @@ impl Backend for Pretended {
             messages: (0..).zip(talk).map(message).collect(),
             unreadable: 0,
             receipts: true,
+            introduced_by: (number == 5).then_some(Identity([1; 33])),
+            suggestions: Vec::from_iter((number == 1).then(|| suggested(""))),
             told: (number != 2).then(|| if number == 1 { "Ana" } else { "" }.to_owned()),
             checked: None,
             mode: if number == 2 {
@@ -143,7 +179,7 @@ impl Backend for Pretended {
             },
             obstacle: (number == 3).then_some(Obstacle::TheirRelay),
             standing: match number {
-                1 => Standing::Confirmed,
+                1 | 5 => Standing::Confirmed,
                 2 => Standing::Blocked,
                 4 => Standing::Requested,
                 _ => Standing::Unconfirmed,
@@ -154,6 +190,7 @@ impl Backend for Pretended {
             chat((2, "Chidi"), &TALK[1..2]),
             chat((3, "Garden group host"), &[]),
             chat((4, "Dana"), &[]),
+            chat((5, "Omar"), &TALK[..1]),
         ]
     }
 
@@ -210,6 +247,21 @@ impl Backend for Pretended {
     fn tell_name(&mut self, _: Identity, _: &str) -> Result<(), String> {
         Ok(())
     }
+
+    fn introduce(&mut self, _: [(Identity, &str); 2]) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn meet(
+        &mut self,
+        _: Identity,
+        _: &Suggestion,
+        _: Names<'_>,
+    ) -> Result<Option<Identity>, String> {
+        Ok(None)
+    }
+
+    fn ignore(&mut self, _: Identity, _: &Suggestion) {}
 
     fn set_receipts(&mut self, _: Identity, _: bool) -> Result<(), String> {
         Ok(())

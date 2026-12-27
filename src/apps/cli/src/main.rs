@@ -4,6 +4,7 @@
 //! A command-line client. It reads commands from standard input, and prints one line for each event.
 
 mod command;
+mod introducing;
 mod naming;
 mod news;
 mod obey;

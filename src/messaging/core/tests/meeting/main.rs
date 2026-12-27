@@ -5,6 +5,7 @@
 
 mod blocked;
 mod checking;
+mod introducing;
 mod people;
 #[path = "../plain/mod.rs"]
 mod plain;

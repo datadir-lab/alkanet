@@ -6,6 +6,7 @@
 use crate::fields::field;
 use crate::forms::done;
 use crate::inputs::Input;
+use crate::introducing;
 use crate::parts::{button, note, quiet_button, warning};
 use crate::screen::{Chat, Panel, Screen};
 use crate::{tr, tr_count};
@@ -171,7 +172,8 @@ pub fn request(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     let name = &chat.name;
     let area = area
         .child(title(tr!("request.title", name = name), theme))
-        .child(note(tr!("request.text", name = name), theme));
+        .child(note(request_text(chat), theme));
+    let area = introducing::origin(area, screen, chat, theme);
     let area = match doubt(chat) {
         Some(doubt) => area.child(warning(doubt).key("doubt")),
         None => area,
@@ -190,6 +192,16 @@ pub fn request(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     let decline = quiet_button("decline", tr!("request.decline"), theme).on_press(Screen::delete);
     let accept = button("allow", tr!("request.accept")).on_press(Screen::allow);
     area.child(row().gap(8.0).child(accept).child(decline))
+}
+
+/// Someone whom we met through a contact cannot be asked another way.
+fn request_text(chat: &Chat) -> String {
+    let name = &chat.name;
+    if chat.introduced_by.is_some() {
+        tr!("request.introduced", name = name)
+    } else {
+        tr!("request.text", name = name)
+    }
 }
 
 /// Why the name of someone could mislead, if it could.

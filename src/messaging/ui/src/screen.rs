@@ -9,7 +9,7 @@ use crate::checks::Refused;
 use crate::inputs::Input;
 use crate::invites::Unused;
 use alkanet_crypto_core::Identity;
-use alkanet_messaging_core::{Doubt, Message, Obstacle, Standing, Way};
+use alkanet_messaging_core::{Doubt, Message, Obstacle, Standing, Suggestion, Way};
 use alkanet_routes_core::Mode;
 use rune::{SecretInput, TextEdit};
 
@@ -30,6 +30,10 @@ pub struct Chat {
     pub mode: Mode,
     /// The name that we told them, empty for none, or `None` if we do not know.
     pub told: Option<String>,
+    /// The contact who introduced them.
+    pub introduced_by: Option<Identity>,
+    /// People whom they want us to meet.
+    pub suggestions: Vec<Suggestion>,
     /// Whether they are told that messages arrived.
     pub receipts: bool,
     pub obstacle: Option<Obstacle>,
@@ -54,6 +58,12 @@ pub enum Panel {
     Different(Way),
     /// Our own name, and who knows it.
     Me,
+    /// The question to whom we introduce the open contact.
+    Introduce,
+    /// The names for introducing the open contact to this one.
+    IntroduceTo(Identity),
+    /// The question whether to meet someone whom the open contact suggests.
+    Meet(Suggestion),
     /// Settings for the open contact.
     About,
     /// The question whether to delete the open chat.
@@ -73,6 +83,9 @@ pub struct Screen {
     pub contact_name: TextEdit,
     /// What the author of an invite is told about us.
     pub own_name: TextEdit,
+    /// What we tell two people about each other.
+    pub first_name: TextEdit,
+    pub second_name: TextEdit,
     pub invite: TextEdit,
     pub invites: Vec<Unused>,
     /// The code that the open contact told us.
@@ -113,6 +126,8 @@ impl Screen {
             guest_name: TextEdit::default(),
             contact_name: TextEdit::default(),
             own_name: TextEdit::default(),
+            first_name: TextEdit::default(),
+            second_name: TextEdit::default(),
             invite: TextEdit::default(),
             invites: Vec::new(),
             code: TextEdit::default(),
