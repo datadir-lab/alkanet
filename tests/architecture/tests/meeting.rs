@@ -51,6 +51,8 @@ fn attacks_on_public_addresses_are_tested() {
         "keys_at_a_public_address_change_every_week",
         "old_keys_are_deleted_after_two_weeks_at_the_latest",
         "a_first_message_with_reusable_keys_counts_once",
+        "two_accounts_with_the_same_places_do_not_mix",
+        "the_public_account_shares_nothing_with_private_chats",
         "withdrawn_reusable_keys_open_nothing_that_was_recorded",
     ];
     let missing = missing_tests(&files("src", ".rs"), &required);

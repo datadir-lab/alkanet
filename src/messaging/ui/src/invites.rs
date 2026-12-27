@@ -3,17 +3,22 @@
 
 //! Making invites, using them, and agreeing to whoever used one. See ADR-0030.
 
+use crate::chat_id::Account;
+use crate::chats::Chat;
 use crate::fields::field;
 use crate::forms::done;
 use crate::inputs::Input;
 use crate::introducing;
 use crate::parts::{button, heading, note, quiet_button, warning};
-use crate::screen::{Chat, Panel, Screen};
+use crate::screen::{Panel, Screen};
 use crate::{tr, tr_count};
 use alkanet_envelope_core::Address;
 use alkanet_messaging_core::{Doubt, Names};
 use rune::tok::{Theme, type_};
 use rune::{El, TextEdit, Tx, col, row, text};
+
+/// How public addresses begin.
+const PUBLIC: &str = "alkanet-public:";
 
 /// An invite that nobody has used yet.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -50,8 +55,7 @@ impl Screen {
 
     /// Our own name is filled in, so that telling it or not is a choice that people see.
     pub(crate) fn open_use_invite(&mut self) {
-        let name = self.backend.as_ref().map(|backend| backend.me());
-        self.own_name = TextEdit::new(name.unwrap_or_default());
+        self.own_name = self.name_in(Account::Private);
         self.show(Panel::UseInvite);
     }
 
@@ -66,22 +70,39 @@ impl Screen {
         let Some(backend) = &mut self.backend else {
             return;
         };
-        match backend.accept(names, self.invite.text.trim()) {
+        let pasted = self.invite.text.trim();
+        let used = if pasted.starts_with(PUBLIC) {
+            backend.ask(names, pasted).map(|()| None)
+        } else {
+            backend.accept(names, pasted).map(Some)
+        };
+        match used {
             Ok(with) => {
                 self.contact_name = TextEdit::default();
                 self.invite = TextEdit::default();
                 self.refresh();
-                self.show_chat(with);
+                match with {
+                    Some(with) => self.show_chat(with),
+                    // They become a contact as soon as we find them.
+                    None => self.show(Panel::New),
+                }
             }
             Err(problem) => self.refuse(Input::Invite, problem, tx),
         }
     }
 
-    fn allow(&mut self) {
-        let Some(with) = self.open else {
+    fn allow(&mut self, tx: &mut Tx) {
+        let Some(chat) = self.open_chat() else {
             return;
         };
-        if self.attempt(|backend| backend.allow(with)).is_some() {
+        let (with, needs_name) = (chat.with, chat.name.is_empty());
+        if needs_name && !self.are_complete(&[Input::Contact], tx) {
+            return;
+        }
+        let name = self.contact_name.text.trim().to_owned();
+        let name = needs_name.then_some(name.as_str());
+        if self.attempt(|backend| backend.allow(with, name)).is_some() {
+            self.contact_name = TextEdit::default();
             self.refresh();
             self.show_chat(with);
         }
@@ -159,9 +180,13 @@ pub fn use_invite(area: El, screen: &Screen, theme: &Theme) -> El {
 
 /// Someone used our invite. What they wrote themselves is hidden at first, because it could be abuse.
 pub fn request(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
-    let name = &chat.name;
+    let title = if chat.is_public() {
+        tr!("public.request").to_owned()
+    } else {
+        tr!("request.title", name = chat.name)
+    };
     let area = area
-        .child(heading(tr!("request.title", name = name), theme))
+        .child(heading(title, theme))
         .child(note(request_text(chat), theme));
     let area = introducing::origin(area, screen, chat, theme);
     let area = match doubt(chat) {
@@ -179,6 +204,11 @@ pub fn request(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
         let show = show.on_press(move |screen: &mut Screen| screen.revealed = Some(with));
         area.child(row().child(show))
     };
+    let area = if chat.name.is_empty() {
+        area.child(field(screen, Input::Contact, theme))
+    } else {
+        area
+    };
     let decline = quiet_button("decline", tr!("request.decline"), theme).on_press(Screen::delete);
     let accept = button("allow", tr!("request.accept")).on_press(Screen::allow);
     area.child(row().gap(8.0).child(accept).child(decline))
@@ -187,7 +217,9 @@ pub fn request(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
 /// Someone whom we met through a contact cannot be asked another way.
 fn request_text(chat: &Chat) -> String {
     let name = &chat.name;
-    if chat.introduced_by.is_some() {
+    if chat.is_public() {
+        tr!("public.request.text").to_owned()
+    } else if chat.introduced_by.is_some() {
         tr!("request.introduced", name = name)
     } else {
         tr!("request.text", name = name)

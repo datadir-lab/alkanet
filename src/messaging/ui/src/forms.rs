@@ -3,8 +3,9 @@
 
 //! What replaces a conversation for a moment: questions before something that cannot be undone.
 
+use crate::chats::Chat;
 use crate::parts::{button, heading, note, quiet_button};
-use crate::screen::{Chat, Panel, Screen};
+use crate::screen::{Panel, Screen};
 use crate::tr;
 use alkanet_routes_core::Mode;
 use rune::tok::Theme;

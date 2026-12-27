@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! The chats of one account, for the screens.
+
+use crate::running::Hosted;
+use alkanet_crypto_core::Identity;
+use alkanet_messaging_core::Contact;
+use alkanet_messaging_ui::{Account, Chat, ChatId, Checked};
+
+/// In milliseconds.
+pub const DAY: u64 = 24 * 3_600_000;
+
+/// What we call everyone in this account.
+pub fn names(device: &Hosted) -> Vec<String> {
+    let name = |contact: &Contact| contact.name.clone();
+    device.act(|client, _| client.contacts().values().map(name).collect())
+}
+
+/// `elsewhere` has the names in the other account, which strangers could use to mislead us.
+pub fn chats(device: &Hosted, account: Account, elsewhere: &[String]) -> Vec<Chat> {
+    let id = |with| ChatId { account, with };
+    device.act(|client, moment| {
+        let mut doubts = client.doubts_among(elsewhere);
+        let contacts = client.contacts().iter();
+        let chat = |(with, contact): (&Identity, &Contact)| Chat {
+            with: id(*with),
+            name: contact.name.clone(),
+            claimed: contact.claimed.clone(),
+            doubts: doubts.remove(with).unwrap_or_default(),
+            messages: contact.messages.clone(),
+            unread: contact.unread(),
+            minute: moment.now / 60_000,
+            unreadable: contact.unreadable,
+            standing: contact.standing(*with),
+            asked: contact.asked,
+            checked: contact.check.map(|check| Checked {
+                way: check.way,
+                days: moment.now.saturating_sub(check.at) / DAY,
+            }),
+            mode: contact.mode,
+            receipts: contact.gets_receipts(),
+            told: contact.told.clone(),
+            introduced_by: contact.introduced_by.map(id),
+            suggestions: contact.suggestions.clone(),
+            obstacle: client.obstacle(*with),
+        };
+        contacts.map(chat).collect()
+    })
+}

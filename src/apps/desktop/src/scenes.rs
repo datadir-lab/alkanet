@@ -3,8 +3,7 @@
 
 //! Screens with pretended people, for pictures: `--snap screen.png --scene chat`.
 
-use crate::pretended::{Pretended, suggested};
-use alkanet_crypto_core::Identity;
+use crate::pretended::{Pretended, chat_id, suggested};
 use alkanet_messaging_core::Way;
 use alkanet_messaging_ui::words::WORDS;
 use alkanet_messaging_ui::{Backend, Input, Panel, Refusal, Screen, Start};
@@ -16,11 +15,11 @@ pub const SCENES: &[Scene] = &[
     ("chat", chat),
     ("blocked", |screen| {
         chat(screen);
-        screen.open = Some(Identity([2; 33]));
+        screen.open = Some(chat_id(2));
     }),
     ("unconfirmed", |screen| {
         chat(screen);
-        screen.open = Some(Identity([3; 33]));
+        screen.open = Some(chat_id(3));
     }),
     ("how-to-check", |screen| {
         chat(screen);
@@ -51,7 +50,7 @@ pub const SCENES: &[Scene] = &[
     }),
     ("introduced", |screen| {
         chat(screen);
-        screen.open = Some(Identity([5; 33]));
+        screen.open = Some(chat_id(5));
     }),
     ("introduce", |screen| {
         chat(screen);
@@ -59,7 +58,7 @@ pub const SCENES: &[Scene] = &[
     }),
     ("introduce-to", |screen| {
         chat(screen);
-        screen.panel = Panel::IntroduceTo(Identity([5; 33]));
+        screen.panel = Panel::IntroduceTo(chat_id(5));
         screen.first_name = rune::TextEdit::new("Ben from the garden");
         screen.tried = true;
     }),
@@ -89,12 +88,38 @@ pub const SCENES: &[Scene] = &[
     ("locked", |screen| pretend(screen, true)),
     ("request", |screen| {
         chat(screen);
-        screen.open = Some(Identity([4; 33]));
+        screen.open = Some(chat_id(4));
         screen.revealed = screen.open;
     }),
     ("first", |screen| {
         *screen = pretended(true, true);
         let _ = screen.enter();
+    }),
+    ("asked", |screen| {
+        chat(screen);
+        screen.open = Some(chat_id(6));
+    }),
+    ("public-request", |screen| {
+        chat(screen);
+        screen.open = Some(chat_id(7));
+    }),
+    ("public", |screen| {
+        chat(screen);
+        screen.panel = Panel::Public;
+    }),
+    ("public-question", |screen| {
+        *screen = pretended(true, true);
+        let _ = screen.enter();
+        screen.relay = rune::TextEdit::new("relay.example:4600");
+        screen.panel = Panel::Public;
+    }),
+    ("replace", |screen| {
+        chat(screen);
+        screen.panel = Panel::Replace;
+    }),
+    ("give-up", |screen| {
+        chat(screen);
+        screen.panel = Panel::GiveUp;
     }),
     ("new-chat", |screen| {
         chat(screen);
@@ -130,7 +155,7 @@ fn pretended(locked: bool, is_alone: bool) -> Screen {
 fn chat(screen: &mut Screen) {
     pretend(screen, true);
     let _ = screen.enter();
-    screen.open = Some(Identity([1; 33]));
+    screen.open = Some(chat_id(1));
     screen.refresh();
 }
 

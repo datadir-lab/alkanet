@@ -7,6 +7,7 @@ mod about;
 mod area;
 mod backend;
 mod chat;
+mod chat_id;
 mod chats;
 mod checking;
 mod checks;
@@ -17,7 +18,9 @@ mod introducing;
 mod invites;
 mod new_chat;
 mod parts;
+mod public;
 mod screen;
+mod searching;
 mod side;
 mod signs;
 mod start;
@@ -25,10 +28,14 @@ mod telling;
 pub mod words;
 
 pub use backend::{Backend, Connect, Refusal, Start};
+pub use chat_id::{Account, ChatId};
+pub use chats::Chat;
 pub use checking::Checked;
 pub use inputs::Input;
 pub use invites::Unused;
-pub use screen::{Chat, Panel, Screen};
+pub use public::{Public, Visible};
+pub use screen::{Panel, Screen};
+pub use searching::Wanted;
 
 use rune::{Cx, El, tok};
 

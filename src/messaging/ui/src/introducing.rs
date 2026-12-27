@@ -3,25 +3,26 @@
 
 //! Introducing two contacts to each other, and meeting someone through a contact. See ADR-0037.
 
+use crate::chat_id::ChatId;
+use crate::chats::Chat;
 use crate::fields::field;
 use crate::forms::done;
 use crate::inputs::Input;
 use crate::parts::{button, heading, note, quiet_button};
-use crate::screen::{Chat, Panel, Screen};
+use crate::screen::{Panel, Screen};
 use crate::tr;
-use alkanet_crypto_core::Identity;
 use alkanet_messaging_core::{Names, Standing, Suggestion};
 use rune::tok::Theme;
 use rune::{El, TextEdit, Tx, col, row};
 
 impl Screen {
-    fn name_of(&self, with: Identity) -> Option<&str> {
+    fn name_of(&self, with: ChatId) -> Option<&str> {
         let chat = self.chats.iter().find(|chat| chat.with == with);
         chat.map(|chat| chat.name.as_str())
     }
 
     /// Our own names for people can be private, so the fields start empty.
-    fn introduce_to(&mut self, second: Identity) {
+    fn introduce_to(&mut self, second: ChatId) {
         self.first_name = TextEdit::default();
         self.second_name = TextEdit::default();
         self.show(Panel::IntroduceTo(second));
@@ -42,8 +43,7 @@ impl Screen {
     }
 
     fn open_meet(&mut self, suggestion: Suggestion) {
-        let name = self.backend.as_ref().map(|backend| backend.me());
-        self.own_name = TextEdit::new(name.unwrap_or_default());
+        self.own_name = self.own_name_here();
         self.contact_name = TextEdit::new(suggestion.name.clone());
         self.show(Panel::Meet(suggestion));
     }
@@ -82,7 +82,12 @@ impl Screen {
 
 /// Whom to introduce the open contact to.
 pub fn choose(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
-    let possible = |other: &&Chat| other.with != chat.with && other.standing == Standing::Confirmed;
+    // Someone from the public address must not learn whom we know in private, and the other way round.
+    let possible = |other: &&Chat| {
+        other.with != chat.with
+            && other.with.account == chat.with.account
+            && other.standing == Standing::Confirmed
+    };
     let mut others = col().key("others").w_full().gap(6.0);
     let mut count = 0;
     for (index, other) in screen
@@ -132,7 +137,7 @@ pub fn names(area: El, screen: &Screen, theme: &Theme) -> El {
 
 /// What we call the two people.
 fn pair(screen: &Screen) -> (&str, &str) {
-    let name = |with: Option<Identity>| with.and_then(|with| screen.name_of(with));
+    let name = |with: Option<ChatId>| with.and_then(|with| screen.name_of(with));
     let second = match screen.panel {
         Panel::IntroduceTo(second) => Some(second),
         _ => None,

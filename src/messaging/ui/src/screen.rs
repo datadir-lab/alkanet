@@ -4,45 +4,16 @@
 //! What is on the screen, and what happens when a person acts.
 
 use crate::backend::{Backend, Connect};
-use crate::chats;
-use crate::checking::Checked;
+use crate::chat_id::{Account, ChatId};
+use crate::chats::{self, Chat};
 use crate::checks::Refused;
 use crate::inputs::Input;
 use crate::invites::Unused;
-use alkanet_crypto_core::Identity;
-use alkanet_messaging_core::{Doubt, Message, Obstacle, Standing, Suggestion, Way};
+use crate::public::Public;
+use crate::searching::Wanted;
+use alkanet_messaging_core::{Suggestion, Way};
 use alkanet_routes_core::Mode;
 use rune::{SecretInput, TextEdit};
-
-/// One contact and the messages with them.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Chat {
-    pub with: Identity,
-    /// What we call this person.
-    pub name: String,
-    /// What they call themselves, or empty.
-    pub claimed: String,
-    pub doubts: Vec<Doubt>,
-    pub messages: Vec<Message>,
-    /// How many of them are new to us.
-    pub unread: usize,
-    /// The time now, in minutes since 1970.
-    pub minute: u64,
-    /// Messages that arrived but could not be opened.
-    pub unreadable: u32,
-    pub standing: Standing,
-    pub checked: Option<Checked>,
-    pub mode: Mode,
-    /// The name that we told them, empty for none, or `None` if we do not know.
-    pub told: Option<String>,
-    /// The contact who introduced them.
-    pub introduced_by: Option<Identity>,
-    /// People whom they want us to meet.
-    pub suggestions: Vec<Suggestion>,
-    /// Whether they are told that messages arrived.
-    pub receipts: bool,
-    pub obstacle: Option<Obstacle>,
-}
 
 /// What the main area shows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -68,9 +39,15 @@ pub enum Panel {
     /// The question to whom we introduce the open contact.
     Introduce,
     /// The names for introducing the open contact to this one.
-    IntroduceTo(Identity),
+    IntroduceTo(ChatId),
     /// The question whether to meet someone whom the open contact suggests.
     Meet(Suggestion),
+    /// Our public address, or the question whether to open one.
+    Public,
+    /// The question whether to replace the public address.
+    Replace,
+    /// The question whether to give up the public address.
+    GiveUp,
     /// Settings for the open contact.
     About,
     /// The question whether to delete the open chat.
@@ -100,13 +77,18 @@ pub struct Screen {
     /// What we tell two people about each other.
     pub first_name: TextEdit,
     pub second_name: TextEdit,
+    /// Our name for people who ask at the public address.
+    pub public_name: TextEdit,
+    pub public: Option<Public>,
+    /// People whom we look for at their public addresses.
+    pub wanted: Vec<Wanted>,
     pub invite: TextEdit,
     pub invites: Vec<Unused>,
     /// The code that the open contact told us.
     pub code: TextEdit,
     pub own_code: String,
     /// The stranger whose own name is shown.
-    pub revealed: Option<Identity>,
+    pub revealed: Option<ChatId>,
     pub panel: Panel,
     pub problem: Option<String>,
     /// Whether the person has used the form, so that its problems are shown.
@@ -123,7 +105,7 @@ pub struct Screen {
     pub me: String,
     pub(crate) attention: Attention,
     pub chats: Vec<Chat>,
-    pub open: Option<Identity>,
+    pub open: Option<ChatId>,
     /// The fewest characters of a new passphrase.
     pub(crate) shortest: usize,
     pub(crate) connect: Connect,
@@ -145,6 +127,9 @@ impl Screen {
             own_name: TextEdit::default(),
             first_name: TextEdit::default(),
             second_name: TextEdit::default(),
+            public_name: TextEdit::default(),
+            public: None,
+            wanted: Vec::new(),
             invite: TextEdit::default(),
             invites: Vec::new(),
             code: TextEdit::default(),
@@ -185,19 +170,18 @@ impl Screen {
         };
         let mut chats = backend.chats();
         chats::sort(&mut chats);
-        self.me = backend.me();
-        let now = (
-            (chats, backend.invites()),
-            (backend.problem(), backend.is_tor_missing()),
-        );
-        let shown = (
-            (&self.chats, &self.invites),
-            (&self.unsaved, &self.tor_missing),
-        );
-        if ((&now.0.0, &now.0.1), (&now.1.0, &now.1.1)) == shown {
+        let changed = [
+            renew(&mut self.chats, chats),
+            renew(&mut self.invites, backend.invites()),
+            renew(&mut self.public, backend.public()),
+            renew(&mut self.wanted, backend.wanted()),
+            renew(&mut self.me, backend.name(Account::Private)),
+            renew(&mut self.unsaved, backend.problem()),
+            renew(&mut self.tor_missing, backend.is_tor_missing()),
+        ];
+        if !changed.contains(&true) {
             return false;
         }
-        ((self.chats, self.invites), (self.unsaved, self.tor_missing)) = now;
         if self.open_chat().is_none() {
             self.open = self.chats.first().map(|chat| chat.with);
         }
@@ -239,8 +223,11 @@ impl Screen {
         self.tip = None;
     }
 
-    pub(crate) fn show_chat(&mut self, with: Identity) {
-        self.open = Some(with);
+    pub(crate) fn show_chat(&mut self, with: ChatId) {
+        if self.open.replace(with) != Some(with) {
+            // What was typed for one person must not end up with another.
+            self.contact_name = TextEdit::default();
+        }
         self.show(Panel::Chat);
         self.look();
     }
@@ -267,4 +254,11 @@ impl Screen {
             .map_err(|problem| self.problem = Some(problem))
             .ok()
     }
+}
+
+/// Puts in the new value, and returns whether it is another one.
+fn renew<T: PartialEq>(shown: &mut T, now: T) -> bool {
+    let is_other = *shown != now;
+    *shown = now;
+    is_other
 }

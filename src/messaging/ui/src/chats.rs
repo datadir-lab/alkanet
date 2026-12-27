@@ -3,12 +3,60 @@
 
 //! What the list shows about a chat, and in which order.
 
-use crate::screen::{Attention, Chat, Panel, Screen};
+use crate::chat_id::{Account, ChatId};
+use crate::checking::Checked;
+use crate::screen::{Attention, Panel, Screen};
 use crate::{tr, tr_count};
-use alkanet_messaging_core::{Message, Standing};
+use alkanet_messaging_core::{Doubt, Message, Obstacle, Standing, Suggestion};
+use alkanet_routes_core::Mode;
 use std::cmp::Reverse;
 
+/// One contact and the messages with them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Chat {
+    pub with: ChatId,
+    /// What we call this person. Empty if they asked at our public address, until we accept them.
+    pub name: String,
+    /// What they call themselves, or empty.
+    pub claimed: String,
+    pub doubts: Vec<Doubt>,
+    pub messages: Vec<Message>,
+    /// How many of them are new to us.
+    pub unread: usize,
+    /// The time now, in minutes since 1970.
+    pub minute: u64,
+    /// Messages that arrived but could not be opened.
+    pub unreadable: u32,
+    pub standing: Standing,
+    /// Whether we asked at their public address, and have no answer yet.
+    pub asked: bool,
+    pub checked: Option<Checked>,
+    pub mode: Mode,
+    /// The name that we told them, empty for none, or `None` if we do not know.
+    pub told: Option<String>,
+    /// The contact who introduced them.
+    pub introduced_by: Option<ChatId>,
+    /// People whom they want us to meet.
+    pub suggestions: Vec<Suggestion>,
+    /// Whether they are told that messages arrived.
+    pub receipts: bool,
+    pub obstacle: Option<Obstacle>,
+}
+
 impl Chat {
+    /// What to call this person where a name is needed.
+    pub(crate) fn title(&self) -> &str {
+        if self.name.is_empty() {
+            tr!("public.stranger")
+        } else {
+            &self.name
+        }
+    }
+
+    pub(crate) fn is_public(&self) -> bool {
+        self.with.account == Account::Public
+    }
+
     /// How many minutes ago a message was written. Its author chose the time, so it can be in the future.
     pub(crate) const fn age(&self, message: &Message) -> u64 {
         self.minute.saturating_sub(message.at / 60_000)

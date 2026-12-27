@@ -3,6 +3,7 @@
 
 //! Saving with a power failure at every possible moment.
 
+mod accounts;
 mod fragile;
 
 use crate::{Disk, OpenError, exists};

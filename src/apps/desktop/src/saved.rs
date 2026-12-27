@@ -7,13 +7,19 @@ use alkanet_crypto_core::CryptoError;
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};
 use alkanet_crypto_vault::{Cost, MIN_PASSPHRASE, PassphraseVault};
 use alkanet_messaging_core::{Client, Profile};
-use alkanet_messaging_disk::{Disk, OpenError};
+use alkanet_messaging_disk::{Account, Disk, OpenError, share, split};
 use alkanet_messaging_driver::now;
 use alkanet_messaging_ui::{Refusal, Start, tr};
 use alkanet_routes_core::Mode;
 use std::path::Path;
 
-type Opened = (Disk<PassphraseVault>, Client<SignalSessions>);
+pub type Store = Account<Disk<PassphraseVault>>;
+
+/// What was saved, and where each account continues to save.
+pub struct Opened {
+    pub private: (Client<SignalSessions>, Store),
+    pub public: (Option<Client<SignalSessions>>, Store),
+}
 
 /// Unlocks the chats in a folder. If there are none, it creates a new identity there.
 pub fn open(folder: &Path, start: &Start<'_>) -> Result<Opened, Refusal> {
@@ -22,18 +28,33 @@ pub fn open(folder: &Path, start: &Start<'_>) -> Result<Opened, Refusal> {
         None => PassphraseVault::create(start.passphrase, Cost::STANDARD, &mut SystemRandom),
     })
     .map_err(|error| explain(&error))?;
-    let restored = Client::restore(&saved, now(&mut SystemRandom))
-        .map_err(|_| explain(&OpenError::Damaged))?;
+    let restore = |saved| {
+        let restored = Client::restore(saved, now(&mut SystemRandom));
+        restored.map_err(|_| explain(&OpenError::Damaged))
+    };
+    let (of_private, of_public) = split(saved);
+    let (private, public) = (restore(&of_private)?, restore(&of_public)?);
+    if private.is_none() && public.is_some() {
+        return Err(explain(&OpenError::Damaged));
+    }
     let new = || {
-        let profile = Profile {
+        create(Profile {
             name: start.name.to_owned(),
             relay: start.relay.to_owned(),
-        };
-        let mode = Mode::for_relay(&profile.relay);
-        let sessions = SignalSessions::new(&mut SystemRandom);
-        Client::new(sessions, profile, mode, now(&mut SystemRandom))
+        })
     };
-    Ok((disk, restored.unwrap_or_else(new)))
+    let (private_store, public_store) = share(disk);
+    Ok(Opened {
+        private: (private.unwrap_or_else(new), private_store),
+        public: (public, public_store),
+    })
+}
+
+/// A client with a new identity.
+pub fn create(profile: Profile) -> Client<SignalSessions> {
+    let mode = Mode::for_relay(&profile.relay);
+    let sessions = SignalSessions::new(&mut SystemRandom);
+    Client::new(sessions, profile, mode, now(&mut SystemRandom))
 }
 
 fn explain(error: &OpenError) -> Refusal {
