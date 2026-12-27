@@ -3,10 +3,10 @@
 
 //! Clients with a real clock, real encryption and real files, and a relay in memory.
 
-use alkanet_crypto_core::Identity;
+use alkanet_crypto_core::{Identity, Moment};
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};
 use alkanet_crypto_vault::{Cost, PassphraseVault};
-use alkanet_messaging_core::{Client, Message, Profile, State};
+use alkanet_messaging_core::{Client, Message, Names, Profile, State};
 use alkanet_messaging_disk::{Disk, OpenError};
 use alkanet_messaging_driver::{Device, Surroundings, now};
 use alkanet_routes_core::Mode;
@@ -124,6 +124,11 @@ impl App {
         assert_eq!(self.device.problem(), None);
     }
 
+    fn allows(&self, with: Identity) -> bool {
+        let allow = |client: &mut Client<_>, moment: Moment<'_>| client.allow(with, moment);
+        self.device.act(allow).is_ok()
+    }
+
     fn wait(&self, reached: impl Fn(&Self) -> bool) {
         let deadline = Instant::now() + PATIENCE;
         while !reached(self) {
@@ -174,12 +179,20 @@ fn chats_continue_after_closing_the_app_and_files_show_nothing() {
         App::start(&folders.1, &relay),
     );
     let (ana_id, ben_id) = (ana.me(), ben.me());
-    let invite = ana.device.act(Client::invite).unwrap();
+    let invite = ana
+        .device
+        .act(|client, moment| client.invite("Hollyhock", moment))
+        .unwrap();
+    let names = Names {
+        theirs: "Anemone",
+        ours: "",
+    };
     let accepted = ben
         .device
-        .act(|client, moment| client.accept(&invite, "Anemone", moment));
+        .act(|client, moment| client.accept(&invite, names, moment));
     assert_eq!(accepted, Ok(ana_id));
     ben.write(ana_id, "meet at the lighthouse");
+    ana.wait(|ana| ana.allows(ben_id));
     ana.wait(|ana| {
         ana.messages(ben_id) == [(State::Received, "meet at the lighthouse".to_owned())]
     });

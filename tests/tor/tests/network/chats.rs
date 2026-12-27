@@ -29,7 +29,8 @@ pub fn two_people_talk_and_each_mailbox_has_its_own_circuit(network: &Network) {
         Person::start("Ana", &address, &tor),
         Person::start("Ben", &address, &tor),
     );
-    ben.meet(&ana, "over the real Tor");
+    let _ = ben.meet(&ana, "over the real Tor");
+    ana.allow();
     ana.wait("Ana has it", |client| states(client) == [State::Received]);
     ben.wait("Ben knows", |client| states(client) == [State::Delivered]);
 
@@ -62,6 +63,7 @@ pub fn messages_wait_while_tor_is_off(network: &Network) {
     assert_eq!(ben.device.act(|client, _| states(client)), [State::Waiting]);
 
     let running = network.run(&own.settings);
+    ana.allow();
     ben.wait("Ben knows", |client| states(client) == [State::Delivered]);
     drop(running);
     let written = ben
@@ -92,9 +94,11 @@ pub fn two_people_talk_with_the_command_line_client(network: &Network) {
     };
     let (mut ana, mut ben) = (start("Ana"), start("Ben"));
     ana.wait_for("note: new contacts are reached through Tor");
-    ana.type_line("invite");
+    ana.type_line("invite Ben");
     let invite = ana.wait_for("invite ");
     ben.type_line(&format!("accept Ana {invite}"));
+    ana.wait_for("request Ben");
+    ana.type_line("allow Ben");
     ben.wait_for("confirmed Ana");
     ben.type_line("send Ana hello");
     ana.wait_for("from Ben: hello");

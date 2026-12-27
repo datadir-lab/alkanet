@@ -25,6 +25,7 @@ What is enforced today, and by which check. A test keeps this list complete.
 | Every known attack names its tests, its issue, or why it is not solved | ADR-0023 | `tests/architecture/tests/threats.rs` |
 | Account signatures need both methods | ADR-0024 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/crypto/adapters/signal` |
 | People check each other's accounts when they meet | ADR-0025 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/messaging/core` |
+| Nobody becomes a contact or gets an answer before a person agrees | ADR-0030 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/messaging/core` |
 | Private mode uses only Tor, and only onion relays | ADR-0026 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/routes` and `tests/e2e` |
 | Requests to relays are encrypted to the key of the relay | ADR-0027 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/crypto/adapters/signal` and `tests/e2e` |
 | Private mode is tested with the official Tor program | ADR-0028 | `tests/architecture/tests/boundaries.rs`, which requires tests in `tests/tor` |

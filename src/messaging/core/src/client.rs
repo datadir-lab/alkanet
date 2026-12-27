@@ -3,16 +3,15 @@
 
 //! What a person can do.
 
-use crate::contact::{Contact, Destination, Message, State};
+use crate::contact::{Contact, Message, State};
 use crate::mailbox::Mailbox;
 use crate::records::Part;
 use crate::saving::Unsaved;
-use crate::who::{Standing, Who};
+use crate::who::Standing;
 use crate::work::Running;
 use alkanet_crypto_core::{CryptoError, Identity, Moment, Sessions};
-use alkanet_envelope_core::{Address, Body, Envelope, Event, EventId, FormatError};
-use alkanet_identity_core::{Invite, Own};
-use alkanet_relays_core::Secret;
+use alkanet_envelope_core::{Body, Envelope, Event, EventId, FormatError};
+use alkanet_identity_core::Own;
 use alkanet_routes_core::{Mode, address};
 use alloc::collections::BTreeMap;
 use alloc::string::{String, ToString};
@@ -21,9 +20,10 @@ use alloc::vec::Vec;
 /// How long relays may keep our messages, in milliseconds.
 const EXPIRES_AFTER: u64 = 14 * 24 * 3_600_000;
 
-/// What we tell the people we talk to.
+/// Who we are on this device.
 #[derive(Clone, Debug)]
 pub struct Profile {
+    /// Told only to people for whom we chose that, see [`crate::Names`].
     pub name: String,
     /// The relay where we receive, with its key, see `alkanet_routes_core::address`.
     pub relay: String,
@@ -45,6 +45,12 @@ pub enum CommandError {
     AlreadyKnown,
     /// The invite is damaged or was changed.
     BadInvite,
+    /// The invite is too old.
+    Expired,
+    /// The invite was used, or does not exist.
+    UnknownInvite,
+    /// We have not agreed yet to have this contact, see [`Client::allow`].
+    NotAllowed,
     /// The text is too long.
     TooLong,
     /// The other device has not shown its account yet.
@@ -150,63 +156,6 @@ impl<S: Sessions> Client<S> {
         }
     }
 
-    /// Creates an invite for one person.
-    ///
-    /// # Errors
-    /// If keys cannot be created.
-    pub fn invite(&mut self, mut moment: Moment<'_>) -> Result<Invite, CryptoError> {
-        let keys = self.sessions.publish_keys(moment.again())?;
-        self.unsaved.mark(Part::Keys);
-        let address = self.open_mailbox(None, keys.clone(), &mut moment);
-        let relay = self.profile.relay.clone();
-        Ok(Invite {
-            relay,
-            address,
-            keys,
-            account: self.own.id().clone(),
-        })
-    }
-
-    /// Adds the person who made `invite`, and introduces us to them.
-    ///
-    /// # Errors
-    /// If the invite is damaged, or we already know this person.
-    pub fn accept(
-        &mut self,
-        invite: &Invite,
-        name: &str,
-        mut moment: Moment<'_>,
-    ) -> Result<Identity, CommandError> {
-        let owner = self.sessions.owner(&invite.keys);
-        let owner = owner.map_err(|_| CommandError::BadInvite)?;
-        if self.contacts.contains_key(&owner) || self.is_known(&invite.account, owner) {
-            return Err(CommandError::AlreadyKnown);
-        }
-        let started = self.sessions.start(&invite.keys, moment.again());
-        started.map_err(|_| CommandError::BadInvite)?;
-        let (account, keys) = (invite.account.clone(), invite.keys.clone());
-        let who = Who::Invited { account, keys };
-        let destination = Destination {
-            relay: invite.relay.clone(),
-            address: invite.address,
-        };
-        let contact = Contact::new(name.to_string(), self.mode, destination, who);
-        self.contacts.insert(owner, contact);
-        self.unsaved.mark(Part::Contact(owner));
-        self.unsaved.mark(Part::Session(owner));
-        let own = self
-            .own
-            .introduce(&invite.account, &invite.keys, moment.random);
-        let hello = Body::Hello {
-            name: self.profile.name.clone(),
-            relay: self.profile.relay.clone(),
-            reply_to: self.open_mailbox(Some(owner), Vec::new(), &mut moment),
-            account: own.encode(),
-        };
-        self.send(owner, hello, &mut moment)?;
-        Ok(owner)
-    }
-
     /// Writes a message. It waits here until a route allows it.
     ///
     /// # Errors
@@ -265,6 +214,9 @@ impl<S: Sessions> Client<S> {
             .contacts
             .get_mut(&to)
             .ok_or(CommandError::UnknownContact)?;
+        if contact.request.is_some() {
+            return Err(CommandError::NotAllowed);
+        }
         let id = EventId(moment.bytes());
         let event = Event {
             id,
@@ -281,19 +233,5 @@ impl<S: Sessions> Client<S> {
         let number = contact.queue(id, envelope.encode()?);
         self.unsaved.mark(Part::Outgoing(to, number));
         Ok(id)
-    }
-
-    /// `invite` has the public keys that we give away together with this mailbox, if any.
-    fn open_mailbox(
-        &mut self,
-        owner: Option<Identity>,
-        invite: Vec<u8>,
-        moment: &mut Moment<'_>,
-    ) -> Address {
-        let (address, secret) = (Address(moment.bytes()), Secret(moment.bytes()));
-        let mailbox = Mailbox::new(address, secret, owner, invite);
-        self.mailboxes.push(mailbox);
-        self.unsaved.mark(Part::Mailbox(owner, address));
-        address
     }
 }

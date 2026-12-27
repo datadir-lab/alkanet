@@ -229,6 +229,32 @@ fn an_existing_chat_accepts_no_second_session() {
     assert!(eve.open(Some(ben.me()), &sealed).is_err());
 }
 
+#[test]
+fn public_keys_do_not_tell_how_many_were_made() {
+    let mut ana = Person::new(1);
+    // The number follows the version.
+    let numbers: Vec<_> = (0..20).map(|_| ana.publish()[1..9].to_vec()).collect();
+    let small = numbers.iter().filter(|number| number[..6] == [0; 6]);
+    assert_eq!(small.count(), 0, "{numbers:?}");
+    let rising = numbers.windows(2).filter(|pair| pair[0] < pair[1]).count();
+    assert!((3..17).contains(&rising), "{numbers:?}");
+}
+
+#[test]
+fn withdrawn_keys_start_no_session() {
+    let (mut ana, mut ben) = (Person::new(1), Person::new(2));
+    let (keys, others) = (ana.publish(), ana.publish());
+    ben.start(&keys).unwrap();
+    let hello = ben.seal(ana.me(), "hello");
+    ana.sessions.withdraw_keys(&keys);
+    assert_eq!(ana.sessions.unused_keys(), 1);
+    assert!(ana.open(None, &hello).is_err());
+    let mut eve = Person::new(3);
+    eve.start(&others).unwrap();
+    let hello = eve.seal(ana.me(), "hello");
+    assert_eq!(ana.open(None, &hello).as_deref(), Ok("hello"));
+}
+
 /// Until the other side answers, every message starts the session again.
 #[test]
 fn repeated_first_messages_belong_to_the_same_session() {

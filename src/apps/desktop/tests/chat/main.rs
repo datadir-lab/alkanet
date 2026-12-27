@@ -4,6 +4,7 @@
 //! Two desktop apps without windows, talking through a real relay on this computer.
 
 mod app;
+mod strangers;
 
 use alkanet_messaging_core::State;
 use alkanet_messaging_ui::Panel;

@@ -19,7 +19,7 @@ How people find each other without accounts, phone numbers or a directory.
 - News may come from anyone, in any order. Two valid statements that contradict each other block the account.
 - Both sides sign the keys of the invite, so nobody can stand in between
   ([ADR-0025](../../docs/adr/0025-people-sign-how-they-met.md)).
-- An invite works for one person, and the mailbox in it is used for nobody else.
+- An invite works for one person, until its end, and the mailbox in it is used for nobody else.
 - Whoever sees an invite first can use it, so it needs a trusted channel. People compare safety numbers
   afterwards to be sure.
 

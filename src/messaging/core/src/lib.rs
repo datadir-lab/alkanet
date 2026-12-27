@@ -9,8 +9,10 @@ extern crate alloc;
 
 mod client;
 mod contact;
+mod inviting;
 mod mailbox;
 mod meeting;
+mod names;
 mod receive;
 mod records;
 mod restoring;
@@ -20,6 +22,8 @@ mod work;
 
 pub use client::{Client, CommandError, Obstacle, Profile};
 pub use contact::{Contact, Message, State};
+pub use inviting::{Names, OpenInvite};
+pub use names::Doubt;
 pub use records::{Changes, NotSaved, Place, Records, Store};
 pub use restoring::Damaged;
 pub use who::Standing;

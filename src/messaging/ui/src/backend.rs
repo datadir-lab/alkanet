@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! What the screens need from an app.
+
+use crate::invites::Unused;
+use crate::screen::Chat;
+use alkanet_crypto_core::Identity;
+use alkanet_envelope_core::Address;
+use alkanet_messaging_core::Names;
+use alkanet_routes_core::Mode;
+
+/// The running client. Errors are sentences for people.
+pub trait Backend {
+    fn chats(&self) -> Vec<Chat>;
+
+    /// Our own name.
+    fn me(&self) -> String;
+
+    /// The invites that nobody has used yet.
+    fn invites(&self) -> Vec<Unused>;
+
+    /// # Errors
+    /// If keys cannot be created.
+    fn invite(&mut self, name: &str) -> Result<String, String>;
+
+    /// # Errors
+    /// If the invite was used.
+    fn withdraw(&mut self, invite: Address) -> Result<(), String>;
+
+    /// Accepts someone who used our invite.
+    ///
+    /// # Errors
+    /// If they are gone.
+    fn allow(&mut self, with: Identity) -> Result<(), String>;
+
+    /// # Errors
+    /// If the invite is damaged or was used by us before.
+    fn accept(&mut self, names: Names<'_>, invite: &str) -> Result<Identity, String>;
+
+    /// # Errors
+    /// If the text is too long, or the contact is unknown.
+    fn write(&mut self, to: Identity, text: &str) -> Result<(), String>;
+
+    /// # Errors
+    /// If there is nothing to compare yet.
+    fn safety_number(&mut self, contact: Identity) -> Result<String, String>;
+
+    /// Changes how messages with this contact travel.
+    ///
+    /// # Errors
+    /// If the contact is unknown.
+    fn set_mode(&mut self, contact: Identity, mode: Mode) -> Result<(), String>;
+
+    /// Whether Tor was needed, and did not answer.
+    fn is_tor_missing(&self) -> bool;
+
+    /// Deletes the contact and the chat for good.
+    ///
+    /// # Errors
+    /// If the contact is unknown.
+    fn forget(&mut self, contact: Identity) -> Result<(), String>;
+
+    /// Why changes cannot be saved at the moment, if they cannot.
+    fn problem(&self) -> Option<String>;
+}
+
+/// What the first screen asked for. Without saved chats, all of it is new. Otherwise only the passphrase
+/// matters.
+pub struct Start<'a> {
+    pub name: &'a str,
+    pub relay: &'a str,
+    pub passphrase: &'a str,
+}
+
+/// Opens the saved chats, or creates them.
+pub type Connect = Box<dyn Fn(&Start<'_>) -> Result<Box<dyn Backend>, String>>;

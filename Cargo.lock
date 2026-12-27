@@ -177,6 +177,7 @@ name = "alkanet-messaging-ui"
 version = "0.0.0"
 dependencies = [
  "alkanet-crypto-core",
+ "alkanet-envelope-core",
  "alkanet-messaging-core",
  "alkanet-routes-core",
  "rune",

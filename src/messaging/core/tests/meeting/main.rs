@@ -9,12 +9,13 @@ mod people;
 mod plain;
 mod pretending;
 mod saved;
+mod strangers;
 
 use crate::people::*;
 use crate::plain::Counter;
 use alkanet_envelope_core::Body;
 use alkanet_identity_core::Introduction;
-use alkanet_messaging_core::{Client, CommandError, Standing};
+use alkanet_messaging_core::{CommandError, Standing};
 
 #[test]
 fn both_know_who_the_other_is_after_meeting() {
@@ -55,7 +56,9 @@ fn someone_in_between_is_noticed_even_if_curve25519_is_broken() {
     let (mut ana, mut eve) = (Someone::new(ANA), Someone::new(EVE));
     let real = ana.invite();
     eve.accept(&real).unwrap();
-    let signed_by_ana = ana.exchange(eve.exchange(Vec::new()));
+    ana.exchange(eve.exchange(Vec::new()));
+    ana.allow(EVE).unwrap();
+    let signed_by_ana = ana.exchange(Vec::new());
     let Body::Account(account) = body(&signed_by_ana[0]) else {
         panic!("Ana shows her account");
     };
@@ -75,7 +78,7 @@ fn another_account_than_the_invited_one_is_refused() {
     ben.accept(&invite).unwrap();
     let hello = ben.exchange(Vec::new());
     let (key, proof) = Someone::new(EVE).stolen();
-    let me = ben.act(Client::invite).unwrap().account;
+    let me = ben.invite().account;
     let shown = Introduction::sign(proof, &me, &invite.keys, &key, &mut Counter(0));
     let forged = Body::Account(shown.encode());
     ben.exchange(vec![forge(
@@ -94,6 +97,10 @@ fn an_invite_belongs_to_the_first_person_who_uses_it() {
     ben.accept(&invite).unwrap();
     eve.accept(&invite).unwrap();
     ana.exchange(ben.exchange(Vec::new()));
+    ana.exchange(eve.exchange(Vec::new()));
+    assert_eq!(ana.standing(BEN), Some(Standing::Requested));
+    assert_eq!(ana.standing(EVE), None);
+    ana.allow(BEN).unwrap();
     ana.exchange(eve.exchange(Vec::new()));
     assert_eq!(ana.standing(BEN), Some(Standing::Confirmed));
     assert_eq!(ana.standing(EVE), None);

@@ -3,9 +3,10 @@
 
 //! Apps that crash, restart and forget, in a simulated world.
 
+use alkanet_messaging_core::Standing;
 use alkanet_messaging_core::State::{Delivered, Waiting};
-use alkanet_messaging_core::{Client, Standing};
 use alkanet_routes_core::Mode::{Fast, Private};
+use e2e_tests::online::NAMES;
 use e2e_tests::world::World;
 use std::time::Duration;
 use test_support::network::{Conditions, Node};
@@ -74,13 +75,18 @@ fn an_invite_works_after_a_restart() {
         world.add_person("Ben", relay),
     );
     let now = world.now();
-    let invite = world.person(ana).act(now, Client::invite).unwrap();
+    let invite = world
+        .person(ana)
+        .act(now, |client, moment| client.invite("Ben", moment))
+        .unwrap();
     world.person(ana).crash();
     let accepted = world
         .person(ben)
-        .act(now, |client, moment| client.accept(&invite, "Ana", moment));
+        .act(now, |client, moment| client.accept(&invite, NAMES, moment));
     accepted.unwrap();
     world.write(ben, ana, "found you");
+    world.allow(ana, ben);
+    world.person(ana).crash();
     world.run_until("Ana has it", |world| {
         let ben_id = world.person(ben).me();
         let known = world.person(ana).client.contacts().contains_key(&ben_id);

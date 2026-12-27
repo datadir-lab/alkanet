@@ -3,11 +3,12 @@
 
 //! The public keys that someone needs to start a session with us.
 
-use alkanet_crypto_core::CryptoError;
+use crate::random::Source;
+use alkanet_crypto_core::{CryptoError, Moment};
 use alkanet_envelope_core::{FormatError, Reader, Writer};
 use libsignal_protocol::{
-    DeviceId, GenericSignedPreKey, IdentityKey, KyberPreKeyRecord, PreKeyBundle, PreKeyRecord,
-    PublicKey, SignalProtocolError, SignedPreKeyRecord, kem,
+    DeviceId, GenericSignedPreKey, IdentityKey, IdentityKeyPair, KeyPair, KyberPreKeyRecord,
+    PreKeyBundle, PreKeyRecord, PublicKey, SignalProtocolError, SignedPreKeyRecord, Timestamp, kem,
 };
 
 const VERSION: u8 = 1;
@@ -23,6 +24,33 @@ pub struct KeySet {
 }
 
 impl KeySet {
+    pub fn create(
+        number: u32,
+        own: &IdentityKeyPair,
+        moment: &mut Moment<'_>,
+    ) -> Result<Self, SignalProtocolError> {
+        let made = Timestamp::from_epoch_millis(moment.now);
+        let mut random = Source(moment.random);
+        let private = own.private_key();
+        let one_time = KeyPair::generate(&mut random);
+        let signed = KeyPair::generate(&mut random);
+        let signature = private.calculate_signature(&signed.public_key.serialize(), &mut random)?;
+        let post_quantum = kem::KeyPair::generate(kem::KeyType::Kyber1024, &mut random);
+        let public = post_quantum.public_key.serialize();
+        let post_quantum_signature = private.calculate_signature(&public, &mut random)?;
+        Ok(Self {
+            number,
+            one_time: PreKeyRecord::new(number.into(), &one_time),
+            signed: SignedPreKeyRecord::new(number.into(), made, &signed, &signature),
+            post_quantum: KyberPreKeyRecord::new(
+                number.into(),
+                made,
+                &post_quantum,
+                &post_quantum_signature,
+            ),
+        })
+    }
+
     pub fn encode(&self, identity: &IdentityKey) -> Result<Vec<u8>, SignalProtocolError> {
         let keys = Writer::new()
             .byte(VERSION)
@@ -73,6 +101,11 @@ fn bundle(parts: &Parts<'_>) -> Result<PreKeyBundle, SignalProtocolError> {
         parts.post_quantum.1.to_vec(),
         IdentityKey::decode(parts.identity)?,
     )
+}
+
+/// The number of a key set.
+pub fn number(bytes: &[u8]) -> Option<u32> {
+    split(bytes).ok().map(|parts| parts.number)
 }
 
 /// Reads keys from someone else. The library checks the signatures when a session starts.

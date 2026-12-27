@@ -4,9 +4,9 @@
 //! Screens with pretended people, for pictures: `--snap screen.png --scene chat`.
 
 use alkanet_crypto_core::Identity;
-use alkanet_envelope_core::EventId;
-use alkanet_messaging_core::{Message, Obstacle, Standing, State};
-use alkanet_messaging_ui::{Backend, Chat, Panel, Screen};
+use alkanet_envelope_core::{Address, EventId};
+use alkanet_messaging_core::{Doubt, Message, Names, Obstacle, Standing, State};
+use alkanet_messaging_ui::{Backend, Chat, Panel, Screen, Unused};
 use alkanet_routes_core::Mode;
 
 /// A name, and how to get from an empty screen to the scene.
@@ -36,8 +36,18 @@ pub const SCENES: &[Scene] = &[
     }),
     ("new", |screen| start(screen, false)),
     ("locked", |screen| start(screen, true)),
+    ("request", |screen| {
+        chat(screen);
+        screen.open = Some(Identity([4; 33]));
+        screen.revealed = screen.open;
+    }),
+    ("invite", |screen| {
+        chat(screen);
+        screen.panel = Panel::Invite;
+    }),
     ("use-invite", |screen| {
         chat(screen);
+        screen.own_name = rune::TextEdit::new("Ana");
         screen.panel = Panel::UseInvite;
         screen.problem = Some("This is not a complete invite.".to_owned());
     }),
@@ -81,6 +91,8 @@ impl Backend for Pretended {
         let chat = |(number, name): (u8, &str), talk: &[(&str, State)]| Chat {
             with: Identity([number; 33]),
             name: name.to_owned(),
+            claimed: if number == 4 { "Bеn" } else { "" }.to_owned(),
+            doubts: Vec::from_iter((number == 4).then(|| Doubt::Resembles("Ben".to_owned()))),
             messages: (0..).zip(talk).map(message).collect(),
             unreadable: 0,
             mode: if number == 2 {
@@ -92,6 +104,7 @@ impl Backend for Pretended {
             standing: match number {
                 1 => Standing::Confirmed,
                 2 => Standing::Blocked,
+                4 => Standing::Requested,
                 _ => Standing::Unconfirmed,
             },
         };
@@ -99,14 +112,38 @@ impl Backend for Pretended {
             chat((1, "Ben"), &TALK),
             chat((2, "Chidi"), &TALK[1..2]),
             chat((3, "Garden group host"), &[]),
+            chat((4, "Dana"), &[]),
         ]
     }
 
-    fn invite(&mut self) -> Result<String, String> {
+    fn me(&self) -> String {
+        "Ana".to_owned()
+    }
+
+    fn invites(&self) -> Vec<Unused> {
+        let unused = |(name, days): (&str, u64)| Unused {
+            address: Address([0; 32]),
+            name: name.to_owned(),
+            days,
+        };
+        [("Omar", 13), ("Lara from the library", 1)]
+            .map(unused)
+            .into()
+    }
+
+    fn withdraw(&mut self, _: Address) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn allow(&mut self, _: Identity) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn invite(&mut self, _: &str) -> Result<String, String> {
         Ok("alkanet:pretended".to_owned())
     }
 
-    fn accept(&mut self, _: &str, _: &str) -> Result<Identity, String> {
+    fn accept(&mut self, _: Names<'_>, _: &str) -> Result<Identity, String> {
         Err("Nobody is real here.".to_owned())
     }
 

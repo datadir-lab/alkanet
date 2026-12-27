@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! Does what a person typed, and says in one line what happened.
+
+use crate::command::Command;
+use alkanet_crypto_core::Identity;
+use alkanet_crypto_signal::SignalSessions;
+use alkanet_identity_core::Invite;
+use alkanet_messaging_core::{CommandError, Names, Obstacle, OpenInvite};
+use alkanet_messaging_driver::Device;
+use alkanet_routes_core::Mode;
+
+pub fn obey(device: &Device<SignalSessions>, command: &Command) -> String {
+    match command {
+        Command::Invite { name } => {
+            match device.act(|client, moment| client.invite(name, moment)) {
+                Ok(invite) => format!("invite {}", invite.to_text()),
+                Err(error) => format!("error {error:?}"),
+            }
+        }
+        Command::Invites => {
+            let open = device.act(|client, _| client.open_invites());
+            let names: Vec<_> = open.into_iter().map(|invite| invite.name).collect();
+            format!("unused invites: {}", names.join(", "))
+        }
+        Command::Withdraw { name } => withdraw(device, name),
+        Command::Allow { name } => with_contact(device, name, |identity| {
+            let allowed = device.act(|client, moment| client.allow(identity, moment));
+            said(allowed, format!("allowed {name}"))
+        }),
+        Command::Accept { name, invite, ours } => {
+            let Ok(invite) = Invite::from_text(invite) else {
+                return "error this is not an invite".to_owned();
+            };
+            let names = Names { theirs: name, ours };
+            let accepted = device.act(|client, moment| client.accept(&invite, names, moment));
+            said(accepted, format!("accepted {name}"))
+        }
+        Command::Send { name, text } => with_contact(device, name, |identity| {
+            let written = device.act(|client, moment| client.write(identity, text, moment));
+            said(written, "written".to_owned())
+        }),
+        Command::Mode { name, mode } => with_contact(device, name, |identity| {
+            set_mode(device, name, identity, *mode)
+        }),
+        Command::Safety { name } => with_contact(device, name, |identity| {
+            match device.act(|client, _| client.safety_number(identity)) {
+                Ok(number) => format!("safety {number}"),
+                Err(CommandError::Unconfirmed) => {
+                    format!("error {name} has not answered yet, so there is nothing to compare")
+                }
+                Err(error) => format!("error {error:?}"),
+            }
+        }),
+        Command::Delete { name } => with_contact(device, name, |identity| {
+            let deleted = device.act(|client, _| client.forget(identity));
+            said(deleted, format!("deleted {name}"))
+        }),
+        Command::Quit => String::new(),
+    }
+}
+
+fn said<T>(result: Result<T, CommandError>, done: String) -> String {
+    result.map_or_else(|error| format!("error {error:?}"), |_| done)
+}
+
+fn withdraw(device: &Device<SignalSessions>, name: &str) -> String {
+    let withdrawn = device.act(|client, _| {
+        let open = client.open_invites();
+        let mut named = open.iter().filter(|invite| invite.name == name);
+        let OpenInvite { address, .. } = named.next().ok_or(CommandError::UnknownInvite)?;
+        client.withdraw(*address)
+    });
+    said(withdrawn, format!("withdrawn {name}"))
+}
+
+fn set_mode(device: &Device<SignalSessions>, name: &str, with: Identity, mode: Mode) -> String {
+    let result = device.act(|client, _| {
+        client.set_mode(with, mode)?;
+        Ok::<_, CommandError>(client.obstacle(with))
+    });
+    match result {
+        Ok(None) => format!("mode {name} {mode:?}"),
+        Ok(Some(Obstacle::TheirRelay)) => {
+            format!("mode {name} {mode:?}, but messages wait: their relay has no onion address")
+        }
+        Ok(Some(Obstacle::OurRelay)) => {
+            format!("mode {name} {mode:?}, but nothing arrives: your relay has no onion address")
+        }
+        Err(error) => format!("error {error:?}"),
+    }
+}
+
+/// Runs `action` if exactly one contact has this name. People choose their names, so two can be equal.
+fn with_contact(
+    device: &Device<SignalSessions>,
+    name: &str,
+    action: impl FnOnce(Identity) -> String,
+) -> String {
+    let found = device.act(|client, _| {
+        let contacts = client.contacts().iter();
+        let named = contacts.filter(|(_, contact)| contact.name == name);
+        named.map(|(identity, _)| *identity).collect::<Vec<_>>()
+    });
+    match found.as_slice() {
+        [identity] => action(*identity),
+        [] => format!("error no contact is called {name}"),
+        _ => format!("error several contacts are called {name}"),
+    }
+}

@@ -42,6 +42,7 @@ pub fn our_own_tor_starts_when_needed_survives_a_crash_and_stops_with_us(network
         Person::start("Ben", &address, &tor),
     );
     let ana_id = ben.meet(&ana, "first");
+    ana.allow();
     ben.wait("Ben knows", |client| states(client) == [State::Delivered]);
 
     let first = tor.process().expect("it runs");

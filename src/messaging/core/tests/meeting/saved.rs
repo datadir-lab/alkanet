@@ -6,7 +6,7 @@
 use crate::people::*;
 use crate::plain::{Counter, Plain};
 use alkanet_crypto_core::{Moment, Sessions};
-use alkanet_messaging_core::{Client, Damaged, Place, Records};
+use alkanet_messaging_core::{Client, Damaged, Place, Records, Standing};
 
 /// Otherwise a lost record would quietly give everyone a new safety number.
 #[test]
@@ -72,4 +72,28 @@ fn an_exchanged_account_is_noticed_even_if_it_fits_the_device() {
         random: &mut Counter(0),
     };
     assert!(Client::<Plain>::restore(&saved, moment).is_err());
+}
+
+/// Nobody loses a contact by updating. Unused invites from before had no end, and stop working.
+#[test]
+fn contacts_from_before_people_had_to_agree_stay_contacts() {
+    let (mut ana, mut ben) = ana_and_ben();
+    ana.invite_for("Eve");
+    ana.restart(|saved| {
+        for (place, value) in saved {
+            let added = match (place.key[0], place.chat) {
+                // An empty name and no keys.
+                (3, Some(_)) => 4 + 4,
+                // The end, and the name.
+                (5, None) => 8 + 4 + "Eve".len(),
+                _ => 0,
+            };
+            value.truncate(value.len() - added);
+        }
+    });
+    assert_eq!(ana.standing(BEN), Some(Standing::Confirmed));
+    ben.write(ANA, "still here").unwrap();
+    ana.exchange(ben.exchange(Vec::new()));
+    assert_eq!(ana.texts(BEN), ["still here"]);
+    assert_eq!(ana.client.open_invites(), []);
 }

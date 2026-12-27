@@ -3,10 +3,12 @@
 
 //! What is on the screen, and what happens when a person acts.
 
+use crate::backend::{Backend, Connect, Start};
+use crate::invites::Unused;
 use alkanet_crypto_core::Identity;
-use alkanet_messaging_core::{Message, Obstacle, Standing};
+use alkanet_messaging_core::{Doubt, Message, Obstacle, Standing};
 use alkanet_routes_core::Mode;
-use rune::{SecretInput, TextEdit, Tx};
+use rune::{SecretInput, TextEdit};
 
 const INCOMPLETE_RELAY: &str =
     "The relay address is not complete. It ends with # and 64 digits and letters.";
@@ -15,7 +17,11 @@ const INCOMPLETE_RELAY: &str =
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Chat {
     pub with: Identity,
+    /// What we call this person.
     pub name: String,
+    /// What they call themselves, or empty.
+    pub claimed: String,
+    pub doubts: Vec<Doubt>,
     pub messages: Vec<Message>,
     /// Messages that arrived but could not be opened.
     pub unreadable: u32,
@@ -24,61 +30,13 @@ pub struct Chat {
     pub obstacle: Option<Obstacle>,
 }
 
-/// The running client. Errors are sentences for people.
-pub trait Backend {
-    fn chats(&self) -> Vec<Chat>;
-
-    /// # Errors
-    /// If keys cannot be created.
-    fn invite(&mut self) -> Result<String, String>;
-
-    /// # Errors
-    /// If the invite is damaged or was used by us before.
-    fn accept(&mut self, name: &str, invite: &str) -> Result<Identity, String>;
-
-    /// # Errors
-    /// If the text is too long, or the contact is unknown.
-    fn write(&mut self, to: Identity, text: &str) -> Result<(), String>;
-
-    /// # Errors
-    /// If there is nothing to compare yet.
-    fn safety_number(&mut self, contact: Identity) -> Result<String, String>;
-
-    /// Changes how messages with this contact travel.
-    ///
-    /// # Errors
-    /// If the contact is unknown.
-    fn set_mode(&mut self, contact: Identity, mode: Mode) -> Result<(), String>;
-
-    /// Whether Tor was needed, and did not answer.
-    fn is_tor_missing(&self) -> bool;
-
-    /// Deletes the contact and the chat for good.
-    ///
-    /// # Errors
-    /// If the contact is unknown.
-    fn forget(&mut self, contact: Identity) -> Result<(), String>;
-
-    /// Why changes cannot be saved at the moment, if they cannot.
-    fn problem(&self) -> Option<String>;
-}
-
-/// What the first screen asked for. Without saved chats, all of it is new. Otherwise only the passphrase
-/// matters.
-pub struct Start<'a> {
-    pub name: &'a str,
-    pub relay: &'a str,
-    pub passphrase: &'a str,
-}
-
-/// Opens the saved chats, or creates them.
-pub type Connect = Box<dyn Fn(&Start<'_>) -> Result<Box<dyn Backend>, String>>;
-
 /// What the main area shows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Panel {
     #[default]
     Chat,
+    /// The question who an invite is for, and the invites that were not used yet.
+    Invite,
     /// An invite that we made. It is also on the clipboard.
     NewInvite(String),
     /// The form to use an invite.
@@ -97,8 +55,15 @@ pub struct Screen {
     pub passphrase: SecretInput,
     pub repeated: SecretInput,
     pub draft: TextEdit,
+    /// Who the next invite is for.
+    pub guest_name: TextEdit,
     pub contact_name: TextEdit,
+    /// What the author of an invite is told about us.
+    pub own_name: TextEdit,
     pub invite: TextEdit,
+    pub invites: Vec<Unused>,
+    /// The stranger whose own name is shown.
+    pub revealed: Option<Identity>,
     pub panel: Panel,
     pub problem: Option<String>,
     /// Why changes cannot be saved at the moment.
@@ -109,7 +74,7 @@ pub struct Screen {
     pub chats: Vec<Chat>,
     pub open: Option<Identity>,
     connect: Connect,
-    backend: Option<Box<dyn Backend>>,
+    pub(crate) backend: Option<Box<dyn Backend>>,
 }
 
 impl Screen {
@@ -122,8 +87,12 @@ impl Screen {
             passphrase: SecretInput::empty().single_line(),
             repeated: SecretInput::empty().single_line(),
             draft: TextEdit::default(),
+            guest_name: TextEdit::default(),
             contact_name: TextEdit::default(),
+            own_name: TextEdit::default(),
             invite: TextEdit::default(),
+            invites: Vec::new(),
+            revealed: None,
             panel: Panel::Chat,
             problem: None,
             unsaved: None,
@@ -151,12 +120,18 @@ impl Screen {
         let Some(backend) = &self.backend else {
             return false;
         };
-        let (chats, unsaved) = (backend.chats(), backend.problem());
-        let tor_missing = backend.is_tor_missing();
-        if chats == self.chats && unsaved == self.unsaved && tor_missing == self.tor_missing {
+        let now = (
+            (backend.chats(), backend.invites()),
+            (backend.problem(), backend.is_tor_missing()),
+        );
+        let shown = (
+            (&self.chats, &self.invites),
+            (&self.unsaved, &self.tor_missing),
+        );
+        if ((&now.0.0, &now.0.1), (&now.1.0, &now.1.1)) == shown {
             return false;
         }
-        (self.chats, self.unsaved, self.tor_missing) = (chats, unsaved, tor_missing);
+        ((self.chats, self.invites), (self.unsaved, self.tor_missing)) = now;
         if self.open_chat().is_none() {
             self.open = self.chats.first().map(|chat| chat.with);
         }
@@ -234,28 +209,6 @@ impl Screen {
         self.show(Panel::Chat);
     }
 
-    pub(crate) fn make_invite(&mut self, tx: &mut Tx) {
-        if let Some(invite) = self.attempt(|backend| backend.invite()) {
-            tx.copy(invite.clone());
-            self.show(Panel::NewInvite(invite));
-        }
-    }
-
-    pub(crate) fn use_invite(&mut self) {
-        let (name, invite) = (self.contact_name.text.trim(), self.invite.text.trim());
-        if name.is_empty() || invite.is_empty() {
-            self.problem = Some("Please enter a name and paste the invite.".to_owned());
-            return;
-        }
-        let (name, invite) = (name.to_owned(), invite.to_owned());
-        if let Some(with) = self.attempt(|backend| backend.accept(&name, &invite)) {
-            self.contact_name = TextEdit::default();
-            self.invite = TextEdit::default();
-            self.refresh();
-            self.show_chat(with);
-        }
-    }
-
     pub(crate) fn send(&mut self) {
         let text = self.draft.text.trim().to_owned();
         let Some(to) = self.open.filter(|_| !text.is_empty()) else {
@@ -278,7 +231,7 @@ impl Screen {
     }
 
     /// Runs an action, and shows what went wrong. What the person typed stays.
-    fn attempt<T>(
+    pub(crate) fn attempt<T>(
         &mut self,
         action: impl FnOnce(&mut dyn Backend) -> Result<T, String>,
     ) -> Option<T> {

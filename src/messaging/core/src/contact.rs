@@ -53,12 +53,16 @@ pub struct Outgoing {
 
 #[derive(Debug)]
 pub struct Contact {
-    /// The name this person chose. It proves nothing.
+    /// What we call this person. Nobody else can change it.
     pub name: String,
+    /// What they call themselves, or empty if they did not say. It proves nothing.
+    pub claimed: String,
     pub mode: Mode,
     pub messages: Vec<Message>,
     /// How many messages arrived that could not be opened.
     pub unreadable: u32,
+    /// The keys of the invite that they used, until we agree to have this contact.
+    pub(crate) request: Option<Vec<u8>>,
     pub(crate) who: Who,
     pub(crate) destination: Destination,
     pub(crate) outbox: Queue<Outgoing>,
@@ -70,9 +74,11 @@ impl Contact {
     pub(crate) fn new(name: String, mode: Mode, destination: Destination, who: Who) -> Self {
         Self {
             name,
+            claimed: String::new(),
             mode,
             messages: Vec::new(),
             unreadable: 0,
+            request: None,
             who,
             destination,
             outbox: Queue::default(),
@@ -84,6 +90,9 @@ impl Contact {
     /// Whether this contact is who we think. `with` is the name under which we know them.
     #[must_use]
     pub fn standing(&self, with: Identity) -> Standing {
+        if self.request.is_some() {
+            return Standing::Requested;
+        }
         self.who.standing(with)
     }
 

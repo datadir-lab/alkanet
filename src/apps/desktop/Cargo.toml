@@ -9,7 +9,7 @@ publish.workspace = true
 
 [features]
 # Pictures and element trees from the command line, for people and agents who work on the app.
-tools = ["rune/devtools", "dep:alkanet-envelope-core"]
+tools = ["rune/devtools"]
 
 [lib]
 name = "alkanet_desktop"
@@ -22,7 +22,7 @@ path = "src/main.rs"
 alkanet-crypto-core.workspace = true
 alkanet-crypto-signal.workspace = true
 alkanet-crypto-vault.workspace = true
-alkanet-envelope-core = { workspace = true, optional = true }
+alkanet-envelope-core.workspace = true
 alkanet-identity-core.workspace = true
 alkanet-messaging-core.workspace = true
 alkanet-messaging-disk.workspace = true

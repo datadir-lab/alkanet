@@ -11,6 +11,8 @@ use alloc::vec::Vec;
 /// Whether a contact is who we think.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Standing {
+    /// They used our invite, and we have not agreed yet. Nothing is sent, and nothing more is fetched.
+    Requested,
     /// Their device has not shown its account yet.
     Unconfirmed,
     /// Their device belongs to one account. Whose account it is, only comparing safety numbers can tell.
@@ -69,18 +71,19 @@ impl Who {
 
     pub fn write(&self, writer: Writer) -> Writer {
         match self {
-            // This is how contacts were saved before there were accounts.
-            Self::Earlier => writer,
+            Self::Earlier => writer.byte(0),
             Self::Invited { account, keys } => writer.byte(1).sized(&account.0).sized(keys),
             Self::Known(account) => writer.byte(2).sized(&account.save()),
         }
     }
 
     pub fn read(value: &mut Reader<'_>) -> Result<Self, FormatError> {
+        // This is how contacts were saved before there were accounts.
         if value.is_empty() {
             return Ok(Self::Earlier);
         }
         match value.byte()? {
+            0 => Ok(Self::Earlier),
             1 => Ok(Self::Invited {
                 account: PublicKey(value.sized()?.to_vec()),
                 keys: value.sized()?.to_vec(),

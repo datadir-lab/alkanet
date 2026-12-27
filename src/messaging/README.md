@@ -7,6 +7,8 @@ One-to-one chats: contacts, messages, and the work needed to deliver them.
 ## Public interface
 
 - `Client`: one person's device. `invite`, `accept`, `write` and `set_mode` are what a person can do.
+- `Client::allow`: accepts someone who used our invite, and `forget` declines them. `open_invites` and `withdraw` manage
+  unused ones. `Client::doubts`: contacts whose names could mislead.
 - `Client::due` and `Client::answer`: how an app moves messages. It sends each `Request` over the route it
   names, and passes back the answer, or `None`. Calling `due` regularly also repeats what failed.
 - `Client::changes` and `Client::saved`: what to save. `Client::restore` brings a client back.
@@ -29,6 +31,10 @@ One-to-one chats: contacts, messages, and the work needed to deliver them.
 - Whatever changes a client marks what has to be saved. The simulation compares both after every step.
 - `adapters/disk` is the only place that touches files. It writes only what a `Vault` has sealed.
 - If saved data is damaged or incomplete, it is not opened, and nothing is deleted.
+- Someone who used an invite gets no answer before a person agrees
+  ([ADR-0030](../../docs/adr/0030-people-agree-before-they-are-contacts.md)).
+- `Contact::name` is ours and never sent. `Contact::claimed` is theirs and proves nothing.
+- `lookalikes.txt` is made from Unicode data, as its first lines describe.
 - A contact is confirmed only after their account was checked. Nothing is sent to a blocked one
   ([ADR-0025](../../docs/adr/0025-people-sign-how-they-met.md)).
 - A damaged or forged envelope is counted and skipped. It never blocks the ones behind it.

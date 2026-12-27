@@ -22,6 +22,7 @@ and LoRa use is designed into the format from the start. No browser client for n
 | [10-test-beds.md](10-test-beds.md) | How to test code written by agents |
 | [11-multiple-devices.md](11-multiple-devices.md) | One account on several devices: linking, removal, recovery |
 | [12-account-takeover.md](12-account-takeover.md) | How attackers get into messenger accounts |
+| [13-first-contact.md](13-first-contact.md) | How people meet, false names, and what others learn |
 
 Each report labels facts, inferences and unverified claims. Read those labels before relying on a
 claim, especially ones that rest only on search excerpts.

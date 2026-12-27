@@ -5,7 +5,7 @@
 
 use crate::client::{Client, Profile};
 use crate::contact::{Contact, Destination, Message, Outgoing, State};
-use crate::mailbox::Mailbox;
+use crate::mailbox::{Mailbox, Offer};
 use crate::records::{self, Part, Records};
 use crate::who::{NOBODY, Who};
 use alkanet_crypto_core::{CryptoError, Identity, Moment, PublicKey, Sessions};
@@ -13,6 +13,7 @@ use alkanet_envelope_core::{Address, EventId, FormatError, Reader, Writer};
 use alkanet_identity_core::{Own, SavedAccount};
 use alkanet_relays_core::Secret;
 use alkanet_routes_core::Mode;
+use alloc::string::String;
 use alloc::vec::Vec;
 
 /// What was saved is damaged, or from a newer version.
@@ -69,6 +70,7 @@ impl<S: Sessions> Client<S> {
     fn show_new_account(&mut self, moment: &mut Moment<'_>) -> Result<(), Damaged> {
         let contacts: Vec<Identity> = self.contacts.keys().copied().collect();
         for contact in contacts {
+            self.unsaved.mark(Part::Contact(contact));
             let shown = self.show_account(contact, &NOBODY, &[], moment);
             shown.map_err(|_| Damaged)?;
         }
@@ -84,13 +86,11 @@ impl<S: Sessions> Client<S> {
             Part::Session(chat) => self.sessions.restore_session(chat, value.sized()?)?,
             Part::Mailbox(owner, address) => {
                 let secret = Secret(value.fixed()?);
-                // Mailboxes from before there were accounts have no keys here. Their invites stopped working.
-                let invite = if value.is_empty() {
-                    &[]
-                } else {
-                    value.sized()?
+                let offer = match owner {
+                    Some(_) => None,
+                    None => Some(Offer::read(&mut value)?),
                 };
-                let mailbox = Mailbox::new(address, secret, owner, invite.to_vec());
+                let mailbox = Mailbox::new(address, secret, owner, offer);
                 self.mailboxes.push(mailbox);
             }
             Part::Message(chat, position) => {
@@ -135,10 +135,30 @@ fn own<S: Sessions>(
 impl Mailbox {
     pub(crate) fn write(&self) -> Writer {
         let writer = records::write().fixed(&self.secret.0);
-        if self.invite.is_empty() {
+        let Some(offer) = &self.offer else {
             return writer;
+        };
+        let writer = writer.sized(&offer.keys).number(offer.expires_at);
+        writer.sized(offer.name.as_bytes())
+    }
+}
+
+impl Offer {
+    /// Older invites had no keys here, or no end and no name. They do not work any more, and end at once.
+    fn read(value: &mut Reader<'_>) -> Result<Self, FormatError> {
+        let mut offer = Self {
+            name: String::new(),
+            keys: Vec::new(),
+            expires_at: 0,
+        };
+        if !value.is_empty() {
+            offer.keys = value.sized()?.to_vec();
         }
-        writer.sized(&self.invite)
+        if !value.is_empty() {
+            offer.expires_at = value.number()?;
+            offer.name = value.text()?;
+        }
+        Ok(offer)
     }
 }
 
@@ -175,7 +195,8 @@ impl Contact {
             .fixed(&self.destination.address.0)
             .sized(self.destination.relay.as_bytes())
             .sized(self.name.as_bytes());
-        self.who.write(writer)
+        let writer = self.who.write(writer).sized(self.claimed.as_bytes());
+        writer.sized(self.request.as_deref().unwrap_or_default())
     }
 
     fn read(value: &mut Reader<'_>) -> Result<Self, FormatError> {
@@ -188,6 +209,12 @@ impl Contact {
         let name = value.text()?;
         let mut contact = Self::new(name, mode, destination, Who::read(value)?);
         contact.unreadable = unreadable;
+        // Everyone who was saved before people had to agree is a contact.
+        if !value.is_empty() {
+            contact.claimed = value.text()?;
+            let keys = value.sized()?.to_vec();
+            contact.request = Some(keys).filter(|keys| !keys.is_empty());
+        }
         Ok(contact)
     }
 
