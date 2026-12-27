@@ -3,6 +3,7 @@
 
 //! What a person can type.
 
+use crate::naming::Naming;
 use alkanet_messaging_core::Way;
 use alkanet_routes_core::Mode;
 
@@ -20,6 +21,9 @@ commands:
   code                      show your code, which others enter to find out whether you are you
   check <name> together|call <code>
                             compare the code that they tell you, never the one from a chat
+  rename <your name>        change your own name, and tell nobody
+  tell <name> [your name]   tell one contact your name, or take it back
+  names                     list who knows which name of yours
   receipts <name> on|off    choose whether they are told that messages arrived
   delete <name>             delete a contact and the chat for good
   quit";
@@ -55,6 +59,7 @@ pub enum Command {
         way: Way,
         code: String,
     },
+    Naming(Naming),
     Receipts {
         name: String,
         allowed: bool,
@@ -72,6 +77,7 @@ impl Command {
         let name = name.to_owned();
         match word {
             "invites" if rest.is_empty() => Some(Self::Invites),
+            "names" | "rename" | "tell" => Naming::parse(word, rest).map(Self::Naming),
             "code" if rest.is_empty() => Some(Self::Code),
             "check" => check(name, other),
             "quit" if rest.is_empty() => Some(Self::Quit),
@@ -124,7 +130,7 @@ fn check(name: String, rest: &str) -> Option<Command> {
     Some(Command::Check { name, way, code })
 }
 
-fn split(text: &str) -> (&str, &str) {
+pub fn split(text: &str) -> (&str, &str) {
     let text = text.trim();
     let (first, rest) = text.split_once(char::is_whitespace).unwrap_or((text, ""));
     (first, rest.trim())
@@ -200,6 +206,8 @@ mod tests {
             "send Ana",
             "accept Ana",
             "receipts Ana",
+            "rename",
+            "tell",
             "check",
             "check Ana",
             "check Ana chat 12345",

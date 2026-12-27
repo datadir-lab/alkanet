@@ -6,6 +6,7 @@
 use crate::forms::done;
 use crate::parts::{note, quiet_button};
 use crate::screen::{Chat, Panel, Screen};
+use crate::telling;
 use crate::tr;
 use rune::tok::{Theme, type_};
 use rune::{El, row, text};
@@ -20,7 +21,7 @@ impl Screen {
     }
 }
 
-pub fn view(area: El, chat: &Chat, theme: &Theme) -> El {
+pub fn view(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     let name = &chat.name;
     let title = text(name.clone()).font(type_::TITLE).color(theme.text);
     let claimed = if chat.claimed.is_empty() {
@@ -31,6 +32,7 @@ pub fn view(area: El, chat: &Chat, theme: &Theme) -> El {
     let delete = quiet_button("delete", tr!("about.delete"), theme);
     let delete = delete.on_press(|screen: &mut Screen| screen.show(Panel::Delete));
     let area = area.child(title).child(note(claimed, theme));
+    let area = telling::tell(area, screen, chat, theme);
     receipts(area, chat, theme).child(
         row()
             .gap(8.0)

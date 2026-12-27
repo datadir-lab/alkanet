@@ -9,6 +9,7 @@ use crate::forms;
 use crate::invites;
 use crate::parts::{accent, button, note, problem, quiet_button, warning};
 use crate::screen::{Chat, Panel, Screen};
+use crate::telling;
 use crate::{tr, tr_count};
 use alkanet_messaging_core::{Message, Obstacle, Standing, State};
 use alkanet_routes_core::Mode;
@@ -20,11 +21,12 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
     let area = match (&screen.panel, screen.open_chat()) {
         (Panel::Invite, _) => invites::invite(area, screen, theme),
         (Panel::NewInvite(invite), _) => invites::new_invite(area, invite, theme),
+        (Panel::Me, _) => telling::me(area, screen, theme),
         (Panel::UseInvite, _) => invites::use_invite(area, screen, theme),
         (Panel::HowToCheck, Some(chat)) => checking::how(area, chat, theme),
         (Panel::Check(way), Some(chat)) => checking::check(area, screen, chat, *way, theme),
         (Panel::Different(way), Some(chat)) => checking::different(area, chat, *way, theme),
-        (Panel::About, Some(chat)) => about::view(area, chat, theme),
+        (Panel::About, Some(chat)) => about::view(area, screen, chat, theme),
         (Panel::Delete, Some(chat)) => forms::delete(area, chat, theme),
         (Panel::Direct, Some(chat)) => forms::direct(area, chat, theme),
         (_, Some(chat)) if chat.standing == Standing::Requested => {
@@ -88,7 +90,7 @@ fn conversation(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
 fn header(chat: &Chat, theme: &Theme) -> El {
     let check = quiet_button("check", tr!("chat.check"), theme);
     let more = quiet_button("about", tr!("chat.more"), theme)
-        .on_press(|screen: &mut Screen| screen.show(Panel::About));
+        .on_press(|screen: &mut Screen| screen.open_about());
     row()
         .w_full()
         .gap(8.0)

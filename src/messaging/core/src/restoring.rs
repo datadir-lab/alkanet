@@ -205,7 +205,7 @@ impl Contact {
             .sized(self.name.as_bytes());
         let writer = self.who.write(writer).sized(self.claimed.as_bytes());
         let writer = writer.sized(self.request.as_deref().unwrap_or_default());
-        self.receipts.write(Check::write(self.check, writer))
+        self.write_told(self.receipts.write(Check::write(self.check, writer)))
     }
 
     fn read(value: &mut Reader<'_>) -> Result<Self, FormatError> {
@@ -230,6 +230,7 @@ impl Contact {
         if !value.is_empty() {
             contact.receipts = Receipts::read(value)?;
         }
+        contact.read_told(value)?;
         Ok(contact)
     }
 

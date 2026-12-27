@@ -6,10 +6,12 @@
 use crate::client::Client;
 use crate::contact::{Destination, Message, State};
 use crate::meeting::Hello;
+use crate::names::tidy;
 use crate::records::Part;
 use crate::who::Standing;
 use alkanet_crypto_core::{CryptoError, Identity, Moment, Sessions};
-use alkanet_envelope_core::{Address, Body, Envelope, Event};
+use alkanet_envelope_core::{Address, Body, Envelope, Event, EventId};
+use alloc::vec::Vec;
 
 impl<S: Sessions> Client<S> {
     /// Handles an envelope. Whatever is wrong with it, it must not stop later ones from arriving.
@@ -84,6 +86,27 @@ impl<S: Sessions> Client<S> {
         }
     }
 
+    fn confirmed(&mut self, from: Identity, ids: Vec<EventId>) {
+        let Some(contact) = self.contacts.get_mut(&from) else {
+            return;
+        };
+        for id in ids {
+            if let Some(position) = contact.advance(id, State::Delivered) {
+                self.unsaved.mark(Part::Message(from, position));
+            }
+        }
+    }
+
+    /// A late message does not bring an older name back.
+    /// Only what they call themselves changes. Our own name for them stays, see ADR-0036.
+    fn renamed(&mut self, from: Identity, name: &str, at: u64) {
+        let contact = self.contacts.get_mut(&from);
+        if let Some(contact) = contact.filter(|contact| contact.claimed_at <= at) {
+            (contact.claimed, contact.claimed_at) = (tidy(name), at);
+            self.unsaved.mark(Part::Contact(from));
+        }
+    }
+
     fn happened(
         &mut self,
         address: Address,
@@ -121,14 +144,8 @@ impl<S: Sessions> Client<S> {
             return;
         }
         let text = match event.body {
-            Body::Delivered(ids) => {
-                for id in ids {
-                    if let Some(position) = contact.advance(id, State::Delivered) {
-                        self.unsaved.mark(Part::Message(from, position));
-                    }
-                }
-                return;
-            }
+            Body::Delivered(ids) => return self.confirmed(from, ids),
+            Body::Name(name) => return self.renamed(from, &name, event.at),
             Body::Text(text) | Body::Unknown { fallback: text } => text,
             Body::Hello { .. } | Body::Account(_) => return,
         };

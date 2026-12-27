@@ -57,6 +57,7 @@ impl Backend for Running {
                 }),
                 mode: contact.mode,
                 receipts: contact.gets_receipts(),
+                told: contact.told.clone(),
                 obstacle: client.obstacle(*with),
             };
             contacts.map(chat).collect()
@@ -129,6 +130,17 @@ impl Backend for Running {
     fn set_mode(&mut self, contact: Identity, mode: Mode) -> Result<(), String> {
         let changed = self.device.act(|client, _| client.set_mode(contact, mode));
         changed.map_err(explain)
+    }
+
+    fn rename(&mut self, name: &str) {
+        self.device.act(|client, _| client.rename(name));
+    }
+
+    fn tell_name(&mut self, with: Identity, name: &str) -> Result<(), String> {
+        let told = self
+            .device
+            .act(|client, moment| client.tell_name(with, name, moment));
+        told.map_err(explain)
     }
 
     fn set_receipts(&mut self, with: Identity, allowed: bool) -> Result<(), String> {

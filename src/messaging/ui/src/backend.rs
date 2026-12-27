@@ -60,6 +60,15 @@ pub trait Backend {
     /// If the contact is unknown.
     fn set_mode(&mut self, contact: Identity, mode: Mode) -> Result<(), String>;
 
+    /// Changes our own name, and tells nobody.
+    fn rename(&mut self, name: &str);
+
+    /// Tells one contact our name. Empty to say none.
+    ///
+    /// # Errors
+    /// If the contact is unknown, or not accepted.
+    fn tell_name(&mut self, with: Identity, name: &str) -> Result<(), String>;
+
     /// Chooses whether a contact is told that messages arrived.
     ///
     /// # Errors

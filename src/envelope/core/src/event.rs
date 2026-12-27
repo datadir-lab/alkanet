@@ -15,6 +15,10 @@ const DELIVERED: u8 = 2;
 /// 3 was a first message without an account.
 const HELLO: u8 = 4;
 const ACCOUNT: u8 = 5;
+const NAME: u8 = 6;
+
+/// The longest name in bytes.
+pub const MAX_NAME: usize = 400;
 
 /// The longest text in bytes.
 pub const MAX_TEXT: usize = 60_000;
@@ -45,6 +49,8 @@ pub enum Body {
     },
     /// Our account, or news about it. `identity` defines the bytes.
     Account(Vec<u8>),
+    /// What the author calls themselves from now on. Empty if they do not want to say it any more.
+    Name(String),
     /// From a newer version. The sender wrote the fallback text for this case.
     Unknown {
         fallback: String,
@@ -73,6 +79,8 @@ impl Event {
                 (HELLO, content.finish())
             }
             Body::Account(account) => (ACCOUNT, account.clone()),
+            Body::Name(name) if name.len() > MAX_NAME => return Err(FormatError::TooLarge),
+            Body::Name(name) => (NAME, name.as_bytes().to_vec()),
             Body::Unknown { .. } => return Err(FormatError::Invalid),
         };
         let event = Writer::new()
@@ -104,10 +112,9 @@ impl Event {
 fn decode_body(kind: u8, fallback: String, content: &[u8]) -> Result<Body, FormatError> {
     let mut reader = Reader::new(content);
     let body = match kind {
-        TEXT => {
-            let text = reader.take(content.len())?.to_vec();
-            Body::Text(String::from_utf8(text).map_err(|_| FormatError::Invalid)?)
-        }
+        TEXT => Body::Text(utf8(reader.take(content.len())?)?),
+        NAME if content.len() > MAX_NAME => return Err(FormatError::TooLarge),
+        NAME => Body::Name(utf8(reader.take(content.len())?)?),
         DELIVERED => {
             let mut ids = [EventId(reader.fixed()?)].to_vec();
             while !reader.is_empty() {
@@ -130,6 +137,10 @@ fn decode_body(kind: u8, fallback: String, content: &[u8]) -> Result<Body, Forma
     }
     reader.end()?;
     Ok(body)
+}
+
+fn utf8(bytes: &[u8]) -> Result<String, FormatError> {
+    String::from_utf8(bytes.to_vec()).map_err(|_| FormatError::Invalid)
 }
 
 #[cfg(test)]
@@ -175,6 +186,8 @@ mod tests {
                 account: [4; 300].to_vec(),
             },
             Body::Account([5; 300].to_vec()),
+            Body::Name("Ana".to_string()),
+            Body::Name(alloc::string::String::new()),
         ] {
             let event = event(body);
             assert_eq!(Event::decode(&event.encode().unwrap()), Ok(event));
@@ -208,6 +221,8 @@ mod tests {
             (raw(1, 2, &[0; 15]), FormatError::WrongLength),
             (raw(1, 2, &[0; 17]), FormatError::WrongLength),
             (raw(1, 4, &[0; 43]), FormatError::WrongLength),
+            (raw(1, 6, &[0xFF]), FormatError::Invalid),
+            (raw(1, 6, &[b'a'; 401]), FormatError::TooLarge),
         ] {
             assert_eq!(Event::decode(&bytes), Err(error));
         }

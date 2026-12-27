@@ -82,8 +82,8 @@ fn contacts_from_before_people_had_to_agree_stay_contacts() {
     ana.restart(|saved| {
         for (place, value) in saved {
             let added = match (place.key[0], place.chat) {
-                // An empty name, no keys, no check, and no receipts that wait.
-                (3, Some(_)) => 4 + 4 + 1 + (1 + 8 + 4),
+                // An empty name, no keys, no check, no receipts that wait, and no names with a time.
+                (3, Some(_)) => 4 + 4 + 1 + (1 + 8 + 4) + (1 + 4 + 8),
                 // The end, the name, and whether it is spoiled.
                 (5, None) => 8 + 4 + "Eve".len() + 1,
                 _ => 0,
@@ -92,6 +92,8 @@ fn contacts_from_before_people_had_to_agree_stay_contacts() {
         }
     });
     assert_eq!(ana.standing(BEN), Some(Standing::Confirmed));
+    let told = &ana.client.contacts()[&BEN].told;
+    assert_eq!(*told, None, "we do not claim to know");
     ben.write(ANA, "still here").unwrap();
     ana.exchange(ben.exchange(Vec::new()));
     assert_eq!(ana.texts(BEN), ["still here"]);

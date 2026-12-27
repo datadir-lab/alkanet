@@ -59,6 +59,11 @@ pub struct Contact {
     pub name: String,
     /// What they call themselves, or empty if they did not say. It proves nothing.
     pub claimed: String,
+    /// When they said so, by their clock.
+    pub(crate) claimed_at: u64,
+    /// The name that we told them, which is empty if we told none. `None` if they became a contact before we kept
+    /// track of it.
+    pub told: Option<String>,
     pub mode: Mode,
     pub messages: Vec<Message>,
     /// How many messages arrived that could not be opened.
@@ -80,6 +85,8 @@ impl Contact {
         Self {
             name,
             claimed: String::new(),
+            claimed_at: 0,
+            told: Some(String::new()),
             mode,
             messages: Vec::new(),
             unreadable: 0,

@@ -16,6 +16,7 @@ mod parts;
 mod screen;
 mod side;
 mod start;
+mod telling;
 pub mod words;
 
 pub use backend::{Backend, Connect, Refusal, Start};
