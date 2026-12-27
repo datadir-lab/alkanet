@@ -74,7 +74,10 @@ pub fn answer(
 fn mailbox(request: &[u8]) -> Vec<u8> {
     use alkanet_relays_core::Request;
     match Request::decode(request).expect("requests are valid") {
-        Request::Open { address, .. } | Request::Next { address, .. } => address.0.to_vec(),
+        Request::Open { address, .. }
+        | Request::Next { address, .. }
+        | Request::Show { address, .. }
+        | Request::Look { address } => address.0.to_vec(),
         Request::Drop { envelope } => {
             let envelope = alkanet_envelope_core::Envelope::decode(&envelope);
             envelope.expect("envelopes are valid").to.0.to_vec()

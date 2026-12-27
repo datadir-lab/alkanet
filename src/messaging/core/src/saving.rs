@@ -7,6 +7,7 @@ use crate::client::{Client, CommandError};
 use crate::contact::{Contact, Message};
 use crate::mailbox::Mailbox;
 use crate::records::{self, Changes, Part, Records};
+use crate::searching::Search;
 use alkanet_crypto_core::{CryptoError, Identity, Sessions};
 use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
@@ -82,7 +83,9 @@ impl<S: Sessions> Client<S> {
     fn parts(&self) -> Vec<Part> {
         let mut parts = [Part::Profile, Part::Keys, Part::Account, Part::Recovery].to_vec();
         let mailboxes = self.mailboxes.iter();
-        parts.extend(mailboxes.map(|mailbox| Part::Mailbox(mailbox.owner, mailbox.address)));
+        parts.extend(mailboxes.map(Mailbox::part));
+        let searches = self.searches.iter();
+        parts.extend(searches.map(|search| Part::Search(search.public.address)));
         for (chat, contact) in &self.contacts {
             parts.extend([Part::Contact(*chat), Part::Session(*chat)]);
             parts.extend(
@@ -100,7 +103,14 @@ impl<S: Sessions> Client<S> {
     fn value(&self, part: Part) -> Result<Option<Vec<u8>>, CryptoError> {
         let contact = part.chat().and_then(|chat| self.contacts.get(&chat));
         let writer = match part {
-            Part::Profile => Some(self.profile.write(self.mode, self.own.id())),
+            Part::Profile => {
+                let writer = self.profile.write(self.mode, self.own.id());
+                Some(if self.is_public {
+                    writer.byte(1)
+                } else {
+                    writer
+                })
+            }
             Part::Keys => Some(records::write().sized(&self.sessions.save()?)),
             Part::Account => {
                 let own = self.own.save();
@@ -113,10 +123,14 @@ impl<S: Sessions> Client<S> {
                 Err(CryptoError::NoSession) => None,
                 Err(error) => return Err(error),
             },
-            Part::Mailbox(owner, address) => {
+            Part::Mailbox(..) | Part::Public(_) => {
                 let mut mailboxes = self.mailboxes.iter();
-                let wanted = mailboxes.find(|one| one.address == address && one.owner == owner);
-                wanted.map(Mailbox::write)
+                mailboxes.find(|one| one.part() == part).map(Mailbox::write)
+            }
+            Part::Search(address) => {
+                let mut searches = self.searches.iter();
+                let wanted = searches.find(|search| search.public.address == address);
+                wanted.map(Search::write)
             }
             Part::Message(_, position) => {
                 let position = usize::try_from(position).unwrap_or(usize::MAX);

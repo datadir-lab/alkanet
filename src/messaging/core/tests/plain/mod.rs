@@ -119,6 +119,10 @@ impl Sessions for Plain {
         Ok([&self.0.0[..], &fresh].concat())
     }
 
+    fn publish_reusable_keys(&mut self, moment: Moment<'_>) -> Result<Vec<u8>, CryptoError> {
+        self.publish_keys(moment)
+    }
+
     fn withdraw_keys(&mut self, _: &[u8]) {}
 
     fn owner(&self, keys: &[u8]) -> Result<Identity, CryptoError> {

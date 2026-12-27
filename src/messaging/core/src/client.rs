@@ -7,6 +7,7 @@ use crate::contact::{Contact, Message, State};
 use crate::mailbox::Mailbox;
 use crate::records::Part;
 use crate::saving::Unsaved;
+use crate::searching::Search;
 use crate::who::Standing;
 use crate::work::Running;
 use alkanet_crypto_core::{CryptoError, Identity, Moment, Sessions};
@@ -51,6 +52,10 @@ pub enum CommandError {
     UnknownInvite,
     /// We have not agreed yet to have this contact, see [`Client::allow`].
     NotAllowed,
+    /// They have not accepted us yet, so we cannot write.
+    NotAccepted,
+    /// This account has private chats, so it cannot have a public address.
+    NotSeparate,
     /// The text is too long.
     TooLong,
     /// The other device has not shown its account yet.
@@ -80,6 +85,9 @@ pub struct Client<S: Sessions> {
     pub(crate) mode: Mode,
     pub(crate) contacts: BTreeMap<Identity, Contact>,
     pub(crate) mailboxes: Vec<Mailbox>,
+    pub(crate) searches: Vec<Search>,
+    /// Whether this account is only for a public address.
+    pub(crate) is_public: bool,
     pub(crate) running: BTreeMap<u64, Running>,
     pub(crate) requests: u64,
     pub(crate) unsaved: Unsaved,
@@ -105,6 +113,8 @@ impl<S: Sessions> Client<S> {
             mode,
             contacts: BTreeMap::new(),
             mailboxes: Vec::new(),
+            searches: Vec::new(),
+            is_public: false,
             running: BTreeMap::new(),
             requests: 0,
             unsaved,
@@ -202,6 +212,9 @@ impl<S: Sessions> Client<S> {
             .ok_or(CommandError::UnknownContact)?;
         if contact.request.is_some() {
             return Err(CommandError::NotAllowed);
+        }
+        if contact.asked {
+            return Err(CommandError::NotAccepted);
         }
         let id = EventId(moment.bytes());
         let event = Event {

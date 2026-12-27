@@ -8,6 +8,7 @@ mod introducing;
 mod naming;
 mod news;
 mod obey;
+mod public;
 mod route;
 mod saved;
 
@@ -51,7 +52,7 @@ fn main() -> ExitCode {
         eprintln!("the relay needs its key: host:port#key. A relay prints this when it starts.");
         return ExitCode::FAILURE;
     }
-    println!("{NOTICE}\n{}", command::HELP);
+    println!("{NOTICE}\n{}\n{}", command::HELP, public::HELP);
     let profile = Profile {
         name: name.clone(),
         relay: relay.clone(),
@@ -94,7 +95,7 @@ fn run(store: Box<dyn Store + Send>, client: Client<SignalSessions>, folder: Opt
             Input::Line(line) => match Command::parse(&line) {
                 Some(Command::Quit) => return,
                 Some(command) => println!("{}", obey(&device, &command)),
-                None => println!("{}", command::HELP),
+                None => println!("{}\n{}", command::HELP, public::HELP),
             },
             Input::Changed => {}
             Input::End => return,

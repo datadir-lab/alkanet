@@ -5,6 +5,7 @@
 
 use crate::introducing::Introducing;
 use crate::naming::Naming;
+use crate::public::Public;
 use alkanet_messaging_core::Way;
 use alkanet_routes_core::Mode;
 
@@ -33,7 +34,7 @@ commands:
   ignore <friend>           remove the first suggestion of <friend>, and tell nobody
   receipts <name> on|off    choose whether they are told that messages arrived
   delete <name>             delete a contact and the chat for good
-  quit";
+  quit                      close this client";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
@@ -68,6 +69,7 @@ pub enum Command {
     },
     Naming(Naming),
     Introducing(Introducing),
+    Public(Public),
     Receipts {
         name: String,
         allowed: bool,
@@ -88,6 +90,9 @@ impl Command {
             "names" | "rename" | "tell" => Naming::parse(word, rest).map(Self::Naming),
             "introduce" | "suggestions" | "meet" | "ignore" => {
                 Introducing::parse(word, rest).map(Self::Introducing)
+            }
+            "public" | "welcome" | "decline" | "ask" | "searches" | "stop" => {
+                Public::parse(word, rest).map(Self::Public)
             }
             "code" if rest.is_empty() => Some(Self::Code),
             "check" => check(name, other),

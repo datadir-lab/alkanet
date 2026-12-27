@@ -11,6 +11,7 @@ How people find each other without accounts, phone numbers or a directory.
 - `Own`: our own account. `Introduction` and `Meeting`: how two accounts show themselves when a chat starts.
 - `Proof`, `Term`, `DeviceList`, `Device`: what the recovery key, the main device and each device sign.
 - `Invite`: lets one person write to us. `to_text` and `from_text` turn it into a line of text and back.
+- `PublicAddress` and `Card`: let anyone ask someone, with keys that their account signed.
 
 ## Rules
 
@@ -19,6 +20,8 @@ How people find each other without accounts, phone numbers or a directory.
 - News may come from anyone, in any order. Two valid statements that contradict each other block the account.
 - Both sides sign the keys of the invite, so nobody can stand in between
   ([ADR-0025](../../docs/adr/0025-people-sign-how-they-met.md)).
+- A card counts only for the account and the mailbox in the address
+  ([ADR-0038](../../docs/adr/0038-public-addresses-show-weekly-keys.md)).
 - An invite works for one person, until its end, and the mailbox in it is used for nobody else.
 - Whoever sees an invite first can use it, so it needs a trusted channel. People compare codes
   afterwards to be sure.

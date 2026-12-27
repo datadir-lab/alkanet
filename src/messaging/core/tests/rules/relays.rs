@@ -116,7 +116,10 @@ fn requests_for_different_mailboxes_have_different_lanes() {
     for request in &requests {
         let used = match plain::request(&request.bytes) {
             RelayRequest::Drop { envelope } => Envelope::decode(&envelope).unwrap().to,
-            RelayRequest::Open { address, .. } | RelayRequest::Next { address, .. } => address,
+            RelayRequest::Open { address, .. }
+            | RelayRequest::Next { address, .. }
+            | RelayRequest::Show { address, .. }
+            | RelayRequest::Look { address } => address,
         };
         assert_eq!(request.lane, used);
     }

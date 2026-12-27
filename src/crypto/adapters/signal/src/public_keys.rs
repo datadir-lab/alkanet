@@ -15,7 +15,7 @@ const VERSION: u8 = 1;
 /// The library wants a number per installation. Ours have one identity each, so it is always the same.
 pub const REGISTRATION: u32 = 1;
 
-/// One set of one-time keys, all with the same number.
+/// One set of keys, all with the same number.
 pub struct KeySet {
     pub number: u32,
     pub one_time: PreKeyRecord,
@@ -51,12 +51,22 @@ impl KeySet {
         })
     }
 
-    pub fn encode(&self, identity: &IdentityKey) -> Result<Vec<u8>, SignalProtocolError> {
+    /// Reusable keys have no one-time key.
+    pub fn encode(
+        &self,
+        identity: &IdentityKey,
+        reusable: bool,
+    ) -> Result<Vec<u8>, SignalProtocolError> {
+        let one_time = if reusable {
+            Box::default()
+        } else {
+            self.one_time.public_key()?.serialize()
+        };
         let keys = Writer::new()
             .byte(VERSION)
             .number(self.number.into())
             .sized(&identity.serialize())
-            .sized(&self.one_time.public_key()?.serialize())
+            .sized(&one_time)
             .sized(&self.signed.public_key()?.serialize())
             .sized(&self.signed.signature()?)
             .sized(&self.post_quantum.public_key()?.serialize())
@@ -89,10 +99,14 @@ fn split(bytes: &[u8]) -> Result<Parts<'_>, FormatError> {
 
 fn bundle(parts: &Parts<'_>) -> Result<PreKeyBundle, SignalProtocolError> {
     let number = parts.number;
+    let one_time = match parts.one_time {
+        [] => None,
+        key => Some((number.into(), PublicKey::deserialize(key)?)),
+    };
     PreKeyBundle::new(
         REGISTRATION,
         DeviceId::new(1).expect("1 is a valid device"),
-        Some((number.into(), PublicKey::deserialize(parts.one_time)?)),
+        one_time,
         number.into(),
         PublicKey::deserialize(parts.signed.0)?,
         parts.signed.1.to_vec(),

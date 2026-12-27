@@ -86,11 +86,10 @@ fn nothing_comes_back_before_we_agree_and_nothing_is_lost() {
         .collect();
     assert!(!requests.is_empty(), "Ben looks for an answer");
     for request in requests {
-        let visited = match request {
-            Request::Open { address, .. } | Request::Next { address, .. } => address,
-            Request::Drop { .. } => panic!("somebody was told something"),
+        let (Request::Open { address, .. } | Request::Next { address, .. }) = request else {
+            panic!("somebody was told something");
         };
-        assert_ne!(visited, used.address, "Ana's app was there");
+        assert_ne!(address, used.address, "Ana's app was there");
     }
     assert_eq!(world.standing(ben, ana_id), Some(Standing::Unconfirmed));
     assert_eq!(

@@ -84,6 +84,10 @@ pub enum Part {
     Session(Identity),
     /// A mailbox, and the contact who writes to it.
     Mailbox(Option<Identity>, Address),
+    /// The mailbox of a public address.
+    Public(Address),
+    /// Someone whom we look for at a public address.
+    Search(Address),
     /// By position in the chat.
     Message(Identity, u64),
     /// By number, in the order of the outbox.
@@ -100,6 +104,8 @@ impl Part {
             Self::Contact(chat) => (Some(chat), 3, Writer::new()),
             Self::Session(chat) => (Some(chat), 4, Writer::new()),
             Self::Mailbox(chat, address) => (chat, 5, Writer::new().fixed(&address.0)),
+            Self::Public(address) => (None, 10, Writer::new().fixed(&address.0)),
+            Self::Search(address) => (None, 11, Writer::new().fixed(&address.0)),
             Self::Message(chat, position) => (Some(chat), 6, Writer::new().number(position)),
             Self::Outgoing(chat, number) => (Some(chat), 7, Writer::new().number(number)),
         };
@@ -118,6 +124,8 @@ impl Part {
             (3, Some(chat)) => Self::Contact(chat),
             (4, Some(chat)) => Self::Session(chat),
             (5, chat) => Self::Mailbox(chat, Address(reader.fixed()?)),
+            (10, None) => Self::Public(Address(reader.fixed()?)),
+            (11, None) => Self::Search(Address(reader.fixed()?)),
             (6, Some(chat)) => Self::Message(chat, reader.number()?),
             (7, Some(chat)) => Self::Outgoing(chat, reader.number()?),
             _ => return Err(FormatError::Invalid),
@@ -128,7 +136,12 @@ impl Part {
 
     pub const fn chat(self) -> Option<Identity> {
         match self {
-            Self::Profile | Self::Keys | Self::Account | Self::Recovery => None,
+            Self::Profile
+            | Self::Keys
+            | Self::Account
+            | Self::Recovery
+            | Self::Public(_)
+            | Self::Search(_) => None,
             Self::Mailbox(chat, _) => chat,
             Self::Contact(chat)
             | Self::Session(chat)

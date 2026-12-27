@@ -7,19 +7,23 @@
 
 extern crate alloc;
 
+mod answers;
 mod checking;
 mod client;
 mod contact;
 mod introducing;
 mod inviting;
+mod listing;
 mod mailbox;
 mod meeting;
 mod names;
+mod public;
 mod receipts;
 mod receive;
 mod records;
 mod restoring;
 mod saving;
+mod searching;
 mod telling;
 mod who;
 mod work;
@@ -30,7 +34,9 @@ pub use contact::{Contact, Message, State};
 pub use introducing::Suggestion;
 pub use inviting::{Names, OpenInvite};
 pub use names::Doubt;
+pub use public::OpenAddress;
 pub use records::{Changes, NotSaved, Place, Records, Store};
 pub use restoring::Damaged;
+pub use searching::{Searched, Trouble};
 pub use who::Standing;
 pub use work::Request;
