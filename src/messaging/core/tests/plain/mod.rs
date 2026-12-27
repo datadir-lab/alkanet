@@ -5,8 +5,8 @@
 //! if Curve25519 was broken. Only account keys cannot be pretended.
 
 use alkanet_crypto_core::{
-    AccountKey, CryptoError, Identity, IdentitySigner, Moment, PublicKey, Random, Sessions, Signer,
-    Verifier,
+    AccountKey, AnswerKey, CryptoError, Identity, IdentitySigner, Moment, PublicKey, Random,
+    RelayKey, RequestSealer, Sessions, Signer, Verifier,
 };
 
 /// Counts up, so that every key, address and event ID differs.
@@ -72,6 +72,41 @@ impl Verifier for Plain {
     fn is_signed_by_identity(&self, by: Identity, statement: &[u8], signature: &[u8]) -> bool {
         signature == [&by.0, statement].concat()
     }
+}
+
+/// Puts the key for the answer in front of a request, and repeats it in front of the answer.
+impl RequestSealer for Plain {
+    fn seal_request(
+        &self,
+        _: RelayKey,
+        request: &[u8],
+        random: &mut dyn Random,
+    ) -> Result<(Vec<u8>, AnswerKey), CryptoError> {
+        let mut key = AnswerKey([0; 32]);
+        random.fill(&mut key.0);
+        Ok(([&key.0, request].concat(), key))
+    }
+
+    fn open_answer(&self, key: &AnswerKey, sealed: &[u8]) -> Result<Vec<u8>, CryptoError> {
+        let answer = sealed.strip_prefix(&key.0);
+        answer.map(<[u8]>::to_vec).ok_or(CryptoError::Invalid)
+    }
+}
+
+/// The address of a relay, with a key.
+pub fn relay(addresses: &str) -> String {
+    alkanet_routes_core::with_key(addresses, [7; 32])
+}
+
+/// What a relay reads.
+pub fn request(sealed: &[u8]) -> alkanet_relays_core::Request {
+    let request = alkanet_relays_core::Request::decode(&sealed[32..]);
+    request.expect("requests are valid")
+}
+
+/// What a relay answers to this request.
+pub fn answer(sealed: &[u8], response: &alkanet_relays_core::Response) -> Vec<u8> {
+    [&sealed[..32], &response.encode()].concat()
 }
 
 impl Sessions for Plain {

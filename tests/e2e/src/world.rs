@@ -4,9 +4,10 @@
 //! People, relays and the network between them.
 
 use crate::person::{Person, START};
+use crate::relay::{Relay, relay_at, relay_hosts};
 use alkanet_crypto_core::Identity;
 use alkanet_messaging_core::{Client, Standing, State};
-use alkanet_relays_core::{Limits, Mailboxes};
+use alkanet_relays_core::Request;
 use alkanet_routes_core::Mode;
 use std::time::Duration;
 use test_support::network::{Conditions, Delivery, Network, Node};
@@ -23,10 +24,12 @@ const REQUEST_BITS: u32 = 32;
 
 pub struct World {
     pub network: Network,
-    /// Every request and answer that was delivered, as an observer of all relays sees it.
+    /// Every request and answer that was delivered, as all relays together can read it.
+    pub read_by_relays: Vec<Vec<u8>>,
+    /// The same, as someone on the way sees it.
     pub wire: Vec<Vec<u8>>,
     people: Vec<Person>,
-    relays: Vec<Mailboxes>,
+    relays: Vec<Relay>,
     events: Vec<String>,
     seed: u64,
     /// How many of 100 answers crash the app that receives them.
@@ -39,6 +42,7 @@ impl World {
     pub fn new(seed: u64, conditions: Conditions) -> Self {
         Self {
             network: Network::new(seed, conditions),
+            read_by_relays: Vec::new(),
             wire: Vec::new(),
             people: Vec::new(),
             relays: Vec::new(),
@@ -50,7 +54,7 @@ impl World {
     }
 
     pub fn add_relay(&mut self) -> Node {
-        self.relays.push(Mailboxes::new(Limits::default()));
+        self.relays.push(Relay::default());
         Node(FIRST_RELAY + number(self.relays.len() - 1))
     }
 
@@ -58,22 +62,40 @@ impl World {
     pub fn add_person(&mut self, name: &str, relay: Node) -> Node {
         let node = Node(number(self.people.len()));
         let seed = self.seed.wrapping_mul(1_000) + u64::from(node.0) + 1;
-        self.people.push(Person::new(name, relay_name(relay), seed));
+        let relay = self.relay(relay).address(&relay_hosts(relay));
+        self.people.push(Person::new(name, relay, seed));
         node
     }
 
     /// Adds someone who has the identity key of `victim`, but not their account.
     pub fn add_thief(&mut self, victim: Node, relay: Node) -> Node {
         let node = Node(number(self.people.len()));
+        let relay = self.relay(relay).address(&relay_hosts(relay));
         let victim = &self.people[usize::from(victim.0)];
-        let thief = Person::thief(victim, relay_name(relay), self.seed + 777);
+        let thief = Person::thief(victim, relay, self.seed + 777);
         self.people.push(thief);
         node
     }
 
     /// Replaces a relay with an empty one, as if it had restarted.
     pub fn restart_relay(&mut self, relay: Node) {
-        self.relays[usize::from(relay.0 - FIRST_RELAY)] = Mailboxes::new(Limits::default());
+        self.relay(relay).restart();
+    }
+
+    fn relay(&self, relay: Node) -> &Relay {
+        &self.relays[usize::from(relay.0 - FIRST_RELAY)]
+    }
+
+    /// Someone who is not in this world sends bytes to a relay.
+    pub fn send_from_outside(&mut self, relay: Node, bytes: &[u8]) {
+        // The answer goes to someone who ignores it.
+        self.network.send(Node(0), relay, &frame(u64::MAX, bytes));
+    }
+
+    /// Like [`World::send_from_outside`], with a request that is encrypted for the relay.
+    pub fn ask_from_outside(&mut self, relay: Node, request: &Request) {
+        let sealed = self.relay(relay).seal(request);
+        self.send_from_outside(relay, &sealed);
     }
 
     /// Lets apps crash while they handle this share of answers, before or after saving.
@@ -213,18 +235,19 @@ impl World {
         } = delivery;
         let (id, bytes) = bytes.split_at(8);
         let id = u64::from_be_bytes(id.try_into().expect("8 bytes"));
-        let kind = bytes.get(1).copied().unwrap_or_default();
         let length = bytes.len();
-        let event = format!(
-            "{at:>9.2?} {} -> {} #{id} kind {kind}, {length} bytes",
-            from.0, to.0
-        );
+        let event = format!("{at:>9.2?} {} -> {} #{id}, {length} bytes", from.0, to.0);
         self.events.push(event);
         self.wire.push(bytes.to_vec());
         let now = self.now();
         if to.0 >= FIRST_RELAY {
-            let answer = self.relays[usize::from(to.0 - FIRST_RELAY)].answer(bytes, now);
-            self.network.send(*to, *from, &frame(id, &answer));
+            let mut seen = Vec::new();
+            let relay = self.relay(*to);
+            let answer = relay.answer_and_show(bytes, now, |read| seen.push(read.to_vec()));
+            self.read_by_relays.extend(seen);
+            if let Some(answer) = answer {
+                self.network.send(*to, *from, &frame(id, &answer));
+            }
         } else {
             self.answered(*to, id, bytes);
         }
@@ -254,31 +277,6 @@ impl World {
                 .push(format!("{} crashed, saved: {save}", who.0));
         }
     }
-}
-
-/// A direct and an onion address, both with the number of the node.
-fn relay_name(relay: Node) -> String {
-    let digits = relay.0.to_string();
-    let letters = digits.bytes().map(|digit| char::from(digit - b'0' + b'a'));
-    let onion: String = letters.chain(std::iter::repeat('z')).take(56).collect();
-    format!("{}:1,{onion}.onion:1", relay.0)
-}
-
-/// # Panics
-/// If the address does not belong to the route.
-fn relay_at(address: &str, route: Mode) -> Node {
-    let onion = address.strip_suffix(".onion:1");
-    assert_eq!(onion.is_some(), route == Mode::Private, "{address}");
-    let digits: String = match onion {
-        Some(onion) => {
-            let letters = onion.bytes().take_while(|letter| *letter != b'z');
-            letters
-                .map(|letter| char::from(letter - b'a' + b'0'))
-                .collect()
-        }
-        None => address.trim_end_matches(":1").to_owned(),
-    };
-    Node(digits.parse().expect("relays are named by node"))
 }
 
 fn frame(id: u64, bytes: &[u8]) -> Vec<u8> {

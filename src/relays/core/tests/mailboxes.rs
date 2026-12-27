@@ -127,6 +127,28 @@ fn only_the_owner_can_read_or_take_over_a_mailbox() {
     );
 }
 
+/// Otherwise a request from before the restart could delete an envelope that its reader never saw.
+#[test]
+fn numbers_do_not_repeat_after_a_restart() {
+    let numbers = |now: u64| {
+        let mut relay = relay(Limits::default());
+        [1, 2, 3].map(|round| {
+            let text = ["one", "two", "three"][round - 1];
+            ask(&mut relay, now, &drop_off(text, u64::MAX));
+            let Response::Envelope { number, .. } = ask(&mut relay, now, &next(None)) else {
+                panic!("there is an envelope");
+            };
+            ask(&mut relay, now, &next(Some(number)));
+            number
+        })
+    };
+    let (before, after) = (numbers(1_000), numbers(1_500));
+    assert_eq!(
+        (before, after),
+        ([1_000, 1_001, 1_002], [1_500, 1_501, 1_502])
+    );
+}
+
 #[test]
 fn envelopes_expire() {
     let mut relay = relay(Limits {
@@ -141,7 +163,7 @@ fn envelopes_expire() {
         Response::Done
     );
     let kept = Response::Envelope {
-        number: 2,
+        number: 11,
         envelope: letter("never", u64::MAX),
     };
     assert_eq!(ask(&mut relay, 20, &next(None)), kept);

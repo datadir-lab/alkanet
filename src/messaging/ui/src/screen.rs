@@ -8,6 +8,9 @@ use alkanet_messaging_core::{Message, Obstacle, Standing};
 use alkanet_routes_core::Mode;
 use rune::{SecretInput, TextEdit, Tx};
 
+const INCOMPLETE_RELAY: &str =
+    "The relay address is not complete. It ends with # and 64 digits and letters.";
+
 /// One contact and the messages with them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Chat {
@@ -113,11 +116,9 @@ impl Screen {
     /// `locked` says whether there are saved chats that need their passphrase.
     #[must_use]
     pub fn new(connect: Connect, locked: bool) -> Self {
-        let mut relay = TextEdit::default();
-        relay.insert(crate::DEFAULT_RELAY);
         Self {
             name: TextEdit::default(),
-            relay,
+            relay: TextEdit::default(),
             passphrase: SecretInput::empty().single_line(),
             repeated: SecretInput::empty().single_line(),
             draft: TextEdit::default(),
@@ -167,6 +168,10 @@ impl Screen {
         let (name, relay) = (self.name.text.trim(), self.relay.text.trim());
         if !self.locked && (name.is_empty() || relay.is_empty()) {
             self.problem = Some("Please enter a name and a relay.".to_owned());
+            return;
+        }
+        if !self.locked && alkanet_routes_core::key(relay).is_none() {
+            self.problem = Some(INCOMPLETE_RELAY.to_owned());
             return;
         }
         if !self.locked && !self.passphrase.ct_eq(&self.repeated) {

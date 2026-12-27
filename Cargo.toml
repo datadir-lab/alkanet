@@ -101,7 +101,12 @@ unwrap_used = "warn"
 [profile.dev.package."*"]
 debug = false
 
-# Cryptography is about 20 times slower without optimisation. Everything else compiles faster without.
+# Cryptography is about 20 times slower without optimisation. Everything else compiles faster without. The
+# simulations encrypt every request to a relay, so what that uses gets more of it.
+[profile.dev.package.aes]
+opt-level = 3
+debug = false
+
 [profile.dev.package.argon2]
 opt-level = 1
 debug = false
@@ -110,8 +115,60 @@ debug = false
 opt-level = 1
 debug = false
 
+[profile.dev.package.block-buffer]
+opt-level = 3
+debug = false
+
+[profile.dev.package.cipher]
+opt-level = 3
+debug = false
+
+[profile.dev.package.cpufeatures]
+opt-level = 3
+debug = false
+
+[profile.dev.package.crypto-common]
+opt-level = 3
+debug = false
+
+[profile.dev.package.ctr]
+opt-level = 3
+debug = false
+
 [profile.dev.package.curve25519-dalek]
-opt-level = 1
+opt-level = 3
+debug = false
+
+[profile.dev.package.digest]
+opt-level = 3
+debug = false
+
+[profile.dev.package.ghash]
+opt-level = 3
+debug = false
+
+[profile.dev.package.hkdf]
+opt-level = 3
+debug = false
+
+[profile.dev.package.hmac]
+opt-level = 3
+debug = false
+
+[profile.dev.package.hpke-rs]
+opt-level = 3
+debug = false
+
+[profile.dev.package.hpke-rs-crypto]
+opt-level = 3
+debug = false
+
+[profile.dev.package.hybrid-array]
+opt-level = 3
+debug = false
+
+[profile.dev.package.inout]
+opt-level = 3
 debug = false
 
 [profile.dev.package.libcrux-hacl-rs]
@@ -138,14 +195,50 @@ debug = false
 opt-level = 1
 debug = false
 
+[profile.dev.package.libcrux-traits]
+opt-level = 3
+debug = false
+
+[profile.dev.package.libsignal-core]
+opt-level = 3
+debug = false
+
 [profile.dev.package.libsignal-protocol]
 opt-level = 1
 debug = false
 
+[profile.dev.package.polyval]
+opt-level = 3
+debug = false
+
 [profile.dev.package.sha2]
-opt-level = 1
+opt-level = 3
+debug = false
+
+[profile.dev.package.signal-crypto]
+opt-level = 3
 debug = false
 
 [profile.dev.package.spqr]
 opt-level = 1
+debug = false
+
+[profile.dev.package.subtle]
+opt-level = 3
+debug = false
+
+[profile.dev.package.typenum]
+opt-level = 3
+debug = false
+
+[profile.dev.package.universal-hash]
+opt-level = 3
+debug = false
+
+[profile.dev.package.x25519-dalek]
+opt-level = 3
+debug = false
+
+[profile.dev.package.zeroize]
+opt-level = 3
 debug = false

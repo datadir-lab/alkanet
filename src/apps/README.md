@@ -8,7 +8,8 @@ Programs that put the slices together. They contain no rules of their own.
 
 - `desktop`: `alkanet [folder]` is the app for Windows, macOS and Linux. It saves chats in the folder, or in the
   usual place of the system.
-- `relay`: `alkanet-relay [host:port]` holds messages in memory.
+- `relay`: `alkanet-relay [host:port]` holds messages in memory, and prints the address that people enter. Its secret
+  key is in `ALKANET_RELAY_KEY`. `alkanet-relay new-key` prints a new one.
 - `cli`: `alkanet-cli <name> <relay> [folder]` is a client for tests and scripts. Its help lists the commands.
   With a folder, it asks for a passphrase and saves chats there.
 

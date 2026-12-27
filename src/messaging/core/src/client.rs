@@ -25,7 +25,7 @@ const EXPIRES_AFTER: u64 = 14 * 24 * 3_600_000;
 #[derive(Clone, Debug)]
 pub struct Profile {
     pub name: String,
-    /// The relay where we receive, as host and port.
+    /// The relay where we receive, with its key, see `alkanet_routes_core::address`.
     pub relay: String,
 }
 

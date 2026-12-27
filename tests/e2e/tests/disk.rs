@@ -9,15 +9,12 @@ use alkanet_crypto_vault::{Cost, PassphraseVault};
 use alkanet_messaging_core::{Client, Message, Profile, State};
 use alkanet_messaging_disk::{Disk, OpenError};
 use alkanet_messaging_driver::{Device, Surroundings, now};
-use alkanet_relays_core::{Limits, Mailboxes};
 use alkanet_routes_core::Mode;
+use e2e_tests::relay::Relay;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
-use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-
-type Relay = Arc<Mutex<Mailboxes>>;
 
 /// Real time after which waiting counts as a failure.
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -63,6 +60,7 @@ struct App {
 fn open(
     folder: &Path,
     passphrase: &str,
+    relay: &Relay,
 ) -> Result<(Disk<PassphraseVault>, Client<SignalSessions>), OpenError> {
     let (disk, saved) = Disk::open(folder, Box::new(SystemRandom), |locked| match locked {
         Some(locked) => PassphraseVault::unlock(locked, passphrase),
@@ -72,7 +70,7 @@ fn open(
         Client::restore(&saved, now(&mut SystemRandom)).map_err(|_| OpenError::Damaged)?;
     let profile = Profile {
         name: "Hollyhock".to_owned(),
-        relay: "memory".to_owned(),
+        relay: relay.address("memory"),
     };
     let new = || {
         Client::new(
@@ -87,15 +85,15 @@ fn open(
 
 impl App {
     fn start(folder: &Folder, relay: &Relay) -> Self {
-        let opened = open(&folder.0, "correct passphrase");
+        let opened = open(&folder.0, "correct passphrase", relay);
         let (disk, client) = opened.expect("the passphrase is right");
         let (sender, news) = channel();
-        let relay = Arc::clone(relay);
+        let relay = relay.clone();
         let surroundings = Surroundings {
             random: Box::new(SystemRandom),
             store: Box::new(disk),
             routes: vec![Mode::Fast],
-            connection: Box::new(move |request| Some(relay.lock().ok()?.answer(&request.bytes, 1))),
+            connection: Box::new(move |request| relay.answer(&request.bytes, 1)),
             changed: Box::new(move || {
                 let _ = sender.send(());
             }),
@@ -169,7 +167,7 @@ fn check_files(folder: &Folder, identities: [Identity; 2]) {
 
 #[test]
 fn chats_continue_after_closing_the_app_and_files_show_nothing() {
-    let relay = Arc::new(Mutex::new(Mailboxes::new(Limits::default())));
+    let relay = Relay::default();
     let folders = (Folder::new("ana"), Folder::new("ben"));
     let (ana, ben) = (
         App::start(&folders.0, &relay),
@@ -217,17 +215,17 @@ fn chats_continue_after_closing_the_app_and_files_show_nothing() {
 #[test]
 fn a_wrong_passphrase_changes_nothing() {
     let folder = Folder::new("wrong");
-    let short = open(&folder.0, "short").err();
+    let short = open(&folder.0, "short", &Relay::default()).err();
     let refused = |error| Some(OpenError::Locked(error));
     assert_eq!(
         short,
         refused(alkanet_crypto_core::CryptoError::ShortPassphrase)
     );
-    let relay = Arc::new(Mutex::new(Mailboxes::new(Limits::default())));
+    let relay = Relay::default();
     let app = App::start(&folder, &relay);
     let me = app.me();
     app.quit();
-    let wrong = open(&folder.0, "another passphrase").err();
+    let wrong = open(&folder.0, "another passphrase", &relay).err();
     assert_eq!(wrong, refused(alkanet_crypto_core::CryptoError::Invalid));
     assert_eq!(App::start(&folder, &relay).me(), me);
 }

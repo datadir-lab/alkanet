@@ -3,7 +3,8 @@
 
 //! A pretended Tor, with one relay behind it.
 
-use alkanet_relays_core::{Limits, MAX_MESSAGE, Mailboxes};
+use crate::relay::Relay;
+use alkanet_relays_core::MAX_MESSAGE;
 use alkanet_routes_direct::{read, write};
 use std::collections::BTreeSet;
 use std::io::{Read, Write};
@@ -24,17 +25,16 @@ pub fn onion() -> String {
 /// Forwards everything to a relay in memory, and notes which mailbox each path is used for.
 /// # Panics
 /// Not itself, only the threads that it starts.
-pub fn serve_tor(listener: TcpListener, paths: Paths) {
-    let relay = Arc::new(Mutex::new(Mailboxes::new(Limits::default())));
+pub fn serve_tor(listener: TcpListener, relay: Relay, paths: Paths) {
     thread::spawn(move || {
         for connection in listener.incoming().map_while(Result::ok) {
-            let (relay, paths) = (Arc::clone(&relay), Arc::clone(&paths));
+            let (relay, paths) = (relay.clone(), Arc::clone(&paths));
             thread::spawn(move || forward(connection, &relay, &paths));
         }
     });
 }
 
-fn forward(mut connection: TcpStream, relay: &Mutex<Mailboxes>, paths: &Paths) -> Option<()> {
+fn forward(mut connection: TcpStream, relay: &Relay, paths: &Paths) -> Option<()> {
     let take = |connection: &mut TcpStream, length: usize| {
         let mut bytes = vec![0; length];
         connection.read_exact(&mut bytes).ok().map(|()| bytes)
@@ -52,9 +52,10 @@ fn forward(mut connection: TcpStream, relay: &Mutex<Mailboxes>, paths: &Paths) -
     assert!(onion().as_bytes().starts_with(&host), "only our relay");
     connection.write_all(&[5, 0, 0, 1, 0, 0, 0, 0, 0, 0]).ok()?;
     let request = read(&mut connection, MAX_MESSAGE).ok()?;
-    let mailbox = mailbox(&request);
-    paths.lock().expect("nobody panics").insert((path, mailbox));
-    let answer = relay.lock().expect("nobody panics").answer(&request, 1);
+    let mut read = Vec::new();
+    let answer = relay.answer_and_show(&request, 1, |bytes| read.push(bytes.to_vec()))?;
+    let used = (path, mailbox(&read[0]));
+    paths.lock().expect("nobody panics").insert(used);
     write(&mut connection, &answer).ok()
 }
 

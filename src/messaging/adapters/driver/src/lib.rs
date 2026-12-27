@@ -145,7 +145,8 @@ impl<S: Sessions + Send + 'static> Shared<S> {
         if device.problem.is_some() {
             return Vec::new();
         }
-        device.client.due(milliseconds(), routes)
+        let Running { client, random, .. } = &mut *device;
+        client.due(now(&mut **random), routes)
     }
 
     /// A panic elsewhere must not make the chats unreadable, so a poisoned lock is still used.

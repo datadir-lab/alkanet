@@ -4,13 +4,14 @@
 //! The real relay and clients, over real connections on this computer.
 
 use e2e_tests::process::Program;
+use e2e_tests::relay::Relay;
 use e2e_tests::tor::{Paths, onion, serve_tor};
 use std::net::TcpListener;
 
 #[test]
 fn two_people_talk_through_a_relay() {
     let mut relay = Program::start("alkanet-relay", &["127.0.0.1:0"]);
-    let address = relay.wait_for("listening on ");
+    let address = relay.wait_for("people enter: ");
     let mut ana = Program::start("alkanet-cli", &["Ana", &address]);
     let mut ben = Program::start("alkanet-cli", &["Ben", &address]);
 
@@ -35,7 +36,7 @@ fn two_people_talk_through_a_relay() {
 #[test]
 fn a_message_waits_while_the_reader_is_away_and_its_author_can_leave() {
     let mut relay = Program::start("alkanet-relay", &["127.0.0.1:0"]);
-    let address = relay.wait_for("listening on ");
+    let address = relay.wait_for("people enter: ");
     let mut ana = Program::start("alkanet-cli", &["Ana", &address]);
     ana.type_line("invite");
     let invite = ana.wait_for("invite ");
@@ -54,7 +55,7 @@ fn a_killed_client_continues_where_it_was() {
     let _ = std::fs::remove_dir_all(&folder);
     let path = folder.to_str().expect("the path is text");
     let mut relay = Program::start("alkanet-relay", &["127.0.0.1:0"]);
-    let address = relay.wait_for("listening on ");
+    let address = relay.wait_for("people enter: ");
     let start = |passphrase: &str| {
         let mut ana = Program::start("alkanet-cli", &["Ana", &address, path]);
         ana.type_line(passphrase);
@@ -94,7 +95,8 @@ fn two_people_talk_through_tor_and_one_of_them_leaves_it() {
         .local_addr()
         .unwrap();
     let number = port.port().to_string();
-    let relay = onion();
+    let server = Relay::default();
+    let relay = server.address(&onion());
     let start = |name| {
         let variables = [("ALKANET_TOR_PORT", number.as_str())];
         Program::start_with("alkanet-cli", &[name, &relay], &variables)
@@ -108,7 +110,7 @@ fn two_people_talk_through_tor_and_one_of_them_leaves_it() {
     ben.type_line("send Ana hello");
     ben.wait_for("to Ana (waiting): hello");
 
-    serve_tor(TcpListener::bind(port).unwrap(), Paths::default());
+    serve_tor(TcpListener::bind(port).unwrap(), server, Paths::default());
     ana.wait_for("tor answers");
     ana.wait_for("from Ben: hello");
     ben.wait_for("to Ana (delivered): hello");
@@ -122,7 +124,7 @@ fn two_people_talk_through_tor_and_one_of_them_leaves_it() {
 #[test]
 fn a_relay_without_an_onion_address_is_named_as_the_reason_for_waiting() {
     let mut relay = Program::start("alkanet-relay", &["127.0.0.1:0"]);
-    let address = relay.wait_for("listening on ");
+    let address = relay.wait_for("people enter: ");
     let mut ana = Program::start("alkanet-cli", &["Ana", &address]);
     ana.wait_for("note: new contacts are reached directly");
     ana.type_line("invite");

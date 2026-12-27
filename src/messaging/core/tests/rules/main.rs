@@ -3,21 +3,25 @@
 
 //! Single rules, without real encryption. Whole conversations are in `tests/e2e`.
 
+#[path = "../plain/mod.rs"]
 mod plain;
+mod relays;
 
 use alkanet_crypto_core::{Identity, Moment};
 use alkanet_envelope_core::{Address, Body, Envelope, Event, EventId};
-use alkanet_messaging_core::{Client, CommandError, Obstacle, Profile, Request, State};
+use alkanet_messaging_core::{Client, CommandError, Profile, Request, State};
 use alkanet_relays_core::{Refusal, Request as RelayRequest, Response};
 use alkanet_routes_core::Mode::{self, Fast, Private};
 use plain::{Counter, Plain};
+use std::collections::BTreeMap;
 
 const NOW: u64 = 1_000_000;
 const ANA: Identity = Identity([1; 33]);
 const BEN: Identity = Identity([2; 33]);
 
 fn relay(name: &str) -> String {
-    format!("{name}:1,{}.onion:1", &name.to_lowercase().repeat(19)[..56])
+    let onion = &name.to_lowercase().repeat(19)[..56];
+    plain::relay(&format!("{name}:1,{onion}.onion:1"))
 }
 
 /// Ben's device, on which Ana is a contact.
@@ -27,6 +31,8 @@ struct Ben {
     /// Where Ana writes to Ben.
     address: Address,
     now: u64,
+    /// The requests of this device, as sent.
+    sent: BTreeMap<u64, Vec<u8>>,
 }
 
 impl Ben {
@@ -60,6 +66,7 @@ impl Ben {
             random,
             address: Address([0; 32]),
             now: NOW,
+            sent: BTreeMap::new(),
         };
         for (id, request) in ben.requests(&[Fast]) {
             if let RelayRequest::Open { address, .. } = request {
@@ -71,23 +78,30 @@ impl Ben {
     }
 
     fn due(&mut self, routes: &[Mode]) -> Vec<Request> {
-        self.client.due(self.now, routes)
-    }
-
-    fn requests(&mut self, routes: &[Mode]) -> Vec<(u64, RelayRequest)> {
-        let decode = |request: Request| {
-            let decoded = RelayRequest::decode(&request.bytes).expect("requests are valid");
-            (request.id, decoded)
-        };
-        self.due(routes).into_iter().map(decode).collect()
-    }
-
-    fn answer(&mut self, id: u64, response: &Response) {
         let moment = Moment {
             now: self.now,
             random: &mut self.random,
         };
-        self.client.answer(id, Some(&response.encode()), moment);
+        let requests = self.client.due(moment, routes);
+        let sent = requests
+            .iter()
+            .map(|request| (request.id, request.bytes.clone()));
+        self.sent.extend(sent);
+        requests
+    }
+
+    fn requests(&mut self, routes: &[Mode]) -> Vec<(u64, RelayRequest)> {
+        let decode = |request: Request| (request.id, plain::request(&request.bytes));
+        self.due(routes).into_iter().map(decode).collect()
+    }
+
+    fn answer(&mut self, id: u64, response: &Response) {
+        let answer = plain::answer(&self.sent[&id], response);
+        let moment = Moment {
+            now: self.now,
+            random: &mut self.random,
+        };
+        self.client.answer(id, Some(&answer), moment);
     }
 
     fn write(&mut self, text: &str) {
@@ -165,18 +179,6 @@ fn messages_from_others_and_damaged_ones_are_only_counted() {
 }
 
 #[test]
-fn a_message_is_tried_again_until_the_relay_takes_it() {
-    let mut ben = Ben::new();
-    ben.write("hello");
-    ben.drop_off(&Response::Refused(Refusal::Full));
-    assert_eq!(ben.due(&[Fast]).len(), 0, "not at once");
-    ben.drop_off(&Response::Refused(Refusal::NoAccess));
-    assert_eq!(ben.states(), [State::Waiting]);
-    ben.drop_off(&Response::Done);
-    assert_eq!(ben.states(), [State::Sent]);
-}
-
-#[test]
 fn a_message_that_can_never_arrive_does_not_block_the_next() {
     let mut ben = Ben::new();
     ben.write("too late");
@@ -197,30 +199,6 @@ fn a_private_chat_does_not_even_look_for_messages_on_a_fast_route() {
 }
 
 #[test]
-fn answers_that_come_late_or_twice_change_nothing() {
-    let mut ben = Ben::new();
-    ben.write("hello");
-    let requests = ben.requests(&[Fast]);
-    ben.now += 60_000;
-    assert!(!ben.due(&[Fast]).is_empty(), "Ben gave up and tries again");
-    for (id, _) in requests {
-        ben.answer(id, &Response::Done);
-    }
-    assert_eq!(ben.states(), [State::Waiting]);
-}
-
-#[test]
-fn an_envelope_is_confirmed_so_that_the_relay_can_delete_it() {
-    let mut ben = Ben::new();
-    ben.receive(from(ANA, text()));
-    ben.now += 60_000;
-    let confirms = |(_, request): &(u64, RelayRequest)| {
-        matches!(request, RelayRequest::Next { done: Some(1), .. })
-    };
-    assert!(ben.requests(&[Fast]).iter().any(confirms));
-}
-
-#[test]
 fn a_delivered_message_stays_delivered() {
     let mut ben = Ben::new();
     ben.write("hello");
@@ -230,68 +208,4 @@ fn a_delivered_message_stays_delivered() {
     assert_eq!(ben.states(), [State::Delivered]);
     ben.drop_off(&Response::Done);
     assert_eq!(ben.states(), [State::Delivered]);
-}
-
-#[test]
-fn a_relay_without_an_onion_address_is_not_used_in_private_mode() {
-    let mut ben = Ben::with_relay("only.direct:1");
-    assert_eq!(ben.client.obstacle(ANA), None);
-    ben.client.set_mode(ANA, Private).unwrap();
-    assert_eq!(ben.client.obstacle(ANA), Some(Obstacle::OurRelay));
-    ben.write("hello");
-    let requests = ben.due(&[Fast, Private]);
-    assert!(
-        requests
-            .iter()
-            .all(|request| request.relay != "only.direct:1")
-    );
-    assert_ne!(requests.len(), 0, "Ana's relay has one");
-}
-
-/// Every contact has another mailbox, and each one is reached on its own path.
-#[test]
-fn requests_for_different_mailboxes_have_different_lanes() {
-    let mut ben = Ben::new();
-    ben.write("hello");
-    let requests = ben.due(&[Fast]);
-    let (first, second) = (&requests[0], &requests[1]);
-    assert_eq!(requests.len(), 2, "one to look, one to drop off");
-    assert_ne!(first.lane, second.lane);
-    for request in &requests {
-        let used = match RelayRequest::decode(&request.bytes).unwrap() {
-            RelayRequest::Drop { envelope } => Envelope::decode(&envelope).unwrap().to,
-            RelayRequest::Open { address, .. } | RelayRequest::Next { address, .. } => address,
-        };
-        assert_eq!(request.lane, used);
-    }
-    ben.now += 60_000;
-    let again = ben.due(&[Fast]);
-    assert_eq!((first.lane, second.lane), (again[0].lane, again[1].lane));
-}
-
-/// Otherwise the relay sees the same rhythm at all our mailboxes.
-#[test]
-fn looks_through_tor_are_not_regular() {
-    let mut ben = Ben::new();
-    ben.client.set_mode(ANA, Private).unwrap();
-    for (id, request) in ben.requests(&[Private]) {
-        assert!(matches!(request, RelayRequest::Next { .. }));
-        ben.answer(id, &Response::Empty);
-    }
-    let mut pauses = std::collections::BTreeSet::new();
-    for _ in 0..20 {
-        let start = ben.now;
-        let looks = loop {
-            let looks = ben.requests(&[Private]);
-            if !looks.is_empty() {
-                break looks;
-            }
-            ben.now += 100;
-        };
-        pauses.insert((ben.now - start) / 100);
-        ben.random.0 = ben.random.0.wrapping_mul(1_103).wrapping_add(4_409);
-        ben.answer(looks[0].0, &Response::Empty);
-    }
-    assert!(pauses.len() > 5, "{pauses:?}");
-    assert!(pauses.iter().all(|pause| (80..=161).contains(pause)));
 }

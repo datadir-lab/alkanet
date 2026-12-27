@@ -3,7 +3,7 @@
 
 //! People whose messages are not encrypted, so that tests can change them on the way.
 
-use crate::plain::{Counter, Key, Plain};
+use crate::plain::{self, Counter, Key, Plain};
 use alkanet_crypto_core::{AccountKey, Identity, Moment};
 use alkanet_envelope_core::{Body, Envelope, Event, EventId, Reader};
 use alkanet_identity_core::{Invite, Proof};
@@ -30,7 +30,7 @@ impl Someone {
         let mut random = Counter(start);
         let profile = Profile {
             name: format!("{identity:?}"),
-            relay: "relay".to_owned(),
+            relay: plain::relay("relay"),
         };
         let moment = Moment {
             now: 1,
@@ -66,8 +66,8 @@ impl Someone {
         let mut sent = Vec::new();
         for _ in 0..incoming.len() + 6 {
             self.now += 60_000;
-            for request in self.client.due(self.now, &[Fast]) {
-                let answer = match Request::decode(&request.bytes).expect("requests are valid") {
+            for request in self.act(|client, moment| client.due(moment, &[Fast])) {
+                let answer = match plain::request(&request.bytes) {
                     Request::Drop { envelope } => {
                         sent.push(Envelope::decode(&envelope).expect("envelopes are valid"));
                         Response::Done
@@ -81,7 +81,7 @@ impl Someone {
                     }
                     Request::Open { .. } => Response::Done,
                 };
-                let answer = answer.encode();
+                let answer = plain::answer(&request.bytes, &answer);
                 self.act(|client, moment| client.answer(request.id, Some(&answer), moment));
             }
         }
@@ -91,7 +91,7 @@ impl Someone {
     /// The relays that this app would contact now.
     pub fn relays(&mut self) -> Vec<String> {
         self.now += 60_000;
-        let requests = self.client.due(self.now, &[Fast]);
+        let requests = self.act(|client, moment| client.due(moment, &[Fast]));
         requests.into_iter().map(|request| request.relay).collect()
     }
 
