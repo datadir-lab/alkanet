@@ -79,6 +79,8 @@ pub struct Contact {
     pub(crate) promises: Vec<Promise>,
     /// The keys of the invite that they used, until we agree to have this contact.
     pub(crate) request: Option<Vec<u8>>,
+    /// Whether we asked at their public address, and they have not accepted us yet.
+    pub asked: bool,
     pub(crate) receipts: Receipts,
     pub(crate) who: Who,
     pub(crate) destination: Destination,
@@ -102,6 +104,7 @@ impl Contact {
             suggestions: Vec::new(),
             promises: Vec::new(),
             request: None,
+            asked: false,
             receipts: Receipts::default(),
             who,
             destination,

@@ -11,21 +11,41 @@ Every request and response starts with the version, `1`, and its kind, one byte 
 | Open a mailbox | 1 | Address (32), secret (32) |
 | Drop off an envelope | 2 | Envelope (sized) |
 | Next envelope | 3 | Address (32), secret (32), then `0`, or `1` and the number of the finished envelope (8) |
+| Show a card, or take it down if it is empty | 4 | Address (32), secret (32), card (sized) |
+| Look at a card | 5 | Address (32) |
 
 | Response | Kind | Content |
 |---|---|---|
 | Done | 1 | |
 | Envelope | 2 | Number (8), envelope (sized) |
 | Empty | 3 | |
-| No access: no such mailbox, or a wrong secret | 4 | |
+| No access: no such mailbox, a wrong secret, or no card | 4 | |
 | Full | 5 | |
 | Expired | 6 | |
 | Malformed | 7 | |
+| Card | 8 | Card (sized) |
 
 - The first request for an unused address creates the mailbox and sets its secret.
 - An envelope is deleted when its reader finishes it, when it expires, or after 14 days by default.
 - Dropping off the same envelope again while it waits changes nothing, so clients can safely repeat.
 - The number of an envelope is at least the time in milliseconds since 1970, and never repeats.
+
+- A card is replaced by the next one, and deleted after 14 days by default. Relays do not check cards.
+
+## Public addresses
+
+See [ADR-0038](../adr/0038-public-addresses-show-weekly-keys.md). The reference is `src/identity/core/src/public.rs` and
+`card.rs`.
+
+A public address is `alkanet-public:` and the URL-safe Base64 of: version `1` (1), address of the mailbox (32), relay
+(sized), account (sized).
+
+A card is: version `1` (1), proof of the account (sized), address of the mailbox (32), time in milliseconds since 1970
+(8), public keys (sized), signature (sized). The device that owns the keys signs `Alkanet public card 1` (sized), the
+account (sized), the address, the time and the keys. A card counts for 14 days.
+
+The first message to a public address is a hello, like after an invite. Whoever is accepted gets a hello with the
+address of a mailbox that is only for them, then the account, and writes only there.
 
 ## Encryption
 

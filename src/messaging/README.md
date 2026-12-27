@@ -9,6 +9,8 @@ One-to-one chats: contacts, messages, and the work needed to deliver them.
 - `Client`: one person's device. `invite`, `accept`, `write` and `set_mode` are what a person can do.
 - `Client::allow`: accepts someone who used our invite, and `forget` declines them. `open_invites` and `withdraw` manage
   unused ones. `code` and `compare` find out who someone is. `Client::doubts`: contacts whose names could mislead.
+- `Client::open_address`, `close_address` and `public_address`: our own public address, only in an account without
+  private chats. `search`, `searches` and `stop_search`: people at theirs. `Contact::asked`: they have not accepted us.
 - `Client::due` and `Client::answer`: how an app moves messages. It sends each `Request` over the route it
   names, and passes back the answer, or `None`. Calling `due` regularly also repeats what failed.
 - `Client::changes` and `Client::saved`: what to save. `Client::restore` brings a client back.
@@ -33,6 +35,8 @@ One-to-one chats: contacts, messages, and the work needed to deliver them.
 - If saved data is damaged or incomplete, it is not opened, and nothing is deleted.
 - Someone who used an invite gets no answer before a person agrees
   ([ADR-0030](../../docs/adr/0030-people-agree-before-they-are-contacts.md)).
+- Nothing is written to a public address except the question to be accepted
+  ([ADR-0038](../../docs/adr/0038-public-addresses-show-weekly-keys.md)).
 - `Contact::name` is ours and never sent. `Contact::claimed` is theirs and proves nothing.
 - `lookalikes.txt` is made from Unicode data, as its first lines describe.
 - A contact is confirmed only after their account was checked. Nothing is sent to a blocked one

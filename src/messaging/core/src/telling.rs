@@ -18,6 +18,17 @@ impl<S: Sessions> Client<S> {
         self.unsaved.mark(Part::Profile);
     }
 
+    /// Changes what we call someone. They never learn it.
+    ///
+    /// # Errors
+    /// If there is no such contact.
+    pub fn name_contact(&mut self, with: Identity, name: &str) -> Result<(), CommandError> {
+        let contact = self.contacts.get_mut(&with);
+        contact.ok_or(CommandError::UnknownContact)?.name = tidy(name);
+        self.unsaved.mark(Part::Contact(with));
+        Ok(())
+    }
+
     /// Tells one contact what we are called. With an empty name, their app forgets the last one, but the person
     /// may still know it.
     ///

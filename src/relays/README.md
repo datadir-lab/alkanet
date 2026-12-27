@@ -15,6 +15,7 @@ Holds envelopes until their reader comes online.
 - A relay knows no people, chats or accounts, and cannot read messages.
 - It does not say whether a mailbox is missing or the secret is wrong.
 - Numbers of envelopes never repeat, so that an old request cannot delete a new envelope.
+- A card is shown to everyone who knows the address. Clients check who signed it, not the relay.
 - An envelope stays until its reader confirms it or it expires.
 - Every relay has limits. Without them, one person could fill it.
 

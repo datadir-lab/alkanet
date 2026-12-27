@@ -198,6 +198,8 @@ fn explain(error: CommandError) -> String {
         CommandError::Expired => tr!("error.expired"),
         CommandError::UnknownInvite => tr!("error.unknown-invite"),
         CommandError::NotAllowed => tr!("error.not-allowed"),
+        CommandError::NotAccepted => tr!("error.not-accepted"),
+        CommandError::NotSeparate => tr!("error.not-separate"),
         CommandError::BadInvite => tr!("error.bad-invite"),
         CommandError::Unconfirmed => {
             tr!("check.too-early")

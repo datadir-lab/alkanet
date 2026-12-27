@@ -115,7 +115,7 @@ impl Someone {
                         envelope: incoming.remove(index).encode().expect("small enough"),
                     })
                 }
-                Request::Open { .. } => Response::Done,
+                _ => Response::Done,
             };
             let answer = plain::answer(&request.bytes, &answer);
             self.act(|client, moment| client.answer(request.id, Some(&answer), moment));

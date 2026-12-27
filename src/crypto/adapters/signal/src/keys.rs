@@ -10,6 +10,14 @@ use libsignal_protocol::{
 };
 use std::collections::BTreeMap;
 
+/// The private keys that the library looks into when someone starts a session.
+#[derive(Default)]
+pub struct Stores {
+    pub one_time: Keys<PreKeyRecord>,
+    pub signed: Keys<SignedPreKeyRecord>,
+    pub post_quantum: Keys<KyberPreKeyRecord>,
+}
+
 type Result<T> = std::result::Result<T, SignalProtocolError>;
 
 /// Keys of one kind by number.

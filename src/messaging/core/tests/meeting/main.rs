@@ -4,12 +4,14 @@
 //! Attacks at the start of a chat, by someone who can pretend to be any device. See ADR-0025.
 
 mod blocked;
+mod board;
 mod checking;
 mod introducing;
 mod people;
 #[path = "../plain/mod.rs"]
 mod plain;
 mod pretending;
+mod public;
 mod receipts;
 mod saved;
 mod strangers;

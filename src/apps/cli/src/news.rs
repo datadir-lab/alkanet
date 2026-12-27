@@ -3,8 +3,8 @@
 
 //! Turns changes into lines.
 
-use alkanet_crypto_core::Identity;
-use alkanet_crypto_core::Sessions;
+use crate::public::code;
+use alkanet_crypto_core::{Identity, Sessions};
 use alkanet_messaging_core::{Client, Doubt, Standing, State};
 use std::collections::BTreeMap;
 
@@ -18,7 +18,12 @@ impl News {
         self.0.retain(|identity, _| contacts.contains_key(identity));
         let mut lines = Vec::new();
         for (identity, contact) in contacts {
-            let name = printable(&contact.name);
+            let is_named = !contact.name.is_empty();
+            let name = if is_named {
+                printable(&contact.name)
+            } else {
+                code(*identity)
+            };
             let (standing, known) = self.0.entry(*identity).or_insert_with(|| {
                 lines.push(format!("contact {name}"));
                 (None, Vec::new())
@@ -28,7 +33,8 @@ impl News {
                 lines.extend(match now {
                     Standing::Requested => {
                         let mut doubts = doubts.get(identity).into_iter().flatten();
-                        Some(request(&name, &contact.claimed, doubts.next()))
+                        let doubt = doubts.next();
+                        Some(request(&name, is_named, &contact.claimed, doubt))
                     }
                     Standing::Unconfirmed => None,
                     Standing::Confirmed => Some(format!("confirmed {name}")),
@@ -58,7 +64,7 @@ impl News {
 }
 
 /// Someone wants to be a contact. What they call themselves is shown last, so that it cannot hide the rest.
-fn request(name: &str, claimed: &str, doubt: Option<&Doubt>) -> String {
+fn request(name: &str, is_named: bool, claimed: &str, doubt: Option<&Doubt>) -> String {
     let doubt = match doubt {
         Some(Doubt::Resembles(other)) => {
             format!(
@@ -73,6 +79,12 @@ fn request(name: &str, claimed: &str, doubt: Option<&Doubt>) -> String {
         "" => " They did not say their name.".to_owned(),
         claimed => format!(" They call themselves: {}", printable(claimed)),
     };
+    if !is_named {
+        return format!(
+            "request {name}: someone asks at your public address. To accept, type: welcome {name} <a name for \
+             them>. To decline, type: decline {name}.{doubt}{claimed}"
+        );
+    }
     format!(
         "request {name}: someone used the invite for {name}. Ask {name} another way whether it was them, \
          then type: allow {name}. To decline, type: delete {name}.{doubt}{claimed}"

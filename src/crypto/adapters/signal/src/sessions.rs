@@ -4,9 +4,10 @@
 //! Sessions between two devices.
 
 use crate::convert::{address, error, identity, key, run, time};
-use crate::keys::Keys;
-use crate::public_keys::{self, KeySet, REGISTRATION};
+use crate::keys::Stores;
+use crate::public_keys::{self, REGISTRATION};
 use crate::random::Source;
+use crate::reusable::Reusable;
 use crate::saved::{self, Saved};
 use crate::signatures::{Signatures, SigningKey, identity_message};
 use crate::store::Store;
@@ -40,9 +41,8 @@ impl SignalSessions {
     pub fn new(random: &mut dyn Random) -> Self {
         let saved = Saved {
             pair: IdentityKeyPair::generate(&mut Source(random)),
-            one_time: Keys::default(),
-            signed: Keys::default(),
-            post_quantum: Keys::default(),
+            single: Stores::default(),
+            reusable: Reusable::default(),
         };
         Self::with(saved).expect("keys have 33 bytes")
     }
@@ -56,31 +56,15 @@ impl SignalSessions {
         })
     }
 
-    /// How many published key sets nobody has used yet.
+    /// How many published key sets for one person nobody has used yet.
     #[must_use]
     pub fn unused_keys(&self) -> usize {
         let counts = [
-            self.own.one_time.len(),
-            self.own.signed.len(),
-            self.own.post_quantum.len(),
+            self.own.single.one_time.len(),
+            self.own.single.signed.len(),
+            self.own.single.post_quantum.len(),
         ];
         counts.into_iter().max().unwrap_or_default()
-    }
-
-    /// Not a count, because everyone with an invite could read from it how many there are.
-    fn unused_number(&self, random: &mut dyn Random) -> u32 {
-        loop {
-            let mut number = [0; 4];
-            random.fill(&mut number);
-            let number = u32::from_be_bytes(number);
-            let own = &self.own;
-            let used = own.one_time.contains(number)
-                || own.signed.contains(number)
-                || own.post_quantum.contains(number);
-            if number != 0 && !used {
-                return number;
-            }
-        }
     }
 
     fn open_first(
@@ -89,20 +73,34 @@ impl SignalSessions {
         message: &PreKeySignalMessage,
         random: &mut dyn Random,
     ) -> Result<Vec<u8>, SignalProtocolError> {
+        let number = message.signed_pre_key_id().into();
+        let reusable = self.own.reusable.stores(number);
+        let is_reusable = reusable.is_some();
+        let mut stores = reusable.unwrap_or_else(|| std::mem::take(&mut self.own.single));
         let opened = run(message_decrypt_prekey(
             message,
             &address(from),
             &address(self.me),
             &mut self.sessions,
             &mut self.identities,
-            &mut self.own.one_time,
-            &self.own.signed,
-            &mut self.own.post_quantum,
+            &mut stores.one_time,
+            &stores.signed,
+            &mut stores.post_quantum,
             &mut Source(random),
-        ))?;
-        // The session exists now. Without these keys, nobody can read its first messages later.
-        self.own.signed.remove(message.signed_pre_key_id().into());
-        Ok(opened.plaintext)
+        ));
+        if is_reusable {
+            if opened.is_ok() {
+                let base_key = message.base_key().serialize();
+                self.own.reusable.mark_used_by(number, &base_key);
+            }
+        } else {
+            if opened.is_ok() {
+                // The session exists now. Without these keys, nobody can read its first messages later.
+                stores.signed.remove(number);
+            }
+            self.own.single = stores;
+        }
+        opened.map(|opened| opened.plaintext)
     }
 
     fn open_later(
@@ -151,24 +149,23 @@ impl Sessions for SignalSessions {
     type Key = SigningKey;
 
     fn publish_keys(&mut self, mut moment: Moment<'_>) -> Result<Vec<u8>, CryptoError> {
-        let number = self.unused_number(moment.again().random);
-        let keys = KeySet::create(number, &self.own.pair, &mut moment);
-        let keys = keys.map_err(|e| error(&e))?;
-        let public = keys
-            .encode(self.own.pair.identity_key())
-            .map_err(|e| error(&e))?;
-        self.own.one_time.insert(keys.number, keys.one_time);
-        self.own.signed.insert(keys.number, keys.signed);
-        self.own.post_quantum.insert(keys.number, keys.post_quantum);
+        let (keys, public) = self.own.create_keys(&mut moment, false)?;
+        let own = &mut self.own.single;
+        own.one_time.insert(keys.number, keys.one_time);
+        own.signed.insert(keys.number, keys.signed);
+        own.post_quantum.insert(keys.number, keys.post_quantum);
+        Ok(public)
+    }
+
+    fn publish_reusable_keys(&mut self, mut moment: Moment<'_>) -> Result<Vec<u8>, CryptoError> {
+        let (keys, public) = self.own.create_keys(&mut moment, true)?;
+        let own = &mut self.own.reusable;
+        own.insert(keys.number, keys.signed, keys.post_quantum);
         Ok(public)
     }
 
     fn withdraw_keys(&mut self, keys: &[u8]) {
-        if let Some(number) = public_keys::number(keys) {
-            self.own.one_time.remove(number);
-            self.own.signed.remove(number);
-            self.own.post_quantum.remove(number);
-        }
+        self.own.withdraw(keys);
     }
 
     fn owner(&self, keys: &[u8]) -> Result<Identity, CryptoError> {
@@ -228,9 +225,7 @@ impl Sessions for SignalSessions {
         let (sender, event) = match wrapping::unwrap(&self.own.pair, sealed)? {
             Message::First(message) => {
                 let sender = identity(message.identity_key())?;
-                // We delete these keys when a session starts. Until we answer, its first message is repeated.
-                let number = message.signed_pre_key_id().into();
-                let is_new = self.own.signed.contains(number);
+                let is_new = self.own.is_new(&message, from.is_some())?;
                 if from.is_some_and(|expected| expected != sender || is_new) {
                     return Err(CryptoError::Invalid);
                 }

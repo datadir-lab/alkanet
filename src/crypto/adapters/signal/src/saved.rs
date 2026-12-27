@@ -3,7 +3,8 @@
 
 //! The private keys of a device as bytes.
 
-use crate::keys::Keys;
+use crate::keys::{Keys, Stores};
+use crate::reusable::Reusable;
 use alkanet_crypto_core::CryptoError;
 use alkanet_envelope_core::{FormatError, Reader, Writer};
 use libsignal_protocol::{
@@ -13,12 +14,11 @@ use libsignal_protocol::{
 
 const VERSION: u8 = 1;
 
-/// The identity, and private keys that nobody has used yet.
+/// The identity, private keys that nobody has used yet, and those that can be used again.
 pub struct Saved {
     pub pair: IdentityKeyPair,
-    pub one_time: Keys<PreKeyRecord>,
-    pub signed: Keys<SignedPreKeyRecord>,
-    pub post_quantum: Keys<KyberPreKeyRecord>,
+    pub single: Stores,
+    pub reusable: Reusable,
 }
 
 impl Saved {
@@ -27,9 +27,19 @@ impl Saved {
             .byte(VERSION)
             .sized(&self.pair.serialize())
             .number(0);
-        let writer = write(start, &self.one_time, PreKeyRecord::serialize)?;
-        let writer = write(writer, &self.signed, SignedPreKeyRecord::serialize)?;
-        let writer = write(writer, &self.post_quantum, KyberPreKeyRecord::serialize)?;
+        let writer = write(start, &self.single.one_time, PreKeyRecord::serialize)?;
+        let writer = write(writer, &self.single.signed, SignedPreKeyRecord::serialize)?;
+        let writer = write(
+            writer,
+            &self.single.post_quantum,
+            KyberPreKeyRecord::serialize,
+        )?;
+        // Accounts without a public address are written as before there were any.
+        let writer = if self.reusable.is_empty() {
+            writer
+        } else {
+            self.reusable.write(writer)?
+        };
         Ok(writer.finish())
     }
 }
@@ -44,12 +54,18 @@ fn read_all(bytes: &[u8]) -> Result<Saved, FormatError> {
     let pair = IdentityKeyPair::try_from(reader.sized()?);
     // This was the number of key sets. Every invite told it, so they have random numbers now.
     small(&mut reader)?;
-    let saved = Saved {
+    let mut saved = Saved {
         pair: pair.map_err(|_| FormatError::Invalid)?,
-        one_time: read(&mut reader, PreKeyRecord::deserialize)?,
-        signed: read(&mut reader, SignedPreKeyRecord::deserialize)?,
-        post_quantum: read(&mut reader, KyberPreKeyRecord::deserialize)?,
+        single: Stores {
+            one_time: read(&mut reader, PreKeyRecord::deserialize)?,
+            signed: read(&mut reader, SignedPreKeyRecord::deserialize)?,
+            post_quantum: read(&mut reader, KyberPreKeyRecord::deserialize)?,
+        },
+        reusable: Reusable::default(),
     };
+    if !reader.is_empty() {
+        saved.reusable = Reusable::read(&mut reader)?;
+    }
     reader.end()?;
     Ok(saved)
 }
@@ -79,6 +95,6 @@ fn read<T: Clone>(
     Ok(keys)
 }
 
-fn small(reader: &mut Reader<'_>) -> Result<u32, FormatError> {
+pub fn small(reader: &mut Reader<'_>) -> Result<u32, FormatError> {
     u32::try_from(reader.number()?).map_err(|_| FormatError::Invalid)
 }

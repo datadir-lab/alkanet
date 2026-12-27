@@ -163,7 +163,7 @@ impl<S: Sessions> Client<S> {
         Ok(owner)
     }
 
-    /// Makes someone who used our invite a contact. Only now do they learn anything from us.
+    /// Makes someone who used our invite or public address a contact. Only now do they learn anything from us.
     /// [`Client::forget`] declines them instead, and they are not told.
     ///
     /// # Errors
@@ -175,7 +175,7 @@ impl<S: Sessions> Client<S> {
         self.unsaved.mark(Part::Contact(with));
         let account = contact.who.account().cloned();
         let account = account.ok_or(CommandError::UnknownContact)?;
-        self.show_account(with, &account, &keys, &mut moment)
+        self.agree(with, &account, &keys, &mut moment)
     }
 
     /// The contacts whose names could mislead us, and why.
@@ -205,7 +205,7 @@ impl<S: Sessions> Client<S> {
         doubts
     }
 
-    fn open_mailbox(
+    pub(crate) fn open_mailbox(
         &mut self,
         owner: Option<Identity>,
         offer: Option<Offer>,

@@ -49,7 +49,7 @@ fn visits(someone: &mut Someone) -> Vec<Address> {
     let requests = someone.act(|client, moment| client.due(moment, &[Fast]));
     let address = |bytes: &[u8]| match plain::request(bytes) {
         Request::Open { address, .. } | Request::Next { address, .. } => Some(address),
-        Request::Drop { .. } => None,
+        _ => None,
     };
     let visited = requests.iter().filter_map(|one| address(&one.bytes));
     visited.collect()

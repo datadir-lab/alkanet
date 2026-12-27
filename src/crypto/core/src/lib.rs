@@ -87,7 +87,14 @@ pub trait Sessions: IdentitySigner + Verifier + RequestSealer {
     /// If the keys cannot be created.
     fn publish_keys(&mut self, moment: Moment<'_>) -> Result<Vec<u8>, CryptoError>;
 
-    /// Deletes the private part of public keys that nobody has used, so that nobody can use them any more.
+    /// Creates public keys with which any number of people can start a session, until they are withdrawn. Whoever
+    /// copies this device before that can open the first message of each of them.
+    ///
+    /// # Errors
+    /// If the keys cannot be created.
+    fn publish_reusable_keys(&mut self, moment: Moment<'_>) -> Result<Vec<u8>, CryptoError>;
+
+    /// Deletes the private part of public keys, so that nobody can use them any more.
     fn withdraw_keys(&mut self, keys: &[u8]);
 
     /// Whose public keys these are. They may still be forged until [`Sessions::start`] accepts them.
@@ -116,7 +123,8 @@ pub trait Sessions: IdentitySigner + Verifier + RequestSealer {
     fn sender(&self, sealed: &[u8]) -> Option<Identity>;
 
     /// Opens a message. `from` is the sender we expect, or `None` if anyone may start a session here. A
-    /// sender we expect has a session already, and cannot start a second one.
+    /// sender we expect has a session already, and cannot start a second one. With reusable keys, a message
+    /// that starts a session counts once, also after [`Sessions::forget`].
     ///
     /// # Errors
     /// If the message is damaged, was opened before, or is from someone else.

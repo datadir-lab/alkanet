@@ -23,26 +23,49 @@ pub struct Hello {
     pub account: Vec<u8>,
 }
 
+impl Hello {
+    /// Gives anything else back.
+    pub fn read(body: Body) -> Result<Self, Body> {
+        match body {
+            Body::Hello {
+                name,
+                relay,
+                reply_to: address,
+                account,
+            } => {
+                let to = Destination { relay, address };
+                Ok(Self { name, to, account })
+            }
+            other => Err(other),
+        }
+    }
+}
+
 impl<S: Sessions> Client<S> {
-    /// Someone used our invite, or a contact moved to another relay.
+    /// Someone used our invite or public address, or a contact moved to another mailbox. Returns whether a new
+    /// session with them counts.
     pub(crate) fn introduced(
         &mut self,
         address: Address,
         from: Identity,
         hello: Hello,
         moment: &mut Moment<'_>,
-    ) {
-        let mut mailboxes = self.mailboxes.iter_mut();
+    ) -> bool {
+        if let Some(keys) = self.listed_keys(address) {
+            return self.requested(&keys, from, hello, moment);
+        }
+        let mut mailboxes = self.mailboxes.iter();
         let mailbox = mailboxes.find(|mailbox| mailbox.address == address);
         let Some(offer) = mailbox.and_then(|mailbox| mailbox.offer.clone()) else {
             if let Some(contact) = self.contacts.get_mut(&from) {
                 contact.destination = hello.to;
+                contact.asked = false;
                 self.unsaved.mark(Part::Contact(from));
             }
-            return;
+            return false;
         };
         let Some(account) = self.met(from, &hello.account, &offer.keys, moment.now) else {
-            return;
+            return false;
         };
         let id = account.id().clone();
         self.take_mailbox(address, from);
@@ -53,16 +76,23 @@ impl<S: Sessions> Client<S> {
             (contact.destination, contact.who, contact.claimed) = (hello.to, who, claimed);
             // If this fails, the other person never sees us as confirmed.
             let _ = self.show_account(from, &id, &offer.keys, moment);
-            return;
+            return true;
         }
         let mut contact = Contact::new(offer.name, self.mode, hello.to, who);
         (contact.claimed, contact.request) = (claimed, Some(offer.keys));
         contact.introduced_by = offer.introduced_by;
         self.contacts.insert(from, contact);
+        true
     }
 
     /// Checks someone who used the invite with these keys.
-    fn met(&self, with: Identity, shown: &[u8], keys: &[u8], now: u64) -> Option<Account> {
+    pub(crate) fn met(
+        &self,
+        with: Identity,
+        shown: &[u8],
+        keys: &[u8],
+        now: u64,
+    ) -> Option<Account> {
         let introduction = Introduction::decode(shown).ok()?;
         // Invites from before there were accounts have no keys saved.
         let allowed = !keys.is_empty() && !self.is_known(introduction.proof.account()?, with);

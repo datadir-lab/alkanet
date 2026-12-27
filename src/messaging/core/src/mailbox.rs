@@ -4,7 +4,8 @@
 //! Our mailboxes at a relay.
 
 use crate::introducing::{read_introducer, write_introducer};
-use crate::records;
+use crate::listing::Listing;
+use crate::records::{self, Part};
 use alkanet_crypto_core::Identity;
 use alkanet_envelope_core::{Address, FormatError, Reader, Writer};
 use alkanet_relays_core::{Request as RelayRequest, Secret};
@@ -31,8 +32,10 @@ pub struct Mailbox {
     pub address: Address,
     pub secret: Secret,
     pub owner: Option<Identity>,
-    /// Set exactly as long as there is no owner.
+    /// Set as long as there is no owner, unless this is for a public address.
     pub offer: Option<Offer>,
+    /// Set if this is for a public address.
+    pub listing: Option<Listing>,
     pub open: bool,
     pub done: Option<u64>,
     pub next_look: u64,
@@ -50,6 +53,7 @@ impl Mailbox {
             secret,
             owner,
             offer,
+            listing: None,
             open: false,
             done: None,
             next_look: 0,
@@ -66,6 +70,13 @@ impl Mailbox {
     /// Whether we stay away. Whoever writes to it could otherwise see from the free space that we were there.
     pub fn is_spoiled(&self) -> bool {
         self.offer.as_ref().is_some_and(|offer| offer.spoiled)
+    }
+
+    pub fn part(&self) -> Part {
+        match self.listing {
+            Some(_) => Part::Public(self.address),
+            None => Part::Mailbox(self.owner, self.address),
+        }
     }
 
     pub fn request(&self) -> Vec<u8> {
@@ -86,6 +97,9 @@ impl Mailbox {
 impl Mailbox {
     pub fn write(&self) -> Writer {
         let writer = records::write().fixed(&self.secret.0);
+        if let Some(listing) = &self.listing {
+            return listing.write(writer);
+        }
         let Some(offer) = &self.offer else {
             return writer;
         };

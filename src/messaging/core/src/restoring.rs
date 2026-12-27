@@ -6,9 +6,11 @@
 use crate::checking::Check;
 use crate::client::{Client, Profile};
 use crate::contact::{Contact, Destination, Message, Outgoing, State};
+use crate::listing::Listing;
 use crate::mailbox::{Mailbox, Offer};
 use crate::receipts::Receipts;
 use crate::records::{self, Part, Records};
+use crate::searching::Search;
 use crate::who::{NOBODY, Who};
 use alkanet_crypto_core::{CryptoError, Identity, Moment, PublicKey, Sessions};
 use alkanet_envelope_core::{Address, EventId, FormatError, Reader, Writer};
@@ -44,7 +46,8 @@ impl<S: Sessions> Client<S> {
             return Ok(None);
         }
         let get = |part: Part| saved.get(&part.place()).ok_or(Damaged);
-        let (profile, mode, account) = Profile::read(records::read(get(Part::Profile)?)?)?;
+        let (profile, mode, account, is_public) =
+            Profile::read(records::read(get(Part::Profile)?)?)?;
         let mut keys = records::read(get(Part::Keys)?)?;
         let sessions = S::restore(keys.sized()?)?;
         keys.end()?;
@@ -57,6 +60,7 @@ impl<S: Sessions> Client<S> {
             None => Own::create(&sessions, moment.again()),
         };
         let mut client = Self::with(sessions, own, profile, mode);
+        client.is_public = is_public;
         for (place, value) in saved {
             client.add(Part::at(place)?, records::read(value)?)?;
         }
@@ -94,6 +98,13 @@ impl<S: Sessions> Client<S> {
                 let mailbox = Mailbox::new(address, secret, owner, offer);
                 self.mailboxes.push(mailbox);
             }
+            Part::Public(address) => {
+                let secret = Secret(value.fixed()?);
+                let mut mailbox = Mailbox::new(address, secret, None, None);
+                mailbox.listing = Some(Listing::read(&mut value)?);
+                self.mailboxes.push(mailbox);
+            }
+            Part::Search(_) => self.searches.push(Search::read(&mut value)?),
             Part::Message(chat, position) => {
                 let message = Message::read(&mut value)?;
                 self.known(chat)?.add(position, message)?;
@@ -142,19 +153,21 @@ impl Profile {
             .sized(&account.0)
     }
 
-    /// The account is missing if this was saved before there were any.
-    fn read(mut value: Reader<'_>) -> Result<(Self, Mode, Option<PublicKey>), FormatError> {
+    /// The account is missing if this was saved before there were any. The last part tells whether it is for a
+    /// public address.
+    fn read(mut value: Reader<'_>) -> Result<(Self, Mode, Option<PublicKey>, bool), FormatError> {
         let mode = records::read_mode(&mut value)?;
         let profile = Self {
             name: value.text()?,
             relay: value.text()?,
         };
         if value.is_empty() {
-            return Ok((profile, mode, None));
+            return Ok((profile, mode, None, false));
         }
         let account = PublicKey(value.sized()?.to_vec());
+        let is_public = !value.is_empty() && value.byte()? == 1;
         value.end()?;
-        Ok((profile, mode, Some(account)))
+        Ok((profile, mode, Some(account), is_public))
     }
 }
 
@@ -169,7 +182,8 @@ impl Contact {
         let writer = self.who.write(writer).sized(self.claimed.as_bytes());
         let writer = writer.sized(self.request.as_deref().unwrap_or_default());
         let writer = self.receipts.write(Check::write(self.check, writer));
-        self.write_introductions(self.write_told(writer))
+        let writer = self.write_introductions(self.write_told(writer));
+        writer.byte(self.asked.into())
     }
 
     fn read(value: &mut Reader<'_>) -> Result<Self, FormatError> {
@@ -196,6 +210,7 @@ impl Contact {
         }
         contact.read_told(value)?;
         contact.read_introductions(value)?;
+        contact.asked = !value.is_empty() && value.byte()? == 1;
         Ok(contact)
     }
 

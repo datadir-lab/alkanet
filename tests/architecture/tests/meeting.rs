@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Enforces ADR-0036 and ADR-0037.
+//! Enforces ADR-0036, ADR-0037 and ADR-0038.
 
 use architecture_tests::boundary::missing_tests;
 use architecture_tests::source::files;
@@ -36,4 +36,23 @@ fn attacks_with_introductions_are_tested() {
         missing.is_empty(),
         "ADR-0037: src/messaging/core lacks {missing:?}"
     );
+}
+
+#[test]
+fn attacks_on_public_addresses_are_tested() {
+    let required = [
+        "a_relay_cannot_take_over_a_public_address",
+        "a_relay_cannot_exchange_the_card_at_an_address",
+        "a_public_address_cannot_be_flooded",
+        "a_stranger_gets_nothing_from_a_public_address_before_we_agree",
+        "nobody_gets_into_a_chat_through_the_public_address",
+        "a_replaced_address_leads_nowhere_and_contacts_stay",
+        "an_account_with_private_chats_gets_no_public_address",
+        "keys_at_a_public_address_change_every_week",
+        "old_keys_are_deleted_after_two_weeks_at_the_latest",
+        "a_first_message_with_reusable_keys_counts_once",
+        "withdrawn_reusable_keys_open_nothing_that_was_recorded",
+    ];
+    let missing = missing_tests(&files("src", ".rs"), &required);
+    assert!(missing.is_empty(), "ADR-0038: src lacks {missing:?}");
 }

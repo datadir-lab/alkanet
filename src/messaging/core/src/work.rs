@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Requests to relays: which are due, and what their answers mean.
+//! Requests to relays: which are due. See `answers.rs` for what comes back.
 
 use crate::client::Client;
-use crate::contact::State;
-use crate::records::Part;
+use crate::listing::show_card;
+use crate::mailbox::Mailbox;
 use crate::who::Standing;
 use alkanet_crypto_core::{AnswerKey, Identity, Moment, RelayKey, Sessions};
 use alkanet_envelope_core::{Address, EventId};
-use alkanet_relays_core::{Refusal, Request as RelayRequest, Response};
+use alkanet_relays_core::{Request as RelayRequest, Response};
 use alkanet_routes_core::{Mode, address, key};
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -18,11 +18,6 @@ use alloc::vec::Vec;
 const GIVE_UP_AFTER: u64 = 20_000;
 /// Tor may have to find the relay first.
 const GIVE_UP_AFTER_TOR: u64 = 150_000;
-const RETRY_AFTER: u64 = 5_000;
-const LOOK_AGAIN_AFTER: u64 = 2_000;
-/// Up to twice as long, by chance. Looking everywhere at the same moments would show the relay which
-/// mailboxes belong together.
-const LOOK_AGAIN_AFTER_TOR: u64 = 8_000;
 
 /// Something the app has to send to a relay.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -44,6 +39,10 @@ pub struct Request {
 pub enum Job {
     /// Create the mailbox, or fetch from it.
     Mailbox(Address),
+    /// Show who we are at our public address, or stop it.
+    Card(Address),
+    /// Find out who is at the public address of someone else.
+    Search(Address),
     /// Drop off a message for a contact.
     Message(Identity, EventId),
 }
@@ -78,10 +77,12 @@ impl<S: Sessions> Client<S> {
     /// The requests to send now, given the routes that work. Call it regularly and after every command.
     pub fn due(&mut self, mut moment: Moment<'_>, routes: &[Mode]) -> Vec<Request> {
         self.send_due_receipts(&mut moment);
+        self.renew_keys(&mut moment);
         let Moment { now, random } = moment;
         self.running.retain(|_, running| running.until > now);
         let mut found = self.due_mailboxes(now, routes);
         found.extend(self.due_messages(now, routes));
+        found.extend(self.due_searches(now, routes));
         let mut requests = Vec::new();
         for due in found {
             let Due {
@@ -134,6 +135,8 @@ impl<S: Sessions> Client<S> {
             Job::Mailbox(address) => {
                 self.mailbox_answered((address, running.mode), response, moment);
             }
+            Job::Card(address) => self.card_answered(address, response.as_ref(), moment.now),
+            Job::Search(address) => self.search_answered(address, response, moment),
             Job::Message(to, id) => self.message_answered(to, id, response.as_ref(), moment.now),
         }
     }
@@ -153,9 +156,12 @@ impl<S: Sessions> Client<S> {
                 continue;
             }
             let needed = contact.map_or(self.mode, |contact| contact.mode);
-            let job = Job::Mailbox(mailbox.address);
+            let is_running = [Job::Mailbox, Job::Card].map(|job| job(mailbox.address));
+            let is_running = is_running.into_iter().any(|job| self.is_running(job));
+            let Some((job, bytes)) = self.next_step(mailbox).filter(|_| !is_running) else {
+                continue;
+            };
             if mailbox.next_look <= now
-                && !self.is_running(job)
                 && let Some(mode) = needed.choose(&routes)
                 && let (Some(host), Some(key)) = (address(relay, mode), key(relay))
             {
@@ -165,7 +171,45 @@ impl<S: Sessions> Client<S> {
                     relay: host.into(),
                     key: RelayKey(key),
                     lane: mailbox.address,
-                    bytes: mailbox.request(),
+                    bytes,
+                });
+            }
+        }
+        due
+    }
+
+    /// What to ask the relay about a mailbox, if anything.
+    fn next_step(&self, mailbox: &Mailbox) -> Option<(Job, Vec<u8>)> {
+        let look = (Job::Mailbox(mailbox.address), mailbox.request());
+        let Some(listing) = &mailbox.listing else {
+            return Some(look);
+        };
+        if !mailbox.open && !listing.is_given_up() {
+            return Some(look);
+        }
+        if let Some(card) = listing.next_card() {
+            return Some((Job::Card(mailbox.address), show_card(mailbox, card)));
+        }
+        (!self.has_enough_requests()).then_some(look)
+    }
+
+    fn due_searches(&self, now: u64, routes: &[Mode]) -> Vec<Due> {
+        let mut due = Vec::new();
+        for search in &self.searches {
+            let (relay, target) = (&search.public.relay, search.public.address);
+            let job = Job::Search(target);
+            if search.next_try <= now
+                && !self.is_running(job)
+                && let Some(mode) = self.mode.choose(&leading_to(relay, routes))
+                && let (Some(host), Some(key)) = (address(relay, mode), key(relay))
+            {
+                due.push(Due {
+                    job,
+                    mode,
+                    relay: host.into(),
+                    key: RelayKey(key),
+                    lane: target,
+                    bytes: RelayRequest::Look { address: target }.encode(),
                 });
             }
         }
@@ -198,77 +242,5 @@ impl<S: Sessions> Client<S> {
             }
         }
         due
-    }
-
-    fn mailbox_answered(
-        &mut self,
-        (address, mode): (Address, Mode),
-        response: Option<Response>,
-        mut moment: Moment<'_>,
-    ) {
-        let now = moment.now;
-        let Some(mailbox) = self
-            .mailboxes
-            .iter_mut()
-            .find(|known| known.address == address)
-        else {
-            return;
-        };
-        match response {
-            Some(Response::Done) => mailbox.open = true,
-            Some(Response::Empty) if mailbox.has_ended(now) => {
-                // It exists, because we just looked into it.
-                let _ = self.withdraw(address);
-            }
-            Some(Response::Empty) => {
-                mailbox.next_look = now
-                    + match mode {
-                        Mode::Fast => LOOK_AGAIN_AFTER,
-                        Mode::Private => {
-                            let luck = u64::from(u16::from_be_bytes(moment.bytes()));
-                            LOOK_AGAIN_AFTER_TOR + luck * LOOK_AGAIN_AFTER_TOR / u64::from(u16::MAX)
-                        }
-                    };
-            }
-            Some(Response::Envelope { number, envelope }) => {
-                mailbox.done = Some(number);
-                self.receive(address, &envelope, moment);
-            }
-            Some(Response::Refused(Refusal::NoAccess)) => {
-                // The relay lost the mailbox, for example in a restart.
-                mailbox.open = false;
-                mailbox.done = None;
-                mailbox.next_look = now + RETRY_AFTER;
-            }
-            Some(Response::Refused(_)) | None => mailbox.next_look = now + RETRY_AFTER,
-        }
-    }
-
-    fn message_answered(
-        &mut self,
-        to: Identity,
-        id: EventId,
-        response: Option<&Response>,
-        now: u64,
-    ) {
-        let Some(contact) = self.contacts.get_mut(&to) else {
-            return;
-        };
-        let state = match response {
-            Some(Response::Done) => State::Sent,
-            Some(Response::Refused(Refusal::Expired | Refusal::Malformed)) => State::Failed,
-            // Also when the mailbox is missing: its owner may not have been online yet.
-            _ => {
-                contact.next_try = now + RETRY_AFTER;
-                return;
-            }
-        };
-        for (sealed, _) in contact.outbox.iter().filter(|(sealed, _)| sealed.id == id) {
-            self.unsaved.mark(Part::Outgoing(to, sealed.number));
-        }
-        contact.outbox.remove(|message| message.id == id);
-        if let Some(position) = contact.advance(id, state) {
-            self.unsaved.mark(Part::Message(to, position));
-        }
     }
 }

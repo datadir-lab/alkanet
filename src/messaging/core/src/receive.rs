@@ -4,7 +4,7 @@
 //! Envelopes from our mailboxes.
 
 use crate::client::Client;
-use crate::contact::{Destination, Message, State};
+use crate::contact::{Message, State};
 use crate::meeting::Hello;
 use crate::names::tidy;
 use crate::records::Part;
@@ -55,12 +55,10 @@ impl<S: Sessions> Client<S> {
         };
         self.unsaved.mark(Part::Keys);
         self.unsaved.mark(Part::Session(from));
-        if let Ok(event) = Event::decode(&event)
-            && matches!(event.body, Body::Hello { .. })
+        let hello = Event::decode(&event).map(|event| Hello::read(event.body));
+        if let Ok(Ok(hello)) = hello
+            && self.introduced(address, from, hello, moment)
         {
-            self.happened(address, from, event, moment);
-        }
-        if self.owner(address) == Some(from) {
             return;
         }
         // Whoever pretends to be a contact must not exchange the session with the real one.
@@ -114,25 +112,14 @@ impl<S: Sessions> Client<S> {
         event: Event,
         moment: &mut Moment<'_>,
     ) {
-        if let Body::Hello {
-            name,
-            relay,
-            reply_to,
-            account,
-        } = event.body
-        {
-            let to = Destination {
-                relay,
-                address: reply_to,
-            };
-            let hello = Hello { name, to, account };
-            self.introduced(address, from, hello, moment);
-            return;
-        }
-        if let Body::Account(account) = &event.body {
-            self.account_shown(from, account, moment);
-            return;
-        }
+        let body = match Hello::read(event.body) {
+            Ok(hello) => {
+                self.introduced(address, from, hello, moment);
+                return;
+            }
+            Err(Body::Account(account)) => return self.account_shown(from, &account, moment),
+            Err(body) => body,
+        };
         let Some(contact) = self.contacts.get_mut(&from) else {
             return;
         };
@@ -143,7 +130,7 @@ impl<S: Sessions> Client<S> {
         if !contact.seen.insert(event.id) {
             return;
         }
-        let text = match event.body {
+        let text = match body {
             Body::Delivered(ids) => return self.confirmed(from, ids),
             Body::Name(name) => return self.renamed(from, &name, event.at),
             Body::Suggest {

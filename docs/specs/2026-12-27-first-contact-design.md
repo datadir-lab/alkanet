@@ -37,7 +37,8 @@ We choose who gets them, and see who has them. Pictures lose their hidden data f
 - A separate account for each space, approval of new members, and a limited member list:
   [#37](https://github.com/datadir-lab/alkanet/issues/37)
 - Introductions that say who made them: [#126](https://github.com/datadir-lab/alkanet/issues/126)
-- An optional public address, off by default and replaceable:
+- An optional public address, off by default and replaceable
+  ([ADR-0038](../adr/0038-public-addresses-show-weekly-keys.md)):
   [#128](https://github.com/datadir-lab/alkanet/issues/128)
 
 ## Open questions

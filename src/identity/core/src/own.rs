@@ -3,6 +3,7 @@
 
 //! Our own account, on its main device.
 
+use crate::card::{Card, Shown};
 use crate::device::Device;
 use crate::meeting::Introduction;
 use crate::statement::{DeviceList, Issue, Named, Proof, Term};
@@ -62,6 +63,11 @@ impl<K: AccountKey> Own<K> {
     /// Shows our account to someone, at the start of a chat with `keys` from an invite.
     pub fn introduce(&self, to: &PublicKey, keys: &[u8], random: &mut dyn Random) -> Introduction {
         Introduction::sign(self.proof.clone(), to, keys, &self.main, random)
+    }
+
+    /// Signs what strangers see at our public address.
+    pub fn card(&self, shown: Shown, random: &mut dyn Random) -> Card {
+        Card::sign(self.proof.clone(), shown, &self.main, random)
     }
 
     pub fn save(&self) -> SavedAccount<Vec<u8>> {

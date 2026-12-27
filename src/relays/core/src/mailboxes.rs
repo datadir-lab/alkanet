@@ -38,6 +38,14 @@ struct Mailbox {
     waiting: VecDeque<Waiting>,
     /// When envelopes were dropped off here in the last day.
     arrivals: VecDeque<u64>,
+    card: Option<Card>,
+}
+
+/// What the owner of a public address shows to whoever looks.
+#[derive(Debug)]
+struct Card {
+    delete_at: u64,
+    content: Vec<u8>,
 }
 
 #[derive(Debug)]
@@ -84,6 +92,27 @@ impl Mailboxes {
                 let mailbox = mailbox.filter(|mailbox| mailbox.secret == secret);
                 Ok(mailbox.ok_or(Refusal::NoAccess)?.next(done, now))
             }
+            Request::Show {
+                address,
+                secret,
+                card,
+            } => {
+                let mailbox = self.by_address.get_mut(&address);
+                let mailbox = mailbox.filter(|mailbox| mailbox.secret == secret);
+                let delete_at = now.saturating_add(self.limits.keep_for);
+                let content = card;
+                let is_empty = content.is_empty();
+                let card = Card { delete_at, content };
+                mailbox.ok_or(Refusal::NoAccess)?.card = (!is_empty).then_some(card);
+                Ok(Response::Done)
+            }
+            Request::Look { address } => {
+                let mailbox = self.by_address.get(&address);
+                let card = mailbox.and_then(|mailbox| mailbox.card.as_ref());
+                let card = card.filter(|card| card.delete_at > now);
+                let card = card.ok_or(Refusal::NoAccess)?.content.clone();
+                Ok(Response::Card { card })
+            }
         }
     }
 
@@ -105,6 +134,7 @@ impl Mailboxes {
                 secret,
                 waiting: VecDeque::new(),
                 arrivals: VecDeque::new(),
+                card: None,
             },
         );
         Ok(Response::Done)
