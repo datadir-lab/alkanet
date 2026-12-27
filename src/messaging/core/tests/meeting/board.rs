@@ -20,12 +20,14 @@ pub struct Board {
     pub dropped: Vec<Address>,
     /// A relay from before there were cards.
     pub is_old: bool,
+    answered: usize,
     open: BTreeSet<Address>,
     letters: Vec<Envelope>,
 }
 
 impl Board {
     fn answer(&mut self, request: Request, number: u64) -> Response {
+        self.answered += 1;
         match request {
             Request::Open { address, .. } => {
                 self.open.insert(address);
@@ -72,8 +74,19 @@ impl Board {
         }
     }
 
+    /// Answers what is due now, and returns whether there was anything.
+    pub fn is_asked_by(&mut self, someone: &mut Someone) -> bool {
+        let before = self.answered;
+        self.answer_due(someone);
+        self.answered > before
+    }
+
     fn turn(&mut self, someone: &mut Someone) {
         someone.now += 60_000;
+        self.answer_due(someone);
+    }
+
+    fn answer_due(&mut self, someone: &mut Someone) {
         for request in someone.act(|client, moment| client.due(moment, &[Fast])) {
             let answer = self.answer(plain::request(&request.bytes), someone.now);
             let answer = plain::answer(&request.bytes, &answer);

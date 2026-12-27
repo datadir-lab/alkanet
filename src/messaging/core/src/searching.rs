@@ -17,8 +17,10 @@ use alloc::vec::Vec;
 
 /// In milliseconds.
 const RETRY_AFTER: u64 = 5_000;
-/// If the relay answered, but had nothing useful.
-const LOOK_AGAIN_AFTER: u64 = 60_000;
+/// If the relay answered, but had nothing useful. Each time twice as long, because someone may ask a moment before
+/// the address is ready, or keep a wrong one for months.
+const LOOK_AGAIN_AFTER: u64 = 2_000;
+const LOOK_AGAIN_AT_LATEST_AFTER: u64 = 600_000;
 
 /// Why nobody is found at a public address. We keep looking.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,6 +43,8 @@ pub struct Search {
     /// What we tell them about ourselves.
     ours: String,
     trouble: Option<Trouble>,
+    /// How often the relay had nothing useful.
+    failed: u32,
     pub next_try: u64,
 }
 
@@ -67,6 +71,7 @@ impl Search {
             name: value.text()?,
             ours: value.text()?,
             trouble: None,
+            failed: 0,
             next_try: 0,
         })
     }
@@ -91,6 +96,7 @@ impl<S: Sessions> Client<S> {
             name: tidy(names.theirs),
             ours: tidy(names.ours),
             trouble: None,
+            failed: 0,
             next_try: 0,
         });
         self.unsaved.mark(Part::Search(public.address));
@@ -146,8 +152,10 @@ impl<S: Sessions> Client<S> {
             _ => None,
         };
         if let Some(search) = self.searches.get_mut(index) {
-            let wait = trouble.map_or(RETRY_AFTER, |_| LOOK_AGAIN_AFTER);
-            search.next_try = now + wait;
+            let longer = LOOK_AGAIN_AFTER.saturating_mul(1 << search.failed.min(20));
+            let longer = longer.min(LOOK_AGAIN_AT_LATEST_AFTER);
+            search.next_try = now + trouble.map_or(RETRY_AFTER, |_| longer);
+            search.failed += u32::from(trouble.is_some());
             search.trouble = trouble.or(search.trouble);
         }
     }
