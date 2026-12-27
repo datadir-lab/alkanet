@@ -157,6 +157,6 @@ pub fn avatar(name: &str, color: usize, size: f32) -> El {
 impl Chat {
     /// It depends on who this is and not on the name, so two people with one name usually look different.
     pub(crate) fn color(&self) -> usize {
-        self.with.0.last().copied().unwrap_or_default().into()
+        self.with.with.0.last().copied().unwrap_or_default().into()
     }
 }

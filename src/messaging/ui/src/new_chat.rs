@@ -3,11 +3,10 @@
 
 //! Starting a chat: inviting someone, or using an invite.
 
-use crate::invites;
 use crate::parts::{accent, heading, note};
 use crate::screen::{Panel, Screen};
 use crate::signs::{INVITE, NEXT, PASTE, sign};
-use crate::tr;
+use crate::{invites, searching, tr};
 use rune::tok::{Theme, radius, type_};
 use rune::{Color, El, Icon, col, row, text};
 
@@ -33,6 +32,11 @@ pub fn view(area: El, screen: &Screen, theme: &Theme) -> El {
         .child(heading(title, theme))
         .child(invite.on_press(|screen: &mut Screen| screen.show(Panel::Invite)))
         .child(accept.on_press(Screen::open_use_invite));
+    let area = if screen.wanted.is_empty() {
+        area
+    } else {
+        area.child(searching::list(screen, theme))
+    };
     if screen.invites.is_empty() {
         return area;
     }

@@ -4,9 +4,9 @@
 //! A conversation. What needs an answer or an action is above the messages, and everything else about the contact
 //! is one press on their name away.
 
-use crate::chats::ago;
+use crate::chats::{Chat, ago};
 use crate::parts::{accent, avatar, note, pill, problem, warning};
-use crate::screen::{Chat, Screen};
+use crate::screen::Screen;
 use crate::signs::{DELIVERED, FAILED, NEXT, SEND, SENT, WAITING, sign};
 use crate::{checking, introducing, invites};
 use crate::{tr, tr_count};
@@ -33,7 +33,8 @@ pub fn view(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
         Some(problem) => area.child(row().w_full().px(16.0).py(6.0).child(problem)),
         None => area,
     };
-    if chat.standing == Standing::Blocked {
+    // Whoever has a public address decides first whether we can write.
+    if chat.standing == Standing::Blocked || chat.asked {
         area
     } else {
         area.child(composer(screen, theme))
@@ -116,6 +117,9 @@ fn waiting(screen: &Screen, chat: &Chat) -> Option<String> {
 fn messages(screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     let mut messages = col().key("messages").w_full().px(16.0).py(12.0).gap(4.0);
     messages = messages.child(pill(tr!("chat.encrypted").to_owned(), theme));
+    if chat.is_public() {
+        messages = messages.child(pill(tr!("public.origin").to_owned(), theme));
+    }
     if let Some(origin) = introducing::brief(screen, chat) {
         messages = messages.child(pill(origin, theme).key("origin"));
     }
@@ -129,7 +133,11 @@ fn messages(screen: &Screen, chat: &Chat, theme: &Theme) -> El {
         messages = messages.child(bubble(index, message, theme));
     }
     if chat.standing == Standing::Unconfirmed {
-        let waiting = tr!("chat.unconfirmed.short", name = chat.name);
+        let waiting = if chat.asked {
+            tr!("public.waiting", name = chat.name)
+        } else {
+            tr!("chat.unconfirmed.short", name = chat.name)
+        };
         messages = messages.child(pill(waiting, theme).key("standing"));
     }
     match chat.unreadable {

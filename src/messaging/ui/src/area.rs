@@ -6,7 +6,7 @@
 use crate::parts::{note, problem, round_button};
 use crate::screen::{Panel, Screen};
 use crate::signs::BACK;
-use crate::{about, chat, checking, forms, introducing, invites, new_chat, telling, tr};
+use crate::{about, chat, checking, forms, introducing, invites, new_chat, public, telling, tr};
 use alkanet_messaging_core::Standing;
 use rune::tok::Theme;
 use rune::{El, ScrollSpec, col, row};
@@ -24,6 +24,9 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
         (Panel::Invite, _) => invites::invite(body, screen, theme),
         (Panel::NewInvite(invite), _) => invites::new_invite(body, invite, theme),
         (Panel::Me, _) => telling::me(body, screen, theme),
+        (Panel::Public, _) => public::view(body, screen, theme),
+        (Panel::Replace, _) => public::replace(body, theme),
+        (Panel::GiveUp, _) => public::give_up(body, theme),
         (Panel::UseInvite, _) => invites::use_invite(body, screen, theme),
         (Panel::HowToCheck, Some(chat)) => checking::how(body, chat, theme),
         (Panel::Check(way), Some(chat)) => checking::check(body, screen, chat, *way, theme),
@@ -74,7 +77,13 @@ impl Panel {
     const fn is_independent(&self) -> bool {
         matches!(
             self,
-            Self::Invite | Self::NewInvite(_) | Self::Me | Self::UseInvite
+            Self::Invite
+                | Self::NewInvite(_)
+                | Self::Me
+                | Self::UseInvite
+                | Self::Public
+                | Self::Replace
+                | Self::GiveUp
         )
     }
 
@@ -82,6 +91,8 @@ impl Panel {
     const fn before(&self) -> Self {
         match self {
             Self::Invite | Self::UseInvite => Self::New,
+            Self::Public => Self::Me,
+            Self::Replace | Self::GiveUp => Self::Public,
             Self::HowToCheck | Self::Introduce | Self::Delete | Self::Direct => Self::About,
             Self::Check(_) | Self::Different(_) => Self::HowToCheck,
             Self::IntroduceTo(_) => Self::Introduce,
@@ -94,6 +105,7 @@ impl Screen {
     pub(crate) fn back(&mut self) {
         match self.panel.before() {
             Panel::About => self.open_about(),
+            Panel::Me => self.open_me(),
             before => self.show(before),
         }
     }

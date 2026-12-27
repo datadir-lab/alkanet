@@ -3,12 +3,14 @@
 
 //! Keeps chats on the disk. Nothing is written that a vault has not sealed. See ADR-0021.
 
+mod accounts;
 mod files;
 mod row;
 
 #[cfg(test)]
 mod tests;
 
+pub use accounts::{Account, share, split};
 pub use files::{exists, holds_exactly};
 
 use crate::files::{KeyFile, KeyFolder};

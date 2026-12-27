@@ -19,6 +19,7 @@ pub enum Input {
     First,
     Second,
     Code,
+    PublicName,
 }
 
 /// What a field says about itself. Empty texts are not shown.
@@ -33,7 +34,7 @@ pub struct Words {
 }
 
 impl Input {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Name,
         Self::Relay,
         Self::Passphrase,
@@ -45,6 +46,7 @@ impl Input {
         Self::First,
         Self::Second,
         Self::Code,
+        Self::PublicName,
     ];
 
     /// Finds the field on the screen.
@@ -62,6 +64,7 @@ impl Input {
             Self::First => "first-name",
             Self::Second => "second-name",
             Self::Code => "their-code",
+            Self::PublicName => "public-name",
         }
     }
 
@@ -78,6 +81,7 @@ impl Input {
             Self::Invite => tr!("invite-text.hint"),
             Self::Own => tr!("own.hint"),
             Self::First | Self::Second => tr!("introduce.hint"),
+            Self::PublicName => tr!("public.name.hint"),
             Self::Passphrase | Self::Repeated | Self::Code => "",
         };
         let hint = if self == Self::Passphrase && !screen.locked {
@@ -114,6 +118,7 @@ impl Input {
             Self::Own => tr!("own.label"),
             Self::First | Self::Second => return introducing::label(screen, self == Self::First),
             Self::Code => tr!("code.label"),
+            Self::PublicName => tr!("public.name"),
         };
         label.to_owned()
     }
@@ -128,6 +133,7 @@ impl Screen {
             Input::Contact => &mut self.contact_name,
             Input::Invite => &mut self.invite,
             Input::Own => &mut self.own_name,
+            Input::PublicName => &mut self.public_name,
             Input::First => &mut self.first_name,
             Input::Second => &mut self.second_name,
             // Secrets have their own kind of field, and never get here.
@@ -143,6 +149,7 @@ impl Screen {
             Input::Contact => &self.contact_name,
             Input::Invite => &self.invite,
             Input::Own => &self.own_name,
+            Input::PublicName => &self.public_name,
             Input::First => &self.first_name,
             Input::Second => &self.second_name,
             Input::Code | Input::Passphrase | Input::Repeated => &self.code,

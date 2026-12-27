@@ -5,11 +5,13 @@
 //!
 //! There is no button that only says "checked", because people press it without comparing.
 
+use crate::chat_id::Account;
+use crate::chats::Chat;
 use crate::fields::field;
 use crate::forms::done;
 use crate::inputs::Input;
 use crate::parts::{button, heading, note, quiet_button};
-use crate::screen::{Chat, Panel, Screen};
+use crate::screen::{Panel, Screen};
 use crate::{tr, tr_count};
 use alkanet_messaging_core::{Compared, Standing, Way};
 use rune::tok::{Theme, type_};
@@ -31,7 +33,8 @@ impl Screen {
             return;
         }
         self.code = TextEdit::default();
-        if let Some(own) = self.attempt(|backend| backend.code()) {
+        let account = self.open.map_or(Account::Private, |chat| chat.account);
+        if let Some(own) = self.attempt(|backend| backend.code(account)) {
             self.own_code = own;
             self.show(Panel::HowToCheck);
         }

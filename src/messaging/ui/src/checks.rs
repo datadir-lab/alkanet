@@ -70,7 +70,7 @@ impl Screen {
             Input::Invite => tr!("invite-text.missing"),
             Input::Code => tr!("code.incomplete"),
             Input::First | Input::Second => tr!("introduce.missing"),
-            Input::Own => return None,
+            Input::Own | Input::PublicName => return None,
         };
         if is_empty {
             Some(empty.to_owned())

@@ -181,6 +181,16 @@ impl<S: Sessions> Client<S> {
     /// The contacts whose names could mislead us, and why.
     #[must_use]
     pub fn doubts(&self) -> BTreeMap<Identity, Vec<Doubt>> {
+        self.doubts_among(&[])
+    }
+
+    /// The same, but also compares them with names that we use elsewhere, such as in another account.
+    #[must_use]
+    pub fn doubts_among(&self, elsewhere: &[String]) -> BTreeMap<Identity, Vec<Doubt>> {
+        let elsewhere: Vec<_> = elsewhere
+            .iter()
+            .map(|name| (name, Look::of(name)))
+            .collect();
         let look = |(with, contact): (&Identity, &Contact)| {
             (*with, Look::of(&contact.name), Look::of(&contact.claimed))
         };
@@ -188,13 +198,16 @@ impl<S: Sessions> Client<S> {
         let mut doubts = BTreeMap::new();
         for (with, name, claimed) in &looks {
             let others = looks.iter().filter(|(other, _, _)| other != with);
-            let similar = others.filter(|(_, other, _)| {
+            let is_similar = |other: &Look| {
                 claimed.resembles(other) || (name.resembles(other) && other.resembles(name))
-            });
+            };
+            let similar = others.filter(|(_, other, _)| is_similar(other));
             let similar = similar.filter_map(|(other, _, _)| self.contacts.get(other));
             let mut found: Vec<_> = similar
                 .map(|other| Doubt::Resembles(other.name.clone()))
                 .collect();
+            let similar = elsewhere.iter().filter(|(_, other)| is_similar(other));
+            found.extend(similar.map(|(name, _)| Doubt::Resembles((*name).clone())));
             if claimed.is_official() {
                 found.push(Doubt::Official);
             }

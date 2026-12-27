@@ -18,6 +18,7 @@ fn of_people() -> Vec<String> {
         "Lena from the choir",
         "relay.example:4600",
         "alkanet:pretended",
+        "alkanet-public:pretended",
     ];
     let mut texts = typed.map(str::to_owned).to_vec();
     for chat in (Pretended { is_alone: false }).chats() {

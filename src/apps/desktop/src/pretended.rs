@@ -6,9 +6,9 @@
 use alkanet_crypto_core::Identity;
 use alkanet_envelope_core::{Address, EventId};
 use alkanet_messaging_core::{
-    Compared, Doubt, Message, Names, Obstacle, Standing, State, Suggestion, Way,
+    Compared, Doubt, Message, Names, Obstacle, Standing, State, Suggestion, Trouble, Way,
 };
-use alkanet_messaging_ui::{Backend, Chat, Unused};
+use alkanet_messaging_ui::{Account, Backend, Chat, ChatId, Public, Unused, Visible, Wanted};
 use alkanet_routes_core::Mode;
 
 /// In minutes.
@@ -27,6 +27,19 @@ const TALK: [(&str, State); 6] = [
     ("What time?", State::Sent),
     ("I am at the gate", State::Waiting),
 ];
+
+const PUBLIC: &str = "alkanet-public:pretended";
+
+/// The seventh is from the public address.
+pub fn chat_id(number: u8) -> ChatId {
+    let account = if number == 7 {
+        Account::Public
+    } else {
+        Account::Private
+    };
+    let with = Identity([number; 33]);
+    ChatId { account, with }
+}
 
 /// Someone whom a contact wants us to meet.
 pub fn suggested(invite: &str) -> Suggestion {
@@ -52,18 +65,21 @@ impl Backend for Pretended {
             state: *state,
         };
         let chat = |(number, name): (u8, &str), talk: &[(&str, State)]| Chat {
-            with: Identity([number; 33]),
+            with: chat_id(number),
             name: name.to_owned(),
-            claimed: if number == 4 { "Bеn" } else { "" }.to_owned(),
-            doubts: Vec::from_iter((number == 4).then(|| Doubt::Resembles("Ben".to_owned()))),
+            claimed: if matches!(number, 4 | 7) { "Bеn" } else { "" }.to_owned(),
+            doubts: Vec::from_iter(
+                matches!(number, 4 | 7).then(|| Doubt::Resembles("Ben".to_owned())),
+            ),
             messages: AGES.iter().zip(talk).map(message).collect(),
             unread: usize::from(number == 5),
             minute: NOW,
             unreadable: 0,
             receipts: true,
-            introduced_by: (number == 5).then_some(Identity([1; 33])),
+            introduced_by: (number == 5).then(|| chat_id(1)),
             suggestions: Vec::from_iter((number == 1).then(|| suggested(""))),
             told: (number != 2).then(|| if number == 1 { "Ana" } else { "" }.to_owned()),
+            asked: number == 6,
             checked: None,
             mode: if number == 2 {
                 Mode::Fast
@@ -74,7 +90,7 @@ impl Backend for Pretended {
             standing: match number {
                 1 | 5 => Standing::Confirmed,
                 2 => Standing::Blocked,
-                4 => Standing::Requested,
+                4 | 7 => Standing::Requested,
                 _ => Standing::Unconfirmed,
             },
         };
@@ -87,12 +103,54 @@ impl Backend for Pretended {
             chat((3, "Garden group host"), &[]),
             chat((4, "Dana"), &[]),
             chat((5, "Omar"), &TALK[..1]),
+            chat((6, "City library"), &[]),
+            chat((7, ""), &[]),
         ]
     }
 
-    fn me(&self) -> String {
+    fn name(&self, _: Account) -> String {
         "Ana".to_owned()
     }
+
+    fn relay(&self) -> String {
+        "relay.example:4600".to_owned()
+    }
+
+    fn public(&self) -> Option<Public> {
+        (!self.is_alone).then(|| Public {
+            address: PUBLIC.to_owned(),
+            visible: Visible::Now,
+        })
+    }
+
+    fn open_public(&mut self, _: &str, _: &str) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn close_public(&mut self) {}
+
+    fn wanted(&self) -> Vec<Wanted> {
+        let wanted = |(name, trouble): (&str, Option<Trouble>)| Wanted {
+            address: Address([0; 32]),
+            name: name.to_owned(),
+            trouble,
+        };
+        if self.is_alone {
+            return Vec::new();
+        }
+        [
+            ("City newspaper", None),
+            ("Tenants union", Some(Trouble::False)),
+        ]
+        .map(wanted)
+        .into()
+    }
+
+    fn ask(&mut self, _: Names<'_>, _: &str) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn stop_asking(&mut self, _: Address) {}
 
     fn invites(&self) -> Vec<Unused> {
         let unused = |(name, days): (&str, u64)| Unused {
@@ -113,7 +171,7 @@ impl Backend for Pretended {
         Ok(())
     }
 
-    fn allow(&mut self, _: Identity) -> Result<(), String> {
+    fn allow(&mut self, _: ChatId, _: Option<&str>) -> Result<(), String> {
         Ok(())
     }
 
@@ -121,50 +179,45 @@ impl Backend for Pretended {
         Ok("alkanet:pretended".to_owned())
     }
 
-    fn accept(&mut self, _: Names<'_>, _: &str) -> Result<Identity, String> {
+    fn accept(&mut self, _: Names<'_>, _: &str) -> Result<ChatId, String> {
         Err("Nobody is real here.".to_owned())
     }
 
-    fn write(&mut self, _: Identity, _: &str) -> Result<(), String> {
+    fn write(&mut self, _: ChatId, _: &str) -> Result<(), String> {
         Ok(())
     }
 
-    fn mark_read(&mut self, _: Identity) {}
+    fn mark_read(&mut self, _: ChatId) {}
 
-    fn code(&self) -> Result<String, String> {
+    fn code(&self, _: Account) -> Result<String, String> {
         Ok("0123456789".repeat(3))
     }
 
-    fn compare(&mut self, _: Identity, _: &str, _: Way) -> Result<Compared, String> {
+    fn compare(&mut self, _: ChatId, _: &str, _: Way) -> Result<Compared, String> {
         Ok(Compared::Different)
     }
 
-    fn set_mode(&mut self, _: Identity, _: Mode) -> Result<(), String> {
+    fn set_mode(&mut self, _: ChatId, _: Mode) -> Result<(), String> {
         Ok(())
     }
 
     fn rename(&mut self, _: &str) {}
 
-    fn tell_name(&mut self, _: Identity, _: &str) -> Result<(), String> {
+    fn tell_name(&mut self, _: ChatId, _: &str) -> Result<(), String> {
         Ok(())
     }
 
-    fn introduce(&mut self, _: [(Identity, &str); 2]) -> Result<(), String> {
+    fn introduce(&mut self, _: [(ChatId, &str); 2]) -> Result<(), String> {
         Ok(())
     }
 
-    fn meet(
-        &mut self,
-        _: Identity,
-        _: &Suggestion,
-        _: Names<'_>,
-    ) -> Result<Option<Identity>, String> {
+    fn meet(&mut self, _: ChatId, _: &Suggestion, _: Names<'_>) -> Result<Option<ChatId>, String> {
         Ok(None)
     }
 
-    fn ignore(&mut self, _: Identity, _: &Suggestion) {}
+    fn ignore(&mut self, _: ChatId, _: &Suggestion) {}
 
-    fn set_receipts(&mut self, _: Identity, _: bool) -> Result<(), String> {
+    fn set_receipts(&mut self, _: ChatId, _: bool) -> Result<(), String> {
         Ok(())
     }
 
@@ -172,7 +225,7 @@ impl Backend for Pretended {
         true
     }
 
-    fn forget(&mut self, _: Identity) -> Result<(), String> {
+    fn forget(&mut self, _: ChatId) -> Result<(), String> {
         Ok(())
     }
 

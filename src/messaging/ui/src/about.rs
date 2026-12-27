@@ -3,8 +3,9 @@
 
 //! Everything about one contact that is no conversation.
 
+use crate::chats::Chat;
 use crate::parts::{avatar, heading, note, quiet_button, section, warning};
-use crate::screen::{Chat, Panel, Screen};
+use crate::screen::{Panel, Screen};
 use crate::{checking, introducing, telling, tr};
 use alkanet_messaging_core::Standing;
 use alkanet_routes_core::Mode;
@@ -58,6 +59,7 @@ fn safety(screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     let area = match chat.standing {
         Standing::Blocked => area.child(warning(tr!("chat.blocked", name = name))),
         Standing::Confirmed => area,
+        _ if chat.asked => area.child(note(tr!("public.waiting", name = name), theme)),
         _ => area.child(note(tr!("chat.unconfirmed", name = name), theme)),
     };
     let area = introducing::origin(area, screen, chat, theme);

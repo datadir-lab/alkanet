@@ -9,6 +9,7 @@ mod checking;
 mod forms;
 mod introducing;
 mod list;
+mod public;
 mod strangers;
 
 use alkanet_messaging_core::State;

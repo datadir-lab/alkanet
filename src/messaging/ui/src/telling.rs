@@ -3,28 +3,37 @@
 
 //! Choosing who knows our name. See ADR-0036.
 
+use crate::chat_id::Account;
+use crate::chats::Chat;
 use crate::fields::field;
 use crate::inputs::Input;
 use crate::parts::{avatar, button, heading, note, quiet_button, section};
-use crate::screen::{Chat, Panel, Screen};
-use crate::tr;
+use crate::screen::{Panel, Screen};
+use crate::{public, tr};
 use rune::tok::Theme;
 use rune::{El, TextEdit, Tx, col, row};
 
 impl Screen {
-    fn me(&self) -> TextEdit {
-        let name = self.backend.as_ref().map(|backend| backend.me());
+    /// The name in the account of the open chat. The private one must never be offered to people from the public
+    /// address.
+    pub(crate) fn own_name_here(&self) -> TextEdit {
+        let account = self.open.map_or(Account::Private, |chat| chat.account);
+        self.name_in(account)
+    }
+
+    pub(crate) fn name_in(&self, account: Account) -> TextEdit {
+        let name = self.backend.as_ref().map(|backend| backend.name(account));
         TextEdit::new(name.unwrap_or_default())
     }
 
     pub(crate) fn open_me(&mut self) {
-        self.name = self.me();
+        self.name = self.name_in(Account::Private);
         self.show(Panel::Me);
     }
 
     /// Our own name is filled in, but nothing is sent before the person presses the button.
     pub(crate) fn open_about(&mut self) {
-        self.own_name = self.me();
+        self.own_name = self.own_name_here();
         self.show(Panel::About);
     }
 
@@ -55,7 +64,8 @@ impl Screen {
 pub fn me(area: El, screen: &Screen, theme: &Theme) -> El {
     let save = button("rename", tr!("button.save")).on_press(Screen::rename);
     let mut contacts = col().key("who-knows").w_full().gap(6.0);
-    for chat in &screen.chats {
+    let private = screen.chats.iter().filter(|chat| !chat.is_public());
+    for chat in private {
         contacts = contacts.child(note(knows(chat), theme));
     }
     let title = row()
@@ -69,6 +79,7 @@ pub fn me(area: El, screen: &Screen, theme: &Theme) -> El {
         .child(field(screen, Input::Name, theme))
         .child(row().child(save))
         .child(contacts)
+        .child(public::summary(screen, theme))
 }
 
 fn knows(chat: &Chat) -> String {

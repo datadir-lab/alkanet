@@ -3,9 +3,9 @@
 
 //! The list of chats, like in other messengers.
 
-use crate::chats::ago;
+use crate::chats::{Chat, ago};
 use crate::parts::{accent, avatar, heading, round_button};
-use crate::screen::{Chat, Panel, Screen};
+use crate::screen::{Panel, Screen};
 use crate::signs::PLUS;
 use crate::{tr, tr_count};
 use alkanet_messaging_core::Standing;
@@ -70,7 +70,7 @@ fn contact(index: usize, chat: &Chat, open: bool, theme: &Theme) -> El {
             Color::TRANSPARENT
         })
         .on_press(move |screen: &mut Screen| screen.show_chat(with))
-        .child(avatar(&chat.name, chat.color(), 42.0))
+        .child(avatar(chat.title(), chat.color(), 42.0))
         .child(summary(chat, theme))
 }
 
@@ -78,6 +78,9 @@ fn contact(index: usize, chat: &Chat, open: bool, theme: &Theme) -> El {
 fn summary(chat: &Chat, theme: &Theme) -> El {
     let last = chat.messages.last();
     let (line, color) = match (chat.standing, chat.suggestions.first()) {
+        (Standing::Requested, _) if chat.is_public() => {
+            (tr!("side.public-request").to_owned(), theme.text)
+        }
         (Standing::Requested, _) => (tr!("side.request").to_owned(), theme.text),
         (_, Some(met)) => (tr!("side.suggestion", name = met.name), theme.text),
         _ => (
@@ -91,7 +94,7 @@ fn summary(chat: &Chat, theme: &Theme) -> El {
         .gap(6.0)
         .center_y()
         .child(
-            text(chat.name.clone())
+            text(chat.title().to_owned())
                 .font(type_::TITLE)
                 .color(theme.text)
                 .grow(1.0)
@@ -153,7 +156,7 @@ fn badge(chat: &Chat) -> El {
 
 fn label(chat: &Chat) -> String {
     match chat.unread {
-        0 => chat.name.clone(),
+        0 => chat.title().to_owned(),
         count => tr_count!("side.unread", count as u64, name = chat.name),
     }
 }

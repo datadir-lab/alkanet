@@ -22,6 +22,9 @@ everyone gets weaker keys without noticing.
   more, and after two weeks in any case.
 - The keys come from the Signal library, like all others ([ADR-0016](0016-signal-library-for-chats.md)), without the
   one-time key, which it allows. The first message is still protected against quantum computers.
+- The app keeps both accounts behind one passphrase, and runs them side by side. Each has its own name, code and
+  contacts. Nobody can be introduced from one to the other, and the app never fills in the private name for people from
+  the public address. It does compare names in both, to warn about copies.
 - Whoever asks can write only after being accepted. Then they get a mailbox that is only for them.
 - At most 20 requests wait on the device. The others wait at the relay.
 
@@ -31,6 +34,9 @@ everyone gets weaker keys without noticing.
   flood. A request holds a name, a relay and an account, but no text. Chats are not affected.
 - A relay can hide a card, or show one that is up to two weeks old. Nobody is found then, but nobody else either.
 - After two weeks without the app, nobody finds the address until the app runs again.
+- A public address names its relay. If the private account uses the same one, its contacts can recognise it, and the relay
+  can compare IP addresses if Tor is not used. The app says so, and another relay can be entered.
+- Whoever unlocks the app sees both accounts.
 - Replacing the address stops a flood. Contacts keep their own mailboxes.
 - Someone who was declined can ask again.
 

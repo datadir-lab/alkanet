@@ -17,7 +17,9 @@ One-to-one chats: contacts, messages, and the work needed to deliver them.
 - `Client::forget`: deletes a chat.
 - `Client::obstacle`: why nothing can get through in the mode of a chat.
 - `Contact::standing`: whether a contact has shown their account, or is blocked.
-- `Store`: where changes are saved. `adapters/disk`: `Disk`, a folder on the disk.
+- `Client::mark_read` and `Contact::unread`: what is new. Nobody else is told.
+- `Store`: where changes are saved. `adapters/disk`: `Disk`, a folder on the disk. `share` and `split` let the private
+  and the public account use one, and each sees only its own records.
 - `Contact`, `Message` and `State`: what to show.
 - `ui`: the chat screens. `Screen` holds what is shown, and an app gives it a `Backend`.
 - `adapters/driver`: `Device` does that work in the background, with threads and a real clock.
