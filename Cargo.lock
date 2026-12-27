@@ -2547,6 +2547,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tor-tests"
+version = "0.0.0"
+dependencies = [
+ "alkanet-messaging-core",
+ "alkanet-routes-tor",
+ "e2e-tests",
+]
+
+[[package]]
 name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

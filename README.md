@@ -4,7 +4,7 @@ A private, resilient messenger with no central point of control. It is designed 
 internet, nearby links and radio, and to show people who can read what.
 
 > **Status: early prototype.** Two people can chat, end-to-end encrypted, through a relay, and their
-> chats are saved, locked with a passphrase. Tor is optional and has only been tested with a pretended one.
+> chats are saved, locked with a passphrase. Tor is optional and has only been tested on a private network.
 > Nothing here has had an outside security review. Do not rely on it for your safety.
 
 ## Try it

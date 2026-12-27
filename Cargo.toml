@@ -20,6 +20,7 @@ members = [
     "tests/architecture",
     "tests/e2e",
     "tests/support",
+    "tests/tor",
     "xtask",
 ]
 
@@ -44,6 +45,7 @@ alkanet-relays-core = { path = "src/relays/core", version = "0.0.0" }
 alkanet-routes-core = { path = "src/routes/core", version = "0.0.0" }
 alkanet-routes-direct = { path = "src/routes/adapters/direct", version = "0.0.0" }
 alkanet-routes-tor = { path = "src/routes/adapters/tor", version = "0.0.0" }
+e2e-tests = { path = "tests/e2e", version = "0.0.0" }
 test-support = { path = "tests/support", version = "0.0.0" }
 
 aes-gcm-siv = "0.12.1"

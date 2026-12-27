@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! Enforces ADR-0028: private mode works with the official Tor program, on a private network.
+//!
+//! One network starts, all tests run on it, and it is stopped, also when a test fails.
+
+mod chats;
+mod killed;
+mod safety;
+
+use std::process::ExitCode;
+use tor_tests::network::Network;
+use tor_tests::suite::{Test, run};
+
+/// The name of a test is the one of its function.
+macro_rules! test {
+    ($module:ident::$name:ident) => {
+        (stringify!($name), $module::$name)
+    };
+}
+
+const TOGETHER: &[Test] = &[
+    test!(chats::two_people_talk_and_each_mailbox_has_its_own_circuit),
+    test!(chats::messages_wait_while_tor_is_off),
+    test!(chats::two_people_talk_with_the_command_line_client),
+    test!(safety::tor_keeps_lanes_apart),
+    test!(safety::tor_refuses_everything_but_onion_services),
+    test!(killed::tor_stops_when_its_owner_is_killed),
+];
+
+/// Looks at all connections, so it runs while the others are still open.
+const AFTERWARDS: &[Test] = &[test!(safety::nothing_left_this_computer)];
+
+fn main() -> ExitCode {
+    if killed::is_the_one_to_kill() {
+        return ExitCode::SUCCESS;
+    }
+    let network = Network::start();
+    println!("the network is ready");
+    let mut failed = run(TOGETHER, &network);
+    failed.extend(run(AFTERWARDS, &network));
+    network.stop();
+    println!("the network is stopped, {} tests failed", failed.len());
+    if failed.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}

@@ -24,4 +24,5 @@ Decides which route may carry a message, and lets it wait when none may.
 ## Tests
 
 `cargo test --package alkanet-routes-core --package alkanet-routes-direct --package alkanet-routes-tor`.
-`cargo test --package e2e-tests --test tor` lets two devices talk through a pretended Tor. No test uses the real one.
+`cargo test --package e2e-tests --test tor` lets two devices talk through a pretended Tor.
+`cargo test --package tor-tests` does it with the real one, on a private network.
