@@ -150,7 +150,7 @@ fn messages(screen: &Screen, chat: &Chat, theme: &Theme) -> El {
 fn bubble(index: usize, message: &Message, theme: &Theme) -> El {
     let received = message.state == State::Received;
     let color = if received { theme.card } else { accent() };
-    let content = text(message.text.clone())
+    let content = text(content_of(message))
         .font(type_::BODY.lh(19.0))
         .color(if received { theme.text } else { Color::WHITE })
         .shrink()
@@ -247,4 +247,17 @@ fn composer(screen: &Screen, theme: &Theme) -> El {
         .items_end()
         .child(input)
         .child(send)
+}
+
+/// What a message says, or something about it if it is no text.
+fn content_of(message: &Message) -> String {
+    let Some(picture) = &message.picture else {
+        return message.text.clone();
+    };
+    let (arrived, parts) = (picture.arrived(), usize::from(picture.parts()));
+    if arrived < parts {
+        tr!("chat.picture.arriving", arrived = arrived, parts = parts)
+    } else {
+        tr!("chat.picture").to_owned()
+    }
 }

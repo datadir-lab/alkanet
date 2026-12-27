@@ -5,6 +5,7 @@
 
 use crate::checking::Check;
 use crate::introducing::{Promise, Suggestion};
+use crate::pictures::Picture;
 use crate::receipts::Receipts;
 use crate::who::{Standing, Who};
 use alkanet_crypto_core::{Identity, PublicKey};
@@ -34,7 +35,9 @@ pub struct Message {
     pub id: EventId,
     /// Milliseconds since 1970, according to its author.
     pub at: u64,
+    /// Empty if this is a picture.
     pub text: String,
+    pub picture: Option<Picture>,
     pub state: State,
 }
 
@@ -51,6 +54,8 @@ pub struct Outgoing {
     /// Larger than those of all messages before it in the outbox.
     pub number: u64,
     pub id: EventId,
+    /// The message that this is a part of. Its own ID if it is all of it.
+    pub of: EventId,
     pub envelope: Vec<u8>,
 }
 
@@ -145,16 +150,21 @@ impl Contact {
     }
 
     /// Queues a sealed event, and returns its number.
-    pub(crate) fn queue(&mut self, id: EventId, envelope: Vec<u8>) -> u64 {
+    pub(crate) fn queue(&mut self, [id, of]: [EventId; 2], envelope: Vec<u8>) -> u64 {
         let last = self.outbox.iter().last();
         let number = last.map_or(0, |(sealed, _)| sealed.number + 1);
         let sealed = Outgoing {
             number,
             id,
+            of,
             envelope,
         };
         self.outbox.push(sealed, self.mode);
         number
+    }
+
+    pub(crate) fn message(&self, position: u64) -> Option<&Message> {
+        self.messages.get(usize::try_from(position).ok()?)
     }
 
     /// Adds a message to the end, and returns its position.

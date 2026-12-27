@@ -4,8 +4,9 @@
 //! Which changes of a client have to be saved.
 
 use crate::client::{Client, CommandError};
-use crate::contact::{Contact, Message};
+use crate::contact::Contact;
 use crate::mailbox::Mailbox;
+use crate::pictures::Picture;
 use crate::records::{self, Changes, Part, Records};
 use crate::searching::Search;
 use alkanet_crypto_core::{CryptoError, Identity, Sessions};
@@ -88,11 +89,11 @@ impl<S: Sessions> Client<S> {
         parts.extend(searches.map(|search| Part::Search(search.public.address)));
         for (chat, contact) in &self.contacts {
             parts.extend([Part::Contact(*chat), Part::Session(*chat)]);
-            parts.extend(
-                (0..)
-                    .zip(&contact.messages)
-                    .map(|(at, _)| Part::Message(*chat, at)),
-            );
+            for (at, message) in (0..).zip(&contact.messages) {
+                parts.push(Part::Message(*chat, at));
+                let pieces = message.picture.iter().flat_map(Picture::numbers);
+                parts.extend(pieces.map(|piece| Part::Piece(*chat, at, piece)));
+            }
             let waiting = contact.outbox.iter();
             parts.extend(waiting.map(|(sealed, _)| Part::Outgoing(*chat, sealed.number)));
         }
@@ -133,10 +134,12 @@ impl<S: Sessions> Client<S> {
                 wanted.map(Search::write)
             }
             Part::Message(_, position) => {
-                let position = usize::try_from(position).unwrap_or(usize::MAX);
-                let message = contact.and_then(|contact| contact.messages.get(position));
-                message.map(Message::write)
+                contact.and_then(|contact| Some(contact.message(position)?.write()))
             }
+            Part::Piece(_, position, number) => contact.and_then(|contact| {
+                let picture = contact.message(position)?.picture.as_ref();
+                picture?.write_piece(number)
+            }),
             Part::Outgoing(_, number) => contact.and_then(|contact| {
                 let mut waiting = contact.outbox.iter();
                 let wanted = waiting.find(|(sealed, _)| sealed.number == number);

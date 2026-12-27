@@ -62,6 +62,7 @@ impl Backend for Pretended {
             id: EventId([0; 16]),
             at: (NOW - age) * 60_000,
             text: (*text).to_owned(),
+            picture: None,
             state: *state,
         };
         let chat = |(number, name): (u8, &str), talk: &[(&str, State)]| Chat {

@@ -92,6 +92,8 @@ pub enum Part {
     Message(Identity, u64),
     /// By number, in the order of the outbox.
     Outgoing(Identity, u64),
+    /// Of a picture, by the position of its message and its own number.
+    Piece(Identity, u64, u8),
 }
 
 impl Part {
@@ -108,6 +110,9 @@ impl Part {
             Self::Search(address) => (None, 11, Writer::new().fixed(&address.0)),
             Self::Message(chat, position) => (Some(chat), 6, Writer::new().number(position)),
             Self::Outgoing(chat, number) => (Some(chat), 7, Writer::new().number(number)),
+            Self::Piece(chat, position, number) => {
+                (Some(chat), 12, Writer::new().number(position).byte(number))
+            }
         };
         let key = Writer::new().byte(kind).fixed(&name.finish()).finish();
         Place { chat, key }
@@ -128,6 +133,7 @@ impl Part {
             (11, None) => Self::Search(Address(reader.fixed()?)),
             (6, Some(chat)) => Self::Message(chat, reader.number()?),
             (7, Some(chat)) => Self::Outgoing(chat, reader.number()?),
+            (12, Some(chat)) => Self::Piece(chat, reader.number()?, reader.byte()?),
             _ => return Err(FormatError::Invalid),
         };
         reader.end()?;
@@ -146,7 +152,8 @@ impl Part {
             Self::Contact(chat)
             | Self::Session(chat)
             | Self::Message(chat, _)
-            | Self::Outgoing(chat, _) => Some(chat),
+            | Self::Outgoing(chat, _)
+            | Self::Piece(chat, ..) => Some(chat),
         }
     }
 }

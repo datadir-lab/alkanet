@@ -7,6 +7,7 @@ use crate::client::Client;
 use crate::contact::{Message, State};
 use crate::meeting::Hello;
 use crate::names::tidy;
+use crate::pictures::Piece;
 use crate::records::Part;
 use crate::who::Standing;
 use alkanet_crypto_core::{CryptoError, Identity, Moment, Sessions};
@@ -130,6 +131,10 @@ impl<S: Sessions> Client<S> {
         if !contact.seen.insert(event.id) {
             return;
         }
+        let body = match Piece::read(body, event.at) {
+            Ok(piece) => return self.piece_arrived(from, piece, moment),
+            Err(body) => body,
+        };
         let text = match body {
             Body::Delivered(ids) => return self.confirmed(from, ids),
             Body::Name(name) => return self.renamed(from, &name, event.at),
@@ -140,13 +145,14 @@ impl<S: Sessions> Client<S> {
             } => return self.suggested(from, number, &name, invite),
             Body::Agree { number, invite } => return self.agreed(from, number, &invite, moment),
             Body::Text(text) | Body::Unknown { fallback: text } => text,
-            Body::Hello { .. } | Body::Account(_) => return,
+            Body::Hello { .. } | Body::Account(_) | Body::Picture { .. } => return,
         };
         let (id, at, state) = (event.id, event.at, State::Received);
         let position = contact.append(Message {
             id,
             at,
             text,
+            picture: None,
             state,
         });
         self.unsaved.mark(Part::Message(from, position));
