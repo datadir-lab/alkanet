@@ -26,9 +26,9 @@ fn two_people_talk_through_a_relay() {
 
     ana.type_line("send Ben Hello Ben! 🌿");
     assert_eq!(ben.wait_for("from Ana: "), "Hello Ben! 🌿");
-    ana.wait_for("to Ben (delivered): Hello Ben! 🌿");
     ben.type_line("send Ana Hi");
     assert_eq!(ana.wait_for("from Ben: "), "Hi");
+    ana.wait_for("to Ben (delivered): Hello Ben! 🌿");
 
     ben.type_line("code");
     let code = ben.wait_for("code ");
@@ -87,6 +87,7 @@ fn a_killed_client_continues_where_it_was() {
     ana.wait_for("request Ben: ");
     ana.type_line("allow Ben");
     assert_eq!(ana.wait_for("from Ben: "), "Are you back?");
+    ana.type_line("send Ben yes");
     ben.wait_for("to Ana (delivered): Are you back?");
     ana.type_line("delete Ben");
     ana.wait_for("deleted Ben");
@@ -126,6 +127,7 @@ fn two_people_talk_through_tor_and_one_of_them_leaves_it() {
     ana.wait_for("request Ben: ");
     ana.type_line("allow Ben");
     ana.wait_for("from Ben: hello");
+    ana.type_line("send Ben hi");
     ben.wait_for("to Ana (delivered): hello");
     ben.type_line("mode Ana fast");
     ben.wait_for("mode Ana Fast");

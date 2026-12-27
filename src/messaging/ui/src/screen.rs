@@ -29,6 +29,8 @@ pub struct Chat {
     pub standing: Standing,
     pub checked: Option<Checked>,
     pub mode: Mode,
+    /// Whether they are told that messages arrived.
+    pub receipts: bool,
     pub obstacle: Option<Obstacle>,
 }
 
@@ -49,6 +51,8 @@ pub enum Panel {
     Check(Way),
     /// The codes were different.
     Different(Way),
+    /// Settings for the open contact.
+    About,
     /// The question whether to delete the open chat.
     Delete,
     /// The question whether the open chat may go around Tor.

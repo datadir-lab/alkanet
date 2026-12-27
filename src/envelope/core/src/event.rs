@@ -34,8 +34,8 @@ pub struct Event {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Body {
     Text(String),
-    /// The other device has the event with this ID.
-    Delivered(EventId),
+    /// The other device has the events with these IDs.
+    Delivered(Vec<EventId>),
     /// The first message to someone: a chosen name, the relay and mailbox for answers, and our account.
     Hello {
         name: String,
@@ -60,7 +60,8 @@ impl Event {
         let (kind, content) = match &self.body {
             Body::Text(text) if text.len() > MAX_TEXT => return Err(FormatError::TooLarge),
             Body::Text(text) => (TEXT, text.as_bytes().to_vec()),
-            Body::Delivered(id) => (DELIVERED, id.0.to_vec()),
+            Body::Delivered(ids) if ids.is_empty() => return Err(FormatError::Invalid),
+            Body::Delivered(ids) => (DELIVERED, ids.iter().flat_map(|id| id.0).collect()),
             Body::Hello {
                 name,
                 relay,
@@ -107,7 +108,13 @@ fn decode_body(kind: u8, fallback: String, content: &[u8]) -> Result<Body, Forma
             let text = reader.take(content.len())?.to_vec();
             Body::Text(String::from_utf8(text).map_err(|_| FormatError::Invalid)?)
         }
-        DELIVERED => Body::Delivered(EventId(reader.fixed()?)),
+        DELIVERED => {
+            let mut ids = [EventId(reader.fixed()?)].to_vec();
+            while !reader.is_empty() {
+                ids.push(EventId(reader.fixed()?));
+            }
+            Body::Delivered(ids)
+        }
         HELLO => Body::Hello {
             reply_to: Address(reader.fixed()?),
             relay: reader.text()?,
@@ -159,7 +166,8 @@ mod tests {
             Body::Text("Ahoj, čo robíš? 🌿".to_string()),
             Body::Text(alloc::string::String::new()),
             Body::Text("x".repeat(MAX_TEXT)),
-            Body::Delivered(EventId([2; 16])),
+            Body::Delivered([EventId([2; 16])].to_vec()),
+            Body::Delivered([EventId([2; 16]), EventId([3; 16])].to_vec()),
             Body::Hello {
                 name: "Ana".to_string(),
                 relay: "relay.example:4600".to_string(),

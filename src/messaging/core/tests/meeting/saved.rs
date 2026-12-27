@@ -82,10 +82,10 @@ fn contacts_from_before_people_had_to_agree_stay_contacts() {
     ana.restart(|saved| {
         for (place, value) in saved {
             let added = match (place.key[0], place.chat) {
-                // An empty name, no keys, and no check.
-                (3, Some(_)) => 4 + 4 + 1,
-                // The end, and the name.
-                (5, None) => 8 + 4 + "Eve".len(),
+                // An empty name, no keys, no check, and no receipts that wait.
+                (3, Some(_)) => 4 + 4 + 1 + (1 + 8 + 4),
+                // The end, the name, and whether it is spoiled.
+                (5, None) => 8 + 4 + "Eve".len() + 1,
                 _ => 0,
             };
             value.truncate(value.len() - added);

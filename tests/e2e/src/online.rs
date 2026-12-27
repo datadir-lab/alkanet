@@ -76,6 +76,18 @@ impl Person {
         with
     }
 
+    /// Writes to the only contact. This also brings the receipts, which would otherwise take minutes.
+    ///
+    /// # Panics
+    /// If there is no contact.
+    pub fn reply(&self, text: &str) {
+        let written = self.device.act(|client, moment| {
+            let with = *client.contacts().keys().next().expect("they met someone");
+            client.write(with, text, moment)
+        });
+        written.expect("they are contacts");
+    }
+
     /// Waits until someone has used our invite, and accepts them.
     ///
     /// # Panics
@@ -115,4 +127,11 @@ pub fn states(client: &Client<SignalSessions>) -> Vec<State> {
     let contacts = client.contacts().values();
     let messages = contacts.flat_map(|contact| contact.messages.iter());
     messages.map(|message| message.state).collect()
+}
+
+/// How far our own messages got.
+#[must_use]
+pub fn own_states(client: &Client<SignalSessions>) -> Vec<State> {
+    let states = states(client).into_iter();
+    states.filter(|state| *state != State::Received).collect()
 }

@@ -37,6 +37,8 @@ pub struct OpenInvite {
     pub name: String,
     /// Milliseconds since 1970.
     pub expires_at: u64,
+    /// Someone sent something else than a request, so it does not work any more.
+    pub spoiled: bool,
 }
 
 impl<S: Sessions> Client<S> {
@@ -52,6 +54,7 @@ impl<S: Sessions> Client<S> {
             name: tidy(name),
             keys: keys.clone(),
             expires_at,
+            spoiled: false,
         };
         let address = self.open_mailbox(None, Some(offer), &mut moment);
         Ok(Invite {
@@ -71,6 +74,7 @@ impl<S: Sessions> Client<S> {
                 address: mailbox.address,
                 name: offer.name.clone(),
                 expires_at: offer.expires_at,
+                spoiled: offer.spoiled,
             })
         });
         open.collect()
@@ -90,6 +94,18 @@ impl<S: Sessions> Client<S> {
         self.unsaved.mark(Part::Keys);
         self.unsaved.mark(Part::Mailbox(None, invite));
         Ok(())
+    }
+
+    /// Ends an invite after the first message that is no request, and never looks into its mailbox again.
+    pub(crate) fn spoil(&mut self, invite: Address) {
+        let mut mailboxes = self.mailboxes.iter_mut();
+        let mailbox = mailboxes.find(|mailbox| mailbox.address == invite);
+        if let Some(offer) = mailbox.and_then(|mailbox| mailbox.offer.as_mut()) {
+            offer.spoiled = true;
+            self.sessions.withdraw_keys(&offer.keys);
+            self.unsaved.mark(Part::Keys);
+            self.unsaved.mark(Part::Mailbox(None, invite));
+        }
     }
 
     /// Adds the person who made `invite`, and asks them to accept us.

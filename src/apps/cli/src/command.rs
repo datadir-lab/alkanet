@@ -20,6 +20,7 @@ commands:
   code                      show your code, which others enter to find out whether you are you
   check <name> together|call <code>
                             compare the code that they tell you, never the one from a chat
+  receipts <name> on|off    choose whether they are told that messages arrived
   delete <name>             delete a contact and the chat for good
   quit";
 
@@ -54,6 +55,10 @@ pub enum Command {
         way: Way,
         code: String,
     },
+    Receipts {
+        name: String,
+        allowed: bool,
+    },
     Delete {
         name: String,
     },
@@ -68,16 +73,7 @@ impl Command {
         match word {
             "invites" if rest.is_empty() => Some(Self::Invites),
             "code" if rest.is_empty() => Some(Self::Code),
-            "check" => {
-                let (way, code) = split(other);
-                let way = match way {
-                    "together" => Way::Together,
-                    "call" => Way::Call,
-                    _ => return None,
-                };
-                let code = code.to_owned();
-                Some(Self::Check { name, way, code })
-            }
+            "check" => check(name, other),
             "quit" if rest.is_empty() => Some(Self::Quit),
             "accept" if !other.is_empty() => {
                 let (invite, ours) = split(other);
@@ -91,6 +87,14 @@ impl Command {
                 name,
                 text: other.to_owned(),
             }),
+            "receipts" => {
+                let allowed = match other {
+                    "on" => true,
+                    "off" => false,
+                    _ => return None,
+                };
+                Some(Self::Receipts { name, allowed })
+            }
             "mode" => {
                 let mode = match other {
                     "private" => Mode::Private,
@@ -107,6 +111,17 @@ impl Command {
             _ => None,
         }
     }
+}
+
+fn check(name: String, rest: &str) -> Option<Command> {
+    let (way, code) = split(rest);
+    let way = match way {
+        "together" => Way::Together,
+        "call" => Way::Call,
+        _ => return None,
+    };
+    let code = code.to_owned();
+    Some(Command::Check { name, way, code })
 }
 
 fn split(text: &str) -> (&str, &str) {
@@ -149,6 +164,16 @@ mod tests {
     }
 
     #[test]
+    fn receipts_are_on_or_off() {
+        for (word, allowed) in [("on", true), ("off", false)] {
+            let name = "Ana".to_owned();
+            let line = format!("receipts Ana {word}");
+            let receipts = Command::Receipts { name, allowed };
+            assert_eq!(Command::parse(&line), Some(receipts));
+        }
+    }
+
+    #[test]
     fn the_rest_of_a_line_can_have_spaces() {
         let (name, text) = ("Ana".to_owned(), "hi  there".to_owned());
         let send = Command::Send {
@@ -174,6 +199,7 @@ mod tests {
             "send",
             "send Ana",
             "accept Ana",
+            "receipts Ana",
             "check",
             "check Ana",
             "check Ana chat 12345",

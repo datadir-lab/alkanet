@@ -8,11 +8,16 @@ use alkanet_envelope_core::{Address, Envelope};
 use alloc::collections::{BTreeMap, VecDeque};
 use alloc::vec::Vec;
 
+/// In milliseconds.
+const DAY: u64 = 24 * 3_600_000;
+
 /// What a relay is willing to hold.
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
     pub mailboxes: usize,
-    pub envelopes_per_mailbox: usize,
+    /// How many envelopes a mailbox takes in a day, also if they were fetched. If only waiting ones counted,
+    /// whoever fills a mailbox could see when its owner was there.
+    pub envelopes_per_day: usize,
     /// The longest time in milliseconds that an envelope is kept.
     pub keep_for: u64,
 }
@@ -21,7 +26,7 @@ impl Default for Limits {
     fn default() -> Self {
         Self {
             mailboxes: 10_000,
-            envelopes_per_mailbox: 1_000,
+            envelopes_per_day: 1_000,
             keep_for: 14 * 24 * 3_600_000,
         }
     }
@@ -31,6 +36,8 @@ impl Default for Limits {
 struct Mailbox {
     secret: Secret,
     waiting: VecDeque<Waiting>,
+    /// When envelopes were dropped off here in the last day.
+    arrivals: VecDeque<u64>,
 }
 
 #[derive(Debug)]
@@ -97,6 +104,7 @@ impl Mailboxes {
             Mailbox {
                 secret,
                 waiting: VecDeque::new(),
+                arrivals: VecDeque::new(),
             },
         );
         Ok(Response::Done)
@@ -112,6 +120,14 @@ impl Mailboxes {
             .get_mut(&decoded.to)
             .ok_or(Refusal::NoAccess)?;
         mailbox.forget_expired(now);
+        mailbox
+            .arrivals
+            .retain(|arrival| arrival.saturating_add(DAY) > now);
+        if mailbox.arrivals.len() >= self.limits.envelopes_per_day {
+            return Err(Refusal::Full);
+        }
+        // A repeated one counts as well. Otherwise the limit would tell whether the first was fetched.
+        mailbox.arrivals.push_back(now);
         if mailbox
             .waiting
             .iter()
@@ -119,9 +135,6 @@ impl Mailboxes {
         {
             // The sender did not hear our answer and tries again.
             return Ok(Response::Done);
-        }
-        if mailbox.waiting.len() >= self.limits.envelopes_per_mailbox {
-            return Err(Refusal::Full);
         }
         // Never used before, also not before a restart: a late request would delete the wrong envelope.
         self.dropped = now.max(self.dropped + 1);

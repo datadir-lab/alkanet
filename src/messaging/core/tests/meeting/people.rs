@@ -86,24 +86,39 @@ impl Someone {
         let mut sent = Vec::new();
         for _ in 0..incoming.len() + 6 {
             self.now += 60_000;
-            for request in self.act(|client, moment| client.due(moment, &[Fast])) {
-                let answer = match plain::request(&request.bytes) {
-                    Request::Drop { envelope } => {
-                        sent.push(Envelope::decode(&envelope).expect("envelopes are valid"));
-                        Response::Done
-                    }
-                    Request::Next { address, .. } => {
-                        let ours = incoming.iter().position(|one| one.to == address);
-                        ours.map_or(Response::Empty, |index| Response::Envelope {
-                            number: self.now,
-                            envelope: incoming.remove(index).encode().expect("small enough"),
-                        })
-                    }
-                    Request::Open { .. } => Response::Done,
-                };
-                let answer = plain::answer(&request.bytes, &answer);
-                self.act(|client, moment| client.answer(request.id, Some(&answer), moment));
-            }
+            sent.extend(self.ask_relays(&mut incoming));
+        }
+        sent
+    }
+
+    /// The same, but no time passes.
+    pub fn exchange_at_once(&mut self, mut incoming: Vec<Envelope>) -> Vec<Envelope> {
+        let mut sent = Vec::new();
+        for _ in 0..incoming.len() + 2 {
+            sent.extend(self.ask_relays(&mut incoming));
+        }
+        sent
+    }
+
+    fn ask_relays(&mut self, incoming: &mut Vec<Envelope>) -> Vec<Envelope> {
+        let mut sent = Vec::new();
+        for request in self.act(|client, moment| client.due(moment, &[Fast])) {
+            let answer = match plain::request(&request.bytes) {
+                Request::Drop { envelope } => {
+                    sent.push(Envelope::decode(&envelope).expect("envelopes are valid"));
+                    Response::Done
+                }
+                Request::Next { address, .. } => {
+                    let ours = incoming.iter().position(|one| one.to == address);
+                    ours.map_or(Response::Empty, |index| Response::Envelope {
+                        number: self.now,
+                        envelope: incoming.remove(index).encode().expect("small enough"),
+                    })
+                }
+                Request::Open { .. } => Response::Done,
+            };
+            let answer = plain::answer(&request.bytes, &answer);
+            self.act(|client, moment| client.answer(request.id, Some(&answer), moment));
         }
         sent
     }

@@ -9,6 +9,7 @@ mod people;
 #[path = "../plain/mod.rs"]
 mod plain;
 mod pretending;
+mod receipts;
 mod saved;
 mod strangers;
 

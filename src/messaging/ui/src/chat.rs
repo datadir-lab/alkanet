@@ -3,6 +3,7 @@
 
 //! The main area: a conversation, or one of the [`forms`].
 
+use crate::about;
 use crate::checking;
 use crate::forms;
 use crate::invites;
@@ -22,6 +23,7 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
         (Panel::HowToCheck, Some(chat)) => checking::how(area, chat, theme),
         (Panel::Check(way), Some(chat)) => checking::check(area, screen, chat, *way, theme),
         (Panel::Different(way), Some(chat)) => checking::different(area, chat, *way, theme),
+        (Panel::About, Some(chat)) => about::view(area, chat, theme),
         (Panel::Delete, Some(chat)) => forms::delete(area, chat, theme),
         (Panel::Direct, Some(chat)) => forms::direct(area, chat, theme),
         (_, Some(chat)) if chat.standing == Standing::Requested => {
@@ -87,8 +89,8 @@ fn conversation(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
 
 fn header(chat: &Chat, theme: &Theme) -> El {
     let check = quiet_button("check", "Check", theme);
-    let delete = quiet_button("delete", "Delete chat", theme)
-        .on_press(|screen: &mut Screen| screen.show(Panel::Delete));
+    let more = quiet_button("about", "More", theme)
+        .on_press(|screen: &mut Screen| screen.show(Panel::About));
     row()
         .w_full()
         .gap(8.0)
@@ -104,7 +106,7 @@ fn header(chat: &Chat, theme: &Theme) -> El {
         )
         .child(mode_button(chat, theme))
         .child(check.on_press(Screen::start_check))
-        .child(delete)
+        .child(more)
 }
 
 /// What to tell a person before they trust the other side, if anything.

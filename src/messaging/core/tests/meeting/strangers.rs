@@ -29,7 +29,7 @@ fn anything(hello: &Envelope) -> Vec<Envelope> {
     };
     let bodies = [
         Body::Text("https://example.org/photo.png".to_owned()),
-        Body::Delivered(EventId([0; 16])),
+        Body::Delivered(vec![EventId([0; 16])]),
         Body::Account(account),
         body(hello),
     ];

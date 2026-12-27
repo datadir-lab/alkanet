@@ -14,6 +14,7 @@ mod inviting;
 mod mailbox;
 mod meeting;
 mod names;
+mod receipts;
 mod receive;
 mod records;
 mod restoring;

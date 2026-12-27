@@ -5,7 +5,7 @@
 
 use alkanet_messaging_core::State;
 use alkanet_routes_tor::Tor;
-use e2e_tests::online::{Person, states};
+use e2e_tests::online::{Person, own_states, states};
 use e2e_tests::relay::Relay;
 use e2e_tests::tor::{Path, Paths, onion, serve_tor};
 use std::collections::BTreeSet;
@@ -39,7 +39,10 @@ fn nothing_connects_directly_and_messages_wait_for_tor() {
     serve_tor(listener, server, Arc::clone(&paths));
     ana.allow();
     ana.wait("Ana has it", |client| states(client) == [State::Received]);
-    ben.wait("Ben knows", |client| states(client) == [State::Delivered]);
+    ana.reply("thanks");
+    ben.wait("Ben knows", |client| {
+        own_states(client) == [State::Delivered]
+    });
     assert!(tor.is_running());
     let nobody = trap.accept().unwrap_err();
     assert_eq!(nobody.kind(), ErrorKind::WouldBlock, "nobody came directly");

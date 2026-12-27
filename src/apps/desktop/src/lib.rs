@@ -53,6 +53,7 @@ impl Backend for Running {
                     days: moment.now.saturating_sub(check.at) / DAY,
                 }),
                 mode: contact.mode,
+                receipts: contact.gets_receipts(),
                 obstacle: client.obstacle(*with),
             };
             contacts.map(chat).collect()
@@ -69,6 +70,7 @@ impl Backend for Running {
                 address: invite.address,
                 name: invite.name,
                 days: invite.expires_at.saturating_sub(moment.now).div_ceil(DAY),
+                spoiled: invite.spoiled,
             };
             client.open_invites().into_iter().map(unused).collect()
         })
@@ -123,6 +125,13 @@ impl Backend for Running {
 
     fn set_mode(&mut self, contact: Identity, mode: Mode) -> Result<(), String> {
         let changed = self.device.act(|client, _| client.set_mode(contact, mode));
+        changed.map_err(explain)
+    }
+
+    fn set_receipts(&mut self, with: Identity, allowed: bool) -> Result<(), String> {
+        let changed = self
+            .device
+            .act(|client, _| client.set_receipts(with, allowed));
         changed.map_err(explain)
     }
 
