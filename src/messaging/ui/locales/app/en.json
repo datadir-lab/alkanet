@@ -138,5 +138,13 @@
   "error.blocked": "This contact is blocked, so the message was not sent.",
   "error.too-long": "This message is too long.",
   "error.encryption": "The message could not be encrypted, so it was not sent.",
-  "error.no-invite": "The invite could not be created."
+  "error.no-invite": "The invite could not be created.",
+  "me.title": "Your name",
+  "me.text": "A new name stays on this device until you tell it to someone. Open their chat and press More.",
+  "side.me": "Your name",
+  "told.unknown": "{{name}} may know a name that you told them earlier.",
+  "told.none": "{{name}} was not told your name.",
+  "told.name": "{{name}} knows you as {{told}}.",
+  "told.tell": "Tell them this name",
+  "told.hide": "Take it back"
 }

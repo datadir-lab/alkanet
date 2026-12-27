@@ -30,12 +30,7 @@ pub fn obey(device: &Device<SignalSessions>, command: &Command) -> String {
             said(allowed, format!("allowed {name}"))
         }),
         Command::Accept { name, invite, ours } => {
-            let Ok(invite) = Invite::from_text(invite) else {
-                return "error this is not an invite".to_owned();
-            };
-            let names = Names { theirs: name, ours };
-            let accepted = device.act(|client, moment| client.accept(&invite, names, moment));
-            said(accepted, format!("accepted {name}"))
+            accept(device, invite, Names { theirs: name, ours })
         }
         Command::Send { name, text } => with_contact(device, name, |identity| {
             let written = device.act(|client, moment| client.write(identity, text, moment));
@@ -51,6 +46,7 @@ pub fn obey(device: &Device<SignalSessions>, command: &Command) -> String {
         Command::Check { name, way, code } => with_contact(device, name, |identity| {
             check(device, name, identity, (*way, code))
         }),
+        Command::Naming(naming) => naming.obey(device),
         Command::Receipts { name, allowed } => with_contact(device, name, |identity| {
             let changed = device.act(|client, _| client.set_receipts(identity, *allowed));
             let word = if *allowed { "on" } else { "off" };
@@ -64,7 +60,18 @@ pub fn obey(device: &Device<SignalSessions>, command: &Command) -> String {
     }
 }
 
-fn said<T>(result: Result<T, CommandError>, done: String) -> String {
+fn accept(device: &Device<SignalSessions>, invite: &str, names: Names<'_>) -> String {
+    let Ok(invite) = Invite::from_text(invite) else {
+        return "error this is not an invite".to_owned();
+    };
+    let done = format!("accepted {}", names.theirs);
+    said(
+        device.act(|client, moment| client.accept(&invite, names, moment)),
+        done,
+    )
+}
+
+pub fn said<T>(result: Result<T, CommandError>, done: String) -> String {
     result.map_or_else(|error| format!("error {error:?}"), |_| done)
 }
 
@@ -132,7 +139,7 @@ fn set_mode(device: &Device<SignalSessions>, name: &str, with: Identity, mode: M
 }
 
 /// Runs `action` if exactly one contact has this name. People choose their names, so two can be equal.
-fn with_contact(
+pub fn with_contact(
     device: &Device<SignalSessions>,
     name: &str,
     action: impl FnOnce(Identity) -> String,

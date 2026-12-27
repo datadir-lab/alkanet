@@ -31,6 +31,7 @@ What is enforced today, and by which check. A test keeps this list complete.
 | Texts of screens can be translated | ADR-0034 | `tests/architecture/tests/screens.rs`, a test in `src/apps/desktop` |
 | Forms use the one field that explains what is wrong | ADR-0035 | `tests/architecture/tests/screens.rs` |
 | Checks say how long they take, stay below five minutes, and test what a change can break | ADR-0033 | `cargo xtask gate`, `tests/architecture/tests/repository.rs`, tests in `xtask` |
+| Nobody learns our name unless we choose it | ADR-0036 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/messaging/core` |
 | Private mode uses only Tor, and only onion relays | ADR-0026 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/routes` and `tests/e2e` |
 | Requests to relays are encrypted to the key of the relay | ADR-0027 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/crypto/adapters/signal` and `tests/e2e` |
 | Private mode is tested with the official Tor program | ADR-0028 | `tests/architecture/tests/boundaries.rs`, which requires tests in `tests/tor` |

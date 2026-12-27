@@ -12,6 +12,7 @@ mod pretending;
 mod receipts;
 mod saved;
 mod strangers;
+mod telling;
 
 use crate::people::*;
 use crate::plain::Counter;

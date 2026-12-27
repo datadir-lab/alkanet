@@ -134,7 +134,8 @@ impl<S: Sessions> Client<S> {
             relay: invite.relay.clone(),
             address: invite.address,
         };
-        let contact = Contact::new(tidy(names.theirs), self.mode, destination, who);
+        let mut contact = Contact::new(tidy(names.theirs), self.mode, destination, who);
+        contact.told = Some(tidy(names.ours));
         self.contacts.insert(owner, contact);
         self.unsaved.mark(Part::Contact(owner));
         self.unsaved.mark(Part::Session(owner));

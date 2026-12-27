@@ -16,4 +16,4 @@ mod padding;
 
 pub use bytes::{FormatError, Reader, Writer};
 pub use envelope::{Address, Envelope, MAX_ENVELOPE};
-pub use event::{Body, Event, EventId, MAX_TEXT};
+pub use event::{Body, Event, EventId, MAX_NAME, MAX_TEXT};

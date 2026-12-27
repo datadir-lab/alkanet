@@ -19,6 +19,7 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
         .on_press(|screen: &mut Screen| screen.show(Panel::Invite));
     let accept =
         quiet_button("use-invite", tr!("side.use-invite"), theme).on_press(Screen::open_use_invite);
+    let me = quiet_button("me", tr!("side.me"), theme).on_press(Screen::open_me);
     col()
         .w(220.0)
         .h_full()
@@ -29,6 +30,7 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
         .child(contacts.scroll(ScrollSpec::default()).grow(1.0).min_h(0.0))
         .child(invite.w_full())
         .child(accept.w_full())
+        .child(me.w_full())
 }
 
 fn contact(index: usize, chat: &Chat, open: bool, theme: &Theme) -> El {

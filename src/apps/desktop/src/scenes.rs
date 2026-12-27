@@ -40,8 +40,14 @@ pub const SCENES: &[Scene] = &[
         chat(screen);
         screen.panel = Panel::Direct;
     }),
+    ("me", |screen| {
+        chat(screen);
+        screen.name = rune::TextEdit::new("Ana");
+        screen.panel = Panel::Me;
+    }),
     ("about", |screen| {
         chat(screen);
+        screen.own_name = rune::TextEdit::new("Ana");
         screen.panel = Panel::About;
     }),
     ("delete", |screen| {
@@ -128,6 +134,7 @@ impl Backend for Pretended {
             messages: (0..).zip(talk).map(message).collect(),
             unreadable: 0,
             receipts: true,
+            told: (number != 2).then(|| if number == 1 { "Ana" } else { "" }.to_owned()),
             checked: None,
             mode: if number == 2 {
                 Mode::Fast
@@ -195,6 +202,12 @@ impl Backend for Pretended {
     }
 
     fn set_mode(&mut self, _: Identity, _: Mode) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn rename(&mut self, _: &str) {}
+
+    fn tell_name(&mut self, _: Identity, _: &str) -> Result<(), String> {
         Ok(())
     }
 
