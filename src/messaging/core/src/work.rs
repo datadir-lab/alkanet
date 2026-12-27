@@ -147,6 +147,10 @@ impl<S: Sessions> Client<S> {
         let routes = leading_to(relay, routes);
         for mailbox in &self.mailboxes {
             let contact = mailbox.owner.and_then(|owner| self.contacts.get(&owner));
+            // Whoever we have not agreed to cannot send us more, nor see from the relay whether we are there.
+            if contact.is_some_and(|contact| contact.request.is_some()) {
+                continue;
+            }
             let needed = contact.map_or(self.mode, |contact| contact.mode);
             let job = Job::Mailbox(mailbox.address);
             if mailbox.next_look <= now
@@ -211,6 +215,10 @@ impl<S: Sessions> Client<S> {
         };
         match response {
             Some(Response::Done) => mailbox.open = true,
+            Some(Response::Empty) if mailbox.has_ended(now) => {
+                // It exists, because we just looked into it.
+                let _ = self.withdraw(address);
+            }
             Some(Response::Empty) => {
                 mailbox.next_look = now
                     + match mode {

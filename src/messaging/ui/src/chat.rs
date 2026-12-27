@@ -4,6 +4,7 @@
 //! The main area: a conversation, or one of the [`forms`].
 
 use crate::forms;
+use crate::invites;
 use crate::parts::{accent, button, note, problem, quiet_button, warning};
 use crate::screen::{Chat, Panel, Screen};
 use alkanet_messaging_core::{Message, Obstacle, Standing, State};
@@ -14,11 +15,15 @@ use rune::{Color, El, ScrollSpec, col, row, spacer, text, text_input};
 pub fn view(screen: &Screen, theme: &Theme) -> El {
     let area = col().grow(1.0).h_full().min_w(0.0).padding(16.0).gap(12.0);
     let area = match (&screen.panel, screen.open_chat()) {
-        (Panel::NewInvite(invite), _) => forms::new_invite(area, invite, theme),
-        (Panel::UseInvite, _) => forms::use_invite(area, screen, theme),
+        (Panel::Invite, _) => invites::invite(area, screen, theme),
+        (Panel::NewInvite(invite), _) => invites::new_invite(area, invite, theme),
+        (Panel::UseInvite, _) => invites::use_invite(area, screen, theme),
         (Panel::Safety(number), Some(chat)) => forms::safety(area, number, chat, theme),
         (Panel::Delete, Some(chat)) => forms::delete(area, chat, theme),
         (Panel::Direct, Some(chat)) => forms::direct(area, chat, theme),
+        (_, Some(chat)) if chat.standing == Standing::Requested => {
+            invites::request(area, screen, chat, theme)
+        }
         (_, Some(chat)) => conversation(area, screen, chat, theme),
         (_, None) => area.child(note(
             "Invite someone, or use an invite that you were sent.",
@@ -29,7 +34,7 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
         Some(problem) => area.child(problem),
         None => area,
     };
-    let writable = |chat: &Chat| chat.standing != Standing::Blocked;
+    let writable = |chat: &Chat| !matches!(chat.standing, Standing::Blocked | Standing::Requested);
     if screen.panel == Panel::Chat && screen.open_chat().is_some_and(writable) {
         area.child(composer(screen, theme))
     } else {
@@ -38,31 +43,12 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
 }
 
 fn conversation(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
-    let compare = quiet_button("compare", "Compare numbers", theme);
-    let delete = quiet_button("delete", "Delete chat", theme)
-        .on_press(|screen: &mut Screen| screen.show(Panel::Delete));
-    let header = row()
-        .w_full()
-        .gap(8.0)
-        .center_y()
-        .child(
-            text(chat.name.clone())
-                .key("open-name")
-                .font(type_::TITLE)
-                .color(theme.text)
-                .grow(1.0)
-                .min_w(0.0)
-                .max_lines(1),
-        )
-        .child(mode_button(chat, theme))
-        .child(compare.on_press(Screen::compare))
-        .child(delete);
     let mut messages = col().key("messages").w_full().gap(6.0);
     for (index, message) in chat.messages.iter().enumerate() {
         messages = messages.child(bubble(index, message, theme));
     }
     let area = area
-        .child(header)
+        .child(header(chat, theme))
         .child(note(route(chat.mode), theme).key("route"));
     let area = match waiting(screen, chat) {
         Some(reason) => area.child(warning(reason).key("waiting")),
@@ -73,6 +59,10 @@ fn conversation(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
             area.child(warning(explanation).key("standing"))
         }
         Some(explanation) => area.child(note(explanation, theme).key("standing")),
+        None => area,
+    };
+    let area = match invites::doubt(chat) {
+        Some(doubt) => area.child(warning(doubt).key("doubt")),
         None => area,
     };
     let area = area.child(
@@ -88,13 +78,36 @@ fn conversation(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     area.child(note(format!("{count} messages could not be opened."), theme).key("unreadable"))
 }
 
+fn header(chat: &Chat, theme: &Theme) -> El {
+    let compare = quiet_button("compare", "Compare numbers", theme);
+    let delete = quiet_button("delete", "Delete chat", theme)
+        .on_press(|screen: &mut Screen| screen.show(Panel::Delete));
+    row()
+        .w_full()
+        .gap(8.0)
+        .center_y()
+        .child(
+            text(chat.name.clone())
+                .key("open-name")
+                .font(type_::TITLE)
+                .color(theme.text)
+                .grow(1.0)
+                .min_w(0.0)
+                .max_lines(1),
+        )
+        .child(mode_button(chat, theme))
+        .child(compare.on_press(Screen::compare))
+        .child(delete)
+}
+
 /// What to tell a person before they trust the other side, if anything.
 fn standing(chat: &Chat) -> Option<String> {
     let name = &chat.name;
     match chat.standing {
-        Standing::Confirmed => None,
+        Standing::Confirmed | Standing::Requested => None,
         Standing::Unconfirmed => Some(format!(
-            "{name} has not answered yet. You can write already, and compare safety numbers afterwards."
+            "{name} has not accepted you yet. You can write already. If {name} says that they accepted, but you \
+             still see this, someone else used your invite: tell {name}, and ask for a new one."
         )),
         Standing::Blocked => Some(format!(
             "Blocked. The account of {name} contradicts itself, so someone else may have its keys. Nothing \

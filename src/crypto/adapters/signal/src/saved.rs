@@ -16,8 +16,6 @@ const VERSION: u8 = 1;
 /// The identity, and private keys that nobody has used yet.
 pub struct Saved {
     pub pair: IdentityKeyPair,
-    /// How many key sets were made. Their numbers are never used again.
-    pub key_sets: u32,
     pub one_time: Keys<PreKeyRecord>,
     pub signed: Keys<SignedPreKeyRecord>,
     pub post_quantum: Keys<KyberPreKeyRecord>,
@@ -28,7 +26,7 @@ impl Saved {
         let start = Writer::new()
             .byte(VERSION)
             .sized(&self.pair.serialize())
-            .number(self.key_sets.into());
+            .number(0);
         let writer = write(start, &self.one_time, PreKeyRecord::serialize)?;
         let writer = write(writer, &self.signed, SignedPreKeyRecord::serialize)?;
         let writer = write(writer, &self.post_quantum, KyberPreKeyRecord::serialize)?;
@@ -44,9 +42,10 @@ fn read_all(bytes: &[u8]) -> Result<Saved, FormatError> {
     let mut reader = Reader::new(bytes);
     reader.version(VERSION)?;
     let pair = IdentityKeyPair::try_from(reader.sized()?);
+    // This was the number of key sets. Every invite told it, so they have random numbers now.
+    small(&mut reader)?;
     let saved = Saved {
         pair: pair.map_err(|_| FormatError::Invalid)?,
-        key_sets: small(&mut reader)?,
         one_time: read(&mut reader, PreKeyRecord::deserialize)?,
         signed: read(&mut reader, SignedPreKeyRecord::deserialize)?,
         post_quantum: read(&mut reader, KyberPreKeyRecord::deserialize)?,

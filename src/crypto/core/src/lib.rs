@@ -87,6 +87,9 @@ pub trait Sessions: IdentitySigner + Verifier + RequestSealer {
     /// If the keys cannot be created.
     fn publish_keys(&mut self, moment: Moment<'_>) -> Result<Vec<u8>, CryptoError>;
 
+    /// Deletes the private part of public keys that nobody has used, so that nobody can use them any more.
+    fn withdraw_keys(&mut self, keys: &[u8]);
+
     /// Whose public keys these are. They may still be forged until [`Sessions::start`] accepts them.
     ///
     /// # Errors

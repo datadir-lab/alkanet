@@ -6,7 +6,18 @@
 use alkanet_crypto_core::Identity;
 use alkanet_envelope_core::Address;
 use alkanet_relays_core::{Request as RelayRequest, Secret};
+use alloc::string::String;
 use alloc::vec::Vec;
+
+/// What an invite needs until someone uses it.
+#[derive(Clone, Debug)]
+pub struct Offer {
+    /// What we call the person it is for.
+    pub name: String,
+    /// The public keys in the invite. Whoever uses it has to sign them.
+    pub keys: Vec<u8>,
+    pub expires_at: u64,
+}
 
 /// A place where one contact, or whoever uses an invite, leaves messages for us.
 #[derive(Debug)]
@@ -14,8 +25,8 @@ pub struct Mailbox {
     pub address: Address,
     pub secret: Secret,
     pub owner: Option<Identity>,
-    /// The public keys of the invite, until someone uses it. Whoever does has to sign them.
-    pub invite: Vec<u8>,
+    /// Set exactly as long as there is no owner.
+    pub offer: Option<Offer>,
     pub open: bool,
     pub done: Option<u64>,
     pub next_look: u64,
@@ -26,17 +37,24 @@ impl Mailbox {
         address: Address,
         secret: Secret,
         owner: Option<Identity>,
-        invite: Vec<u8>,
+        offer: Option<Offer>,
     ) -> Self {
         Self {
             address,
             secret,
             owner,
-            invite,
+            offer,
             open: false,
             done: None,
             next_look: 0,
         }
+    }
+
+    /// Whether this belongs to an invite that is too old. It is looked into once more, because someone may have
+    /// used the invite in time while we were away.
+    pub fn has_ended(&self, now: u64) -> bool {
+        let offer = self.offer.as_ref();
+        offer.is_some_and(|offer| offer.expires_at <= now)
     }
 
     pub fn request(&self) -> Vec<u8> {

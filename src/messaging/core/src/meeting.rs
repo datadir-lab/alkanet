@@ -5,6 +5,7 @@
 
 use crate::client::{Client, CommandError};
 use crate::contact::{Contact, Destination};
+use crate::names::tidy;
 use crate::records::Part;
 use crate::who::{NOBODY, Who};
 use alkanet_crypto_core::{Identity, Moment, PublicKey, Sessions};
@@ -15,6 +16,7 @@ use alloc::vec::Vec;
 
 /// The first message from someone.
 pub struct Hello {
+    /// What they call themselves.
     pub name: String,
     pub to: Destination,
     /// An encoded [`Introduction`].
@@ -32,29 +34,30 @@ impl<S: Sessions> Client<S> {
     ) {
         let mut mailboxes = self.mailboxes.iter_mut();
         let mailbox = mailboxes.find(|mailbox| mailbox.address == address);
-        let Some(mailbox) = mailbox.filter(|mailbox| mailbox.owner.is_none()) else {
+        let Some(offer) = mailbox.and_then(|mailbox| mailbox.offer.clone()) else {
             if let Some(contact) = self.contacts.get_mut(&from) {
                 contact.destination = hello.to;
                 self.unsaved.mark(Part::Contact(from));
             }
             return;
         };
-        let keys = mailbox.invite.clone();
-        let Some(account) = self.met(from, &hello.account, &keys, moment.now) else {
+        let Some(account) = self.met(from, &hello.account, &offer.keys, moment.now) else {
             return;
         };
         let id = account.id().clone();
         self.take_mailbox(address, from);
-        let who = Who::Known(account);
-        if let Some(contact) = self.contacts.get_mut(&from) {
-            (contact.destination, contact.who) = (hello.to, who);
-        } else {
-            let contact = Contact::new(hello.name, self.mode, hello.to, who);
-            self.contacts.insert(from, contact);
-        }
         self.unsaved.mark(Part::Contact(from));
-        // If this fails, the other person never sees us as confirmed.
-        let _ = self.show_account(from, &id, &keys, moment);
+        let (who, claimed) = (Who::Known(account), tidy(&hello.name));
+        let known = self.contacts.get_mut(&from);
+        if let Some(contact) = known.filter(|contact| contact.request.is_none()) {
+            (contact.destination, contact.who, contact.claimed) = (hello.to, who, claimed);
+            // If this fails, the other person never sees us as confirmed.
+            let _ = self.show_account(from, &id, &offer.keys, moment);
+            return;
+        }
+        let mut contact = Contact::new(offer.name, self.mode, hello.to, who);
+        (contact.claimed, contact.request) = (claimed, Some(offer.keys));
+        self.contacts.insert(from, contact);
     }
 
     /// Checks someone who used the invite with these keys.
@@ -84,7 +87,7 @@ impl<S: Sessions> Client<S> {
         if let Some(mailbox) = mailboxes.find(|mailbox| mailbox.address == address) {
             self.unsaved.mark(Part::Mailbox(mailbox.owner, address));
             mailbox.owner = Some(owner);
-            mailbox.invite.clear();
+            mailbox.offer = None;
             self.unsaved.mark(Part::Mailbox(mailbox.owner, address));
         }
     }

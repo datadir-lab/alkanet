@@ -119,6 +119,8 @@ impl Sessions for Plain {
         Ok([&self.0.0[..], &fresh].concat())
     }
 
+    fn withdraw_keys(&mut self, _: &[u8]) {}
+
     fn owner(&self, keys: &[u8]) -> Result<Identity, CryptoError> {
         let identity = keys.first_chunk().ok_or(CryptoError::Invalid)?;
         Ok(Identity(*identity))

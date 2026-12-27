@@ -18,7 +18,8 @@ cargo run --package alkanet-apps-desktop -- target/ben    # in a third terminal
 ```
 
 The relay prints a line that starts with `people enter:`. Copy the address after it into both windows.
-In one window choose "Invite someone", and paste the invite into the other with "Use an invite".
+In one window choose "Invite someone", and paste the invite into the other with "Use an invite". Then accept in the
+first window.
 Each folder holds one identity and its chats, encrypted with the passphrase that you choose.
 
 ### With Tor

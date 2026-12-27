@@ -3,10 +3,10 @@
 
 //! Conversations in a simulated world.
 
-use alkanet_messaging_core::Client;
 use alkanet_messaging_core::State::{Delivered, Sent, Waiting};
 use alkanet_relays_core::Request;
 use alkanet_routes_core::Mode::{Fast, Private};
+use e2e_tests::online::NAMES;
 use e2e_tests::world::World;
 use std::time::Duration;
 use test_support::network::{Conditions, Node};
@@ -238,10 +238,13 @@ fn a_stolen_identity_does_not_get_into_the_chat() {
         let relay = Node(1_000);
         let eve = world.add_thief(ana, relay);
         let now = world.now();
-        let invite = world.person(ben).act(now, Client::invite).unwrap();
+        let invite = world
+            .person(ben)
+            .act(now, |client, moment| client.invite("Eve", moment))
+            .unwrap();
         let accepted = world
             .person(eve)
-            .act(now, |client, moment| client.accept(&invite, "Ben", moment));
+            .act(now, |client, moment| client.accept(&invite, NAMES, moment));
         accepted.unwrap();
         world.write(eve, ben, "this is Ana");
         world.write(ana, ben, "before");

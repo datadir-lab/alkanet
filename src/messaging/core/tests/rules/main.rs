@@ -9,7 +9,7 @@ mod relays;
 
 use alkanet_crypto_core::{Identity, Moment};
 use alkanet_envelope_core::{Address, Body, Envelope, Event, EventId};
-use alkanet_messaging_core::{Client, CommandError, Profile, Request, State};
+use alkanet_messaging_core::{Client, CommandError, Names, Profile, Request, State};
 use alkanet_relays_core::{Refusal, Request as RelayRequest, Response};
 use alkanet_routes_core::Mode::{self, Fast, Private};
 use plain::{Counter, Plain};
@@ -55,11 +55,15 @@ impl Ben {
             random: &mut random,
         };
         let mut ana = Client::new(Plain(ANA), profile("Ana"), Fast, moment.again());
-        let invite = ana.invite(moment.again()).expect("keys are made");
+        let invite = ana.invite("Ben", moment.again()).expect("keys are made");
+        let names = Names {
+            theirs: "Ana",
+            ours: "Ben",
+        };
         let mut client = Client::new(Plain(BEN), profile("Ben"), Fast, moment.again());
-        let accepted = client.accept(&invite, "Ana", moment.again());
+        let accepted = client.accept(&invite, names, moment.again());
         assert_eq!(accepted, Ok(ANA));
-        let again = client.accept(&invite, "Ana", moment.again());
+        let again = client.accept(&invite, names, moment.again());
         assert_eq!(again, Err(CommandError::AlreadyKnown));
         let mut ben = Self {
             client,

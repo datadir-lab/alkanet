@@ -8,7 +8,7 @@ use alkanet_messaging_ui::{Panel, Screen, view};
 use alkanet_relays_core::{Limits, MAX_MESSAGE, Mailboxes};
 use alkanet_routes_core::with_key;
 use alkanet_routes_direct::{read, write};
-use rune::{Env, Key, KeyEvent, Runtime};
+use rune::{Env, Key, KeyEvent, Runtime, TextEdit};
 use std::net::TcpListener;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -79,7 +79,7 @@ impl App {
     pub fn start(name: &str, relay: &str) -> Self {
         let mut app = Self::open(Folder::new());
         app.runtime
-            .update(|screen, _| screen.relay = rune::TextEdit::default());
+            .update(|screen, _| screen.relay = TextEdit::default());
         app.fill("name", name);
         app.fill("relay", relay);
         app.fill("passphrase", PASSPHRASE);
@@ -147,6 +147,15 @@ impl App {
         self.draw();
     }
 
+    /// Replaces what is in a field.
+    pub fn replace(&mut self, field: &str, content: &str, edit: fn(&mut Screen) -> &mut TextEdit) {
+        self.runtime
+            .update(|screen, _| *edit(screen) = TextEdit::default());
+        if !content.is_empty() {
+            self.fill(field, content);
+        }
+    }
+
     pub fn wait(&mut self, what: &str, reached: impl Fn(&Screen) -> bool) {
         while !reached(&self.runtime.state) {
             let news = self.news.recv_timeout(Duration::from_secs(30));
@@ -187,6 +196,8 @@ pub fn ana_and_ben() -> (App, App) {
     let (mut ana, mut ben) = (App::start("Ana", &relay), App::start("Ben", &relay));
 
     ana.press("invite");
+    ana.fill("guest-name", "Ben");
+    ana.press("make-invite");
     let Panel::NewInvite(invite) = ana.runtime.state.panel.clone() else {
         panic!("the invite is shown");
     };
@@ -195,6 +206,9 @@ pub fn ana_and_ben() -> (App, App) {
     ben.fill("contact-name", "Ana");
     ben.fill("invite-field", &invite);
     ben.press("add");
-    ana.wait("Ben is a contact", |screen| screen.open_chat().is_some());
+    ana.wait("someone used the invite", |screen| {
+        screen.open_chat().is_some()
+    });
+    ana.press("allow");
     (ana, ben)
 }

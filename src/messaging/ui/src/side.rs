@@ -5,6 +5,7 @@
 
 use crate::parts::quiet_button;
 use crate::screen::{Chat, Panel, Screen};
+use alkanet_messaging_core::Standing;
 use rune::tok::{Theme, radius, type_};
 use rune::{Color, El, ScrollSpec, col, row, text};
 
@@ -13,9 +14,10 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
     for (index, chat) in screen.chats.iter().enumerate() {
         contacts = contacts.child(contact(index, chat, screen.open == Some(chat.with), theme));
     }
-    let invite = quiet_button("invite", "Invite someone", theme).on_press(Screen::make_invite);
-    let accept = quiet_button("use-invite", "Use an invite", theme)
-        .on_press(|screen: &mut Screen| screen.show(Panel::UseInvite));
+    let invite = quiet_button("invite", "Invite someone", theme)
+        .on_press(|screen: &mut Screen| screen.show(Panel::Invite));
+    let accept =
+        quiet_button("use-invite", "Use an invite", theme).on_press(Screen::open_use_invite);
     col()
         .w(220.0)
         .h_full()
@@ -30,10 +32,11 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
 
 fn contact(index: usize, chat: &Chat, open: bool, theme: &Theme) -> El {
     let with = chat.with;
-    let last = chat
-        .messages
-        .last()
-        .map_or("", |message| message.text.as_str());
+    let last = chat.messages.last();
+    let last = match chat.standing {
+        Standing::Requested => "Wants to be your contact",
+        _ => last.map_or("", |message| message.text.as_str()),
+    };
     let last = last.lines().next().unwrap_or_default().to_owned();
     row()
         .key(format!("contact-{index}"))

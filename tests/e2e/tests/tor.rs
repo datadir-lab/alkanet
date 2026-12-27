@@ -30,13 +30,14 @@ fn nothing_connects_directly_and_messages_wait_for_tor() {
         Person::start("Ana", &relay, &tor),
         Person::start("Ben", &relay, &tor),
     );
-    ben.meet(&ana, "only over Tor");
+    let _ = ben.meet(&ana, "only over Tor");
     ben.wait("Ben tries", |_| !tor.is_running());
     assert_eq!(ben.device.act(|client, _| states(client)), [State::Waiting]);
 
     let paths = Paths::default();
     let listener = TcpListener::bind(port).unwrap();
     serve_tor(listener, server, Arc::clone(&paths));
+    ana.allow();
     ana.wait("Ana has it", |client| states(client) == [State::Received]);
     ben.wait("Ben knows", |client| states(client) == [State::Delivered]);
     assert!(tor.is_running());

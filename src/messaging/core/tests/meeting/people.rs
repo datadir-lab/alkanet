@@ -7,7 +7,9 @@ use crate::plain::{self, Counter, Key, Plain};
 use alkanet_crypto_core::{AccountKey, Identity, Moment};
 use alkanet_envelope_core::{Body, Envelope, Event, EventId, Reader};
 use alkanet_identity_core::{Invite, Proof};
-use alkanet_messaging_core::{Client, CommandError, Place, Profile, Records, Standing, State};
+use alkanet_messaging_core::{
+    Client, CommandError, Names, Place, Profile, Records, Standing, State,
+};
 use alkanet_relays_core::{Request, Response};
 use alkanet_routes_core::Mode::Fast;
 
@@ -50,11 +52,29 @@ impl Someone {
     }
 
     pub fn invite(&mut self) -> Invite {
-        self.act(Client::invite).expect("keys are made")
+        self.invite_for("Guest")
+    }
+
+    pub fn invite_for(&mut self, name: &str) -> Invite {
+        self.act(|client, moment| client.invite(name, moment))
+            .expect("keys are made")
     }
 
     pub fn accept(&mut self, invite: &Invite) -> Result<Identity, CommandError> {
-        self.act(|client, moment| client.accept(invite, "Friend", moment))
+        self.accept_as(invite, "")
+    }
+
+    /// Uses an invite, and tells this name.
+    pub fn accept_as(&mut self, invite: &Invite, ours: &str) -> Result<Identity, CommandError> {
+        let names = Names {
+            theirs: "Friend",
+            ours,
+        };
+        self.act(|client, moment| client.accept(invite, names, moment))
+    }
+
+    pub fn allow(&mut self, with: Identity) -> Result<(), CommandError> {
+        self.act(|client, moment| client.allow(with, moment))
     }
 
     pub fn write(&mut self, to: Identity, text: &str) -> Result<EventId, CommandError> {
@@ -139,7 +159,9 @@ pub fn meet(host: &mut Someone, guest: &mut Someone, host_id: Identity) {
     let invite = host.invite();
     assert_eq!(guest.accept(&invite), Ok(host_id));
     let hello = guest.exchange(Vec::new());
-    let answer = host.exchange(hello);
+    assert_eq!(host.exchange(hello), [], "nobody agreed yet");
+    assert_eq!(host.allow(guest.client.me()), Ok(()));
+    let answer = host.exchange(Vec::new());
     guest.exchange(answer);
 }
 

@@ -6,7 +6,7 @@
 use crate::person::{Person, START};
 use crate::relay::{Relay, relay_at, relay_hosts};
 use alkanet_crypto_core::Identity;
-use alkanet_messaging_core::{Client, Standing, State};
+use alkanet_messaging_core::{Standing, State};
 use alkanet_relays_core::Request;
 use alkanet_routes_core::Mode;
 use std::time::Duration;
@@ -119,25 +119,6 @@ impl World {
     #[must_use]
     pub fn now(&self) -> u64 {
         START + u64::try_from(self.network.now().as_millis()).expect("simulations are short")
-    }
-
-    /// `host` invites `guest`, who accepts. Returns when both know each other.
-    ///
-    /// # Panics
-    /// If that does not happen.
-    pub fn introduce(&mut self, host: Node, guest: Node) {
-        let now = self.now();
-        let invite = self.person(host).act(now, Client::invite);
-        let invite = invite.expect("invites can be made");
-        let accepted = self
-            .person(guest)
-            .act(now, |client, moment| client.accept(&invite, "Host", moment));
-        accepted.expect("the invite is new");
-        let (host_id, guest_id) = (self.person(host).me(), self.person(guest).me());
-        self.run_until("both know each other", |world| {
-            world.standing(host, guest_id) == Some(Standing::Confirmed)
-                && world.standing(guest, host_id) == Some(Standing::Confirmed)
-        });
     }
 
     /// What `who` knows about the contact with this identity, if there is one.

@@ -2,7 +2,8 @@
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
 //! Enforces ADR-0011, ADR-0012, ADR-0013, ADR-0014, ADR-0016, ADR-0018, ADR-0021,
-//! ADR-0024, ADR-0025, ADR-0026, ADR-0027 and ADR-0028.
+//! ADR-0024, ADR-0025, ADR-0026, ADR-0027, ADR-0028
+//! and ADR-0030.
 
 use architecture_tests::boundary::{
     is_carrier, is_cryptographic, is_no_std, keeps_messages_sealed, missing_tests, restores_std,
@@ -92,6 +93,23 @@ fn attacks_on_meeting_someone_are_tested() {
     assert!(
         missing.is_empty(),
         "ADR-0025: src/messaging/core lacks {missing:?}"
+    );
+}
+
+#[test]
+fn attacks_by_strangers_are_tested() {
+    let required = [
+        "nobody_becomes_a_contact_before_we_agree",
+        "a_stranger_gets_no_answer_whatever_they_send",
+        "after_a_request_the_mailbox_is_not_visited_until_we_agree",
+        "a_declined_person_is_not_told_and_cannot_try_again",
+        "names_are_told_only_if_we_say_so",
+        "a_new_name_changes_neither_our_name_for_someone_nor_trust",
+    ];
+    let missing = missing_tests(&files("src/messaging/core", ".rs"), &required);
+    assert!(
+        missing.is_empty(),
+        "ADR-0030: src/messaging/core lacks {missing:?}"
     );
 }
 

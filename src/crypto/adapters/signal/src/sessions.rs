@@ -15,10 +15,9 @@ use alkanet_crypto_core::{
     CryptoError, Identity, IdentitySigner, Moment, PublicKey, Random, Sessions, Verifier,
 };
 use libsignal_protocol::{
-    Fingerprint, GenericSignedPreKey, IdentityKey, IdentityKeyPair, InMemIdentityKeyStore, KeyPair,
-    KyberPreKeyRecord, PreKeyRecord, PreKeySignalMessage, PublicKey as CurveKey, SessionRecord,
-    SignalMessage, SignalProtocolError, SignedPreKeyRecord, Timestamp, kem, message_decrypt_prekey,
-    message_decrypt_signal, message_encrypt, process_prekey_bundle,
+    Fingerprint, IdentityKey, IdentityKeyPair, InMemIdentityKeyStore, PreKeySignalMessage,
+    PublicKey as CurveKey, SessionRecord, SignalMessage, SignalProtocolError,
+    message_decrypt_prekey, message_decrypt_signal, message_encrypt, process_prekey_bundle,
 };
 
 /// Rounds that make it expensive to look for a key with a similar safety number. Signal uses the same.
@@ -41,7 +40,6 @@ impl SignalSessions {
     pub fn new(random: &mut dyn Random) -> Self {
         let saved = Saved {
             pair: IdentityKeyPair::generate(&mut Source(random)),
-            key_sets: 0,
             one_time: Keys::default(),
             signed: Keys::default(),
             post_quantum: Keys::default(),
@@ -69,32 +67,20 @@ impl SignalSessions {
         counts.into_iter().max().unwrap_or_default()
     }
 
-    fn create_keys(
-        &self,
-        now: u64,
-        random: &mut dyn Random,
-    ) -> Result<KeySet, SignalProtocolError> {
-        let number = self.own.key_sets + 1;
-        let made = Timestamp::from_epoch_millis(now);
-        let mut random = Source(random);
-        let private = self.own.pair.private_key();
-        let one_time = KeyPair::generate(&mut random);
-        let signed = KeyPair::generate(&mut random);
-        let signature = private.calculate_signature(&signed.public_key.serialize(), &mut random)?;
-        let post_quantum = kem::KeyPair::generate(kem::KeyType::Kyber1024, &mut random);
-        let public = post_quantum.public_key.serialize();
-        let post_quantum_signature = private.calculate_signature(&public, &mut random)?;
-        Ok(KeySet {
-            number,
-            one_time: PreKeyRecord::new(number.into(), &one_time),
-            signed: SignedPreKeyRecord::new(number.into(), made, &signed, &signature),
-            post_quantum: KyberPreKeyRecord::new(
-                number.into(),
-                made,
-                &post_quantum,
-                &post_quantum_signature,
-            ),
-        })
+    /// Not a count, because everyone with an invite could read from it how many there are.
+    fn unused_number(&self, random: &mut dyn Random) -> u32 {
+        loop {
+            let mut number = [0; 4];
+            random.fill(&mut number);
+            let number = u32::from_be_bytes(number);
+            let own = &self.own;
+            let used = own.one_time.contains(number)
+                || own.signed.contains(number)
+                || own.post_quantum.contains(number);
+            if number != 0 && !used {
+                return number;
+            }
+        }
     }
 
     fn open_first(
@@ -164,18 +150,25 @@ impl Verifier for SignalSessions {
 impl Sessions for SignalSessions {
     type Key = SigningKey;
 
-    fn publish_keys(&mut self, moment: Moment<'_>) -> Result<Vec<u8>, CryptoError> {
-        let keys = self
-            .create_keys(moment.now, moment.random)
-            .map_err(|e| error(&e))?;
+    fn publish_keys(&mut self, mut moment: Moment<'_>) -> Result<Vec<u8>, CryptoError> {
+        let number = self.unused_number(moment.again().random);
+        let keys = KeySet::create(number, &self.own.pair, &mut moment);
+        let keys = keys.map_err(|e| error(&e))?;
         let public = keys
             .encode(self.own.pair.identity_key())
             .map_err(|e| error(&e))?;
-        self.own.key_sets = keys.number;
         self.own.one_time.insert(keys.number, keys.one_time);
         self.own.signed.insert(keys.number, keys.signed);
         self.own.post_quantum.insert(keys.number, keys.post_quantum);
         Ok(public)
+    }
+
+    fn withdraw_keys(&mut self, keys: &[u8]) {
+        if let Some(number) = public_keys::number(keys) {
+            self.own.one_time.remove(number);
+            self.own.signed.remove(number);
+            self.own.post_quantum.remove(number);
+        }
     }
 
     fn owner(&self, keys: &[u8]) -> Result<Identity, CryptoError> {

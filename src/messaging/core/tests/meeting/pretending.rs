@@ -102,6 +102,8 @@ fn a_second_device_does_not_become_a_second_contact() {
         ..hello
     };
     ben.exchange(vec![with_account(&hello, EVE, shown)]);
+    assert_eq!(ben.standing(EVE), Some(Standing::Requested));
+    ben.allow(EVE).unwrap();
     assert_eq!(ben.standing(EVE), Some(Standing::Confirmed));
 }
 

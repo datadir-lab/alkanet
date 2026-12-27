@@ -5,7 +5,7 @@
 
 use alkanet_crypto_core::{Identity, Moment};
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};
-use alkanet_messaging_core::{Client, Profile, Request, State};
+use alkanet_messaging_core::{Client, Names, Profile, Request, Standing, State};
 use alkanet_messaging_driver::{Device, Nowhere, Surroundings, now};
 use alkanet_relays_core::MAX_MESSAGE;
 use alkanet_routes_core::Mode;
@@ -14,6 +14,12 @@ use alkanet_routes_tor::Tor;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
+
+/// What people call each other when the names do not matter.
+pub const NAMES: Names<'_> = Names {
+    theirs: "Friend",
+    ours: "",
+};
 
 /// A person with a device in private mode.
 pub struct Person {
@@ -56,14 +62,38 @@ impl Person {
     ///
     /// # Panics
     /// If that is not possible.
+    #[must_use]
     pub fn meet(&self, inviter: &Self, text: &str) -> Identity {
-        let invite = inviter.device.act(Client::invite).expect("nothing is full");
+        let invite = inviter
+            .device
+            .act(|client, moment| client.invite("Guest", moment))
+            .expect("nothing is full");
         let accept =
-            |client: &mut Client<_>, moment: Moment<'_>| client.accept(&invite, "Friend", moment);
+            |client: &mut Client<_>, moment: Moment<'_>| client.accept(&invite, NAMES, moment);
         let with = self.device.act(accept).expect("the invite is new");
         let write = |client: &mut Client<_>, moment: Moment<'_>| client.write(with, text, moment);
         self.device.act(write).expect("they are contacts");
         with
+    }
+
+    /// Waits until someone has used our invite, and accepts them.
+    ///
+    /// # Panics
+    /// If nobody does.
+    pub fn allow(&self) {
+        let requested = |client: &Client<_>| {
+            let mut contacts = client.contacts().iter();
+            let found = contacts.find(|(with, one)| one.standing(**with) == Standing::Requested);
+            found.map(|(with, _)| *with)
+        };
+        self.wait("someone used the invite", |client| {
+            requested(client).is_some()
+        });
+        let allowed = self.device.act(|client, moment| {
+            let with = requested(client).expect("we just saw them");
+            client.allow(with, moment)
+        });
+        allowed.expect("they wait for it");
     }
 
     /// Waits until something is true.

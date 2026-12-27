@@ -7,22 +7,50 @@ use alkanet_routes_core::Mode;
 
 pub const HELP: &str = "\
 commands:
-  invite                    create an invite for one person
-  accept <name> <invite>    use an invite, and call its author <name>
+  invite <name>             create an invite for one person, whom you call <name>
+  invites                   list the invites that nobody has used yet
+  withdraw <name>           make an unused invite useless
+  allow <name>              accept someone who used your invite. To decline, delete them
+  accept <name> <invite> [your name]
+                            use an invite, and call its author <name>. They see your name only
+                            if you add it
   send <name> <text>        write a message
   mode <name> private|fast  use Tor, or connect directly and show your IP address
-  safety <name>             show the safety number, to compare in person
+  safety <name>             show the safety number, to compare in person, never in the chat itself
   delete <name>             delete a contact and the chat for good
   quit";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
-    Invite,
-    Accept { name: String, invite: String },
-    Send { name: String, text: String },
-    Mode { name: String, mode: Mode },
-    Safety { name: String },
-    Delete { name: String },
+    Invite {
+        name: String,
+    },
+    Invites,
+    Withdraw {
+        name: String,
+    },
+    Allow {
+        name: String,
+    },
+    Accept {
+        name: String,
+        invite: String,
+        ours: String,
+    },
+    Send {
+        name: String,
+        text: String,
+    },
+    Mode {
+        name: String,
+        mode: Mode,
+    },
+    Safety {
+        name: String,
+    },
+    Delete {
+        name: String,
+    },
     Quit,
 }
 
@@ -32,12 +60,16 @@ impl Command {
         let (name, other) = split(rest);
         let name = name.to_owned();
         match word {
-            "invite" if rest.is_empty() => Some(Self::Invite),
+            "invites" if rest.is_empty() => Some(Self::Invites),
             "quit" if rest.is_empty() => Some(Self::Quit),
-            "accept" if !other.is_empty() => Some(Self::Accept {
-                name,
-                invite: other.to_owned(),
-            }),
+            "accept" if !other.is_empty() => {
+                let (invite, ours) = split(other);
+                Some(Self::Accept {
+                    name,
+                    invite: invite.to_owned(),
+                    ours: ours.to_owned(),
+                })
+            }
             "send" if !other.is_empty() => Some(Self::Send {
                 name,
                 text: other.to_owned(),
@@ -50,8 +82,12 @@ impl Command {
                 };
                 Some(Self::Mode { name, mode })
             }
-            "safety" if !name.is_empty() && other.is_empty() => Some(Self::Safety { name }),
-            "delete" if !name.is_empty() && other.is_empty() => Some(Self::Delete { name }),
+            _ if name.is_empty() || !other.is_empty() => None,
+            "invite" => Some(Self::Invite { name }),
+            "withdraw" => Some(Self::Withdraw { name }),
+            "allow" => Some(Self::Allow { name }),
+            "safety" => Some(Self::Safety { name }),
+            "delete" => Some(Self::Delete { name }),
             _ => None,
         }
     }
@@ -69,8 +105,14 @@ mod tests {
 
     #[test]
     fn understands_every_command() {
-        let (name, text) = ("Ana".to_owned(), "hi  there".to_owned());
-        assert_eq!(Command::parse(" invite "), Some(Command::Invite));
+        let name = "Ana".to_owned();
+        let invite = Command::Invite { name: name.clone() };
+        assert_eq!(Command::parse(" invite Ana "), Some(invite));
+        assert_eq!(Command::parse("invites"), Some(Command::Invites));
+        let allow = Command::Allow { name: name.clone() };
+        assert_eq!(Command::parse("allow Ana"), Some(allow));
+        let withdraw = Command::Withdraw { name: name.clone() };
+        assert_eq!(Command::parse("withdraw Ana"), Some(withdraw));
         assert_eq!(Command::parse("quit"), Some(Command::Quit));
         assert_eq!(
             Command::parse("safety Ana"),
@@ -81,16 +123,25 @@ mod tests {
             let line = format!("mode Ana {word}");
             assert_eq!(Command::parse(&line), Some(Command::Mode { name, mode }));
         }
+    }
+
+    #[test]
+    fn the_rest_of_a_line_can_have_spaces() {
+        let (name, text) = ("Ana".to_owned(), "hi  there".to_owned());
         let send = Command::Send {
             name: name.clone(),
             text,
         };
         assert_eq!(Command::parse("send Ana hi  there"), Some(send));
-        let accept = Command::Accept {
-            name,
-            invite: "alkanet:abc".to_owned(),
-        };
-        assert_eq!(Command::parse("accept Ana alkanet:abc"), Some(accept));
+        for ours in ["", "Ben B."] {
+            let accept = Command::Accept {
+                name: name.clone(),
+                invite: "alkanet:abc".to_owned(),
+                ours: ours.to_owned(),
+            };
+            let line = format!("accept Ana alkanet:abc {ours}");
+            assert_eq!(Command::parse(&line), Some(accept));
+        }
     }
 
     #[test]
@@ -104,7 +155,9 @@ mod tests {
             "mode Ana",
             "mode Ana secret",
             "mode private",
-            "invite Ana",
+            "invite",
+            "invite Ana Ben",
+            "allow",
             "hello",
         ] {
             assert_eq!(Command::parse(line), None, "{line}");

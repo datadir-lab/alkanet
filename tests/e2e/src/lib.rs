@@ -3,6 +3,7 @@
 
 //! Whole conversations. See the README for how to write a scenario.
 
+mod meeting;
 pub mod online;
 pub mod person;
 pub mod process;

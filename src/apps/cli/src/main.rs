@@ -5,15 +5,15 @@
 
 mod command;
 mod news;
+mod obey;
 mod route;
 mod saved;
 
 use crate::command::Command;
 use crate::news::News;
-use alkanet_crypto_core::Identity;
+use crate::obey::obey;
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};
-use alkanet_identity_core::Invite;
-use alkanet_messaging_core::{Client, CommandError, NotSaved, Obstacle, Profile, Store};
+use alkanet_messaging_core::{Client, NotSaved, Profile, Store};
 use alkanet_messaging_driver::{Device, Surroundings};
 use alkanet_routes_core::Mode;
 use alkanet_routes_tor::Tor;
@@ -84,7 +84,7 @@ fn run(store: Box<dyn Store + Send>, client: Client<SignalSessions>, folder: Opt
     thread::spawn(move || read_lines(&sender));
     let mut news = News::default();
     let mut tor_was_running = true;
-    for line in device.act(|client, _| news.since_last(client.contacts())) {
+    for line in device.act(|client, _| news.since_last(client)) {
         println!("{line}");
     }
     for input in inputs {
@@ -97,7 +97,7 @@ fn run(store: Box<dyn Store + Send>, client: Client<SignalSessions>, folder: Opt
             Input::Changed => {}
             Input::End => return,
         }
-        for line in device.act(|client, _| news.since_last(client.contacts())) {
+        for line in device.act(|client, _| news.since_last(client)) {
             println!("{line}");
         }
         if tor.is_running() != tor_was_running {
@@ -127,23 +127,6 @@ fn about_tor(tor: &Tor) -> &'static str {
     }
 }
 
-fn set_mode(device: &Device<SignalSessions>, name: &str, with: Identity, mode: Mode) -> String {
-    let result = device.act(|client, _| {
-        client.set_mode(with, mode)?;
-        Ok::<_, CommandError>(client.obstacle(with))
-    });
-    match result {
-        Ok(None) => format!("mode {name} {mode:?}"),
-        Ok(Some(Obstacle::TheirRelay)) => {
-            format!("mode {name} {mode:?}, but messages wait: their relay has no onion address")
-        }
-        Ok(Some(Obstacle::OurRelay)) => {
-            format!("mode {name} {mode:?}, but nothing arrives: your relay has no onion address")
-        }
-        Err(error) => format!("error {error:?}"),
-    }
-}
-
 fn read_lines(sender: &Sender<Input>) {
     for line in io::stdin().lock().lines().map_while(Result::ok) {
         if sender.send(Input::Line(line)).is_err() {
@@ -151,67 +134,4 @@ fn read_lines(sender: &Sender<Input>) {
         }
     }
     let _ = sender.send(Input::End);
-}
-
-fn obey(device: &Device<SignalSessions>, command: &Command) -> String {
-    match command {
-        Command::Invite => match device.act(Client::invite) {
-            Ok(invite) => format!("invite {}", invite.to_text()),
-            Err(error) => format!("error {error:?}"),
-        },
-        Command::Accept { name, invite } => {
-            let Ok(invite) = Invite::from_text(invite) else {
-                return "error this is not an invite".to_owned();
-            };
-            match device.act(|client, moment| client.accept(&invite, name, moment)) {
-                Ok(_) => format!("accepted {name}"),
-                Err(error) => format!("error {error:?}"),
-            }
-        }
-        Command::Send { name, text } => with_contact(device, name, |identity| {
-            let written = device.act(|client, moment| client.write(identity, text, moment));
-            written.map_or_else(|error| format!("error {error:?}"), |_| "written".to_owned())
-        }),
-        Command::Mode { name, mode } => with_contact(device, name, |identity| {
-            set_mode(device, name, identity, *mode)
-        }),
-        Command::Safety { name } => with_contact(device, name, |identity| {
-            let number = device.act(|client, _| client.safety_number(identity));
-            number.map_or_else(
-                |error| match error {
-                    CommandError::Unconfirmed => {
-                        format!("error {name} has not answered yet, so there is nothing to compare")
-                    }
-                    error => format!("error {error:?}"),
-                },
-                |number| format!("safety {number}"),
-            )
-        }),
-        Command::Delete { name } => with_contact(device, name, |identity| {
-            let deleted = device.act(|client, _| client.forget(identity));
-            deleted.map_or_else(
-                |error| format!("error {error:?}"),
-                |()| format!("deleted {name}"),
-            )
-        }),
-        Command::Quit => String::new(),
-    }
-}
-
-/// Runs `action` if exactly one contact has this name. People choose their names, so two can be equal.
-fn with_contact(
-    device: &Device<SignalSessions>,
-    name: &str,
-    action: impl FnOnce(Identity) -> String,
-) -> String {
-    let found = device.act(|client, _| {
-        let contacts = client.contacts().iter();
-        let named = contacts.filter(|(_, contact)| contact.name == name);
-        named.map(|(identity, _)| *identity).collect::<Vec<_>>()
-    });
-    match found.as_slice() {
-        [identity] => action(*identity),
-        [] => format!("error no contact is called {name}"),
-        _ => format!("error several contacts are called {name}"),
-    }
 }

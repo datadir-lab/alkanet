@@ -15,10 +15,12 @@ fn two_people_talk_through_a_relay() {
     let mut ana = Program::start("alkanet-cli", &["Ana", &address]);
     let mut ben = Program::start("alkanet-cli", &["Ben", &address]);
 
-    ana.type_line("invite");
+    ana.type_line("invite Ben");
     let invite = ana.wait_for("invite ");
     ben.type_line(&format!("accept Ana {invite}"));
     ana.wait_for("contact Ben");
+    ana.wait_for("request Ben: ");
+    ana.type_line("allow Ben");
     ana.wait_for("confirmed Ben");
     ben.wait_for("confirmed Ana");
 
@@ -38,7 +40,7 @@ fn a_message_waits_while_the_reader_is_away_and_its_author_can_leave() {
     let mut relay = Program::start("alkanet-relay", &["127.0.0.1:0"]);
     let address = relay.wait_for("people enter: ");
     let mut ana = Program::start("alkanet-cli", &["Ana", &address]);
-    ana.type_line("invite");
+    ana.type_line("invite Ben");
     let invite = ana.wait_for("invite ");
     {
         let mut ben = Program::start("alkanet-cli", &["Ben", &address]);
@@ -46,6 +48,8 @@ fn a_message_waits_while_the_reader_is_away_and_its_author_can_leave() {
         ben.type_line("send Ana I have to go");
         ben.wait_for("to Ana (sent): I have to go");
     }
+    ana.wait_for("request Ben: ");
+    ana.type_line("allow Ben");
     assert_eq!(ana.wait_for("from Ben: "), "I have to go");
 }
 
@@ -63,7 +67,7 @@ fn a_killed_client_continues_where_it_was() {
     };
     let mut ana = start("four dry herbs");
     ana.wait_for("opened Ana");
-    ana.type_line("invite");
+    ana.type_line("invite Ben");
     let invite = ana.wait_for("invite ");
     let mut ben = Program::start("alkanet-cli", &["Ben", &address]);
     ben.type_line(&format!("accept Ana {invite}"));
@@ -75,6 +79,8 @@ fn a_killed_client_continues_where_it_was() {
     start("another passphrase").wait_for("error Locked");
     let mut ana = start("four dry herbs");
     ana.wait_for("contact Ben");
+    ana.wait_for("request Ben: ");
+    ana.type_line("allow Ben");
     assert_eq!(ana.wait_for("from Ben: "), "Are you back?");
     ben.wait_for("to Ana (delivered): Are you back?");
     ana.type_line("delete Ben");
@@ -103,7 +109,7 @@ fn two_people_talk_through_tor_and_one_of_them_leaves_it() {
     };
     let (mut ana, mut ben) = (start("Ana"), start("Ben"));
     ana.wait_for("note: new contacts are reached through Tor");
-    ana.type_line("invite");
+    ana.type_line("invite Ben");
     let invite = ana.wait_for("invite ");
     ana.wait_for("error Tor does not run on this computer");
     ben.type_line(&format!("accept Ana {invite}"));
@@ -112,6 +118,8 @@ fn two_people_talk_through_tor_and_one_of_them_leaves_it() {
 
     serve_tor(TcpListener::bind(port).unwrap(), server, Paths::default());
     ana.wait_for("tor answers");
+    ana.wait_for("request Ben: ");
+    ana.type_line("allow Ben");
     ana.wait_for("from Ben: hello");
     ben.wait_for("to Ana (delivered): hello");
     ben.type_line("mode Ana fast");
@@ -127,10 +135,12 @@ fn a_relay_without_an_onion_address_is_named_as_the_reason_for_waiting() {
     let address = relay.wait_for("people enter: ");
     let mut ana = Program::start("alkanet-cli", &["Ana", &address]);
     ana.wait_for("note: new contacts are reached directly");
-    ana.type_line("invite");
+    ana.type_line("invite Ben");
     let invite = ana.wait_for("invite ");
     let mut ben = Program::start("alkanet-cli", &["Ben", &address]);
     ben.type_line(&format!("accept Ana {invite}"));
+    ana.wait_for("request Ben: ");
+    ana.type_line("allow Ben");
     ben.wait_for("confirmed Ana");
     ben.type_line("mode Ana private");
     ben.wait_for("mode Ana Private, but messages wait: their relay has no onion address");

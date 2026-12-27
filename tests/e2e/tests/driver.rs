@@ -7,6 +7,7 @@ use alkanet_crypto_signal::{SignalSessions, SystemRandom};
 use alkanet_messaging_core::{Changes, Client, NotSaved, Profile, State, Store};
 use alkanet_messaging_driver::{Device, Nowhere, Surroundings, now};
 use alkanet_routes_core::Mode;
+use e2e_tests::online::NAMES;
 use e2e_tests::relay::Relay;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -48,13 +49,16 @@ fn wait(news: &Receiver<()>, reached: impl Fn() -> bool) {
 fn two_devices_talk_in_the_background() {
     let relay = Relay::default();
     let ((ana, ana_news), (ben, ben_news)) = (device("Ana", &relay), device("Ben", &relay));
-    let invite = ana.act(Client::invite).unwrap();
+    let invite = ana
+        .act(|client, moment| client.invite("Ben", moment))
+        .unwrap();
     let ana_identity = ben
-        .act(|client, moment| client.accept(&invite, "Ana", moment))
+        .act(|client, moment| client.accept(&invite, NAMES, moment))
         .unwrap();
     let ben_identity = ben.act(|client, _| client.me());
     wait(&ana_news, || {
-        ana.act(|client, _| client.contacts().contains_key(&ben_identity))
+        ana.act(|client, moment| client.allow(ben_identity, moment))
+            .is_ok()
     });
 
     ana.act(|client, moment| client.write(ben_identity, "hello", moment))
@@ -118,7 +122,9 @@ fn nothing_is_sent_until_it_is_saved() {
         changed: Box::new(|| {}),
     };
     let device = Device::start(client, surroundings);
-    device.act(Client::invite).unwrap();
+    device
+        .act(|client, moment| client.invite("Ben", moment))
+        .unwrap();
     let next = || events.recv_timeout(Duration::from_secs(20)).unwrap();
     for _ in 0..5 {
         assert_eq!(next(), "not saved");

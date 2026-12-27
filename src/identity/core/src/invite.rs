@@ -10,8 +10,8 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-/// 1 did not name an account.
-const VERSION: u8 = 2;
+/// 1 did not name an account, and 2 had no end.
+const VERSION: u8 = 3;
 const PREFIX: &str = "alkanet:";
 
 /// Lets one person write to us. Whoever uses it first gets in, so it is sent over a trusted channel.
@@ -25,6 +25,8 @@ pub struct Invite {
     pub keys: Vec<u8>,
     /// Who made it.
     pub account: PublicKey,
+    /// When it stops working, in milliseconds since 1970.
+    pub expires_at: u64,
 }
 
 impl Invite {
@@ -37,6 +39,7 @@ impl Invite {
             .sized(self.relay.as_bytes())
             .sized(&self.keys)
             .sized(&self.account.0)
+            .number(self.expires_at)
             .finish();
         format!("{PREFIX}{}", text::encode(&bytes))
     }
@@ -56,6 +59,7 @@ impl Invite {
             relay: reader.text()?,
             keys: reader.sized()?.to_vec(),
             account: PublicKey(reader.sized()?.to_vec()),
+            expires_at: reader.number()?,
         };
         reader.end()?;
         Ok(invite)
@@ -76,6 +80,7 @@ mod tests {
             address: Address([7; 32]),
             keys: (0..=255).collect(),
             account: PublicKey([9; 32].to_vec()),
+            expires_at: 1_766_700_000_000,
         }
     }
 
@@ -91,17 +96,17 @@ mod tests {
     #[test]
     fn rejects_anything_else() {
         let text = invite().to_text();
-        let newer = text.replacen("alkanet:Ag", "alkanet:Aw", 1);
-        let older = text.replacen("alkanet:Ag", "alkanet:AQ", 1);
+        let newer = text.replacen("alkanet:Aw", "alkanet:BA", 1);
+        let older = text.replacen("alkanet:Aw", "alkanet:Ag", 1);
         assert_ne!(text, newer);
         for (text, error) in [
             ("", FormatError::Invalid),
             ("https://example.org", FormatError::Invalid),
             (&text[1..], FormatError::Invalid),
-            (&text[..text.len() - 4], FormatError::WrongLength),
+            (&text[..text.len() - 3], FormatError::WrongLength),
             (&text.replace('A', "+"), FormatError::Invalid),
-            (&newer, FormatError::UnknownVersion(3)),
-            (&older, FormatError::UnknownVersion(1)),
+            (&newer, FormatError::UnknownVersion(4)),
+            (&older, FormatError::UnknownVersion(2)),
         ] {
             assert_eq!(Invite::from_text(text), Err(error), "{text}");
         }

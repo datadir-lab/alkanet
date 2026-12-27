@@ -67,7 +67,7 @@ side: it holds everything the attacker would have. Passing tests are not a secur
 
 | ID | Attack | Defence | State |
 |---|---|---|---|
-| T60 | Use an invite before the right person | Safety numbers differ | Tested: `an_invite_belongs_to_the_first_person_who_uses_it`, `both_people_see_the_same_safety_number` |
+| T60 | Use an invite before the right person | We are asked first (T82), and safety numbers differ | Tested: `an_invite_belongs_to_the_first_person_who_uses_it`, `both_people_see_the_same_safety_number` |
 | T61 | Write as someone else, or change a message | Sessions authenticate both sides | Tested: `nobody_else_can_read_or_pretend`, `damage_is_noticed_and_does_no_harm` |
 | T62 | Send a message again | It opens once | Tested: `a_message_opens_once` |
 | T63 | Read at the relay, or learn who talks | Sealed twice, and mailboxes for one contact each | Tested: `relays_never_see_who_talks_or_what_they_say` |
@@ -89,3 +89,34 @@ side: it holds everything the attacker would have. Passing tests are not a secur
 | T79 | Record requests and send them again, to delete messages | Each envelope has its own number, also after a restart of the relay | Tested: `repeated_requests_do_not_delete_new_messages`, `numbers_do_not_repeat_after_a_restart` |
 | T80 | Exchange the Tor program that comes with the app, or put a library next to it | The folder must hold exactly the pinned files before each start | Tested: `a_program_that_is_not_the_pinned_one_is_never_started`, `a_changed_missing_or_additional_file_is_noticed` |
 | T81 | Publish a false Tor program under our pinned version | Our hashes are compared with the signed list of the Tor Project, and new versions are noticed daily | Tested: `the_pinned_tor_is_compared_with_the_signed_list` |
+
+## Strangers, false names and what others learn about us
+
+From [first contact in practice](../research/13-first-contact.md).
+
+| ID | Attack | Defence | State |
+|---|---|---|---|
+| T82 | Use a leaked invite to become a contact | We are asked whether it was the right person. Whoever accepts the wrong one is not protected | Tested: `nobody_becomes_a_contact_before_we_agree`, `two_people_cannot_both_use_an_invite` |
+| T83 | Use an invite again, too late, or after it was withdrawn | It works once, and only our clock counts | Tested: `a_withdrawn_invite_is_useless`, `an_old_invite_is_useless_whatever_the_clock_of_the_stranger_says`, `withdrawn_keys_start_no_session` |
+| T84 | Find out as a stranger whether someone is there | No kind of message is answered, and the mailbox is not visited again | Tested: `a_stranger_gets_no_answer_whatever_they_send`, `after_a_request_the_mailbox_is_not_visited_until_we_agree`, `nothing_comes_back_before_we_agree_and_nothing_is_lost` |
+| T85 | Notice that one was declined, and take revenge | It looks as if we were away | Tested: `a_declined_person_is_not_told_and_cannot_try_again` |
+| T86 | Take the name of a contact, also later or with letters that look alike | Our own name for someone stays, and similar names are pointed out | Tested: `a_new_name_changes_neither_our_name_for_someone_nor_trust`, `names_that_look_like_a_contact_are_noticed`, `a_copied_name_is_pointed_out_before_and_after_we_agree`, `different_people_do_not_cause_warnings` |
+| T87 | Claim to be support or staff | Such names are pointed out. People can still believe them | Tested: `someone_who_claims_to_be_support_is_pointed_out`, `names_that_sound_like_staff_are_noticed` |
+| T88 | Hide text in a name, turn it around, or fake a line of the app | Such characters are removed | Tested: `a_name_cannot_hide_reverse_or_break_text`, `others_cannot_control_the_terminal` |
+| T89 | Insult or threaten through the name in a request | It is hidden until we want to see it | Tested: `a_strangers_own_name_is_hidden_until_we_want_to_see_it` |
+| T90 | Fill a device or a screen as a stranger | Only the first message is fetched | Tested: `a_stranger_cannot_fill_the_device` |
+| T91 | Collect names with a false or leaked invite | Our name is told only if we say so, and nicknames never | Tested: `names_are_told_only_if_we_say_so`, `our_name_is_filled_in_and_can_be_left_out` |
+| T92 | Learn the IP address with a link or picture | Nothing in a message is fetched | Tested: `a_link_in_a_message_contacts_nobody` |
+| T93 | Put a message into the chat of someone else | The key of the author has to fit the chat | Tested: `a_message_counts_only_in_the_chat_of_its_author`, `nobody_else_can_read_or_pretend` |
+| T94 | Learn from an invite how many others there are, or find more in common between two | Numbers are random, and nothing else is shared | Tested: `public_keys_do_not_tell_how_many_were_made`, `two_invites_have_only_the_account_the_relay_and_the_device_in_common` |
+| T95 | Two contacts, or a contact and a space, find out that they know the same person | Contacts can. Spaces get separate accounts | Planned: #37 |
+| T96 | List or search everyone who uses the app | There is no directory, and mailboxes have random addresses | Not solved: a relay still sees how many mailboxes it has, and nobody has measured what that tells |
+| T97 | Fill the mailbox of an unused invite, and see from the free space that we were there | None yet | Planned: #127 |
+| T98 | Introduce two people, and stay in between | Introductions do not exist yet. They will not count as a check | Planned: #126 |
+| T99 | Get someone to mark an impostor as checked, with codes in the chat, an imitated voice or haste | The app only warns so far | Planned: #124 |
+| T100 | Learn from receipts when a contact is there | None yet | Planned: #127 |
+| T101 | Learn a place or a camera from a picture, or keep getting new pictures | Pictures do not exist yet | Planned: #125 |
+| T102 | Take over a public address, or flood it | Public addresses do not exist yet | Planned: #128 |
+| T103 | Join a space under a false name, and copy the list of members | Spaces do not exist yet | Planned: #36, #37 |
+| T104 | Reach someone who blocked us through a common contact | None. Contacts can always pass things on | Not solved: only people can stop this, and the app must not promise otherwise |
+| T105 | Force a contact to write or to reveal others | A checked contact can still act under pressure | Not solved: names and chats are sealed, but whoever unlocks the app shows them |

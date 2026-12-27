@@ -13,15 +13,19 @@ pub use folder::usual as usual_folder;
 
 use alkanet_crypto_core::Identity;
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};
+use alkanet_envelope_core::Address;
 use alkanet_identity_core::Invite;
-use alkanet_messaging_core::{Client, CommandError};
+use alkanet_messaging_core::{CommandError, Names, OpenInvite};
 use alkanet_messaging_driver::{Device, Surroundings};
-use alkanet_messaging_ui::{Backend, Chat, Screen, Start};
+use alkanet_messaging_ui::{Backend, Chat, Screen, Start, Unused};
 use alkanet_routes_core::Mode;
 use alkanet_routes_tor::Tor;
 use rune::{AppSpec, Tx};
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
+
+/// In milliseconds.
+const DAY: u64 = 24 * 3_600_000;
 
 /// Called when a chat may have changed.
 pub type Changed = Arc<dyn Fn() + Send + Sync>;
@@ -34,10 +38,13 @@ struct Running {
 impl Backend for Running {
     fn chats(&self) -> Vec<Chat> {
         self.device.act(|client, _| {
+            let mut doubts = client.doubts();
             let contacts = client.contacts().iter();
             let chat = |(with, contact): (&Identity, &alkanet_messaging_core::Contact)| Chat {
                 with: *with,
                 name: contact.name.clone(),
+                claimed: contact.claimed.clone(),
+                doubts: doubts.remove(with).unwrap_or_default(),
                 messages: contact.messages.clone(),
                 unreadable: contact.unreadable,
                 standing: contact.standing(*with),
@@ -48,18 +55,45 @@ impl Backend for Running {
         })
     }
 
-    fn invite(&mut self) -> Result<String, String> {
-        let invite = self.device.act(Client::invite);
+    fn me(&self) -> String {
+        self.device.act(|client, _| client.profile().name.clone())
+    }
+
+    fn invites(&self) -> Vec<Unused> {
+        self.device.act(|client, moment| {
+            let unused = |invite: OpenInvite| Unused {
+                address: invite.address,
+                name: invite.name,
+                days: invite.expires_at.saturating_sub(moment.now).div_ceil(DAY),
+            };
+            client.open_invites().into_iter().map(unused).collect()
+        })
+    }
+
+    fn withdraw(&mut self, invite: Address) -> Result<(), String> {
+        let withdrawn = self.device.act(|client, _| client.withdraw(invite));
+        withdrawn.map_err(explain)
+    }
+
+    fn allow(&mut self, with: Identity) -> Result<(), String> {
+        let allowed = self.device.act(|client, moment| client.allow(with, moment));
+        allowed.map_err(explain)
+    }
+
+    fn invite(&mut self, name: &str) -> Result<String, String> {
+        let invite = self
+            .device
+            .act(|client, moment| client.invite(name, moment));
         let failed = |_| "The invite could not be created.".to_owned();
         invite.map(|invite| invite.to_text()).map_err(failed)
     }
 
-    fn accept(&mut self, name: &str, invite: &str) -> Result<Identity, String> {
+    fn accept(&mut self, names: Names<'_>, invite: &str) -> Result<Identity, String> {
         let invite = Invite::from_text(invite);
         let invite = invite.map_err(|_| explain(CommandError::BadInvite))?;
         let accepted = self
             .device
-            .act(|client, moment| client.accept(&invite, name, moment));
+            .act(|client, moment| client.accept(&invite, names, moment));
         accepted.map_err(explain)
     }
 
@@ -98,6 +132,9 @@ fn explain(error: CommandError) -> String {
     let sentence = match error {
         CommandError::UnknownContact => "This contact does not exist any more.",
         CommandError::AlreadyKnown => "You already have this contact, or this is your own invite.",
+        CommandError::Expired => "This invite is too old. Please ask for a new one.",
+        CommandError::UnknownInvite => "This invite was used a moment ago, or does not exist.",
+        CommandError::NotAllowed => "You have not accepted this person yet.",
         CommandError::BadInvite => "This is not a complete invite. Please copy all of it again.",
         CommandError::Unconfirmed => {
             "You can compare numbers as soon as this person has been online and answered."
