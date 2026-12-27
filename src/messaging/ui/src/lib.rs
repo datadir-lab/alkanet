@@ -7,22 +7,27 @@ mod about;
 mod backend;
 mod chat;
 mod checking;
+mod checks;
+mod fields;
 mod forms;
+mod inputs;
 mod invites;
 mod parts;
 mod screen;
 mod side;
 mod start;
+pub mod words;
 
-pub use backend::{Backend, Connect, Start};
+pub use backend::{Backend, Connect, Refusal, Start};
 pub use checking::Checked;
+pub use inputs::Input;
 pub use invites::Unused;
 pub use screen::{Chat, Panel, Screen};
 
 use rune::{Cx, El, tok};
 
 /// Draws whatever the screen shows now.
-pub fn view(screen: &Screen, _: &mut Cx<Screen>) -> El {
+pub fn view(screen: &Screen, cx: &mut Cx<Screen>) -> El {
     let theme = tok::theme(true);
     if screen.is_connected() {
         rune::row()
@@ -32,6 +37,6 @@ pub fn view(screen: &Screen, _: &mut Cx<Screen>) -> El {
             .child(side::view(screen, &theme))
             .child(chat::view(screen, &theme))
     } else {
-        start::view(screen, &theme)
+        start::view(screen, cx.window_size(), &theme)
     }
 }

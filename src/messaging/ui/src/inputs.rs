@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! Every field of every form, and what it says about itself. See ADR-0035.
+
+use crate::{Screen, tr};
+use rune::{SecretInput, TextEdit};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Input {
+    Name,
+    Relay,
+    Passphrase,
+    Repeated,
+    Guest,
+    Contact,
+    Invite,
+    Own,
+    Code,
+}
+
+/// What a field says about itself. Empty texts are not shown.
+pub struct Words {
+    pub label: &'static str,
+    /// Always visible, for what everyone needs.
+    pub hint: String,
+    /// Inside the empty field. It disappears while typing, so it must not be needed.
+    pub example: &'static str,
+    /// Behind the question mark, for what only some people need.
+    pub tip: &'static str,
+}
+
+impl Input {
+    pub const ALL: [Self; 9] = [
+        Self::Name,
+        Self::Relay,
+        Self::Passphrase,
+        Self::Repeated,
+        Self::Guest,
+        Self::Contact,
+        Self::Invite,
+        Self::Own,
+        Self::Code,
+    ];
+
+    /// Finds the field on the screen.
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Name => "name",
+            Self::Relay => "relay",
+            Self::Passphrase => "passphrase",
+            Self::Repeated => "repeated",
+            Self::Guest => "guest-name",
+            Self::Contact => "contact-name",
+            Self::Invite => "invite-field",
+            Self::Own => "own-name",
+            Self::Code => "their-code",
+        }
+    }
+
+    pub(crate) const fn is_secret(self) -> bool {
+        matches!(self, Self::Passphrase | Self::Repeated)
+    }
+
+    pub(crate) fn words(self, screen: &Screen) -> Words {
+        let hint = match self {
+            Self::Name => tr!("name.hint"),
+            Self::Relay => tr!("relay.hint"),
+            Self::Guest => tr!("guest.hint"),
+            Self::Contact => tr!("contact.hint"),
+            Self::Invite => tr!("invite-text.hint"),
+            Self::Own => tr!("own.hint"),
+            Self::Passphrase | Self::Repeated | Self::Code => "",
+        };
+        let hint = if self == Self::Passphrase && !screen.locked {
+            tr!("passphrase.hint", count = screen.shortest)
+        } else {
+            hint.to_owned()
+        };
+        Words {
+            label: self.label(),
+            hint,
+            example: match self {
+                Self::Relay => tr!("relay.example"),
+                Self::Invite => tr!("invite-text.example"),
+                _ => "",
+            },
+            tip: match self {
+                Self::Relay => tr!("relay.tip"),
+                Self::Passphrase if !screen.locked => tr!("passphrase.tip"),
+                Self::Own => tr!("own.tip"),
+                _ => "",
+            },
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Name => tr!("name.label"),
+            Self::Relay => tr!("relay.label"),
+            Self::Passphrase => tr!("passphrase.label"),
+            Self::Repeated => tr!("repeated.label"),
+            Self::Guest => tr!("guest.label"),
+            Self::Contact => tr!("contact.label"),
+            Self::Invite => tr!("invite-text.label"),
+            Self::Own => tr!("own.label"),
+            Self::Code => tr!("code.label"),
+        }
+    }
+}
+
+impl Screen {
+    pub(crate) const fn text_mut(&mut self, input: Input) -> &mut TextEdit {
+        match input {
+            Input::Name => &mut self.name,
+            Input::Relay => &mut self.relay,
+            Input::Guest => &mut self.guest_name,
+            Input::Contact => &mut self.contact_name,
+            Input::Invite => &mut self.invite,
+            Input::Own => &mut self.own_name,
+            // Secrets have their own kind of field, and never get here.
+            Input::Code | Input::Passphrase | Input::Repeated => &mut self.code,
+        }
+    }
+
+    pub(crate) const fn text(&self, input: Input) -> &TextEdit {
+        match input {
+            Input::Name => &self.name,
+            Input::Relay => &self.relay,
+            Input::Guest => &self.guest_name,
+            Input::Contact => &self.contact_name,
+            Input::Invite => &self.invite,
+            Input::Own => &self.own_name,
+            Input::Code | Input::Passphrase | Input::Repeated => &self.code,
+        }
+    }
+
+    pub(crate) const fn secret_mut(&mut self, input: Input) -> &mut SecretInput {
+        match input {
+            Input::Repeated => &mut self.repeated,
+            _ => &mut self.passphrase,
+        }
+    }
+
+    pub(crate) const fn secret(&self, input: Input) -> &SecretInput {
+        match input {
+            Input::Repeated => &self.repeated,
+            _ => &self.passphrase,
+        }
+    }
+}

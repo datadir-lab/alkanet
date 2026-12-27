@@ -4,81 +4,119 @@
 //! The first screen: who we are, and what this version does not protect.
 
 use crate::Screen;
-use crate::parts::{button, field, note, problem, secret_field};
+use crate::backend::{Refusal, Start};
+use crate::fields::field;
+use crate::inputs::Input;
+use crate::parts::{button, note, problem};
+use crate::tr;
 use rune::tok::{Theme, type_};
-use rune::{El, col, row, text};
+use rune::{Color, El, ScrollSpec, Tx, col, row, text};
 
-const WARNINGS: [&str; 2] = [
-    "This is a test version. Nobody outside has reviewed its security, so do not rely on it.",
-    "Messages are end-to-end encrypted. Relays see your IP address, unless yours has an onion address: then the \
-     app uses Tor.",
+/// Lines of text are hard to read if they are longer.
+const WIDTH: f32 = 440.0;
+/// About as high as the form with all its hints.
+const HEIGHT: f32 = 640.0;
+/// Narrower windows, such as on phones, need the space at the sides.
+const NARROW: f32 = 480.0;
+
+/// Yellow, because red is for what has to be fixed.
+fn caution() -> Color {
+    Color::srgb(0xFF_C9_6B)
+}
+
+const NEW: [Input; 4] = [
+    Input::Name,
+    Input::Relay,
+    Input::Passphrase,
+    Input::Repeated,
 ];
-const NEW: &str = "Your chats are saved on this device, encrypted with a passphrase of at least 12 characters. \
-     Nobody can reset it. If you forget it, everything is lost.";
-const SAVED: &str = "Your chats on this device are locked.";
 
-pub fn view(screen: &Screen, theme: &Theme) -> El {
-    let mut form = col()
-        .key("start-form")
-        .w(560.0)
-        .gap(12.0)
-        .child(text("Alkanet").font(type_::TITLE).color(theme.text));
-    for warning in WARNINGS {
-        form = form.child(note(warning, theme));
+impl Screen {
+    const fn asked(&self) -> &'static [Input] {
+        if self.locked {
+            &[Input::Passphrase]
+        } else {
+            &NEW
+        }
     }
-    let passphrase = secret_field("passphrase", "Passphrase", &screen.passphrase, theme, |s| {
-        &mut s.passphrase
-    });
-    form = if screen.locked {
-        form.child(note(SAVED, theme)).child(passphrase)
+
+    /// Opens the client with what is in the form.
+    pub fn start(&mut self, tx: &mut Tx) {
+        if !self.are_complete(self.asked(), tx) {
+            return;
+        }
+        match self.enter() {
+            Ok(()) => {}
+            Err(Refusal::Passphrase(problem)) => self.refuse(Input::Passphrase, problem, tx),
+            Err(Refusal::Other(problem)) => self.problem = Some(problem),
+        }
+    }
+
+    /// # Errors
+    /// If the chats cannot be opened.
+    pub fn enter(&mut self) -> Result<(), Refusal> {
+        let (name, relay) = (self.name.text.trim(), self.relay.text.trim());
+        let backend = self.passphrase.expose_secret(|passphrase| {
+            (self.connect)(&Start {
+                name,
+                relay,
+                passphrase,
+            })
+        })?;
+        self.backend = Some(backend);
+        self.tried = false;
+        self.passphrase.clear();
+        self.repeated.clear();
+        self.refresh();
+        Ok(())
+    }
+}
+
+/// `window` is its width and height.
+pub fn view(screen: &Screen, window: (f32, f32), theme: &Theme) -> El {
+    let (width, height) = window;
+    let side = if width < NARROW { 16.0 } else { 32.0 };
+    let above = ((height - HEIGHT) / 2.0).max(24.0);
+    let page = row()
+        .w_full()
+        .px(side)
+        .py(above)
+        .child(row().grow(1.0))
+        .child(form(screen, theme).w((width - 2.0 * side).min(WIDTH)))
+        .child(row().grow(1.0));
+    let page = col().key("start-page").w_full().child(page);
+    let page = page.scroll(ScrollSpec::default()).grow(1.0).min_h(0.0);
+    col().w_full().h_full().fill(theme.bg).child(page)
+}
+
+fn form(screen: &Screen, theme: &Theme) -> El {
+    let title = if screen.locked {
+        tr!("app.name")
     } else {
-        form.child(who(screen, theme))
-            .child(note(NEW, theme))
-            .child(pair(passphrase, repeated(screen, theme)))
+        tr!("start.title")
     };
+    let title = text(title).font(type_::TITLE).color(theme.text);
+    let mut form = col().key("start-form").gap(18.0).child(title);
+    form = if screen.locked {
+        form.child(note(tr!("start.locked"), theme))
+    } else {
+        form.child(note(tr!("start.warning"), theme).color(caution()))
+    };
+    for input in screen.asked() {
+        form = form.child(field(screen, *input, theme));
+    }
     if let Some(problem) = problem(screen) {
         form = form.child(problem);
     }
-    let label = if screen.locked { "Unlock" } else { "Start" };
-    form = form.child(row().child(button("start", label).on_press(Screen::start)));
-    col().w_full().h_full().center().fill(theme.bg).child(form)
-}
-
-/// The name and the relay.
-fn who(screen: &Screen, theme: &Theme) -> El {
-    let name = field(
-        "name",
-        "Your name, as others see it",
-        &screen.name,
-        theme,
-        |s| &mut s.name,
-    );
-    let relay = field(
-        "relay",
-        "Relay address, from whoever runs it",
-        &screen.relay,
-        theme,
-        |s| &mut s.relay,
-    );
-    pair(name, relay)
-}
-
-fn repeated(screen: &Screen, theme: &Theme) -> El {
-    secret_field(
-        "repeated",
-        "The same passphrase again",
-        &screen.repeated,
-        theme,
-        |s| &mut s.repeated,
+    let label = if screen.locked {
+        tr!("start.unlock")
+    } else {
+        tr!("start.button")
+    };
+    form.child(
+        button("start", label)
+            .w_full()
+            .h(38.0)
+            .on_press(Screen::start),
     )
-}
-
-/// Two fields next to each other, so that everything fits into the smallest window.
-fn pair(first: El, second: El) -> El {
-    let half = |field: El| row().grow(1.0).min_w(0.0).child(field);
-    row()
-        .w_full()
-        .gap(12.0)
-        .child(half(first))
-        .child(half(second))
 }

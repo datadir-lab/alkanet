@@ -9,6 +9,7 @@ use crate::forms;
 use crate::invites;
 use crate::parts::{accent, button, note, problem, quiet_button, warning};
 use crate::screen::{Chat, Panel, Screen};
+use crate::{tr, tr_count};
 use alkanet_messaging_core::{Message, Obstacle, Standing, State};
 use alkanet_routes_core::Mode;
 use rune::tok::{Theme, radius, type_};
@@ -30,10 +31,7 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
             invites::request(area, screen, chat, theme)
         }
         (_, Some(chat)) => conversation(area, screen, chat, theme),
-        (_, None) => area.child(note(
-            "Invite someone, or use an invite that you were sent.",
-            theme,
-        )),
+        (_, None) => area.child(note(tr!("chat.empty"), theme)),
     };
     let area = match problem(screen) {
         Some(problem) => area.child(problem),
@@ -56,7 +54,7 @@ fn conversation(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
         .child(header(chat, theme))
         .child(note(route(chat.mode), theme).key("route"));
     let area = match waiting(screen, chat) {
-        Some(reason) => area.child(warning(reason).key("waiting")),
+        Some(reason) => area.child(warning(reason).key(tr!("chat.state.waiting"))),
         None => area,
     };
     let area = match standing(chat) {
@@ -84,12 +82,12 @@ fn conversation(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
         return area;
     }
     let count = chat.unreadable;
-    area.child(note(format!("{count} messages could not be opened."), theme).key("unreadable"))
+    area.child(note(tr_count!("chat.unreadable", u64::from(count)), theme).key("unreadable"))
 }
 
 fn header(chat: &Chat, theme: &Theme) -> El {
-    let check = quiet_button("check", "Check", theme);
-    let more = quiet_button("about", "More", theme)
+    let check = quiet_button("check", tr!("chat.check"), theme);
+    let more = quiet_button("about", tr!("chat.more"), theme)
         .on_press(|screen: &mut Screen| screen.show(Panel::About));
     row()
         .w_full()
@@ -114,29 +112,23 @@ fn standing(chat: &Chat) -> Option<String> {
     let name = &chat.name;
     match chat.standing {
         Standing::Confirmed | Standing::Requested => None,
-        Standing::Unconfirmed => Some(format!(
-            "{name} has not accepted you yet. You can write already. If {name} says that they accepted, but you \
-             still see this, someone else used your invite: tell {name}, and ask for a new one."
-        )),
-        Standing::Blocked => Some(format!(
-            "Blocked. The account of {name} contradicts itself, so someone else may have its keys. Nothing \
-             is sent. Ask {name} in person or in a call, then delete this chat and start a new one."
-        )),
+        Standing::Unconfirmed => Some(tr!("chat.unconfirmed", name = name)),
+        Standing::Blocked => Some(tr!("chat.blocked", name = name)),
     }
 }
 
-const fn route(mode: Mode) -> &'static str {
+fn route(mode: Mode) -> &'static str {
     match mode {
-        Mode::Fast => "Encrypted. Direct connection: relays see your IP address.",
-        Mode::Private => "Encrypted, and through Tor: relays do not see your IP address.",
+        Mode::Fast => tr!("chat.route.fast"),
+        Mode::Private => tr!("chat.route.private"),
     }
 }
 
 fn mode_button(chat: &Chat, theme: &Theme) -> El {
     match chat.mode {
-        Mode::Fast => quiet_button("mode", "Use Tor", theme)
+        Mode::Fast => quiet_button("mode", tr!("chat.use-tor"), theme)
             .on_press(|screen: &mut Screen| screen.set_mode(Mode::Private)),
-        Mode::Private => quiet_button("mode", "Leave Tor", theme)
+        Mode::Private => quiet_button("mode", tr!("chat.leave-tor"), theme)
             .on_press(|screen: &mut Screen| screen.show(Panel::Direct)),
     }
 }
@@ -145,15 +137,11 @@ fn mode_button(chat: &Chat, theme: &Theme) -> El {
 fn waiting(screen: &Screen, chat: &Chat) -> Option<String> {
     let name = &chat.name;
     match chat.obstacle {
-        Some(Obstacle::TheirRelay) => Some(format!(
-            "Your messages wait, because the relay of {name} has no onion address, and Tor needs one."
-        )),
-        Some(Obstacle::OurRelay) => Some(format!(
-            "You receive nothing from {name}, because your relay has no onion address, and Tor needs one."
-        )),
-        None if screen.tor_missing && chat.mode == Mode::Private => Some(
-            "Messages wait, because Tor does not run on this computer. Please start it, or install the app again.".to_owned(),
-        ),
+        Some(Obstacle::TheirRelay) => Some(tr!("chat.wait.their-relay", name = name)),
+        Some(Obstacle::OurRelay) => Some(tr!("chat.wait.our-relay", name = name)),
+        None if screen.tor_missing && chat.mode == Mode::Private => {
+            Some(tr!("chat.wait.tor").to_owned())
+        }
         None => None,
     }
 }
@@ -187,12 +175,12 @@ fn bubble(index: usize, message: &Message, theme: &Theme) -> El {
     line.child(spacer()).child(state).child(bubble)
 }
 
-const fn describe(state: State) -> &'static str {
+fn describe(state: State) -> &'static str {
     match state {
-        State::Waiting => "waiting",
-        State::Sent => "sent",
-        State::Delivered => "delivered",
-        State::Failed => "not delivered",
+        State::Waiting => tr!("chat.state.waiting"),
+        State::Sent => tr!("chat.state.sent"),
+        State::Delivered => tr!("chat.state.delivered"),
+        State::Failed => tr!("chat.state.failed"),
         State::Received => "",
     }
 }
@@ -200,10 +188,10 @@ const fn describe(state: State) -> &'static str {
 fn composer(screen: &Screen, theme: &Theme) -> El {
     let input = text_input(&screen.draft, type_::BODY.lh(20.0))
         .key("draft")
-        .label("Message")
+        .label(tr!("chat.message"))
         .grow(1.0)
         .color(theme.text)
-        .placeholder("Message", theme.text_secondary)
+        .placeholder(tr!("chat.message"), theme.text_secondary)
         .on_edit(|screen: &mut Screen| &mut screen.draft)
         .on_submit(|screen: &mut Screen, _| screen.send());
     let input = row()
@@ -215,6 +203,6 @@ fn composer(screen: &Screen, theme: &Theme) -> El {
         .fill(theme.card)
         .border(1.0, theme.card_border)
         .child(input);
-    let send = button("send", "Send").on_press(Screen::send);
+    let send = button("send", tr!("chat.send")).on_press(Screen::send);
     row().w_full().gap(8.0).center_y().child(input).child(send)
 }

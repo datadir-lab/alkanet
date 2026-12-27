@@ -6,6 +6,7 @@
 // Without this, Windows opens a console window next to the app.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use alkanet_messaging_ui::tr;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -14,7 +15,7 @@ fn main() -> ExitCode {
     // The tools for pictures have arguments that start with a dash.
     let chosen = first.filter(|path| !path.to_string_lossy().starts_with('-'));
     let Some(folder) = chosen.or_else(alkanet_desktop::usual_folder) else {
-        eprintln!("The system names no folder for data. Please start with: alkanet <folder>");
+        eprintln!("{}", tr!("open.no-folder"));
         return ExitCode::FAILURE;
     };
     alkanet_desktop::run(folder);

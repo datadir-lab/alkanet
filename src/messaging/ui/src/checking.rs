@@ -5,12 +5,15 @@
 //!
 //! There is no button that only says "checked", because people press it without comparing.
 
+use crate::fields::field;
 use crate::forms::done;
-use crate::parts::{button, field, note, quiet_button};
+use crate::inputs::Input;
+use crate::parts::{button, note, quiet_button};
 use crate::screen::{Chat, Panel, Screen};
+use crate::{tr, tr_count};
 use alkanet_messaging_core::{Compared, Standing, Way};
 use rune::tok::{Theme, type_};
-use rune::{El, TextEdit, row, text};
+use rune::{El, TextEdit, Tx, row, text};
 
 /// A comparison that succeeded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,10 +27,7 @@ impl Screen {
     pub(crate) fn start_check(&mut self) {
         let standing = self.open_chat().map(|chat| chat.standing);
         if standing == Some(Standing::Unconfirmed) {
-            self.problem = Some(
-                "You can compare codes as soon as this person has been online and answered."
-                    .to_owned(),
-            );
+            self.problem = Some(tr!("check.too-early").to_owned());
             return;
         }
         self.code = TextEdit::default();
@@ -37,7 +37,10 @@ impl Screen {
         }
     }
 
-    fn compare(&mut self, way: Way) {
+    fn compare(&mut self, way: Way, tx: &mut Tx) {
+        if !self.are_complete(&[Input::Code], tx) {
+            return;
+        }
         let Some(with) = self.open else {
             return;
         };
@@ -56,17 +59,16 @@ impl Screen {
                 return;
             }
             Compared::Incomplete => {
-                "A code has 30 digits. Some are missing, or there are too many."
+                tr!("code.incomplete")
             }
             Compared::Own => {
-                "This is your own code. Please enter the one that they see on their device."
+                tr!("code.own")
             }
             Compared::FromChat => {
-                "This code was written in a chat. Someone in between could have written it, so it proves nothing. \
-                 Please ask in person or in a call."
+                tr!("code.from-chat")
             }
         };
-        self.problem = Some(problem.to_owned());
+        self.refuse(Input::Code, problem.to_owned(), tx);
     }
 }
 
@@ -77,21 +79,15 @@ pub fn state(chat: &Chat) -> Option<String> {
         return None;
     }
     let Some(checked) = chat.checked else {
-        return Some(format!(
-            "Not checked: you have not compared codes with {name} yet, so this could be someone else."
-        ));
+        return Some(tr!("check.none", name = name));
     };
     let when = match checked.days {
-        0 => "today".to_owned(),
-        1 => "yesterday".to_owned(),
-        days => format!("{days} days ago"),
+        0 => tr!("check.today").to_owned(),
+        days => tr_count!("check.days", days),
     };
     Some(match checked.way {
-        Way::Together => format!("Checked: you compared codes in person {when}."),
-        Way::Call => format!(
-            "Partly checked: you compared codes in a call {when}. Voices and faces can be imitated, so do it again \
-             when you meet."
-        ),
+        Way::Together => tr!("check.together", when = when),
+        Way::Call => tr!("check.call", when = when),
     })
 }
 
@@ -101,47 +97,28 @@ pub fn how(area: El, chat: &Chat, theme: &Theme) -> El {
         let choice = quiet_button(key, label, theme);
         choice.on_press(move |screen: &mut Screen| screen.show(Panel::Check(way)))
     };
-    area.child(title(format!("Is this really {name}?"), theme))
-        .child(note(
-            format!(
-                "You find out by comparing codes, and both of you need the app open. How do you talk to {name} right \
-                 now? This chat does not count, because someone in between could change what it says."
-            ),
-            theme,
-        ))
+    area.child(title(tr!("check.how.title", name = name), theme))
+        .child(note(tr!("check.how.text", name = name), theme))
         .child(
             row()
                 .gap(8.0)
-                .child(way("together", "We are together", Way::Together))
-                .child(way("call", "In a call", Way::Call))
-                .child(done("Not now", theme)),
+                .child(way("together", tr!("check.how.together"), Way::Together))
+                .child(way("call", tr!("check.how.call"), Way::Call))
+                .child(done(tr!("check.how.later"), theme)),
         )
 }
 
 pub fn check(area: El, screen: &Screen, chat: &Chat, way: Way, theme: &Theme) -> El {
     let name = &chat.name;
     let explanation = match way {
-        Way::Together => format!(
-            "{name} opens this chat, presses Check and chooses the same. Then each of you enters the code that the \
-             other device shows."
-        ),
-        Way::Call => format!(
-            "Call {name} yourself, with a number you already had. Do not answer a call for this. {name} opens this \
-             chat and presses Check. Then read your codes to each other."
-        ),
+        Way::Together => tr!("check.text.together", name = name),
+        Way::Call => tr!("check.text.call", name = name),
     };
-    let code = field(
-        "their-code",
-        "The code of the other person",
-        &screen.code,
-        theme,
-        |screen| &mut screen.code,
-    );
-    let compare = button("compare", "Compare");
-    let compare = compare.on_press(move |screen: &mut Screen| screen.compare(way));
-    area.child(title(format!("Compare codes with {name}"), theme))
+    let compare = button("compare", tr!("check.button"));
+    let compare = compare.on_press(move |screen: &mut Screen, tx: &mut Tx| screen.compare(way, tx));
+    area.child(title(tr!("check.title", name = name), theme))
         .child(note(explanation, theme))
-        .child(note("Your code:", theme))
+        .child(note(tr!("check.own"), theme))
         .child(
             text(in_groups(&screen.own_code))
                 .key("own-code")
@@ -150,22 +127,27 @@ pub fn check(area: El, screen: &Screen, chat: &Chat, way: Way, theme: &Theme) ->
                 .w_full()
                 .wrap(),
         )
-        .child(code)
-        .child(row().gap(8.0).child(compare).child(done("Cancel", theme)))
+        .child(field(screen, Input::Code, theme))
+        .child(
+            row()
+                .gap(8.0)
+                .child(compare)
+                .child(done(tr!("button.cancel"), theme)),
+        )
 }
 
 pub fn different(area: El, chat: &Chat, way: Way, theme: &Theme) -> El {
     let name = &chat.name;
-    let again = button("again", "Enter it again");
+    let again = button("again", tr!("check.different.again"));
     let again = again.on_press(move |screen: &mut Screen| screen.show(Panel::Check(way)));
-    area.child(title("The codes are different", theme))
-        .child(crate::parts::warning(format!(
-            "Check every digit once more. If they are still different, someone else may be reading and answering in this \
-             chat. Do not write anything private here. Tell {name} in person, delete this chat, and make a new \
-             invite."
-        ))
-        .key("different"))
-        .child(row().gap(8.0).child(again).child(done("Back", theme)))
+    area.child(title(tr!("check.different.title"), theme))
+        .child(crate::parts::warning(tr!("check.different.text", name = name)).key("different"))
+        .child(
+            row()
+                .gap(8.0)
+                .child(again)
+                .child(done(tr!("button.back"), theme)),
+        )
 }
 
 fn in_groups(code: &str) -> String {

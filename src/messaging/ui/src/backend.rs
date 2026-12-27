@@ -87,5 +87,13 @@ pub struct Start<'a> {
     pub passphrase: &'a str,
 }
 
+/// Why the chats were not opened, as a sentence for people.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Refusal {
+    /// Another passphrase could work.
+    Passphrase(String),
+    Other(String),
+}
+
 /// Opens the saved chats, or creates them.
-pub type Connect = Box<dyn Fn(&Start<'_>) -> Result<Box<dyn Backend>, String>>;
+pub type Connect = Box<dyn Fn(&Start<'_>) -> Result<Box<dyn Backend>, Refusal>>;

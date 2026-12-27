@@ -4,7 +4,7 @@
 //! An app without a window, and a relay for it.
 
 use alkanet_crypto_signal::{RelayIdentity, SystemRandom};
-use alkanet_messaging_ui::{Panel, Screen, view};
+use alkanet_messaging_ui::{Input, Panel, Screen, view};
 use alkanet_relays_core::{Limits, MAX_MESSAGE, Mailboxes};
 use alkanet_routes_core::with_key;
 use alkanet_routes_direct::{read, write};
@@ -53,6 +53,7 @@ pub struct App {
     pub runtime: Runtime<Screen>,
     news: Receiver<()>,
     folder: Arc<Folder>,
+    window: (f32, f32),
 }
 
 /// A folder that is deleted after the test.
@@ -90,6 +91,10 @@ impl App {
 
     /// Opens the window, and stays on the first screen.
     pub fn open(folder: Arc<Folder>) -> Self {
+        Self::open_with(folder, WINDOW)
+    }
+
+    pub fn open_with(folder: Arc<Folder>, window: (f32, f32)) -> Self {
         let (sender, news) = channel();
         let changed = Arc::new(move || {
             let _ = sender.send(());
@@ -99,11 +104,12 @@ impl App {
             scale: 1.0,
         };
         let screen = alkanet_desktop::screen(changed, folder.0.clone());
-        let runtime = Runtime::new(screen, view, WINDOW, env);
+        let runtime = Runtime::new(screen, view, window, env);
         Self {
             runtime,
             news,
             folder,
+            window,
         }
     }
 
@@ -116,8 +122,20 @@ impl App {
         Self::open(folder)
     }
 
+    /// Everything that the screen says is wrong.
     pub fn problem(&self) -> String {
-        self.runtime.state.problem.clone().unwrap_or_default()
+        let screen = &self.runtime.state;
+        let of_fields = Input::ALL
+            .iter()
+            .filter(|input| self.runtime.find(input.key()).is_some())
+            .filter_map(|input| screen.problem_of(*input));
+        let all: Vec<_> = screen
+            .problem
+            .clone()
+            .into_iter()
+            .chain(of_fields)
+            .collect();
+        all.join(" ")
     }
 
     pub fn draw(&mut self) {
@@ -128,16 +146,33 @@ impl App {
 
     pub fn press(&mut self, key: &str) {
         self.draw();
+        self.scroll_to(key);
         let place = self.runtime.find(key);
         let (x, y) =
             place.unwrap_or_else(|| panic!("`{key}` is not on the screen: {}", self.seen()));
         assert!(
-            (0.0..WINDOW.0).contains(&x) && (0.0..WINDOW.1).contains(&y),
+            (0.0..self.window.0).contains(&x) && (0.0..self.window.1).contains(&y),
             "`{key}` is outside the window, at {x}, {y}"
         );
         self.runtime.pointer_down(x, y);
         self.runtime.pointer_up(x, y);
         self.draw();
+    }
+
+    /// The first screen can be longer than a small window.
+    fn scroll_to(&mut self, key: &str) {
+        let (width, height) = self.window;
+        for _ in 0..40 {
+            let Some((_, y)) = self.runtime.find(key) else {
+                return;
+            };
+            if (20.0..height - 20.0).contains(&y) {
+                return;
+            }
+            let step = if y < 20.0 { 60.0 } else { -60.0 };
+            self.runtime.wheel(width / 2.0, height / 2.0, step);
+            self.draw();
+        }
     }
 
     pub fn fill(&mut self, field: &str, content: &str) {

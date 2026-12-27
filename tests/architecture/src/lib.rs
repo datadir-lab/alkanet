@@ -9,5 +9,6 @@ pub mod plugin;
 pub mod readme;
 pub mod slice;
 pub mod source;
+pub mod text;
 pub mod threat;
 pub mod workflow;

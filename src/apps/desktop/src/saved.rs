@@ -5,18 +5,18 @@
 
 use alkanet_crypto_core::CryptoError;
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};
-use alkanet_crypto_vault::{Cost, PassphraseVault};
+use alkanet_crypto_vault::{Cost, MIN_PASSPHRASE, PassphraseVault};
 use alkanet_messaging_core::{Client, Profile};
 use alkanet_messaging_disk::{Disk, OpenError};
 use alkanet_messaging_driver::now;
-use alkanet_messaging_ui::Start;
+use alkanet_messaging_ui::{Refusal, Start, tr};
 use alkanet_routes_core::Mode;
 use std::path::Path;
 
 type Opened = (Disk<PassphraseVault>, Client<SignalSessions>);
 
 /// Unlocks the chats in a folder. If there are none, it creates a new identity there.
-pub fn open(folder: &Path, start: &Start<'_>) -> Result<Opened, String> {
+pub fn open(folder: &Path, start: &Start<'_>) -> Result<Opened, Refusal> {
     let (disk, saved) = Disk::open(folder, Box::new(SystemRandom), |locked| match locked {
         Some(locked) => PassphraseVault::unlock(locked, start.passphrase),
         None => PassphraseVault::create(start.passphrase, Cost::STANDARD, &mut SystemRandom),
@@ -36,17 +36,14 @@ pub fn open(folder: &Path, start: &Start<'_>) -> Result<Opened, String> {
     Ok((disk, restored.unwrap_or_else(new)))
 }
 
-fn explain(error: &OpenError) -> String {
-    match error {
-        OpenError::InUse => "Your chats are already open in another window.".to_owned(),
+fn explain(error: &OpenError) -> Refusal {
+    Refusal::Other(match error {
         OpenError::Locked(CryptoError::ShortPassphrase) => {
-            "The passphrase needs at least 12 characters. Several words are easy to remember."
-                .to_owned()
+            return Refusal::Passphrase(tr!("passphrase.short", count = MIN_PASSPHRASE));
         }
-        OpenError::Locked(_) => "This passphrase does not open your chats.".to_owned(),
-        OpenError::Damaged => {
-            "The saved chats are damaged or incomplete. Nothing was changed.".to_owned()
-        }
-        OpenError::Failed(reason) => format!("The saved chats cannot be opened. ({reason})"),
-    }
+        OpenError::Locked(_) => return Refusal::Passphrase(tr!("open.wrong").to_owned()),
+        OpenError::InUse => tr!("open.in-use").to_owned(),
+        OpenError::Damaged => tr!("open.damaged").to_owned(),
+        OpenError::Failed(reason) => tr!("open.failed", reason = reason),
+    })
 }

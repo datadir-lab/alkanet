@@ -3,16 +3,15 @@
 
 //! What is on the screen, and what happens when a person acts.
 
-use crate::backend::{Backend, Connect, Start};
+use crate::backend::{Backend, Connect};
 use crate::checking::Checked;
+use crate::checks::Refused;
+use crate::inputs::Input;
 use crate::invites::Unused;
 use alkanet_crypto_core::Identity;
 use alkanet_messaging_core::{Doubt, Message, Obstacle, Standing, Way};
 use alkanet_routes_core::Mode;
 use rune::{SecretInput, TextEdit};
-
-const INCOMPLETE_RELAY: &str =
-    "The relay address is not complete. It ends with # and 64 digits and letters.";
 
 /// One contact and the messages with them.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -79,6 +78,11 @@ pub struct Screen {
     pub revealed: Option<Identity>,
     pub panel: Panel,
     pub problem: Option<String>,
+    /// Whether the person has used the form, so that its problems are shown.
+    pub tried: bool,
+    pub(crate) refused: Option<Refused>,
+    /// The field whose explanation is open.
+    pub tip: Option<Input>,
     /// Why changes cannot be saved at the moment.
     pub unsaved: Option<String>,
     pub tor_missing: bool,
@@ -86,14 +90,16 @@ pub struct Screen {
     pub locked: bool,
     pub chats: Vec<Chat>,
     pub open: Option<Identity>,
-    connect: Connect,
+    /// The fewest characters of a new passphrase.
+    pub(crate) shortest: usize,
+    pub(crate) connect: Connect,
     pub(crate) backend: Option<Box<dyn Backend>>,
 }
 
 impl Screen {
-    /// `locked` says whether there are saved chats that need their passphrase.
+    /// `locked` says whether there are saved chats that need their passphrase. `shortest` is the fewest characters of a new one.
     #[must_use]
-    pub fn new(connect: Connect, locked: bool) -> Self {
+    pub fn new(connect: Connect, locked: bool, shortest: usize) -> Self {
         Self {
             name: TextEdit::default(),
             relay: TextEdit::default(),
@@ -110,11 +116,15 @@ impl Screen {
             revealed: None,
             panel: Panel::Chat,
             problem: None,
+            tried: false,
+            refused: None,
+            tip: None,
             unsaved: None,
             tor_missing: false,
             locked,
             chats: Vec::new(),
             open: None,
+            shortest,
             connect,
             backend: None,
         }
@@ -153,40 +163,6 @@ impl Screen {
         true
     }
 
-    /// Opens the client with what is in the form.
-    pub fn start(&mut self) {
-        let (name, relay) = (self.name.text.trim(), self.relay.text.trim());
-        if !self.locked && (name.is_empty() || relay.is_empty()) {
-            self.problem = Some("Please enter a name and a relay.".to_owned());
-            return;
-        }
-        if !self.locked && alkanet_routes_core::key(relay).is_none() {
-            self.problem = Some(INCOMPLETE_RELAY.to_owned());
-            return;
-        }
-        if !self.locked && !self.passphrase.ct_eq(&self.repeated) {
-            self.problem = Some("The two passphrases are different.".to_owned());
-            return;
-        }
-        let opened = self.passphrase.expose_secret(|passphrase| {
-            (self.connect)(&Start {
-                name,
-                relay,
-                passphrase,
-            })
-        });
-        match opened {
-            Ok(backend) => {
-                self.backend = Some(backend);
-                self.problem = None;
-                self.passphrase.clear();
-                self.repeated.clear();
-                self.refresh();
-            }
-            Err(problem) => self.problem = Some(problem),
-        }
-    }
-
     /// Deletes the open chat, after the person confirmed it.
     pub(crate) fn delete(&mut self) {
         let Some(with) = self.open else {
@@ -217,6 +193,8 @@ impl Screen {
     pub(crate) fn show(&mut self, panel: Panel) {
         self.panel = panel;
         self.problem = None;
+        self.tried = false;
+        self.tip = None;
     }
 
     pub(crate) fn show_chat(&mut self, with: Identity) {
