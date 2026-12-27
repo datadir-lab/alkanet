@@ -22,7 +22,8 @@ Thank you for helping. For anything larger than a small fix, please open an issu
 | `cargo xtask gate commit` | Format and staged secret scan, on every commit |
 | `cargo xtask gate checks` | Format, lint, build and tests |
 | `cargo xtask gate policy` | Dependencies, SBOM, vulnerabilities, workflows and secrets |
-| `cargo xtask gate push` | Both of the above, on every push |
+| `cargo xtask gate push` | Both of the above, on every push. Tests run for what changed and what uses it |
+| `cargo xtask gate all` | The same with all tests, as on `main` |
 
 CI runs the same commands. Please do not skip hooks.
 

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Enforces ADR-0002, ADR-0003, ADR-0005 and ADR-0010.
+//! Enforces ADR-0002, ADR-0003, ADR-0005, ADR-0010 and ADR-0033.
 
+use architecture_tests::boundary::missing_tests;
 use architecture_tests::plugin::is_permissive;
 use architecture_tests::source::{files, read};
 use architecture_tests::workflow::{commands_outside_the_gate, unlocked_actions};
@@ -31,6 +32,35 @@ fn hooks_and_ci_use_the_gate() {
         let outside = commands_outside_the_gate(&source);
         assert!(outside.is_empty(), "ADR-0002: {path} runs {outside:?}");
     }
+}
+
+#[test]
+fn slow_checks_are_stopped_and_pointed_out() {
+    let ci = read(".github/workflows/ci.yml");
+    let limits = ci
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("timeout-minutes: "));
+    let limits: Vec<u32> = limits.map(|limit| limit.parse().unwrap()).collect();
+    let jobs = ci
+        .lines()
+        .filter(|line| line.trim().starts_with("runs-on:"));
+    assert_eq!(
+        limits.len(),
+        jobs.count(),
+        "ADR-0033: a job in CI has no time limit"
+    );
+    assert!(
+        limits.iter().all(|limit| *limit <= 15),
+        "ADR-0033: CI may take too long"
+    );
+    let required = [
+        "a_slow_gate_is_pointed_out",
+        "a_change_selects_everything_that_uses_it",
+        "an_unclear_change_selects_everything",
+        "programs_that_tests_start_by_name_are_found",
+    ];
+    let missing = missing_tests(&files("xtask/src", ".rs"), &required);
+    assert!(missing.is_empty(), "ADR-0033: xtask lacks {missing:?}");
 }
 
 #[test]

@@ -18,19 +18,23 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # Only helps with a second build, which CI never does.
+  CARGO_INCREMENTAL: 0
 
 jobs:
   checks:
     name: checks (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
+      # A pull request is checked out merged. Its first parent shows what it changes.
       - uses: actions/checkout@v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
       - run: rustup toolchain install
       - run: bash .github/scripts/install-protoc.sh

@@ -16,6 +16,7 @@ Usage: cargo xtask <command>
   gate checks         format, lint, build and tests
   gate policy         dependencies, SBOM, vulnerabilities, workflows and secrets
   gate push           everything in `checks` and `policy` (pre-push hook)
+  gate all            the same, and also the tests of parts that did not change
   tor                 get the pinned Tor program for the tests, and print its folder
   plugins <folder>    put the plugins next to the app in this folder
   tor-release         check the pinned Tor against the signature of the Tor Project

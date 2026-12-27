@@ -3,11 +3,15 @@
 
 //! The single entry point for checks, used by both the Git hooks and CI.
 
+mod affected;
+mod programs;
 mod steps;
 
+use affected::Affected;
 use std::io::ErrorKind;
 use std::process::{Command, Output};
 use std::thread;
+use std::time::{Duration, Instant};
 use steps::Step;
 
 /// How one step ended, with what it printed.
@@ -18,36 +22,76 @@ enum Outcome {
     Failed(String),
 }
 
+/// Longer than this, and people stop waiting for the result. See ADR-0033.
+const BUDGET: Duration = Duration::from_mins(5);
+
 /// Runs the steps at the same time. Cargo serialises its own steps with its build lock.
 pub fn run(gate: &str) -> Result<(), String> {
     let steps = steps::for_gate(gate)
         .ok_or_else(|| format!("Unknown gate \"{gate}\". Use commit, checks, policy or push."))?;
     let in_ci = std::env::var_os("CI").is_some();
     std::fs::create_dir_all("target/sbom").map_err(|error| format!("target/sbom: {error}"))?;
-    let outcomes: Vec<(Step, Outcome)> = thread::scope(|scope| {
+    let start = Instant::now();
+    let affected = Affected::find(gate, in_ci);
+    let affected = &affected;
+    eprintln!("{affected}");
+    let outcomes: Vec<(Step, Outcome, Duration)> = thread::scope(|scope| {
         let running: Vec<_> = steps
             .iter()
-            .map(|step| (*step, scope.spawn(move || run_step(*step, in_ci))))
+            .map(|step| (*step, scope.spawn(move || timed(*step, affected, in_ci))))
             .collect();
         running
             .into_iter()
             .map(|(step, thread)| {
-                let crashed = |_| Outcome::Failed("the step crashed".to_owned());
-                (step, thread.join().unwrap_or_else(crashed))
+                let crashed = Outcome::Failed("the step crashed".to_owned());
+                let (outcome, took) = thread.join().unwrap_or((crashed, Duration::ZERO));
+                (step, outcome, took)
             })
             .collect()
     });
-    report(&outcomes)
+    let result = report(&outcomes);
+    eprintln!("{}", summary(gate, start.elapsed(), in_ci));
+    result
 }
 
-fn report(outcomes: &[(Step, Outcome)]) -> Result<(), String> {
+fn timed(step: Step, affected: &Affected, in_ci: bool) -> (Outcome, Duration) {
+    let start = Instant::now();
+    let outcome = match step {
+        Step::Test => programs::run(affected, in_ci),
+        Step::Lint | Step::Build if affected.no_code() => {
+            Outcome::Skipped("no code changed".to_owned())
+        }
+        _ => run_step(step, in_ci),
+    };
+    (outcome, start.elapsed())
+}
+
+/// GitHub shows lines that start with `::warning` next to the result.
+fn summary(gate: &str, took: Duration, in_ci: bool) -> String {
+    let (seconds, budget) = (took.as_secs(), BUDGET.as_secs());
+    if took <= BUDGET {
+        return format!("The gate `{gate}` took {seconds} s of at most {budget} s.");
+    }
+    let mark = if in_ci {
+        "::warning title=Slow checks::"
+    } else {
+        "SLOW: "
+    };
+    format!(
+        "{mark}The gate `{gate}` took {seconds} s, but should take at most {budget} s. See ADR-0033."
+    )
+}
+
+/// The times include waiting for the build lock of Cargo.
+fn report(outcomes: &[(Step, Outcome, Duration)]) -> Result<(), String> {
     let mut failed = Vec::new();
-    for (step, outcome) in outcomes {
+    for (step, outcome, took) in outcomes {
+        let took = took.as_secs();
         match outcome {
-            Outcome::Passed(output) => eprintln!("PASS {step:?}\n{output}"),
+            Outcome::Passed(output) => eprintln!("PASS {step:?} after {took} s\n{output}"),
             Outcome::Skipped(reason) => eprintln!("SKIP {step:?}: {reason}"),
             Outcome::Failed(output) => {
-                eprintln!("FAIL {step:?}\n{output}");
+                eprintln!("FAIL {step:?} after {took} s\n{output}");
                 failed.push(format!("{step:?}"));
             }
         }
@@ -104,7 +148,8 @@ fn text(output: &Output) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Outcome, Step, report, run_command, steps};
+    use super::{BUDGET, Outcome, Step, report, run_command, steps, summary};
+    use std::time::Duration;
 
     #[test]
     fn push_covers_exactly_what_ci_runs() {
@@ -131,10 +176,18 @@ mod tests {
     }
 
     #[test]
+    fn a_slow_gate_is_pointed_out() {
+        assert!(summary("push", BUDGET, true).starts_with("The gate"));
+        let slow = BUDGET + Duration::from_secs(1);
+        assert!(summary("push", slow, true).starts_with("::warning"));
+        assert!(summary("push", slow, false).starts_with("SLOW"));
+    }
+
+    #[test]
     fn one_failure_fails_the_gate() {
-        let passed = || (Step::Format, Outcome::Passed(String::new()));
+        let passed = || (Step::Format, Outcome::Passed(String::new()), Duration::ZERO);
         assert_eq!(report(&[passed()]), Ok(()));
-        let failed = (Step::Test, Outcome::Failed(String::new()));
+        let failed = (Step::Test, Outcome::Failed(String::new()), Duration::ZERO);
         assert_eq!(report(&[passed(), failed]), Err("Failed: Test".to_owned()));
     }
 }

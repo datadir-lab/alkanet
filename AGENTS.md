@@ -18,6 +18,8 @@ Alkanet is a private, resilient messenger. It is an early prototype.
 ## Always
 
 - Run `cargo xtask gate push` before saying that work is done, and report what it printed.
+- Look at the times that the gate prints. If it says `SLOW`, make it faster in the same pull request, without
+  removing tests ([ADR-0033](docs/adr/0033-checks-stay-fast.md)).
 - Work from an open issue, and link it: `- Closes #12`, or `- Part of #12` if work remains.
 - Open an issue in the right milestone for anything you find but do not finish.
 - Write the failing test first. For anything that lets someone in, write the attack first.
