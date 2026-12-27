@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! People with real devices and connections, in private mode.
+
+use alkanet_crypto_core::{Identity, Moment};
+use alkanet_crypto_signal::{SignalSessions, SystemRandom};
+use alkanet_messaging_core::{Client, Profile, Request, State};
+use alkanet_messaging_driver::{Device, Nowhere, Surroundings, now};
+use alkanet_relays_core::MAX_MESSAGE;
+use alkanet_routes_core::Mode;
+use alkanet_routes_direct::{ask, exchange};
+use alkanet_routes_tor::Tor;
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, channel};
+use std::time::{Duration, Instant};
+
+/// A person with a device in private mode.
+pub struct Person {
+    pub device: Device<SignalSessions>,
+    news: Receiver<()>,
+}
+
+impl Person {
+    #[must_use]
+    pub fn start(name: &str, relay: &str, tor: &Arc<Tor>) -> Self {
+        let profile = Profile {
+            name: name.to_owned(),
+            relay: relay.to_owned(),
+        };
+        let sessions = SignalSessions::new(&mut SystemRandom);
+        let client = Client::new(sessions, profile, Mode::Private, now(&mut SystemRandom));
+        let (sender, news) = channel();
+        let tor = Arc::clone(tor);
+        let connection = move |request: &Request| match request.mode {
+            Mode::Fast => ask(&request.relay, &request.bytes, MAX_MESSAGE).ok(),
+            Mode::Private => {
+                let mut connection = tor.connect(&request.relay, &request.lane.0).ok()?;
+                exchange(&mut connection, &request.bytes, MAX_MESSAGE).ok()
+            }
+        };
+        let surroundings = Surroundings {
+            random: Box::new(SystemRandom),
+            store: Box::new(Nowhere),
+            routes: vec![Mode::Fast, Mode::Private],
+            connection: Box::new(connection),
+            changed: Box::new(move || {
+                let _ = sender.send(());
+            }),
+        };
+        let device = Device::start(client, surroundings);
+        Self { device, news }
+    }
+
+    /// Accepts an invite of someone, and writes to them at once.
+    ///
+    /// # Panics
+    /// If that is not possible.
+    pub fn meet(&self, inviter: &Self, text: &str) -> Identity {
+        let invite = inviter.device.act(Client::invite).expect("nothing is full");
+        let accept =
+            |client: &mut Client<_>, moment: Moment<'_>| client.accept(&invite, "Friend", moment);
+        let with = self.device.act(accept).expect("the invite is new");
+        let write = |client: &mut Client<_>, moment: Moment<'_>| client.write(with, text, moment);
+        self.device.act(write).expect("they are contacts");
+        with
+    }
+
+    /// Waits until something is true.
+    ///
+    /// # Panics
+    /// If it takes too long.
+    pub fn wait(&self, what: &str, reached: impl Fn(&Client<SignalSessions>) -> bool) {
+        let start = Instant::now();
+        while !self.device.act(|client, _| reached(client)) {
+            assert!(start.elapsed() < Duration::from_secs(180), "{what}");
+            let _ = self.news.recv_timeout(Duration::from_secs(1));
+        }
+    }
+}
+
+/// The states of all messages, in order.
+#[must_use]
+pub fn states(client: &Client<SignalSessions>) -> Vec<State> {
+    let contacts = client.contacts().values();
+    let messages = contacts.flat_map(|contact| contact.messages.iter());
+    messages.map(|message| message.state).collect()
+}

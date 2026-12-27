@@ -5,6 +5,7 @@
 
 mod gate;
 mod policy;
+mod tor;
 
 use std::process::ExitCode;
 
@@ -15,6 +16,7 @@ Usage: cargo xtask <command>
   gate checks         format, lint, build and tests
   gate policy         dependencies, SBOM, vulnerabilities, workflows and secrets
   gate push           everything in `checks` and `policy` (pre-push hook)
+  tor                 get the pinned Tor program for the tests, and print its folder
   commit-msg <file>   check a commit message file
   check-pr            check the pull request described by PR_* variables
   sync-issues         update the issues linked from that pull request
@@ -28,6 +30,7 @@ fn main() -> ExitCode {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let (result, failure) = match args.as_slice() {
         ["gate", tier] => (gate::run(tier), 1),
+        ["tor"] => (tor::fetch(), 1),
         ["commit-msg", path] => (policy::commit::check_file(path), 1),
         ["check-pr"] => (policy::pull_request::check_environment(), 1),
         ["sync-issues"] => (policy::issues::sync(), 1),

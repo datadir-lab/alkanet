@@ -51,6 +51,18 @@ fn forward(mut connection: TcpStream, relay: &Relay, paths: &Paths) -> Option<()
     take(&mut connection, 2)?;
     assert!(onion().as_bytes().starts_with(&host), "only our relay");
     connection.write_all(&[5, 0, 0, 1, 0, 0, 0, 0, 0, 0]).ok()?;
+    answer(connection, relay, path, paths)
+}
+
+/// Lets the relay answer one request, and notes the mailbox that the path was used for.
+/// # Panics
+/// If the request is not one of ours.
+pub fn answer(
+    mut connection: TcpStream,
+    relay: &Relay,
+    path: Vec<u8>,
+    paths: &Paths,
+) -> Option<()> {
     let request = read(&mut connection, MAX_MESSAGE).ok()?;
     let mut read = Vec::new();
     let answer = relay.answer_and_show(&request, 1, |bytes| read.push(bytes.to_vec()))?;

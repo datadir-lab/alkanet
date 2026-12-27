@@ -2,7 +2,7 @@
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
 //! Enforces ADR-0011, ADR-0012, ADR-0013, ADR-0014, ADR-0016, ADR-0018, ADR-0021,
-//! ADR-0024, ADR-0025, ADR-0026 and ADR-0027.
+//! ADR-0024, ADR-0025, ADR-0026, ADR-0027 and ADR-0028.
 
 use architecture_tests::boundary::{
     is_carrier, is_cryptographic, is_no_std, keeps_messages_sealed, missing_tests, restores_std,
@@ -121,6 +121,30 @@ fn attacks_on_the_way_to_a_relay_are_tested() {
     ];
     let missing = missing_tests(&sources, &required);
     assert!(missing.is_empty(), "ADR-0027: {missing:?} are missing");
+}
+
+/// These are listed in a table instead of being marked as tests.
+#[test]
+fn private_mode_is_tested_with_the_real_tor() {
+    let list = read("tests/tor/tests/network/main.rs");
+    for test in [
+        "two_people_talk_and_each_mailbox_has_its_own_circuit",
+        "messages_wait_while_tor_is_off",
+        "tor_keeps_lanes_apart",
+        "tor_refuses_everything_but_onion_services",
+        "tor_stops_when_its_owner_is_killed",
+        "nothing_left_this_computer",
+    ] {
+        assert!(
+            list.contains(&format!("::{test})")),
+            "ADR-0028: {test} is missing"
+        );
+    }
+    let settings = read("tests/tor/src/config.rs");
+    assert!(
+        settings.contains("OutboundBindAddress 127.0.0.1"),
+        "ADR-0028: connections could leave"
+    );
 }
 
 #[test]

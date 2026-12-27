@@ -1,0 +1,26 @@
+[package]
+name = "tor-tests"
+description = "Whole conversations through the official Tor program, on a private network."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+doctest = false
+
+# Its own `main` starts one network, runs all tests on it, and stops it.
+[[test]]
+name = "network"
+harness = false
+
+[dependencies]
+e2e-tests.workspace = true
+
+[dev-dependencies]
+alkanet-messaging-core.workspace = true
+alkanet-routes-tor.workspace = true
+
+[lints]
+workspace = true

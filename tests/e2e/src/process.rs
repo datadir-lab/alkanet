@@ -9,9 +9,9 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::OnceLock;
 use std::sync::mpsc::{Receiver, channel};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-/// Real time after which waiting for a line counts as a failure.
+/// Usual real time after which waiting for a line counts as a failure.
 const PATIENCE: Duration = Duration::from_secs(30);
 
 pub struct Program {
@@ -19,6 +19,7 @@ pub struct Program {
     input: ChildStdin,
     lines: Receiver<String>,
     seen: Vec<String>,
+    patience: Duration,
 }
 
 impl Program {
@@ -40,11 +41,17 @@ impl Program {
         let named = |path: &&PathBuf| path.file_stem().is_some_and(|stem| stem == name);
         let path = programs().iter().find(named);
         let mut command = Command::new(path.expect("the program was built"));
-        command
-            .args(arguments)
-            .envs(variables.iter().copied())
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped());
+        command.args(arguments).envs(variables.iter().copied());
+        Self::run(command)
+    }
+
+    /// Starts any program.
+    ///
+    /// # Panics
+    /// If it does not start.
+    #[must_use]
+    pub fn run(mut command: Command) -> Self {
+        command.stdin(Stdio::piped()).stdout(Stdio::piped());
         let mut child = command.spawn().expect("the program starts");
         let input = child.stdin.take().expect("input is piped");
         let output = child.stdout.take().expect("output is piped");
@@ -61,7 +68,19 @@ impl Program {
             input,
             lines,
             seen: Vec::new(),
+            patience: PATIENCE,
         }
+    }
+
+    /// The number that the system gave it.
+    #[must_use]
+    pub fn id(&self) -> u32 {
+        self.child.id()
+    }
+
+    /// For programs that need more time than usual.
+    pub const fn set_patience(&mut self, patience: Duration) {
+        self.patience = patience;
     }
 
     /// # Panics
@@ -75,15 +94,28 @@ impl Program {
     /// # Panics
     /// If there is none in time. Prints what the program said instead.
     pub fn wait_for(&mut self, start: &str) -> String {
+        let line = self.wait(self.patience, start, |line| line.starts_with(start));
+        line[start.len()..].to_owned()
+    }
+
+    /// Waits for a certain line.
+    ///
+    /// # Panics
+    /// If there is none within the limit. Prints what the program said instead.
+    pub fn wait_until(&mut self, limit: Duration, wanted: impl Fn(&str) -> bool) -> String {
+        self.wait(limit, "the wanted text", wanted)
+    }
+
+    fn wait(&mut self, limit: Duration, what: &str, wanted: impl Fn(&str) -> bool) -> String {
+        let end = Instant::now() + limit;
         loop {
-            let Ok(line) = self.lines.recv_timeout(PATIENCE) else {
-                panic!(
-                    "no line starts with `{start}`. It said:\n  {}",
-                    self.seen.join("\n  ")
-                );
+            let left = end.saturating_duration_since(Instant::now());
+            let Ok(line) = self.lines.recv_timeout(left) else {
+                let said = self.seen.join("\n  ");
+                panic!("no line has `{what}`. It said:\n  {said}");
             };
-            if let Some(rest) = line.strip_prefix(start) {
-                return rest.to_owned();
+            if wanted(&line) {
+                return line;
             }
             self.seen.push(line);
         }
