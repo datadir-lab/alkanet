@@ -13,6 +13,7 @@ mod plain;
 mod pretending;
 mod public;
 mod receipts;
+mod repeating;
 mod saved;
 mod strangers;
 mod telling;
