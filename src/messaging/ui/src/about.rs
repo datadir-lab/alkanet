@@ -31,11 +31,14 @@ pub fn view(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     };
     let delete = quiet_button("delete", tr!("about.delete"), theme);
     let delete = delete.on_press(|screen: &mut Screen| screen.show(Panel::Delete));
+    let introduce = quiet_button("introduce", tr!("introduce.button"), theme);
+    let introduce = introduce.on_press(|screen: &mut Screen| screen.show(Panel::Introduce));
     let area = area.child(title).child(note(claimed, theme));
     let area = telling::tell(area, screen, chat, theme);
     receipts(area, chat, theme).child(
         row()
             .gap(8.0)
+            .child(introduce)
             .child(delete)
             .child(done(tr!("button.back"), theme)),
     )

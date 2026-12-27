@@ -3,6 +3,7 @@
 
 //! What a person can type.
 
+use crate::introducing::Introducing;
 use crate::naming::Naming;
 use alkanet_messaging_core::Way;
 use alkanet_routes_core::Mode;
@@ -24,6 +25,12 @@ commands:
   rename <your name>        change your own name, and tell nobody
   tell <name> [your name]   tell one contact your name, or take it back
   names                     list who knows which name of yours
+  introduce <name> <other> <word> <other word>
+                            let two contacts meet. Each word is what the other one is told
+  suggestions               list whom your contacts want you to meet
+  meet <friend> <name> [your name]
+                            agree to the first suggestion of <friend>, and call the person <name>
+  ignore <friend>           remove the first suggestion of <friend>, and tell nobody
   receipts <name> on|off    choose whether they are told that messages arrived
   delete <name>             delete a contact and the chat for good
   quit";
@@ -60,6 +67,7 @@ pub enum Command {
         code: String,
     },
     Naming(Naming),
+    Introducing(Introducing),
     Receipts {
         name: String,
         allowed: bool,
@@ -78,6 +86,9 @@ impl Command {
         match word {
             "invites" if rest.is_empty() => Some(Self::Invites),
             "names" | "rename" | "tell" => Naming::parse(word, rest).map(Self::Naming),
+            "introduce" | "suggestions" | "meet" | "ignore" => {
+                Introducing::parse(word, rest).map(Self::Introducing)
+            }
             "code" if rest.is_empty() => Some(Self::Code),
             "check" => check(name, other),
             "quit" if rest.is_empty() => Some(Self::Quit),
@@ -207,6 +218,9 @@ mod tests {
             "accept Ana",
             "receipts Ana",
             "rename",
+            "introduce Ana Ben Ana",
+            "meet Ana",
+            "ignore",
             "tell",
             "check",
             "check Ana",

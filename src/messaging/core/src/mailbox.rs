@@ -3,8 +3,10 @@
 
 //! Our mailboxes at a relay.
 
+use crate::introducing::{read_introducer, write_introducer};
+use crate::records;
 use alkanet_crypto_core::Identity;
-use alkanet_envelope_core::Address;
+use alkanet_envelope_core::{Address, FormatError, Reader, Writer};
 use alkanet_relays_core::{Request as RelayRequest, Secret};
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -19,6 +21,8 @@ pub struct Offer {
     pub expires_at: u64,
     /// Someone sent something else than a request. Nobody can use the invite any more.
     pub spoiled: bool,
+    /// Who suggested to meet this person.
+    pub introduced_by: Option<Identity>,
 }
 
 /// A place where one contact, or whoever uses an invite, leaves messages for us.
@@ -76,5 +80,44 @@ impl Mailbox {
         } else {
             RelayRequest::Open { address, secret }.encode()
         }
+    }
+}
+
+impl Mailbox {
+    pub fn write(&self) -> Writer {
+        let writer = records::write().fixed(&self.secret.0);
+        let Some(offer) = &self.offer else {
+            return writer;
+        };
+        let writer = writer.sized(&offer.keys).number(offer.expires_at);
+        let writer = writer
+            .sized(offer.name.as_bytes())
+            .byte(offer.spoiled.into());
+        write_introducer(offer.introduced_by, writer)
+    }
+}
+
+impl Offer {
+    /// Older invites had no keys here, or no end and no name. They do not work any more, and end at once.
+    pub fn read(value: &mut Reader<'_>) -> Result<Self, FormatError> {
+        let mut offer = Self {
+            name: String::new(),
+            keys: Vec::new(),
+            expires_at: 0,
+            spoiled: false,
+            introduced_by: None,
+        };
+        if !value.is_empty() {
+            offer.keys = value.sized()?.to_vec();
+        }
+        if !value.is_empty() {
+            offer.expires_at = value.number()?;
+            offer.name = value.text()?;
+        }
+        if !value.is_empty() {
+            offer.spoiled = value.byte()? != 0;
+        }
+        offer.introduced_by = read_introducer(value)?;
+        Ok(offer)
     }
 }

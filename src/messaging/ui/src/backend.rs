@@ -7,7 +7,7 @@ use crate::invites::Unused;
 use crate::screen::Chat;
 use alkanet_crypto_core::Identity;
 use alkanet_envelope_core::Address;
-use alkanet_messaging_core::{Compared, Names, Way};
+use alkanet_messaging_core::{Compared, Names, Suggestion, Way};
 use alkanet_routes_core::Mode;
 
 /// The running client. Errors are sentences for people.
@@ -68,6 +68,26 @@ pub trait Backend {
     /// # Errors
     /// If the contact is unknown, or not accepted.
     fn tell_name(&mut self, with: Identity, name: &str) -> Result<(), String>;
+
+    /// Introduces two contacts, with what each is told about the other. The first one is asked first.
+    ///
+    /// # Errors
+    /// If one of them is unknown, or has not shown an account yet.
+    fn introduce(&mut self, pair: [(Identity, &str); 2]) -> Result<(), String>;
+
+    /// Agrees to meet someone whom a contact suggested. Returns who it is, if they agreed before.
+    ///
+    /// # Errors
+    /// If the suggestion does not work any more.
+    fn meet(
+        &mut self,
+        from: Identity,
+        suggestion: &Suggestion,
+        names: Names<'_>,
+    ) -> Result<Option<Identity>, String>;
+
+    /// Removes a suggestion, and tells nobody.
+    fn ignore(&mut self, from: Identity, suggestion: &Suggestion);
 
     /// Chooses whether a contact is told that messages arrived.
     ///

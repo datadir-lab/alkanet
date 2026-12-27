@@ -3,7 +3,7 @@
 
 //! Every field of every form, and what it says about itself. See ADR-0035.
 
-use crate::{Screen, tr};
+use crate::{Screen, introducing, tr};
 use rune::{SecretInput, TextEdit};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -16,12 +16,14 @@ pub enum Input {
     Contact,
     Invite,
     Own,
+    First,
+    Second,
     Code,
 }
 
 /// What a field says about itself. Empty texts are not shown.
 pub struct Words {
-    pub label: &'static str,
+    pub label: String,
     /// Always visible, for what everyone needs.
     pub hint: String,
     /// Inside the empty field. It disappears while typing, so it must not be needed.
@@ -31,7 +33,7 @@ pub struct Words {
 }
 
 impl Input {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 11] = [
         Self::Name,
         Self::Relay,
         Self::Passphrase,
@@ -40,6 +42,8 @@ impl Input {
         Self::Contact,
         Self::Invite,
         Self::Own,
+        Self::First,
+        Self::Second,
         Self::Code,
     ];
 
@@ -55,6 +59,8 @@ impl Input {
             Self::Contact => "contact-name",
             Self::Invite => "invite-field",
             Self::Own => "own-name",
+            Self::First => "first-name",
+            Self::Second => "second-name",
             Self::Code => "their-code",
         }
     }
@@ -71,6 +77,7 @@ impl Input {
             Self::Contact => tr!("contact.hint"),
             Self::Invite => tr!("invite-text.hint"),
             Self::Own => tr!("own.hint"),
+            Self::First | Self::Second => tr!("introduce.hint"),
             Self::Passphrase | Self::Repeated | Self::Code => "",
         };
         let hint = if self == Self::Passphrase && !screen.locked {
@@ -79,7 +86,7 @@ impl Input {
             hint.to_owned()
         };
         Words {
-            label: self.label(),
+            label: self.label(screen),
             hint,
             example: match self {
                 Self::Relay => tr!("relay.example"),
@@ -95,8 +102,8 @@ impl Input {
         }
     }
 
-    fn label(self) -> &'static str {
-        match self {
+    fn label(self, screen: &Screen) -> String {
+        let label = match self {
             Self::Name => tr!("name.label"),
             Self::Relay => tr!("relay.label"),
             Self::Passphrase => tr!("passphrase.label"),
@@ -105,8 +112,10 @@ impl Input {
             Self::Contact => tr!("contact.label"),
             Self::Invite => tr!("invite-text.label"),
             Self::Own => tr!("own.label"),
+            Self::First | Self::Second => return introducing::label(screen, self == Self::First),
             Self::Code => tr!("code.label"),
-        }
+        };
+        label.to_owned()
     }
 }
 
@@ -119,6 +128,8 @@ impl Screen {
             Input::Contact => &mut self.contact_name,
             Input::Invite => &mut self.invite,
             Input::Own => &mut self.own_name,
+            Input::First => &mut self.first_name,
+            Input::Second => &mut self.second_name,
             // Secrets have their own kind of field, and never get here.
             Input::Code | Input::Passphrase | Input::Repeated => &mut self.code,
         }
@@ -132,6 +143,8 @@ impl Screen {
             Input::Contact => &self.contact_name,
             Input::Invite => &self.invite,
             Input::Own => &self.own_name,
+            Input::First => &self.first_name,
+            Input::Second => &self.second_name,
             Input::Code | Input::Passphrase | Input::Repeated => &self.code,
         }
     }

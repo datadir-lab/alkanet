@@ -15,7 +15,6 @@ use alkanet_envelope_core::{Address, EventId, FormatError, Reader, Writer};
 use alkanet_identity_core::{Own, SavedAccount};
 use alkanet_relays_core::Secret;
 use alkanet_routes_core::Mode;
-use alloc::string::String;
 use alloc::vec::Vec;
 
 /// What was saved is damaged, or from a newer version.
@@ -134,42 +133,6 @@ fn own<S: Sessions>(
     }
 }
 
-impl Mailbox {
-    pub(crate) fn write(&self) -> Writer {
-        let writer = records::write().fixed(&self.secret.0);
-        let Some(offer) = &self.offer else {
-            return writer;
-        };
-        let writer = writer.sized(&offer.keys).number(offer.expires_at);
-        writer
-            .sized(offer.name.as_bytes())
-            .byte(offer.spoiled.into())
-    }
-}
-
-impl Offer {
-    /// Older invites had no keys here, or no end and no name. They do not work any more, and end at once.
-    fn read(value: &mut Reader<'_>) -> Result<Self, FormatError> {
-        let mut offer = Self {
-            name: String::new(),
-            keys: Vec::new(),
-            expires_at: 0,
-            spoiled: false,
-        };
-        if !value.is_empty() {
-            offer.keys = value.sized()?.to_vec();
-        }
-        if !value.is_empty() {
-            offer.expires_at = value.number()?;
-            offer.name = value.text()?;
-        }
-        if !value.is_empty() {
-            offer.spoiled = value.byte()? != 0;
-        }
-        Ok(offer)
-    }
-}
-
 impl Profile {
     pub(crate) fn write(&self, mode: Mode, account: &PublicKey) -> Writer {
         records::write()
@@ -205,7 +168,8 @@ impl Contact {
             .sized(self.name.as_bytes());
         let writer = self.who.write(writer).sized(self.claimed.as_bytes());
         let writer = writer.sized(self.request.as_deref().unwrap_or_default());
-        self.write_told(self.receipts.write(Check::write(self.check, writer)))
+        let writer = self.receipts.write(Check::write(self.check, writer));
+        self.write_introductions(self.write_told(writer))
     }
 
     fn read(value: &mut Reader<'_>) -> Result<Self, FormatError> {
@@ -231,6 +195,7 @@ impl Contact {
             contact.receipts = Receipts::read(value)?;
         }
         contact.read_told(value)?;
+        contact.read_introductions(value)?;
         Ok(contact)
     }
 

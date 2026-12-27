@@ -47,6 +47,7 @@ pub fn obey(device: &Device<SignalSessions>, command: &Command) -> String {
             check(device, name, identity, (*way, code))
         }),
         Command::Naming(naming) => naming.obey(device),
+        Command::Introducing(introducing) => introducing.obey(device),
         Command::Receipts { name, allowed } => with_contact(device, name, |identity| {
             let changed = device.act(|client, _| client.set_receipts(identity, *allowed));
             let word = if *allowed { "on" } else { "off" };

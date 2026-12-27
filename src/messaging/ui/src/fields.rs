@@ -21,7 +21,7 @@ pub fn field(screen: &Screen, input: Input, theme: &Theme) -> El {
     };
     let edit = edit
         .key(input.key())
-        .label(words.label)
+        .label(words.label.clone())
         .grow(1.0)
         .min_w(0.0)
         .color(theme.text)
@@ -44,7 +44,9 @@ pub fn field(screen: &Screen, input: Input, theme: &Theme) -> El {
 
 /// The label, and a question mark if there is more to know.
 fn heading(screen: &Screen, input: Input, words: &Words, theme: &Theme) -> El {
-    let label = text(words.label).font(type_::LABEL).color(theme.text);
+    let label = text(words.label.clone())
+        .font(type_::LABEL)
+        .color(theme.text);
     let line = row().w_full().gap(6.0).center_y().child(label);
     if words.tip.is_empty() {
         return line;
@@ -64,7 +66,7 @@ fn help(screen: &Screen, input: Input, words: &Words, theme: &Theme) -> El {
     row()
         .key(format!("help-{}", input.key()))
         .role("button")
-        .label(tr!("field.help", field = words.label))
+        .label(tr!("field.help", field = words.label.as_str()))
         .focusable(true)
         .w(24.0)
         .h(24.0)

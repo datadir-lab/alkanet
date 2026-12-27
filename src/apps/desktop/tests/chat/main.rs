@@ -7,6 +7,7 @@ mod about;
 mod app;
 mod checking;
 mod forms;
+mod introducing;
 mod strangers;
 
 use alkanet_messaging_core::State;

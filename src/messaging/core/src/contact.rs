@@ -4,6 +4,7 @@
 //! A person we can write to, and what was said.
 
 use crate::checking::Check;
+use crate::introducing::{Promise, Suggestion};
 use crate::receipts::Receipts;
 use crate::who::{Standing, Who};
 use alkanet_crypto_core::{Identity, PublicKey};
@@ -70,6 +71,12 @@ pub struct Contact {
     pub unreadable: u32,
     /// When and how we compared codes with them, if we did.
     pub check: Option<Check>,
+    /// The contact who introduced us. It says nothing about who they are.
+    pub introduced_by: Option<Identity>,
+    /// People whom this contact wants us to meet.
+    pub suggestions: Vec<Suggestion>,
+    /// Introductions to which this contact has to agree first.
+    pub(crate) promises: Vec<Promise>,
     /// The keys of the invite that they used, until we agree to have this contact.
     pub(crate) request: Option<Vec<u8>>,
     pub(crate) receipts: Receipts,
@@ -91,6 +98,9 @@ impl Contact {
             messages: Vec::new(),
             unreadable: 0,
             check: None,
+            introduced_by: None,
+            suggestions: Vec::new(),
+            promises: Vec::new(),
             request: None,
             receipts: Receipts::default(),
             who,

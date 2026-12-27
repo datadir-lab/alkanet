@@ -11,7 +11,13 @@ use rune::{Env, Runtime};
 
 /// What people wrote themselves.
 fn of_people() -> Vec<String> {
-    let typed = ["Ana", "relay.example:4600", "alkanet:pretended"];
+    let typed = [
+        "Ana",
+        "Ben from the garden",
+        "Lena from the choir",
+        "relay.example:4600",
+        "alkanet:pretended",
+    ];
     let mut texts = typed.map(str::to_owned).to_vec();
     for chat in Pretended.chats() {
         texts.extend(chat.messages.into_iter().map(|message| message.text));

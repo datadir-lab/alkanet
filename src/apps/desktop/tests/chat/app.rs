@@ -4,6 +4,7 @@
 //! An app without a window, and a relay for it.
 
 use alkanet_crypto_signal::{RelayIdentity, SystemRandom};
+use alkanet_messaging_core::Standing;
 use alkanet_messaging_ui::{Input, Panel, Screen, view};
 use alkanet_relays_core::{Limits, MAX_MESSAGE, Mailboxes};
 use alkanet_routes_core::with_key;
@@ -175,6 +176,15 @@ impl App {
         }
     }
 
+    /// Opens the chat with this person.
+    pub fn choose(&mut self, name: &str) {
+        let chats = &self.runtime.state.chats;
+        let chat = chats.iter().find(|chat| chat.name == name);
+        let with = chat.expect("they are in the list").with;
+        self.runtime.update(|screen, _| screen.open = Some(with));
+        self.draw();
+    }
+
     pub fn fill(&mut self, field: &str, content: &str) {
         self.press(field);
         self.runtime
@@ -229,21 +239,33 @@ impl App {
 pub fn ana_and_ben() -> (App, App) {
     let relay = start_relay();
     let (mut ana, mut ben) = (App::start("Ana", &relay), App::start("Ben", &relay));
+    become_contacts((&mut ana, "Ana"), (&mut ben, "Ben"));
+    (ana, ben)
+}
 
+/// The second one uses an invite of the first one.
+pub fn become_contacts((ana, ana_name): (&mut App, &str), (ben, ben_name): (&mut App, &str)) {
+    let before = ana.runtime.state.chats.len();
     ana.press("invite");
-    ana.fill("guest-name", "Ben");
+    ana.fill("guest-name", ben_name);
     ana.press("make-invite");
     let Panel::NewInvite(invite) = ana.runtime.state.panel.clone() else {
         panic!("the invite is shown");
     };
     ana.press("done");
     ben.press("use-invite");
-    ben.fill("contact-name", "Ana");
+    ben.fill("contact-name", ana_name);
     ben.fill("invite-field", &invite);
     ben.press("add");
     ana.wait("someone used the invite", |screen| {
-        screen.open_chat().is_some()
+        screen.chats.len() > before
     });
+    ana.choose(ben_name);
     ana.press("allow");
-    (ana, ben)
+    ben.choose(ana_name);
+    ben.wait("they know each other", |screen| {
+        screen
+            .open_chat()
+            .is_some_and(|chat| chat.standing == Standing::Confirmed)
+    });
 }

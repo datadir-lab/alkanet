@@ -57,6 +57,7 @@ impl<S: Sessions> Client<S> {
         }
         let mut contact = Contact::new(offer.name, self.mode, hello.to, who);
         (contact.claimed, contact.request) = (claimed, Some(offer.keys));
+        contact.introduced_by = offer.introduced_by;
         self.contacts.insert(from, contact);
     }
 
