@@ -3,6 +3,7 @@
 
 //! The main area: a conversation, or one of the [`forms`].
 
+use crate::checking;
 use crate::forms;
 use crate::invites;
 use crate::parts::{accent, button, note, problem, quiet_button, warning};
@@ -18,7 +19,9 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
         (Panel::Invite, _) => invites::invite(area, screen, theme),
         (Panel::NewInvite(invite), _) => invites::new_invite(area, invite, theme),
         (Panel::UseInvite, _) => invites::use_invite(area, screen, theme),
-        (Panel::Safety(number), Some(chat)) => forms::safety(area, number, chat, theme),
+        (Panel::HowToCheck, Some(chat)) => checking::how(area, chat, theme),
+        (Panel::Check(way), Some(chat)) => checking::check(area, screen, chat, *way, theme),
+        (Panel::Different(way), Some(chat)) => checking::different(area, chat, *way, theme),
         (Panel::Delete, Some(chat)) => forms::delete(area, chat, theme),
         (Panel::Direct, Some(chat)) => forms::direct(area, chat, theme),
         (_, Some(chat)) if chat.standing == Standing::Requested => {
@@ -61,6 +64,10 @@ fn conversation(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
         Some(explanation) => area.child(note(explanation, theme).key("standing")),
         None => area,
     };
+    let area = match checking::state(chat) {
+        Some(state) => area.child(note(state, theme).key("checked")),
+        None => area,
+    };
     let area = match invites::doubt(chat) {
         Some(doubt) => area.child(warning(doubt).key("doubt")),
         None => area,
@@ -79,7 +86,7 @@ fn conversation(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
 }
 
 fn header(chat: &Chat, theme: &Theme) -> El {
-    let compare = quiet_button("compare", "Compare numbers", theme);
+    let check = quiet_button("check", "Check", theme);
     let delete = quiet_button("delete", "Delete chat", theme)
         .on_press(|screen: &mut Screen| screen.show(Panel::Delete));
     row()
@@ -96,7 +103,7 @@ fn header(chat: &Chat, theme: &Theme) -> El {
                 .max_lines(1),
         )
         .child(mode_button(chat, theme))
-        .child(compare.on_press(Screen::compare))
+        .child(check.on_press(Screen::start_check))
         .child(delete)
 }
 

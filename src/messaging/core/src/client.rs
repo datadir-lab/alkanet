@@ -123,21 +123,6 @@ impl<S: Sessions> Client<S> {
         &self.contacts
     }
 
-    /// Digits to compare with a contact, see [`Sessions::safety_number`].
-    ///
-    /// # Errors
-    /// If there is no such contact, or we do not know yet that this device belongs to their account.
-    pub fn safety_number(&self, with: Identity) -> Result<String, CommandError> {
-        let contact = self.contacts.get(&with);
-        let contact = contact.ok_or(CommandError::UnknownContact)?;
-        let theirs = match (contact.standing(with), contact.who.account()) {
-            (Standing::Confirmed, Some(theirs)) => theirs,
-            (Standing::Blocked, _) => return Err(CommandError::Blocked),
-            _ => return Err(CommandError::Unconfirmed),
-        };
-        Ok(self.sessions.safety_number([self.own.id(), theirs])?)
-    }
-
     /// Why nothing gets through to a contact, or from them, however long we wait.
     #[must_use]
     pub fn obstacle(&self, with: Identity) -> Option<Obstacle> {

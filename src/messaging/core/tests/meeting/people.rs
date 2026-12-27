@@ -4,7 +4,7 @@
 //! People whose messages are not encrypted, so that tests can change them on the way.
 
 use crate::plain::{self, Counter, Key, Plain};
-use alkanet_crypto_core::{AccountKey, Identity, Moment};
+use alkanet_crypto_core::{AccountKey, Identity, Moment, PublicKey};
 use alkanet_envelope_core::{Body, Envelope, Event, EventId, Reader};
 use alkanet_identity_core::{Invite, Proof};
 use alkanet_messaging_core::{
@@ -126,6 +126,11 @@ impl Someone {
     pub fn standing(&self, with: Identity) -> Option<Standing> {
         let contact = self.client.contacts().get(&with);
         contact.map(|contact| contact.standing(with))
+    }
+
+    /// The account that we think this contact has.
+    pub fn account_of(&self, with: Identity) -> Option<PublicKey> {
+        self.client.contacts()[&with].account().cloned()
     }
 
     pub fn texts(&self, with: Identity) -> Vec<&str> {

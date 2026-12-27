@@ -7,7 +7,7 @@ use crate::invites::Unused;
 use crate::screen::Chat;
 use alkanet_crypto_core::Identity;
 use alkanet_envelope_core::Address;
-use alkanet_messaging_core::Names;
+use alkanet_messaging_core::{Compared, Names, Way};
 use alkanet_routes_core::Mode;
 
 /// The running client. Errors are sentences for people.
@@ -42,9 +42,17 @@ pub trait Backend {
     /// If the text is too long, or the contact is unknown.
     fn write(&mut self, to: Identity, text: &str) -> Result<(), String>;
 
+    /// Our own code, for contacts to compare.
+    ///
+    /// # Errors
+    /// If the code cannot be made.
+    fn code(&self) -> Result<String, String>;
+
+    /// Compares the code that a contact told us.
+    ///
     /// # Errors
     /// If there is nothing to compare yet.
-    fn safety_number(&mut self, contact: Identity) -> Result<String, String>;
+    fn compare(&mut self, with: Identity, code: &str, way: Way) -> Result<Compared, String>;
 
     /// Changes how messages with this contact travel.
     ///

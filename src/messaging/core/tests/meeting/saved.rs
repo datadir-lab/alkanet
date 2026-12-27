@@ -8,7 +8,7 @@ use crate::plain::{Counter, Plain};
 use alkanet_crypto_core::{Moment, Sessions};
 use alkanet_messaging_core::{Client, Damaged, Place, Records, Standing};
 
-/// Otherwise a lost record would quietly give everyone a new safety number.
+/// Otherwise a lost record would quietly give everyone a new account.
 #[test]
 fn a_missing_or_foreign_account_is_damage_and_not_a_new_start() {
     let (ana, ben) = ana_and_ben();
@@ -82,8 +82,8 @@ fn contacts_from_before_people_had_to_agree_stay_contacts() {
     ana.restart(|saved| {
         for (place, value) in saved {
             let added = match (place.key[0], place.chat) {
-                // An empty name and no keys.
-                (3, Some(_)) => 4 + 4,
+                // An empty name, no keys, and no check.
+                (3, Some(_)) => 4 + 4 + 1,
                 // The end, and the name.
                 (5, None) => 8 + 4 + "Eve".len(),
                 _ => 0,

@@ -2,8 +2,8 @@
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
 //! Enforces ADR-0011, ADR-0012, ADR-0013, ADR-0014, ADR-0016, ADR-0018, ADR-0021,
-//! ADR-0024, ADR-0025, ADR-0026, ADR-0027, ADR-0028
-//! and ADR-0030.
+//! ADR-0024, ADR-0025, ADR-0026, ADR-0027, ADR-0028,
+//! ADR-0030 and ADR-0031.
 
 use architecture_tests::boundary::{
     is_carrier, is_cryptographic, is_no_std, keeps_messages_sealed, missing_tests, restores_std,
@@ -110,6 +110,21 @@ fn attacks_by_strangers_are_tested() {
     assert!(
         missing.is_empty(),
         "ADR-0030: src/messaging/core lacks {missing:?}"
+    );
+}
+
+#[test]
+fn attacks_on_checking_someone_are_tested() {
+    let required = [
+        "someone_in_between_is_found_by_comparing",
+        "a_code_from_a_chat_proves_nothing",
+        "a_call_counts_less_and_does_not_replace_a_meeting",
+        "a_stranger_cannot_be_checked",
+    ];
+    let missing = missing_tests(&files("src/messaging/core", ".rs"), &required);
+    assert!(
+        missing.is_empty(),
+        "ADR-0031: src/messaging/core lacks {missing:?}"
     );
 }
 

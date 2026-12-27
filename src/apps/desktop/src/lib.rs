@@ -15,9 +15,9 @@ use alkanet_crypto_core::Identity;
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};
 use alkanet_envelope_core::Address;
 use alkanet_identity_core::Invite;
-use alkanet_messaging_core::{CommandError, Names, OpenInvite};
+use alkanet_messaging_core::{Check, CommandError, Compared, Names, OpenInvite, Way};
 use alkanet_messaging_driver::{Device, Surroundings};
-use alkanet_messaging_ui::{Backend, Chat, Screen, Start, Unused};
+use alkanet_messaging_ui::{Backend, Chat, Checked, Screen, Start, Unused};
 use alkanet_routes_core::Mode;
 use alkanet_routes_tor::Tor;
 use rune::{AppSpec, Tx};
@@ -37,7 +37,7 @@ struct Running {
 
 impl Backend for Running {
     fn chats(&self) -> Vec<Chat> {
-        self.device.act(|client, _| {
+        self.device.act(|client, moment| {
             let mut doubts = client.doubts();
             let contacts = client.contacts().iter();
             let chat = |(with, contact): (&Identity, &alkanet_messaging_core::Contact)| Chat {
@@ -48,6 +48,10 @@ impl Backend for Running {
                 messages: contact.messages.clone(),
                 unreadable: contact.unreadable,
                 standing: contact.standing(*with),
+                checked: contact.check.map(|check| Checked {
+                    way: check.way,
+                    days: moment.now.saturating_sub(check.at) / DAY,
+                }),
                 mode: contact.mode,
                 obstacle: client.obstacle(*with),
             };
@@ -104,9 +108,17 @@ impl Backend for Running {
         written.map(drop).map_err(explain)
     }
 
-    fn safety_number(&mut self, contact: Identity) -> Result<String, String> {
-        let number = self.device.act(|client, _| client.safety_number(contact));
-        number.map_err(explain)
+    fn code(&self) -> Result<String, String> {
+        let code = self.device.act(|client, _| client.code());
+        code.map_err(|error| explain(error.into()))
+    }
+
+    fn compare(&mut self, with: Identity, code: &str, way: Way) -> Result<Compared, String> {
+        let compared = self.device.act(|client, moment| {
+            let at = moment.now;
+            client.compare(with, code, Check { way, at })
+        });
+        compared.map_err(explain)
     }
 
     fn set_mode(&mut self, contact: Identity, mode: Mode) -> Result<(), String> {
@@ -137,7 +149,7 @@ fn explain(error: CommandError) -> String {
         CommandError::NotAllowed => "You have not accepted this person yet.",
         CommandError::BadInvite => "This is not a complete invite. Please copy all of it again.",
         CommandError::Unconfirmed => {
-            "You can compare numbers as soon as this person has been online and answered."
+            "You can compare codes as soon as this person has been online and answered."
         }
         CommandError::Blocked => "This contact is blocked, so the message was not sent.",
         CommandError::TooLong => "This message is too long.",

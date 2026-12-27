@@ -4,6 +4,7 @@
 //! Attacks at the start of a chat, by someone who can pretend to be any device. See ADR-0025.
 
 mod blocked;
+mod checking;
 mod people;
 #[path = "../plain/mod.rs"]
 mod plain;
@@ -15,15 +16,16 @@ use crate::people::*;
 use crate::plain::Counter;
 use alkanet_envelope_core::Body;
 use alkanet_identity_core::Introduction;
-use alkanet_messaging_core::{CommandError, Standing};
+use alkanet_messaging_core::{Check, CommandError, Standing, Way};
 
 #[test]
 fn both_know_who_the_other_is_after_meeting() {
     let (ana, ben) = ana_and_ben();
     assert_eq!(ana.standing(BEN), Some(Standing::Confirmed));
     assert_eq!(ben.standing(ANA), Some(Standing::Confirmed));
-    let number = ana.client.safety_number(BEN).unwrap();
-    assert_eq!(ben.client.safety_number(ANA), Ok(number));
+    let account = |of: &Someone| of.stolen().1.account().cloned();
+    assert_eq!(ana.account_of(BEN), account(&ben));
+    assert_eq!(ben.account_of(ANA), account(&ana));
 }
 
 #[test]
@@ -31,13 +33,20 @@ fn there_is_nothing_to_compare_before_the_other_side_answers() {
     let (mut ana, mut ben) = (Someone::new(ANA), Someone::new(BEN));
     let invite = ana.invite();
     ben.accept(&invite).unwrap();
-    let number = ben.client.safety_number(ANA);
-    assert_eq!(number, Err(CommandError::Unconfirmed));
+    let compared = ben.client.compare(
+        ANA,
+        "",
+        Check {
+            way: Way::Call,
+            at: 1,
+        },
+    );
+    assert_eq!(compared, Err(CommandError::Unconfirmed));
     assert_eq!(ben.standing(ANA), Some(Standing::Unconfirmed));
 }
 
 /// Eve changes the keys in the invite, and passes on both true accounts. She can pretend to be both devices,
-/// so without signed keys both people would see the same safety number.
+/// so without signed keys comparing codes would show nothing.
 #[test]
 fn someone_in_between_is_noticed_even_if_curve25519_is_broken() {
     let (mut ana, mut ben, mut eve) = (Someone::new(ANA), Someone::new(BEN), Someone::new(EVE));

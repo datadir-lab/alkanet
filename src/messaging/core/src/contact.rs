@@ -3,8 +3,9 @@
 
 //! A person we can write to, and what was said.
 
+use crate::checking::Check;
 use crate::who::{Standing, Who};
-use alkanet_crypto_core::Identity;
+use alkanet_crypto_core::{Identity, PublicKey};
 use alkanet_envelope_core::{Address, EventId};
 use alkanet_routes_core::{Mode, Queue};
 use alloc::collections::BTreeSet;
@@ -61,6 +62,8 @@ pub struct Contact {
     pub messages: Vec<Message>,
     /// How many messages arrived that could not be opened.
     pub unreadable: u32,
+    /// When and how we compared codes with them, if we did.
+    pub check: Option<Check>,
     /// The keys of the invite that they used, until we agree to have this contact.
     pub(crate) request: Option<Vec<u8>>,
     pub(crate) who: Who,
@@ -78,6 +81,7 @@ impl Contact {
             mode,
             messages: Vec::new(),
             unreadable: 0,
+            check: None,
             request: None,
             who,
             destination,
@@ -94,6 +98,12 @@ impl Contact {
             return Standing::Requested;
         }
         self.who.standing(with)
+    }
+
+    /// The account that they have, or claim to have.
+    #[must_use]
+    pub const fn account(&self) -> Option<&PublicKey> {
+        self.who.account()
     }
 
     /// Moves one of our messages forward, and returns its position. Late news never moves it back.

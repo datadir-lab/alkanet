@@ -8,7 +8,7 @@ One-to-one chats: contacts, messages, and the work needed to deliver them.
 
 - `Client`: one person's device. `invite`, `accept`, `write` and `set_mode` are what a person can do.
 - `Client::allow`: accepts someone who used our invite, and `forget` declines them. `open_invites` and `withdraw` manage
-  unused ones. `Client::doubts`: contacts whose names could mislead.
+  unused ones. `code` and `compare` find out who someone is. `Client::doubts`: contacts whose names could mislead.
 - `Client::due` and `Client::answer`: how an app moves messages. It sends each `Request` over the route it
   names, and passes back the answer, or `None`. Calling `due` regularly also repeats what failed.
 - `Client::changes` and `Client::saved`: what to save. `Client::restore` brings a client back.

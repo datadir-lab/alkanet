@@ -4,9 +4,10 @@
 //! What is on the screen, and what happens when a person acts.
 
 use crate::backend::{Backend, Connect, Start};
+use crate::checking::Checked;
 use crate::invites::Unused;
 use alkanet_crypto_core::Identity;
-use alkanet_messaging_core::{Doubt, Message, Obstacle, Standing};
+use alkanet_messaging_core::{Doubt, Message, Obstacle, Standing, Way};
 use alkanet_routes_core::Mode;
 use rune::{SecretInput, TextEdit};
 
@@ -26,6 +27,7 @@ pub struct Chat {
     /// Messages that arrived but could not be opened.
     pub unreadable: u32,
     pub standing: Standing,
+    pub checked: Option<Checked>,
     pub mode: Mode,
     pub obstacle: Option<Obstacle>,
 }
@@ -41,8 +43,12 @@ pub enum Panel {
     NewInvite(String),
     /// The form to use an invite.
     UseInvite,
-    /// The number to compare with the open contact.
-    Safety(String),
+    /// The question how we talk to the open contact.
+    HowToCheck,
+    /// The codes to compare.
+    Check(Way),
+    /// The codes were different.
+    Different(Way),
     /// The question whether to delete the open chat.
     Delete,
     /// The question whether the open chat may go around Tor.
@@ -62,6 +68,9 @@ pub struct Screen {
     pub own_name: TextEdit,
     pub invite: TextEdit,
     pub invites: Vec<Unused>,
+    /// The code that the open contact told us.
+    pub code: TextEdit,
+    pub own_code: String,
     /// The stranger whose own name is shown.
     pub revealed: Option<Identity>,
     pub panel: Panel,
@@ -92,6 +101,8 @@ impl Screen {
             own_name: TextEdit::default(),
             invite: TextEdit::default(),
             invites: Vec::new(),
+            code: TextEdit::default(),
+            own_code: String::new(),
             revealed: None,
             panel: Panel::Chat,
             problem: None,
@@ -218,15 +229,6 @@ impl Screen {
             self.draft = TextEdit::default();
             self.problem = None;
             self.refresh();
-        }
-    }
-
-    pub(crate) fn compare(&mut self) {
-        let Some(with) = self.open else {
-            return;
-        };
-        if let Some(number) = self.attempt(|backend| backend.safety_number(with)) {
-            self.show(Panel::Safety(number));
         }
     }
 

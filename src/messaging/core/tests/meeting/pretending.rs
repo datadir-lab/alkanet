@@ -26,7 +26,7 @@ fn first_message(eve: &mut Someone, invite: &Invite) -> Envelope {
 #[test]
 fn an_invite_does_not_exchange_the_account_of_a_contact() {
     let (_, mut ben) = ana_and_ben();
-    let number = ben.client.safety_number(ANA);
+    let account = ben.account_of(ANA);
     let relay = plain::relay("Eve's relay");
     let mut eve = with_anas_identity();
     let invite = ben.invite();
@@ -48,7 +48,7 @@ fn an_invite_does_not_exchange_the_account_of_a_contact() {
         hello = forge(&hello, ANA, &hello, changed);
     }
     ben.exchange(vec![hello]);
-    assert_eq!(ben.client.safety_number(ANA), number);
+    assert_eq!(ben.account_of(ANA), account);
     ben.write(ANA, "for Ana").unwrap();
     assert!(!ben.relays().contains(&"Eve's relay".to_owned()));
 }
@@ -129,7 +129,7 @@ fn with_account(hello: &Envelope, from: Identity, account: Vec<u8>) -> Envelope 
 #[test]
 fn a_contact_can_move_to_another_relay() {
     let (mut ana, mut ben) = ana_and_ben();
-    let number = ben.client.safety_number(ANA);
+    let account = ben.account_of(ANA);
     let moved = Body::Hello {
         name: "Ana".to_owned(),
         relay: plain::relay("new relay"),
@@ -140,7 +140,7 @@ fn a_contact_can_move_to_another_relay() {
     ben.exchange(vec![moved]);
     ben.write(ANA, "hello").unwrap();
     assert!(ben.relays().contains(&"new relay".to_owned()));
-    assert_eq!(ben.client.safety_number(ANA), number);
+    assert_eq!(ben.account_of(ANA), account);
 }
 
 /// Invites from before there were accounts have no saved keys that could be signed.

@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! Finding out whether a contact is who we think, by comparing codes. See ADR-0031.
+
+use crate::client::{Client, CommandError};
+use crate::records::Part;
+use crate::who::Standing;
+use alkanet_crypto_core::{CryptoError, Identity, Sessions};
+use alkanet_envelope_core::{FormatError, Reader, Writer};
+use alloc::string::String;
+
+/// People read codes in groups of this many digits.
+const GROUP: usize = 5;
+
+/// How two people talked while they compared codes. A chat is no way to do it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Way {
+    /// A voice or a face can be imitated, so this counts less.
+    Call,
+    Together,
+}
+
+/// A comparison that succeeded.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Check {
+    pub way: Way,
+    /// Milliseconds since 1970.
+    pub at: u64,
+}
+
+/// What comparing a code showed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Compared {
+    /// The contact is who we think.
+    Same,
+    /// Someone may be in between, or a digit is wrong.
+    Different,
+    /// It has too few or too many digits.
+    Incomplete,
+    /// This is our own code.
+    Own,
+    /// It was written in a chat, where someone in between could have written it.
+    FromChat,
+}
+
+impl<S: Sessions> Client<S> {
+    /// The code of our account. The other person enters it on their device.
+    ///
+    /// # Errors
+    /// If the code cannot be made.
+    pub fn code(&self) -> Result<String, CryptoError> {
+        self.sessions.safety_code(self.own.id())
+    }
+
+    /// Compares what the other person says is their code with what we know about them. The right code is never
+    /// shown, so nobody can confirm it without asking.
+    ///
+    /// # Errors
+    /// If there is no such contact, or we do not know yet that this device belongs to their account.
+    pub fn compare(
+        &mut self,
+        with: Identity,
+        entered: &str,
+        check: Check,
+    ) -> Result<Compared, CommandError> {
+        let contact = self.contacts.get(&with);
+        let contact = contact.ok_or(CommandError::UnknownContact)?;
+        let theirs = match (contact.standing(with), contact.account()) {
+            (Standing::Confirmed, Some(theirs)) => theirs,
+            (Standing::Blocked, _) => return Err(CommandError::Blocked),
+            _ => return Err(CommandError::Unconfirmed),
+        };
+        let expected = digits(&self.sessions.safety_code(theirs)?);
+        let (entered, own) = (digits(entered), digits(&self.code()?));
+        if entered == own {
+            return Ok(Compared::Own);
+        }
+        if entered.len() != expected.len() {
+            return Ok(Compared::Incomplete);
+        }
+        if self.is_written_somewhere(&entered) {
+            return Ok(Compared::FromChat);
+        }
+        if entered != expected {
+            return Ok(Compared::Different);
+        }
+        if let Some(contact) = self.contacts.get_mut(&with) {
+            let better = contact.check.filter(|earlier| earlier.way > check.way);
+            contact.check = better.or(Some(check));
+            self.unsaved.mark(Part::Contact(with));
+        }
+        Ok(Compared::Same)
+    }
+
+    /// Whether all groups of a code are in one chat, in any order and in any number of messages.
+    fn is_written_somewhere(&self, code: &str) -> bool {
+        self.contacts.values().any(|contact| {
+            let texts = contact.messages.iter().map(|message| digits(&message.text));
+            let written: String = texts.collect();
+            let mut groups = code.as_bytes().chunks(GROUP);
+            groups.all(|group| {
+                written
+                    .as_bytes()
+                    .windows(group.len())
+                    .any(|part| part == group)
+            })
+        })
+    }
+}
+
+fn digits(text: &str) -> String {
+    text.chars().filter(char::is_ascii_digit).collect()
+}
+
+impl Check {
+    pub(crate) fn write(check: Option<Self>, writer: Writer) -> Writer {
+        match check {
+            None => writer.byte(0),
+            Some(Self { way, at }) => writer.byte(if way == Way::Call { 1 } else { 2 }).number(at),
+        }
+    }
+
+    pub(crate) fn read(value: &mut Reader<'_>) -> Result<Option<Self>, FormatError> {
+        let way = match value.byte()? {
+            0 => return Ok(None),
+            1 => Way::Call,
+            2 => Way::Together,
+            _ => return Err(FormatError::Invalid),
+        };
+        let at = value.number()?;
+        Ok(Some(Self { way, at }))
+    }
+}

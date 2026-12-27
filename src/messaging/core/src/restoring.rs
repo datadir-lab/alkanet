@@ -3,6 +3,7 @@
 
 //! Brings a client back from what was saved.
 
+use crate::checking::Check;
 use crate::client::{Client, Profile};
 use crate::contact::{Contact, Destination, Message, Outgoing, State};
 use crate::mailbox::{Mailbox, Offer};
@@ -196,7 +197,8 @@ impl Contact {
             .sized(self.destination.relay.as_bytes())
             .sized(self.name.as_bytes());
         let writer = self.who.write(writer).sized(self.claimed.as_bytes());
-        writer.sized(self.request.as_deref().unwrap_or_default())
+        let writer = writer.sized(self.request.as_deref().unwrap_or_default());
+        Check::write(self.check, writer)
     }
 
     fn read(value: &mut Reader<'_>) -> Result<Self, FormatError> {
@@ -214,6 +216,9 @@ impl Contact {
             contact.claimed = value.text()?;
             let keys = value.sized()?.to_vec();
             contact.request = Some(keys).filter(|keys| !keys.is_empty());
+        }
+        if !value.is_empty() {
+            contact.check = Check::read(value)?;
         }
         Ok(contact)
     }

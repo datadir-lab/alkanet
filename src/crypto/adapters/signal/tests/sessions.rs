@@ -270,15 +270,15 @@ fn repeated_first_messages_belong_to_the_same_session() {
 }
 
 #[test]
-fn both_people_see_the_same_safety_number() {
+fn every_account_has_its_own_code() {
     let mut random = Seeded(test_support::random::Random::new(5));
     let mut account = || SigningKey::create(&mut random).public();
-    let (ana, ben, eve) = (account(), account(), account());
-    let sessions = SignalSessions::new(&mut random);
-    let number = |mine, theirs| sessions.safety_number([mine, theirs]).unwrap();
-    assert_eq!(number(&ana, &ben).len(), 60);
-    assert_eq!(number(&ana, &ben), number(&ben, &ana));
-    assert_ne!(number(&ana, &ben), number(&ana, &eve));
-    let nobody = PublicKey(Vec::new());
-    assert!(sessions.safety_number([&ana, &nobody]).is_err());
+    let (ana, ben) = (account(), account());
+    let (one, two) = (Person::new(1).sessions, Person::new(2).sessions);
+    let code = one.safety_code(&ana).unwrap();
+    assert_eq!(code.len(), 30);
+    assert!(code.bytes().all(|digit| digit.is_ascii_digit()));
+    assert_eq!(two.safety_code(&ana), Ok(code.clone()));
+    assert_ne!(one.safety_code(&ben), Ok(code));
+    assert!(one.safety_code(&PublicKey(Vec::new())).is_err());
 }

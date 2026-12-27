@@ -30,9 +30,14 @@ fn two_people_talk_through_a_relay() {
     ben.type_line("send Ana Hi");
     assert_eq!(ana.wait_for("from Ben: "), "Hi");
 
-    ana.type_line("safety Ben");
-    ben.type_line("safety Ana");
-    assert_eq!(ana.wait_for("safety "), ben.wait_for("safety "));
+    ben.type_line("code");
+    let code = ben.wait_for("code ");
+    ana.type_line(&format!("check Ben together {code}"));
+    ana.wait_for("checked Ben");
+    ana.type_line("code");
+    let own = ana.wait_for("code ");
+    ana.type_line(&format!("check Ben together {own}"));
+    ana.wait_for("error this is your own code");
 }
 
 #[test]
@@ -88,7 +93,7 @@ fn a_killed_client_continues_where_it_was() {
     drop(ana);
     let mut ana = start("four dry herbs");
     ana.wait_for("opened Ana");
-    ana.type_line("safety Ben");
+    ana.type_line("check Ben call 1");
     ana.wait_for("error no contact is called Ben");
     drop(ana);
     std::fs::remove_dir_all(&folder).expect("nothing uses the folder any more");
