@@ -5,6 +5,7 @@
 
 use crate::attachments::Attachment;
 use crate::contact::{Contact, Message, State};
+use crate::habits::Habits;
 use crate::mailbox::Mailbox;
 use crate::noted::Notes;
 use crate::records::Part;
@@ -92,6 +93,7 @@ pub struct Client<S: Sessions> {
     pub(crate) searches: Vec<Search>,
     /// Whether this account is only for a public address.
     pub(crate) is_public: bool,
+    pub(crate) habits: Habits,
     pub(crate) running: BTreeMap<u64, Running>,
     pub(crate) requests: u64,
     pub(crate) unsaved: Unsaved,
@@ -119,6 +121,7 @@ impl<S: Sessions> Client<S> {
             mailboxes: Vec::new(),
             searches: Vec::new(),
             is_public: false,
+            habits: Habits::default(),
             running: BTreeMap::new(),
             requests: 0,
             unsaved,

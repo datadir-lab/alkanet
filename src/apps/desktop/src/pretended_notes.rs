@@ -5,8 +5,8 @@
 
 use crate::pretended::Pretended;
 use alkanet_envelope_core::{EventId, Life};
-use alkanet_messaging_core::{Label, Labels, Message, Notes, Origin, Wishes};
-use alkanet_messaging_ui::{Chat, ChatId, Noting, Opening};
+use alkanet_messaging_core::{Habits, Label, Labels, Message, Notes, Origin, Pause, Wishes};
+use alkanet_messaging_ui::{Chat, ChatId, Locking, Noting, Opening};
 
 /// The chat with Omar has things that open once.
 pub fn notes(chat: u8, index: u8) -> Notes {
@@ -91,6 +91,21 @@ impl Noting for Pretended {
     }
 
     fn tidy(&mut self, _: &[Chat]) {}
+}
+
+impl Locking for Pretended {
+    fn habits(&self) -> Habits {
+        Habits {
+            pause: Some(Pause::Hour),
+            ..Habits::default()
+        }
+    }
+
+    fn set_habits(&mut self, _: Habits) {}
+
+    fn seconds(&self) -> u64 {
+        0
+    }
 }
 
 impl Opening for Pretended {

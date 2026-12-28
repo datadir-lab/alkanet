@@ -20,6 +20,7 @@ mod forwarding;
 mod inputs;
 mod introducing;
 mod invites;
+mod locking;
 mod new_chat;
 mod notes;
 mod noting;
@@ -46,6 +47,7 @@ pub use checking::Checked;
 pub use finding::Finding;
 pub use inputs::Input;
 pub use invites::Unused;
+pub use locking::Locking;
 pub use noting::{Noting, Purpose};
 pub use opening::{Once, Opening};
 pub use pictures::{Album, Look, Size};
@@ -61,12 +63,13 @@ use rune::{Cx, El, tok};
 pub fn view(screen: &Screen, cx: &mut Cx<Screen>) -> El {
     let theme = tok::theme(true);
     if screen.is_connected() {
-        rune::row()
+        let all = rune::row()
             .w_full()
             .h_full()
             .fill(theme.bg)
             .child(side::view(screen, &theme))
-            .child(area::view(screen, &theme))
+            .child(area::view(screen, &theme));
+        locking::watched(all)
     } else {
         start::view(screen, cx.window_size(), &theme)
     }

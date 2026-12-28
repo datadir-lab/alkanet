@@ -109,11 +109,8 @@ impl<S: Sessions> Client<S> {
         let writer = match part {
             Part::Profile => {
                 let writer = self.profile.write(self.mode, self.own.id());
-                Some(if self.is_public {
-                    writer.byte(1)
-                } else {
-                    writer
-                })
+                let writer = writer.byte(self.is_public.into());
+                Some(writer.byte(self.habits.number()))
             }
             Part::Keys => Some(records::write().sized(&self.sessions.save()?)),
             Part::Account => {

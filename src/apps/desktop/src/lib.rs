@@ -7,6 +7,7 @@ mod accounts;
 pub mod decoding;
 mod errors;
 mod folder;
+mod habits;
 #[cfg(test)]
 mod language_tests;
 mod notes;
@@ -37,9 +38,10 @@ use crate::sound::Sounds;
 use alkanet_crypto_vault::MIN_PASSPHRASE;
 use alkanet_messaging_ui::{Backend, Refusal, Screen, Start, tr};
 use alkanet_pictures_helper::Helper;
-use rune::{AppSpec, Tx};
+use rune::{AppSpec, Tx, WakeKey};
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
+use std::time::Duration;
 
 /// Called when a chat may have changed.
 pub type Changed = Arc<dyn Fn() + Send + Sync>;
@@ -56,17 +58,28 @@ pub struct Equipment {
 #[must_use]
 pub fn screen(changed: Changed, folder: PathBuf, equipment: Equipment) -> Screen {
     let locked = alkanet_messaging_disk::exists(&folder);
+    // It goes on while the app is locked, because two of them cannot use one folder.
+    let tor = Arc::new(route::tor(&folder));
     let connect = move |start: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
         let opened = saved::open(&folder, start)?;
-        let tor = Arc::new(route::tor(&folder));
         Ok(Box::new(Running::start(
             opened,
-            tor,
+            Arc::clone(&tor),
             equipment.clone(),
             &changed,
         )))
     };
     Screen::new(Box::new(connect), locked, MIN_PASSPHRASE)
+}
+
+fn poll(screen: &mut Screen, _: f64, tx: &mut Tx) -> bool {
+    const REST: WakeKey = WakeKey::new(1);
+    let was_open = screen.is_connected();
+    match screen.rest() {
+        Some(left) => tx.wake_after_key(REST, Duration::from_secs(left)),
+        None => tx.cancel_wake(REST),
+    }
+    screen.refresh() || was_open != screen.is_connected()
 }
 
 /// Opens the window with the chats in `folder`, and returns when it is closed.
@@ -86,7 +99,7 @@ pub fn run(folder: PathBuf) {
         setup: Some(|_, waker| {
             let _ = WAKER.set(waker);
         }),
-        poll: Some(|screen: &mut Screen, _, _: &mut Tx| screen.refresh()),
+        poll: Some(poll),
         #[cfg(feature = "tools")]
         scenes: scenes::SCENES,
         min_size: Some((640.0, 420.0)),

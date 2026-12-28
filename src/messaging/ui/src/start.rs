@@ -8,6 +8,7 @@ use crate::backend::{Refusal, Start};
 use crate::fields::field;
 use crate::inputs::Input;
 use crate::parts::{button, note, problem};
+use crate::screen::Panel;
 use crate::tr;
 use rune::tok::{Theme, type_};
 use rune::{Color, El, ScrollSpec, Tx, col, row, text};
@@ -63,6 +64,9 @@ impl Screen {
                 passphrase,
             })
         })?;
+        // The press that locked the app can still have opened a page.
+        self.panel = Panel::Chat;
+        self.used_at = backend.seconds();
         self.backend = Some(backend);
         self.tried = false;
         self.passphrase.clear();

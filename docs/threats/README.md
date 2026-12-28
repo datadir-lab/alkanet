@@ -23,7 +23,7 @@ side: it holds everything the attacker would have. Passing tests are not a secur
 | T04 | Recover a deleted chat from the disk | Its key is deleted first | Tested: `a_removed_key_is_gone`, `a_forgotten_chat_has_no_key_and_no_rows` |
 | T05 | Put back older files | None yet | Planned: #99 |
 | T06 | Copy the folder and the passphrase, and run both copies | Contacts notice that one device continues twice | Planned: #106 |
-| T07 | Use a device that is unlocked and unattended | Lock after a while. Adding devices and showing the phrase need the passphrase again | Planned: #34, #103 |
+| T07 | Use a device that is unlocked and unattended | The app locks after a pause if the person wants it, or at once by hand | Tested: `it_locks_after_a_pause`, `the_first_press_after_a_pause_locks` |
 | T08 | Find messages in the system's notifications | No text in notifications unless chosen | Planned: #92 |
 | T09 | Run malware while the app is open | It sees what the person sees. Only the system can prevent this | Not solved: nothing inside an app is out of reach for it |
 | T10 | Force someone to unlock the device | Disappearing messages limit what is left to find | Not solved: a hidden or deleting passphrase can put people in more danger, so it needs advice from people who work with those affected |
@@ -167,3 +167,8 @@ From [first contact in practice](../research/13-first-contact.md).
 | T150 | Hide something in a place that the card does not show | Then it is shown as a text | Tested: `a_card_hides_nothing` |
 | T151 | Pass on a contact who does not want that | Both people are asked first | Tested: `a_contact_is_shared_only_by_asking_both` |
 | T152 | Send someone to a wrong place, or say that we are where we are not | None. A place is what someone typed | Not solved: the app cannot know who is where |
+| T153 | Find keys and chats in the memory of a locked app | They are dropped at once, and not after the last request | Tested: `keys_leave_the_memory_while_a_request_is_on_its_way`, `a_locked_app_shows_and_keeps_nothing` |
+| T154 | Read messages in the list over someone's shoulder | The list can leave them out | Tested: `the_list_can_leave_out_what_was_written` |
+| T155 | Add a device or see the recovery phrase on an unlocked device | Both do not exist yet. They need the passphrase again | Planned: #103 |
+| T156 | Photograph the screen, or record it with another program | None on computers yet | Not solved: the app cannot stop a camera, or a program with the rights of the person |
+| T157 | Read parts of keys from freed or swapped memory | Keys are not overwritten everywhere | Not solved: the system can keep old copies, so a locked app protects less than a computer that is switched off |
