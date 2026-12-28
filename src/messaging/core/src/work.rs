@@ -76,6 +76,7 @@ fn leading_to(relay: &str, routes: &[Mode]) -> Vec<Mode> {
 impl<S: Sessions> Client<S> {
     /// The requests to send now, given the routes that work. Call it regularly and after every command.
     pub fn due(&mut self, mut moment: Moment<'_>, routes: &[Mode]) -> Vec<Request> {
+        self.erase_ended(moment.now);
         self.send_due_receipts(&mut moment);
         self.renew_keys(&mut moment);
         let Moment { now, random } = moment;

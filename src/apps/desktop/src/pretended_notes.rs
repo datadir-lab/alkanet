@@ -4,9 +4,9 @@
 //! Answers and reactions in pretended chats.
 
 use crate::pretended::Pretended;
-use alkanet_envelope_core::EventId;
-use alkanet_messaging_core::{Label, Labels, Notes};
-use alkanet_messaging_ui::{ChatId, Noting};
+use alkanet_envelope_core::{EventId, Life};
+use alkanet_messaging_core::{Label, Labels, Notes, Wishes};
+use alkanet_messaging_ui::{Chat, ChatId, Noting};
 
 pub fn notes(index: u8) -> Notes {
     let nothing = Notes::default();
@@ -33,6 +33,14 @@ pub fn labels(chat: u8) -> Labels {
         3 => nothing.with(Label::Muted, true),
         6 => nothing.with(Label::Archived, true),
         _ => nothing,
+    }
+}
+
+/// Only the first chat has a time.
+pub fn wishes(chat: u8) -> Wishes {
+    Wishes {
+        ours: (chat == 1).then_some(Life::Week),
+        ..Wishes::default()
     }
 }
 
@@ -64,4 +72,10 @@ impl Noting for Pretended {
     fn label(&mut self, _: ChatId, _: Label, _: bool) -> Result<(), String> {
         Ok(())
     }
+
+    fn set_life(&mut self, _: ChatId, _: Option<Life>) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn tidy(&mut self, _: &[Chat]) {}
 }

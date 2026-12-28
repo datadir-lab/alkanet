@@ -5,6 +5,7 @@
 
 use crate::attachments::Attachment;
 use crate::checking::Check;
+use crate::fading::Wishes;
 use crate::introducing::{Promise, Suggestion};
 use crate::labels::Labels;
 use crate::notes::Notes;
@@ -92,6 +93,8 @@ pub struct Contact {
     /// How many of the messages we have looked at.
     pub(crate) read: usize,
     pub labels: Labels,
+    /// How long messages stay.
+    pub wishes: Wishes,
     pub(crate) receipts: Receipts,
     pub(crate) who: Who,
     pub(crate) destination: Destination,
@@ -118,6 +121,7 @@ impl Contact {
             asked: false,
             read: 0,
             labels: Labels::default(),
+            wishes: Wishes::default(),
             receipts: Receipts::default(),
             who,
             destination,

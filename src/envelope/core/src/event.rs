@@ -4,14 +4,16 @@
 //! What was said or done. Only members of a chat see events.
 
 use crate::about::About;
-use crate::bytes::{FormatError, Reader, Writer};
+use crate::bytes::{FormatError, Reader, Writer, utf8};
 use crate::envelope::Address;
+use crate::life::{self, Life};
 use crate::padding;
+use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec::Vec;
 
 const VERSION: u8 = 1;
-const TEXT: u8 = 1;
+pub const TEXT: u8 = 1;
 const DELIVERED: u8 = 2;
 /// 3 was a first message without an account.
 const HELLO: u8 = 4;
@@ -19,8 +21,8 @@ const ACCOUNT: u8 = 5;
 const NAME: u8 = 6;
 const SUGGEST: u8 = 7;
 const AGREE: u8 = 8;
-const PICTURE: u8 = 9;
-const VOICE: u8 = 10;
+pub const PICTURE: u8 = 9;
+pub const VOICE: u8 = 10;
 
 /// The longest name in bytes.
 pub const MAX_NAME: usize = 400;
@@ -106,6 +108,13 @@ pub enum Body {
         of: EventId,
         what: About,
     },
+    /// The author wants messages in this chat to disappear after this time, or not at all.
+    Timer(Option<Life>),
+    /// A text, answer or piece that disappears after this time.
+    Brief {
+        life: Life,
+        body: Box<Self>,
+    },
     /// From a newer version. The sender wrote the fallback text for this case.
     Unknown {
         fallback: String,
@@ -118,44 +127,7 @@ impl Event {
     /// # Errors
     /// If the text is too long, or the event is of a kind that only newer versions can write.
     pub fn encode(&self) -> Result<Vec<u8>, FormatError> {
-        let (kind, content) = match &self.body {
-            Body::Text(text) if text.len() > MAX_TEXT => return Err(FormatError::TooLarge),
-            Body::Text(text) => (TEXT, text.as_bytes().to_vec()),
-            Body::Delivered(ids) if ids.is_empty() => return Err(FormatError::Invalid),
-            Body::Delivered(ids) => (DELIVERED, ids.iter().flat_map(|id| id.0).collect()),
-            Body::Hello {
-                name,
-                relay,
-                reply_to,
-                account,
-            } => {
-                let content = Writer::new().fixed(&reply_to.0).sized(relay.as_bytes());
-                let content = content.sized(name.as_bytes()).sized(account);
-                (HELLO, content.finish())
-            }
-            Body::Account(account) => (ACCOUNT, account.clone()),
-            Body::Name(name) if name.len() > MAX_NAME => return Err(FormatError::TooLarge),
-            Body::Name(name) => (NAME, name.as_bytes().to_vec()),
-            Body::Suggest {
-                number,
-                name,
-                invite,
-            } => (SUGGEST, suggestion(number, name, invite)?),
-            Body::Agree { number, invite } => (AGREE, suggestion(number, "", invite)?),
-            Body::Piece {
-                media,
-                of,
-                part,
-                parts,
-                bytes,
-            } => {
-                check_piece(*part, *parts, bytes)?;
-                let content = Writer::new().fixed(&of.0).byte(*part).byte(*parts);
-                (media.kind(), content.fixed(bytes).finish())
-            }
-            Body::About { of, what } => what.write(*of)?,
-            Body::Unknown { .. } => return Err(FormatError::Invalid),
-        };
+        let (kind, content) = content(&self.body)?;
         let event = Writer::new()
             .byte(VERSION)
             .fixed(&self.id.0)
@@ -182,7 +154,51 @@ impl Event {
     }
 }
 
-fn decode_body(kind: u8, fallback: String, content: &[u8]) -> Result<Body, FormatError> {
+/// The kind of an event, and what it says.
+pub fn content(body: &Body) -> Result<(u8, Vec<u8>), FormatError> {
+    Ok(match body {
+        Body::Text(text) if text.len() > MAX_TEXT => return Err(FormatError::TooLarge),
+        Body::Text(text) => (TEXT, text.as_bytes().to_vec()),
+        Body::Delivered(ids) if ids.is_empty() => return Err(FormatError::Invalid),
+        Body::Delivered(ids) => (DELIVERED, ids.iter().flat_map(|id| id.0).collect()),
+        Body::Hello {
+            name,
+            relay,
+            reply_to,
+            account,
+        } => {
+            let content = Writer::new().fixed(&reply_to.0).sized(relay.as_bytes());
+            let content = content.sized(name.as_bytes()).sized(account);
+            (HELLO, content.finish())
+        }
+        Body::Account(account) => (ACCOUNT, account.clone()),
+        Body::Name(name) if name.len() > MAX_NAME => return Err(FormatError::TooLarge),
+        Body::Name(name) => (NAME, name.as_bytes().to_vec()),
+        Body::Suggest {
+            number,
+            name,
+            invite,
+        } => (SUGGEST, suggestion(number, name, invite)?),
+        Body::Agree { number, invite } => (AGREE, suggestion(number, "", invite)?),
+        Body::Piece {
+            media,
+            of,
+            part,
+            parts,
+            bytes,
+        } => {
+            check_piece(*part, *parts, bytes)?;
+            let content = Writer::new().fixed(&of.0).byte(*part).byte(*parts);
+            (media.kind(), content.fixed(bytes).finish())
+        }
+        Body::About { of, what } => what.write(*of)?,
+        Body::Timer(life) => life::write_timer(*life),
+        Body::Brief { life, body } => life::write_brief(*life, body)?,
+        Body::Unknown { .. } => return Err(FormatError::Invalid),
+    })
+}
+
+pub fn decode_body(kind: u8, fallback: String, content: &[u8]) -> Result<Body, FormatError> {
     let mut reader = Reader::new(content);
     let body = match kind {
         TEXT => Body::Text(utf8(reader.take(content.len())?)?),
@@ -220,13 +236,13 @@ fn decode_body(kind: u8, fallback: String, content: &[u8]) -> Result<Body, Forma
                 _ => return Err(FormatError::Invalid),
             }
         }
-        _ => match About::read(kind, content)? {
-            Some(body) => {
-                reader.take(content.len())?;
-                body
-            }
-            None => return Ok(Body::Unknown { fallback }),
-        },
+        _ => {
+            let Some(body) = decode_newer(kind, content)? else {
+                return Ok(Body::Unknown { fallback });
+            };
+            reader.take(content.len())?;
+            body
+        }
     };
     if !fallback.is_empty() {
         // Would be dropped silently, and could hide something.
@@ -234,6 +250,14 @@ fn decode_body(kind: u8, fallback: String, content: &[u8]) -> Result<Body, Forma
     }
     reader.end()?;
     Ok(body)
+}
+
+/// The kinds that have their own files. `None` if we know none like this.
+fn decode_newer(kind: u8, content: &[u8]) -> Result<Option<Body>, FormatError> {
+    match About::read(kind, content)? {
+        Some(body) => Ok(Some(body)),
+        None => life::read(kind, content),
+    }
 }
 
 /// Both kinds have the same parts. Only a suggestion has a name.
@@ -267,10 +291,6 @@ fn check_piece(part: u8, parts: u8, bytes: &[u8]) -> Result<(), FormatError> {
         return Err(FormatError::Invalid);
     }
     Ok(())
-}
-
-fn utf8(bytes: &[u8]) -> Result<String, FormatError> {
-    String::from_utf8(bytes.to_vec()).map_err(|_| FormatError::Invalid)
 }
 
 #[cfg(test)]

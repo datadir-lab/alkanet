@@ -192,10 +192,11 @@ impl Screen {
 
     /// Fetches the chats. Returns whether anything changed.
     pub fn refresh(&mut self) -> bool {
-        let Some(backend) = &self.backend else {
+        let Some(backend) = &mut self.backend else {
             return false;
         };
         let mut chats = backend.chats();
+        backend.tidy(&chats);
         chats::sort(&mut chats);
         let changed = [
             renew(&mut self.chats, chats),

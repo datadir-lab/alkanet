@@ -8,7 +8,7 @@ use crate::chats::{Chat, ago};
 use crate::parts::{avatar, note, pill, problem, warning};
 use crate::screen::Screen;
 use crate::signs::{NEXT, SEND, sign};
-use crate::{bubble, checking, introducing, invites, notes, pictures, voice};
+use crate::{bubble, checking, fading, introducing, invites, notes, pictures, voice};
 use crate::{tr, tr_count};
 use alkanet_messaging_core::{Obstacle, Standing};
 use alkanet_routes_core::Mode;
@@ -122,6 +122,9 @@ fn messages(screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     if chat.is_public() {
         messages = messages.child(pill(tr!("public.origin").to_owned(), theme));
     }
+    messages = fading::brief(chat, theme)
+        .into_iter()
+        .fold(messages, El::child);
     if let Some(origin) = introducing::brief(screen, chat) {
         messages = messages.child(pill(origin, theme).key("origin"));
     }

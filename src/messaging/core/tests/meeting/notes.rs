@@ -217,3 +217,20 @@ fn deleting_only_here_tells_nobody() {
     pass(&mut ana, &mut ben);
     assert_eq!(ben.client.contacts()[&ANA].unreadable, 0);
 }
+
+/// Otherwise the new text would still reach the other device.
+#[test]
+fn a_waiting_change_goes_with_its_message() {
+    let (mut ana, _) = ana_and_ben();
+    let id = ana.write(BEN, "at six").unwrap();
+    ana.act(|client, moment| client.change(BEN, id, "at my house", moment))
+        .unwrap();
+    ana.act(|client, moment| client.take_back(BEN, id, moment))
+        .unwrap();
+    let sent = ana.exchange(Vec::new());
+    let holds = |envelope: &alkanet_envelope_core::Envelope| {
+        let what = b"at my house";
+        envelope.sealed.windows(what.len()).any(|part| part == what)
+    };
+    assert!(!sent.iter().any(holds));
+}

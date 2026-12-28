@@ -13,6 +13,7 @@ mod about;
 mod bytes;
 mod envelope;
 mod event;
+mod life;
 mod padding;
 
 pub use about::{About, MAX_REACTION};
@@ -21,3 +22,4 @@ pub use envelope::{Address, Envelope, MAX_ENVELOPE};
 pub use event::{
     Body, Event, EventId, MAX_INVITE, MAX_NAME, MAX_PARTS, MAX_PIECE, MAX_TEXT, Media,
 };
+pub use life::Life;

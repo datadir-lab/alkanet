@@ -32,7 +32,7 @@ comes from reporting about it. **[Inference]** is our own reasoning. We did not 
 | Delete for everyone | [Yes](https://faq.whatsapp.com/1370476507114859/), about two days **[Secondary]** | Yes | Done |
 | Forward | [At most five chats, fewer if forwarded often](https://faq.whatsapp.com/438030990196032/) | No | #155 |
 | Search, star, pin, mute, archive | [Yes](https://faq.whatsapp.com/702087643854252/) | Yes | Done |
-| Disappearing messages | [1, 7 or 90 days](https://faq.whatsapp.com/3307102709559968) | No | #34 |
+| Disappearing messages | [1, 7 or 90 days](https://faq.whatsapp.com/3307102709559968) | Yes | Done |
 | Lock the app or a chat | Yes | The app needs a passphrase | #34 |
 | Open once | [Pictures, films and recordings](https://faq.whatsapp.com/1077018839582332) | No | #158 |
 | Place, contact | [Also a live place](https://faq.whatsapp.com/453914586839706/) | Introductions, where both agree | #156 |

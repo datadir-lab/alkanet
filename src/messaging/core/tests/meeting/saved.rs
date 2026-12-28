@@ -83,8 +83,10 @@ fn contacts_from_before_people_had_to_agree_stay_contacts() {
         for (place, value) in saved {
             let added = match (place.key[0], place.chat) {
                 // An empty name, no keys, no check, no receipts that wait, no names with a time, no introductions,
-                // no answer that we wait for, how many messages we have seen, and no labels.
-                (3, Some(_)) => 4 + 4 + 1 + (1 + 8 + 4) + (1 + 4 + 8) + (1 + 8 + 8) + 1 + 8 + 1,
+                // no answer that we wait for, how many messages we have seen, no labels and no wishes.
+                (3, Some(_)) => {
+                    4 + 4 + 1 + (1 + 8 + 4) + (1 + 4 + 8) + (1 + 8 + 8) + 1 + 8 + 1 + (1 + 1 + 8)
+                }
                 // The end, the name, whether it is spoiled, and who introduced them.
                 (5, None) => 8 + 4 + "Eve".len() + 1 + 1,
                 _ => 0,

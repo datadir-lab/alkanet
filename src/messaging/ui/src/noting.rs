@@ -4,7 +4,8 @@
 //! What the screens need to act on single messages. See ADR-0043.
 
 use crate::chat_id::ChatId;
-use alkanet_envelope_core::EventId;
+use crate::chats::Chat;
+use alkanet_envelope_core::{EventId, Life};
 use alkanet_messaging_core::Label;
 
 /// What a person can do with a message. Errors are sentences for people.
@@ -40,6 +41,15 @@ pub trait Noting {
     /// # Errors
     /// If it is gone.
     fn star(&mut self, with: ChatId, of: EventId, on: bool) -> Result<(), String>;
+
+    /// Says how long new messages in this chat should stay. `None` for ever.
+    ///
+    /// # Errors
+    /// If the contact is unknown, blocked, or has not accepted us.
+    fn set_life(&mut self, with: ChatId, life: Option<Life>) -> Result<(), String>;
+
+    /// Drops all copies of what is not in these chats any more, like pictures and sound that are ready to be shown.
+    fn tidy(&mut self, chats: &[Chat]);
 
     /// Labels a chat, or removes the label. Nobody is told.
     ///

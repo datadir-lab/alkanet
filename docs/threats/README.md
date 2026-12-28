@@ -147,3 +147,8 @@ From [first contact in practice](../research/13-first-contact.md).
 | T130 | Learn which chats someone pins, mutes, archives or stars | It is sealed on the disk and creates no event | Tested: `nobody_is_told_how_we_keep_our_chats` |
 | T131 | Read what someone searched for | There is no index, and the words are erased when the search ends | Tested: `a_word_leads_to_its_message` |
 | T132 | Keep a deleted message through a star | The star is erased with the message | Tested: `a_star_does_not_keep_a_message` |
+| T133 | Switch the timer off, to keep what the other person writes | Both wishes count, and the shorter one wins | Tested: `nobody_can_make_the_messages_of_another_stay` |
+| T134 | Make older messages of someone else disappear | Every message carries its own time, set by its author | Tested: `nobody_can_make_our_older_messages_disappear`, `what_was_written_before_stays` |
+| T135 | Read a message from the disk after its time | Text, pieces and the time of writing are erased, and nothing that waits is sent | Tested: `a_message_disappears_on_both_devices_and_disks`, `what_waits_too_long_is_never_sent`, `a_waiting_change_goes_with_its_message` |
+| T136 | Hide many messages inside one, to exhaust a device | Only what is shown in a chat fits inside, and only once | Tested: `nothing_else_fits_inside` |
+| T137 | Keep a disappearing message with a changed app or a photograph | None. The other device is asked, and can refuse | Not solved: whoever has read something can keep it, and the app says so |

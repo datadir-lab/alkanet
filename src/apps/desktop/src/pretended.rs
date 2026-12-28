@@ -99,6 +99,7 @@ impl Backend for Pretended {
             unreadable: 0,
             receipts: true,
             labels: crate::pretended_notes::labels(number),
+            wishes: crate::pretended_notes::wishes(number),
             introduced_by: (number == 5).then(|| chat_id(1)),
             suggestions: Vec::from_iter((number == 1).then(|| suggested(""))),
             told: (number != 2).then(|| if number == 1 { "Ana" } else { "" }.to_owned()),

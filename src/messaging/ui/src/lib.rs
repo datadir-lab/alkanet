@@ -12,6 +12,7 @@ mod chat_id;
 mod chats;
 mod checking;
 mod checks;
+mod fading;
 mod fields;
 mod finding;
 mod forms;
