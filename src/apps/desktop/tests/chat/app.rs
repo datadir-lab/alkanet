@@ -15,10 +15,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, channel};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// The smallest window that the app allows.
 const WINDOW: (f32, f32) = (640.0, 420.0);
+/// For everything that has to arrive, also on a slow computer.
+const PATIENCE: Duration = Duration::from_secs(90);
 pub const PASSPHRASE: &str = "seven quiet lanterns";
 
 /// Decodes pictures as the app does. The app starts itself for this, but here that would be the tests.
@@ -217,27 +219,33 @@ impl App {
     }
 
     pub fn wait(&mut self, what: &str, reached: impl Fn(&Screen) -> bool) {
+        let deadline = Instant::now() + PATIENCE;
         while !reached(&self.runtime.state) {
-            let news = self.news.recv_timeout(Duration::from_secs(30));
-            assert!(news.is_ok(), "still waiting for: {what}, {}", self.seen());
-            self.runtime.update(|screen, _| {
-                screen.refresh();
-            });
+            self.hear(what, deadline);
         }
         self.draw();
     }
 
     /// Waits until something is on the screen.
     pub fn wait_for(&mut self, key: &str) {
+        let deadline = Instant::now() + PATIENCE;
         self.draw();
         while self.runtime.find(key).is_none() {
-            let news = self.news.recv_timeout(Duration::from_secs(60));
-            assert!(news.is_ok(), "`{key}` does not appear, {}", self.seen());
-            self.runtime.update(|screen, _| {
-                screen.refresh();
-            });
+            self.hear(key, deadline);
             self.draw();
         }
+    }
+
+    /// Waits for the next news. There is always some, because the relay is asked again and again, so only the
+    /// deadline ends a wait for something that never comes.
+    fn hear(&mut self, what: &str, deadline: Instant) {
+        let left = deadline.saturating_duration_since(Instant::now());
+        let news = self.news.recv_timeout(left);
+        let is_late = left.is_zero() || news.is_err();
+        assert!(!is_late, "still waiting for: {what}, {}", self.seen());
+        self.runtime.update(|screen, _| {
+            screen.refresh();
+        });
     }
 
     /// Chooses a file for the open chat, as after the dialog of the system.
