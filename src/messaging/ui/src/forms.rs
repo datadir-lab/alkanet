@@ -8,8 +8,24 @@ use crate::parts::{button, heading, note, quiet_button};
 use crate::screen::{Panel, Screen};
 use crate::tr;
 use alkanet_routes_core::Mode;
+use rune::TextEdit;
 use rune::tok::Theme;
 use rune::{El, row};
+
+impl Screen {
+    /// Deletes the open chat, after the person confirmed it.
+    pub(crate) fn delete(&mut self) {
+        let Some(with) = self.open else {
+            return;
+        };
+        if self.attempt(|backend| backend.forget(with)).is_some() {
+            self.draft = TextEdit::default();
+            self.open = None;
+            self.refresh();
+            self.show(Panel::Chat);
+        }
+    }
+}
 
 pub fn delete(area: El, chat: &Chat, theme: &Theme) -> El {
     let explanation = tr!("delete.text", name = chat.name);

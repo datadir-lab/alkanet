@@ -80,7 +80,7 @@ impl Album for Pretended {
         self.chosen = None;
     }
 
-    fn send_chosen(&mut self, _: ChatId) -> Result<(), String> {
+    fn send_chosen(&mut self, _: ChatId, _: bool) -> Result<(), String> {
         Ok(())
     }
 }

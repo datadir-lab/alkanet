@@ -34,7 +34,7 @@ impl Microphone {
     }
 
     /// A tone, `tenths` of a second long.
-    fn hear(&self, tenths: usize) {
+    pub fn hear(&self, tenths: usize) {
         let feeder = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let feeder = feeder.as_ref().expect("it was turned on");
         for _ in 0..tenths {
@@ -56,7 +56,7 @@ fn seconds(app: &App) -> Option<usize> {
 }
 
 /// Records two and a half seconds, listens to them and sends them.
-fn send_voice(ben: &mut App) {
+pub fn send_voice(ben: &mut App) {
     assert!(!ben.microphone.is_on());
     ben.press("record");
     assert!(ben.microphone.is_on());

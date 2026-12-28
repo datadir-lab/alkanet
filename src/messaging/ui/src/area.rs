@@ -7,7 +7,8 @@ use crate::parts::{note, problem, round_button};
 use crate::screen::{Panel, Screen};
 use crate::signs::BACK;
 use crate::{
-    about, chat, checking, forms, introducing, invites, new_chat, pictures, public, telling, tr,
+    about, chat, checking, forms, introducing, invites, new_chat, opening, pictures, public,
+    telling, tr,
 };
 use alkanet_messaging_core::Standing;
 use rune::tok::Theme;
@@ -51,6 +52,7 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
             let area = area.child(bar(screen, theme));
             return pictures::large(area, screen, message, theme);
         }
+        (Panel::Once, Some(chat)) => return opening::view(area, screen, chat, theme),
         (Panel::Delete, Some(chat)) => forms::delete(body, chat, theme),
         (Panel::Direct, Some(chat)) => forms::direct(body, chat, theme),
         (_, Some(chat)) if chat.standing == Standing::Requested => {
@@ -84,7 +86,7 @@ fn page(screen: &Screen, body: El, theme: &Theme) -> El {
         .child(body)
 }
 
-fn bar(screen: &Screen, theme: &Theme) -> El {
+pub fn bar(screen: &Screen, theme: &Theme) -> El {
     let bar = row().w_full().h(56.0).px(12.0).center_y();
     if matches!(screen.panel, Panel::Chat | Panel::Away) {
         bar

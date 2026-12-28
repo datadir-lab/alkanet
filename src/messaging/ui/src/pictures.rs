@@ -4,6 +4,7 @@
 //! Pictures in chats: choosing one, looking at it before it is sent, and showing what arrived. See ADR-0041.
 
 use crate::chat_id::ChatId;
+use crate::opening::{self, Once};
 use crate::parts::{button, heading, note, quiet_button, round_button, warning};
 use crate::screen::{Panel, Screen};
 use crate::signs::PICTURE;
@@ -47,11 +48,11 @@ pub trait Album {
     /// Forgets the chosen picture.
     fn put_back(&mut self);
 
-    /// Sends the chosen picture.
+    /// Sends the chosen picture, perhaps so that it can be opened once.
     ///
     /// # Errors
     /// If it is not ready, or the contact is unknown or blocked.
-    fn send_chosen(&mut self, to: ChatId) -> Result<(), String>;
+    fn send_chosen(&mut self, to: ChatId, is_once: bool) -> Result<(), String>;
 }
 
 /// The longest sides of a picture in a chat.
@@ -98,7 +99,11 @@ impl Screen {
         let Panel::SendPicture(to) = self.panel else {
             return;
         };
-        if self.attempt(|backend| backend.send_chosen(to)).is_some() {
+        let is_once = self.once.picture;
+        if self
+            .attempt(|backend| backend.send_chosen(to, is_once))
+            .is_some()
+        {
             self.show(Panel::Chat);
             self.refresh();
         }
@@ -144,20 +149,22 @@ pub fn before_sending(area: El, screen: &Screen, name: &str, theme: &Theme) -> E
         Some(Look::Soon) | None => (waiting(tr!("picture.preparing"), theme), false),
     };
     let cancel = quiet_button("keep-picture", tr!("button.cancel"), theme).on_press(Screen::back);
-    let buttons = row().gap(8.0);
-    let buttons = if is_ready {
-        let send = button("send-picture", tr!("chat.send")).on_press(Screen::send_picture);
-        buttons.child(send)
-    } else {
-        buttons
-    };
     let area = area.child(shown);
-    let area = if is_ready {
-        area.child(note(tr!("picture.cleaned"), theme))
+    if !is_ready {
+        return area.child(row().child(cancel));
+    }
+    let is_once = screen.once.picture;
+    let toggle = |once: &mut Once| once.picture = !once.picture;
+    let send = button("send-picture", tr!("chat.send")).on_press(Screen::send_picture);
+    let buttons = row().gap(8.0).child(send).child(cancel);
+    let buttons = buttons.child(opening::choice("once-picture", is_once, toggle, theme));
+    // Only one of them, so that the buttons fit into the smallest window.
+    let words = if is_once {
+        opening::limits(theme)
     } else {
-        area
+        note(tr!("picture.cleaned"), theme)
     };
-    area.child(buttons.child(cancel))
+    area.child(words).child(buttons)
 }
 
 /// One picture, as large as the window allows.

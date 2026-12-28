@@ -108,21 +108,28 @@ impl<S: Sessions> Client<S> {
         }
     }
 
-    /// Takes a message out of what says how long it stays.
+    /// Takes a message out of what says how long it stays, and whether it opens once.
     fn unpack(&mut self, address: Address, from: Identity, event: Event, moment: &mut Moment<'_>) {
-        let Body::Brief { life, body } = event.body else {
-            return self.happened(address, from, event, moment);
+        let (life, body) = match event.body {
+            Body::Brief { life, body } => (Some(life), *body),
+            body => (None, body),
         };
-        let of = match &*body {
+        let (is_once, body) = match body {
+            Body::Once(body) => (true, *body),
+            body => (false, body),
+        };
+        let of = match &body {
             Body::Piece { of, .. } => *of,
             _ => event.id,
         };
-        let event = Event {
-            body: *body,
-            ..event
-        };
+        let event = Event { body, ..event };
         self.happened(address, from, event, moment);
-        self.limit(from, of, life, moment.now);
+        if is_once {
+            self.limit_to_once(from, of);
+        }
+        if let Some(life) = life {
+            self.limit(from, of, life, moment.now);
+        }
     }
 
     fn happened(
@@ -172,7 +179,11 @@ impl<S: Sessions> Client<S> {
             // From a newer version, which has nothing to say to this one.
             Body::Unknown { fallback } if fallback.is_empty() => return,
             Body::Text(text) | Body::Unknown { fallback: text } => (text, None),
-            Body::Hello { .. } | Body::Account(_) | Body::Piece { .. } | Body::Brief { .. } => {
+            Body::Hello { .. }
+            | Body::Account(_)
+            | Body::Piece { .. }
+            | Body::Brief { .. }
+            | Body::Once(_) => {
                 return;
             }
         };

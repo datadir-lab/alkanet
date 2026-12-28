@@ -62,7 +62,7 @@ impl Voice for Pretended {
         self.recording.clone()
     }
 
-    fn send_recording(&mut self) -> Result<(), String> {
+    fn send_recording(&mut self, _: bool) -> Result<(), String> {
         self.recording = None;
         Ok(())
     }

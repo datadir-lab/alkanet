@@ -4,6 +4,7 @@
 //! Voice messages: recording one, listening to it before it is sent, and playing what arrived. See ADR-0042.
 
 use crate::fields::wrong;
+use crate::opening::{self, Once};
 use crate::parts::{accent, note, round_button};
 use crate::screen::Screen;
 use crate::signs::{MICROPHONE, PAUSE, PLAY, SEND, STOP, TRASH, sign};
@@ -12,7 +13,7 @@ use crate::tr;
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::{Attachment, Message, State};
 use rune::tok::{Theme, type_};
-use rune::{Color, El, row, text};
+use rune::{Color, El, col, row, text};
 
 impl Screen {
     fn record(&mut self) {
@@ -33,19 +34,17 @@ impl Screen {
 
     fn send_recording(&mut self) {
         self.problem = None;
-        self.attempt(|backend| backend.send_recording());
+        let is_once = self.once.voice;
+        let sent = self.attempt(|backend| backend.send_recording(is_once));
+        self.once.voice &= sent.is_none();
         self.refresh();
     }
 
     fn play(&mut self, message: Option<EventId>) {
-        let chat = self.open_chat().cloned();
-        let found = message.and_then(|id| {
-            let chat = chat.as_ref()?;
-            let message = chat.messages.iter().find(|message| message.id == id)?;
-            Some((chat.with, message))
-        });
+        let found = message.and_then(|id| self.playable(id));
         if found.is_some() == message.is_some() {
             self.problem = None;
+            let found = found.as_ref().map(|(chat, message)| (*chat, message));
             self.attempt(|backend| backend.play(found));
             self.refresh();
         }
@@ -86,7 +85,10 @@ pub fn recorder(screen: &Screen, draft: &Draft, theme: &Theme) -> El {
         .w(40.0)
         .h(40.0)
         .radius(20.0)
-        .on_press(|screen: &mut Screen| screen.act(|backend| backend.discard()));
+        .on_press(|screen: &mut Screen| {
+            screen.once.voice = false;
+            screen.act(|backend| backend.discard());
+        });
     let playing = screen.playing.filter(|now| now.sound == Sound::Draft);
     let control = if draft.is_recording {
         round_button("stop", &STOP, tr!("voice.stop"), theme)
@@ -97,16 +99,24 @@ pub fn recorder(screen: &Screen, draft: &Draft, theme: &Theme) -> El {
     let inside = said(draft, playing, theme);
     let send =
         sending_button("send-recording", &SEND, tr!("chat.send")).on_press(Screen::send_recording);
-    row()
+    let toggle = |once: &mut Once| once.voice = !once.voice;
+    let once = opening::choice("once-voice", screen.once.voice, toggle, theme);
+    let line = row()
         .w_full()
-        .px(16.0)
-        .py(12.0)
         .gap(8.0)
         .center_y()
         .child(trash)
         .child(inside)
         .child(control)
-        .child(send)
+        .child(send);
+    let above = col().w_full().gap(8.0).child(row().child(once));
+    let above = if screen.once.voice {
+        above.child(opening::limits(theme))
+    } else {
+        above
+    };
+    let all = col().w_full().px(16.0).py(12.0).gap(8.0);
+    all.child(above).child(line)
 }
 
 /// The time and the loudness, and a red dot while the microphone is on.

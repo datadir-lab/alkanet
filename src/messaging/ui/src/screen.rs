@@ -11,6 +11,7 @@ use crate::finding::Finding;
 use crate::inputs::Input;
 use crate::invites::Unused;
 use crate::noting::Purpose;
+use crate::opening::Once;
 use crate::public::Public;
 use crate::searching::Wanted;
 use crate::sound::{Draft, Playing};
@@ -61,6 +62,8 @@ pub enum Panel {
     Direct,
     /// A picture from the open chat.
     Picture(EventId),
+    /// What can be seen only now.
+    Once,
     /// The chosen picture, before it is sent to this chat.
     SendPicture(ChatId),
 }
@@ -116,6 +119,7 @@ pub struct Screen {
     /// The message whose menu is open.
     pub marked: Option<EventId>,
     pub purpose: Option<Purpose>,
+    pub once: Once,
     pub finding: Finding,
     /// The message that we jumped to.
     pub found: Option<EventId>,
@@ -167,6 +171,7 @@ impl Screen {
             playing: None,
             marked: None,
             purpose: None,
+            once: Once::default(),
             finding: Finding::default(),
             found: None,
             locked,
@@ -221,22 +226,17 @@ impl Screen {
         true
     }
 
-    /// Deletes the open chat, after the person confirmed it.
-    pub(crate) fn delete(&mut self) {
-        let Some(with) = self.open else {
-            return;
-        };
-        if self.attempt(|backend| backend.forget(with)).is_some() {
-            self.draft = TextEdit::default();
-            self.open = None;
-            self.refresh();
-            self.show(Panel::Chat);
-        }
-    }
-
     pub(crate) fn show(&mut self, panel: Panel) {
-        if let (Panel::SendPicture(_), Some(backend)) = (&self.panel, &mut self.backend) {
-            backend.put_back();
+        match (&self.panel, &mut self.backend) {
+            (Panel::SendPicture(_), Some(backend)) => {
+                backend.put_back();
+                self.once.picture = false;
+            }
+            (Panel::Once, Some(backend)) => {
+                backend.close_once();
+                self.playing = backend.playing();
+            }
+            _ => {}
         }
         self.panel = panel;
         self.problem = None;

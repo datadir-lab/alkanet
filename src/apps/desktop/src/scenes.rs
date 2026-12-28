@@ -74,6 +74,15 @@ pub const SCENES: &[Scene] = &[
         chat(screen);
         screen.prepare(chat_id(1), Path::new("garden.jpg"));
     }),
+    ("once", |screen| {
+        chat(screen);
+        screen.open = Some(chat_id(5));
+    }),
+    ("send-once", |screen| {
+        chat(screen);
+        screen.prepare(chat_id(1), Path::new("garden.jpg"));
+        screen.once.picture = true;
+    }),
     ("menu", |screen| {
         chat(screen);
         screen.marked = Some(EventId([5; 16]));

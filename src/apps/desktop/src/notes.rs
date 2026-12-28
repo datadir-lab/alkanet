@@ -62,7 +62,9 @@ impl Noting for Running {
         let is_there = |with: ChatId, of: EventId| {
             let mut chats = chats.iter().filter(|chat| chat.with == with);
             let is_it = |message: &Message| message.id == of && !message.notes.is_gone;
-            chats.any(|chat| chat.messages.iter().any(is_it))
+            let mut opened = self.opened.iter();
+            opened.any(|(chat, message)| (*chat, message.id) == (with, of))
+                || chats.any(|chat| chat.messages.iter().any(is_it))
         };
         self.pictures.keep(is_there);
         self.voices.keep(is_there);

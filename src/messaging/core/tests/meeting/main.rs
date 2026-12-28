@@ -11,6 +11,7 @@ mod fading;
 mod introducing;
 mod labels;
 mod notes;
+mod once;
 mod people;
 #[path = "../plain/mod.rs"]
 mod plain;

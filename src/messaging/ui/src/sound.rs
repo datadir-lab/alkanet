@@ -99,11 +99,11 @@ pub trait Voice {
 
     fn draft(&self) -> Option<Draft>;
 
-    /// Sends the recording to the chat that it was made for.
+    /// Sends the recording to the chat that it was made for, perhaps so that it can be opened once.
     ///
     /// # Errors
     /// If nothing was recorded, or the contact is unknown or blocked.
-    fn send_recording(&mut self) -> Result<(), String>;
+    fn send_recording(&mut self, is_once: bool) -> Result<(), String>;
 
     /// `None` if this is no recording that can be played.
     fn line(&self, chat: ChatId, message: &Message) -> Option<Line>;

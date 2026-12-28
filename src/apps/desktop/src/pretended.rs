@@ -35,6 +35,12 @@ const TALK: [(&str, State); 7] = [
     ("I am at the gate", State::Waiting),
 ];
 
+const ONCE: [(&str, State); 3] = [
+    ("Are you coming to the garden on Sunday?", State::Received),
+    (VOICE, State::Delivered),
+    ("", State::Received),
+];
+
 const PUBLIC: &str = "alkanet-public:pretended";
 
 /// The seventh is from the public address.
@@ -66,6 +72,17 @@ fn attached(text: &str) -> Option<Attachment> {
     Attachment::whole(media, b"pretended")
 }
 
+fn message((chat, index): (u8, u8), age: u64, (text, state): &(&str, State)) -> Message {
+    Message {
+        id: EventId([index; 16]),
+        at: (NOW - age) * 60_000,
+        text: (*text).to_owned(),
+        attachment: attached(text),
+        notes: crate::pretended_notes::notes(chat, index),
+        state: *state,
+    }
+}
+
 /// People who only exist in pictures.
 #[derive(Default)]
 pub struct Pretended {
@@ -78,14 +95,6 @@ pub struct Pretended {
 
 impl Backend for Pretended {
     fn chats(&self) -> Vec<Chat> {
-        let message = |(index, (age, (text, state))): (u8, (&u64, &(&str, State)))| Message {
-            id: EventId([index; 16]),
-            at: (NOW - age) * 60_000,
-            text: (*text).to_owned(),
-            attachment: attached(text),
-            notes: crate::pretended_notes::notes(index),
-            state: *state,
-        };
         let chat = |(number, name): (u8, &str), talk: &[(&str, State)]| Chat {
             with: chat_id(number),
             name: name.to_owned(),
@@ -93,7 +102,10 @@ impl Backend for Pretended {
             doubts: Vec::from_iter(
                 matches!(number, 4 | 7).then(|| Doubt::Resembles("Ben".to_owned())),
             ),
-            messages: (0..).zip(AGES.iter().zip(talk)).map(message).collect(),
+            messages: (0..)
+                .zip(AGES.iter().zip(talk))
+                .map(|(index, (age, said))| message((number, index), *age, said))
+                .collect(),
             unread: usize::from(number == 5),
             minute: NOW,
             unreadable: 0,
@@ -122,7 +134,7 @@ impl Backend for Pretended {
             chat((2, "Chidi"), &TALK[1..2]),
             chat((3, "Garden group host"), &[]),
             chat((4, "Dana"), &[]),
-            chat((5, "Omar"), &TALK[..1]),
+            chat((5, "Omar"), &ONCE),
             chat((6, "City library"), &[]),
             chat((7, ""), &[]),
         ]
