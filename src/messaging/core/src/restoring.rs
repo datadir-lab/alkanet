@@ -9,6 +9,7 @@ use crate::client::{Client, Profile};
 use crate::contact::{Contact, Destination, Message, Outgoing, State};
 use crate::listing::Listing;
 use crate::mailbox::{Mailbox, Offer};
+use crate::notes::Notes;
 use crate::receipts::Receipts;
 use crate::records::{self, Part, Records};
 use crate::searching::Search;
@@ -116,6 +117,9 @@ impl<S: Sessions> Client<S> {
             Part::Outgoing(chat, number) => {
                 let (sealed, mode) = Outgoing::read(number, &mut value)?;
                 self.known(chat)?.outbox.push(sealed, mode);
+            }
+            Part::Notes(chat, position) => {
+                self.known(chat)?.restore_notes(position, &mut value)?;
             }
             Part::Piece(chat, position, number) => {
                 let position = usize::try_from(position).map_err(|_| Damaged)?;
@@ -260,6 +264,7 @@ impl Message {
             state: records::read_state(value)?,
             text: value.text()?,
             attachment: Attachment::read(value)?,
+            notes: Notes::default(),
         })
     }
 }

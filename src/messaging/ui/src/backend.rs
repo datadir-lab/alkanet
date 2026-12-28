@@ -6,6 +6,7 @@
 use crate::chat_id::{Account, ChatId};
 use crate::chats::Chat;
 use crate::invites::Unused;
+use crate::noting::Noting;
 use crate::pictures::Album;
 use crate::public::Public;
 use crate::searching::Wanted;
@@ -15,7 +16,7 @@ use alkanet_messaging_core::{Compared, Names, Suggestion, Way};
 use alkanet_routes_core::Mode;
 
 /// The running client. Errors are sentences for people.
-pub trait Backend: Album + Voice {
+pub trait Backend: Album + Noting + Voice {
     fn chats(&self) -> Vec<Chat>;
 
     /// Our own name in an account.

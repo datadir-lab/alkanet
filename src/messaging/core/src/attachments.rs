@@ -5,6 +5,7 @@
 
 use crate::client::{Client, CommandError};
 use crate::contact::{Contact, Message, State};
+use crate::notes::Notes;
 use crate::records::{self, Part};
 use alkanet_crypto_core::{Identity, Moment, Sessions};
 use alkanet_envelope_core::{
@@ -167,6 +168,7 @@ impl Contact {
                 at: piece.at,
                 text: String::new(),
                 attachment: Some(Attachment::new(piece.media, piece.parts)),
+                notes: Notes::default(),
                 state: State::Received,
             });
             return Some(self.messages.len() - 1);
@@ -212,6 +214,7 @@ impl<S: Sessions> Client<S> {
             at: moment.now,
             text: String::new(),
             attachment: Some(ours),
+            notes: Notes::default(),
             state: State::Waiting,
         };
         self.append(to, message)?;
@@ -222,6 +225,10 @@ impl<S: Sessions> Client<S> {
         let Some(contact) = self.contacts.get_mut(&from) else {
             return;
         };
+        let mut messages = contact.messages.iter();
+        if messages.any(|message| message.id == piece.of && message.notes.is_gone) {
+            return;
+        }
         let Some(position) = contact.place_of(&piece) else {
             return self.unreadable(Some(from));
         };

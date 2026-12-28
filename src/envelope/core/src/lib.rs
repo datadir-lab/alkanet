@@ -9,11 +9,13 @@ extern crate alloc;
 #[cfg(test)]
 extern crate std;
 
+mod about;
 mod bytes;
 mod envelope;
 mod event;
 mod padding;
 
+pub use about::{About, MAX_REACTION};
 pub use bytes::{FormatError, Reader, Writer};
 pub use envelope::{Address, Envelope, MAX_ENVELOPE};
 pub use event::{

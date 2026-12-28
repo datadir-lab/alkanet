@@ -3,6 +3,7 @@
 
 //! What was said or done. Only members of a chat see events.
 
+use crate::about::About;
 use crate::bytes::{FormatError, Reader, Writer};
 use crate::envelope::Address;
 use crate::padding;
@@ -100,6 +101,11 @@ pub enum Body {
         parts: u8,
         bytes: Vec<u8>,
     },
+    /// Something about a message that was sent before.
+    About {
+        of: EventId,
+        what: About,
+    },
     /// From a newer version. The sender wrote the fallback text for this case.
     Unknown {
         fallback: String,
@@ -147,6 +153,7 @@ impl Event {
                 let content = Writer::new().fixed(&of.0).byte(*part).byte(*parts);
                 (media.kind(), content.fixed(bytes).finish())
             }
+            Body::About { of, what } => what.write(*of)?,
             Body::Unknown { .. } => return Err(FormatError::Invalid),
         };
         let event = Writer::new()
@@ -213,7 +220,13 @@ fn decode_body(kind: u8, fallback: String, content: &[u8]) -> Result<Body, Forma
                 _ => return Err(FormatError::Invalid),
             }
         }
-        _ => return Ok(Body::Unknown { fallback }),
+        _ => match About::read(kind, content)? {
+            Some(body) => {
+                reader.take(content.len())?;
+                body
+            }
+            None => return Ok(Body::Unknown { fallback }),
+        },
     };
     if !fallback.is_empty() {
         // Would be dropped silently, and could hide something.

@@ -9,11 +9,14 @@ mod errors;
 mod folder;
 #[cfg(test)]
 mod language_tests;
+mod notes;
 pub mod pictures;
 #[cfg(any(test, feature = "tools"))]
 mod pretended;
 #[cfg(any(test, feature = "tools"))]
 mod pretended_album;
+#[cfg(any(test, feature = "tools"))]
+mod pretended_notes;
 #[cfg(any(test, feature = "tools"))]
 mod pretended_voice;
 mod route;

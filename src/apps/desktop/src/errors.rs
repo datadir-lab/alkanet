@@ -19,6 +19,7 @@ pub fn explain(error: CommandError) -> String {
         CommandError::Unconfirmed => {
             tr!("check.too-early")
         }
+        CommandError::NotPossible => tr!("error.not-possible"),
         CommandError::Blocked => tr!("error.blocked"),
         CommandError::TooLong => tr!("error.too-long"),
         CommandError::Encryption(_) => tr!("error.encryption"),

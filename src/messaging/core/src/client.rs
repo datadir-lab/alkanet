@@ -6,6 +6,7 @@
 use crate::attachments::Attachment;
 use crate::contact::{Contact, Message, State};
 use crate::mailbox::Mailbox;
+use crate::notes::Notes;
 use crate::records::Part;
 use crate::saving::Unsaved;
 use crate::searching::Search;
@@ -61,6 +62,8 @@ pub enum CommandError {
     TooLong,
     /// The other device has not shown its account yet.
     Unconfirmed,
+    /// The message is gone, is not ours, or cannot be changed any more.
+    NotPossible,
     /// Something is wrong with the account of this contact, see [`Standing::Blocked`].
     Blocked,
     Encryption(CryptoError),
@@ -160,16 +163,31 @@ impl<S: Sessions> Client<S> {
         &mut self,
         to: Identity,
         text: &str,
+        moment: Moment<'_>,
+    ) -> Result<EventId, CommandError> {
+        self.say(to, Body::Text(text.to_string()), (text, None), moment)
+    }
+
+    /// Sends a text, and shows it here too.
+    pub(crate) fn say(
+        &mut self,
+        to: Identity,
+        body: Body,
+        (text, answers): (&str, Option<EventId>),
         mut moment: Moment<'_>,
     ) -> Result<EventId, CommandError> {
         self.check_open(to)?;
-        let id = self.send(to, Body::Text(text.to_string()), &mut moment)?;
+        let id = self.send(to, body, &mut moment)?;
         self.send_receipts(to, &mut moment);
         let message = Message {
             id,
             at: moment.now,
             text: text.to_string(),
             attachment: None,
+            notes: Notes {
+                answers,
+                ..Notes::default()
+            },
             state: State::Waiting,
         };
         self.append(to, message)?;
@@ -188,6 +206,7 @@ impl<S: Sessions> Client<S> {
     pub(crate) fn append(&mut self, with: Identity, message: Message) -> Result<(), CommandError> {
         let contact = self.contacts.get_mut(&with);
         let contact = contact.ok_or(CommandError::UnknownContact)?;
+        let is_answer = message.notes.answers.is_some();
         let pieces: Vec<u8> = message
             .attachment
             .iter()
@@ -195,6 +214,9 @@ impl<S: Sessions> Client<S> {
             .collect();
         let position = contact.append(message);
         self.unsaved.mark(Part::Message(with, position));
+        if is_answer {
+            self.unsaved.mark(Part::Notes(with, position));
+        }
         for piece in pieces {
             self.unsaved.mark(Part::Piece(with, position, piece));
         }

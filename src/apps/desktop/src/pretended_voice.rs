@@ -18,7 +18,7 @@ impl Pretended {
     /// While recording, a message is not heard, and otherwise one is.
     pub fn with_voice(is_recording: bool) -> Self {
         let to = chat_id(1);
-        let heard = Sound::Sent(to, EventId([2; 16]));
+        let heard = Sound::Sent(to, EventId([4; 16]));
         Self {
             recording: Some(Draft {
                 to,

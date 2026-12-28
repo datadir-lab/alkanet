@@ -2,6 +2,7 @@
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
 use super::{Body, Event, EventId, MAX_PARTS, MAX_PIECE, MAX_TEXT, Media};
+use crate::about::About;
 use crate::{Address, FormatError, Writer, padding};
 use alloc::{string::ToString, vec::Vec};
 
@@ -21,6 +22,11 @@ fn picture(part: u8, parts: u8, length: usize) -> Body {
         parts,
         bytes: [9].repeat(length),
     }
+}
+
+fn about(what: About) -> Body {
+    let of = EventId([9; 16]);
+    Body::About { of, what }
 }
 
 /// An event as another version could write it.
@@ -52,6 +58,11 @@ fn every_kind_survives_a_round_trip() {
             account: [4; 300].to_vec(),
         },
         Body::Account([5; 300].to_vec()),
+        about(About::Reply("x".repeat(MAX_TEXT))),
+        about(About::Reaction("🌿".to_string())),
+        about(About::Reaction(alloc::string::String::new())),
+        about(About::Change("later".to_string())),
+        about(About::TakenBack),
         Body::Name("Ana".to_string()),
         Body::Name(alloc::string::String::new()),
         Body::Suggest {
@@ -123,4 +134,22 @@ fn pieces_of_pictures_have_to_make_sense() {
         let content = [&[8; 16][..], &[part, parts], &[9].repeat(length)].concat();
         assert!(Event::decode(&raw(1, 9, &content)).is_err());
     }
+}
+
+#[test]
+fn what_is_said_about_a_message_has_limits() {
+    for (kind, content) in [
+        (12, [7; 16 + 33].as_slice()),
+        (14, &[7; 17]),
+        (11, &[7; 15]),
+    ] {
+        assert!(Event::decode(&raw(1, kind, content)).is_err(), "{kind}");
+    }
+    let long = about(About::Reaction("x".repeat(33)));
+    let event = Event {
+        id: EventId([1; 16]),
+        at: 5,
+        body: long,
+    };
+    assert_eq!(event.encode(), Err(FormatError::TooLarge));
 }

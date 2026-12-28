@@ -5,16 +5,15 @@
 //! is one press on their name away.
 
 use crate::chats::{Chat, ago};
-use crate::parts::{accent, avatar, note, pill, problem, warning};
+use crate::parts::{avatar, note, pill, problem, warning};
 use crate::screen::Screen;
-use crate::signs::{DELIVERED, FAILED, NEXT, SEND, SENT, WAITING, sign};
-use crate::{checking, introducing, invites, pictures, voice};
+use crate::signs::{NEXT, SEND, sign};
+use crate::{bubble, checking, introducing, invites, notes, pictures, voice};
 use crate::{tr, tr_count};
-use alkanet_envelope_core::Media;
-use alkanet_messaging_core::{Message, Obstacle, Standing, State};
+use alkanet_messaging_core::{Obstacle, Standing};
 use alkanet_routes_core::Mode;
 use rune::tok::{Theme, type_};
-use rune::{Color, El, Icon, ScrollSpec, col, hairline, row, spacer, text, text_input};
+use rune::{El, ScrollSpec, col, hairline, row, text, text_input};
 
 /// In minutes. After a longer pause, the time is written between two messages.
 const PAUSE: u64 = 60;
@@ -38,6 +37,8 @@ pub fn view(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     if chat.standing == Standing::Blocked || chat.asked {
         area
     } else {
+        let purpose = notes::purpose(screen, chat, theme);
+        let area = purpose.into_iter().fold(area, El::child);
         pictures::takes_files(area.child(composer(screen, theme)), chat.with)
     }
 }
@@ -125,7 +126,7 @@ fn messages(screen: &Screen, chat: &Chat, theme: &Theme) -> El {
         messages = messages.child(pill(origin, theme).key("origin"));
     }
     let mut before = None;
-    let pictures = chat.messages.iter().filter(|one| is_picture(one));
+    let pictures = chat.messages.iter().filter(|one| bubble::is_picture(one));
     let mut older = pictures.count().saturating_sub(pictures::NEWEST);
     for (index, message) in chat.messages.iter().enumerate() {
         let age = chat.age(message);
@@ -133,18 +134,15 @@ fn messages(screen: &Screen, chat: &Chat, theme: &Theme) -> El {
             messages = messages.child(pill(ago(age), theme));
         }
         before = Some(age);
-        let content = match &message.attachment {
-            Some(recording) if recording.media() == Media::Voice => {
-                voice::in_chat(screen, message, recording, theme)
-            }
-            Some(picture) => {
-                let is_new = older == 0;
-                older = older.saturating_sub(1);
-                pictures::in_chat(screen, message, picture, is_new, theme)
-            }
-            None => words(message, theme),
-        };
-        messages = messages.child(bubble(index, message, content, theme));
+        let is_new = older == 0;
+        older = older.saturating_sub(usize::from(bubble::is_picture(message)));
+        let shown = bubble::content(screen, chat, message, is_new, theme);
+        messages = messages.child(bubble::bubble(index, message, shown, theme));
+        let reactions = notes::reactions(message, theme);
+        messages = reactions.into_iter().fold(messages, El::child);
+        if screen.marked == Some(message.id) {
+            messages = messages.child(notes::menu(chat, message, theme));
+        }
     }
     if chat.standing == Standing::Unconfirmed {
         let waiting = if chat.asked {
@@ -159,72 +157,6 @@ fn messages(screen: &Screen, chat: &Chat, theme: &Theme) -> El {
         count => messages
             .child(note(tr_count!("chat.unreadable", u64::from(count)), theme).key("unreadable")),
     }
-}
-
-fn is_picture(message: &Message) -> bool {
-    let attachment = message.attachment.as_ref();
-    attachment.is_some_and(|attachment| attachment.media() == Media::Picture)
-}
-
-fn words(message: &Message, theme: &Theme) -> El {
-    let received = message.state == State::Received;
-    let content = text(message.text.clone())
-        .font(type_::BODY.lh(19.0))
-        .color(if received { theme.text } else { Color::WHITE })
-        .shrink()
-        .min_w(0.0)
-        .wrap()
-        .selectable(true);
-    row().px(8.0).py(4.0).shrink().min_w(0.0).child(content)
-}
-
-fn bubble(index: usize, message: &Message, content: El, theme: &Theme) -> El {
-    let received = message.state == State::Received;
-    let color = if received { theme.card } else { accent() };
-    let bubble = row()
-        .px(4.0)
-        .py(4.0)
-        .gap(8.0)
-        .items_end()
-        .radius(16.0)
-        .fill(color)
-        .max_w(460.0)
-        .shrink()
-        .min_w(0.0)
-        .child(content);
-    let line = row()
-        .key(format!("message-{index}"))
-        .w_full()
-        .gap(8.0)
-        .center_y();
-    let Some((which, label)) = progress(message.state) else {
-        return line.child(bubble).child(spacer());
-    };
-    let mark = row()
-        .role("image")
-        .label(label)
-        .h(24.0)
-        .pr(6.0)
-        .center_y()
-        .child(sign(which, 14.0, Color::WHITE));
-    let line = line.child(spacer());
-    let line = if message.state == State::Failed {
-        line.child(text(label).font(type_::LABEL).color(crate::fields::wrong()))
-    } else {
-        line
-    };
-    line.child(bubble.child(mark))
-}
-
-/// How far one of our messages got.
-fn progress(state: State) -> Option<(&'static Icon, &'static str)> {
-    Some(match state {
-        State::Waiting => (&WAITING, tr!("chat.state.waiting")),
-        State::Sent => (&SENT, tr!("chat.state.sent")),
-        State::Delivered => (&DELIVERED, tr!("chat.state.delivered")),
-        State::Failed => (&FAILED, tr!("chat.state.failed")),
-        State::Received => return None,
-    })
 }
 
 fn composer(screen: &Screen, theme: &Theme) -> El {

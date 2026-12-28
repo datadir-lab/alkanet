@@ -9,6 +9,7 @@ use crate::chats::{self, Chat};
 use crate::checks::Refused;
 use crate::inputs::Input;
 use crate::invites::Unused;
+use crate::noting::Purpose;
 use crate::public::Public;
 use crate::searching::Wanted;
 use crate::sound::{Draft, Playing};
@@ -110,6 +111,9 @@ pub struct Screen {
     /// Our recording that was not sent yet.
     pub recording: Option<Draft>,
     pub playing: Option<Playing>,
+    /// The message whose menu is open.
+    pub marked: Option<EventId>,
+    pub purpose: Option<Purpose>,
     /// Whether there are saved chats to unlock.
     pub locked: bool,
     /// Our own name.
@@ -156,6 +160,8 @@ impl Screen {
             looks: 0,
             recording: None,
             playing: None,
+            marked: None,
+            purpose: None,
             locked,
             me: String::new(),
             attention: Attention::Here,
@@ -247,6 +253,7 @@ impl Screen {
         if self.open.replace(with) != Some(with) {
             // What was typed for one person must not end up with another.
             self.contact_name = TextEdit::default();
+            self.forget_marks();
         }
         self.show(Panel::Chat);
         self.hush();
@@ -258,7 +265,14 @@ impl Screen {
         let Some(to) = self.open.filter(|_| !text.is_empty()) else {
             return;
         };
-        if self.attempt(|backend| backend.write(to, &text)).is_some() {
+        let purpose = self.purpose;
+        let sent = self.attempt(|backend| match purpose {
+            Some(Purpose::Reply(of)) => backend.reply(to, of, &text),
+            Some(Purpose::Change(of)) => backend.change(to, of, &text),
+            None => backend.write(to, &text),
+        });
+        if sent.is_some() {
+            self.purpose = None;
             self.draft = TextEdit::default();
             self.problem = None;
             self.refresh();

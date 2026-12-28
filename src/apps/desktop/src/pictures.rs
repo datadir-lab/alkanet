@@ -6,7 +6,7 @@
 use crate::errors::explain;
 use crate::running::Running;
 use crate::{Changed, decoding};
-use alkanet_envelope_core::Media;
+use alkanet_envelope_core::{EventId, Media};
 use alkanet_messaging_core::{Attachment, CommandError, MAX_ATTACHMENT, Message};
 use alkanet_messaging_ui::{Album, ChatId, Look, Size, tr};
 use alkanet_pictures_core::{Pixels, Trouble};
@@ -78,6 +78,12 @@ impl Pictures {
             }
         });
         Self { shelf, tasks }
+    }
+
+    /// Nothing of a deleted message stays.
+    pub fn forget_one(&self, chat: ChatId, message: EventId) {
+        let is_other = |(of, id, _): &Key| (*of, *id) != (chat, message.0);
+        open(&self.shelf).looks.retain(|(key, _)| is_other(key));
     }
 
     /// Nothing of a deleted chat stays.
