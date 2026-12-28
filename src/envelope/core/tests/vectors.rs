@@ -3,7 +3,7 @@
 
 //! Committed bytes. If one of these fails, old and new versions no longer understand each other.
 
-use alkanet_envelope_core::{Address, Body, Envelope, Event, EventId, Media};
+use alkanet_envelope_core::{About, Address, Body, Envelope, Event, EventId, Media};
 use std::fmt::Write;
 
 const EVENT: &str =
@@ -73,6 +73,30 @@ fn pieces_keep_their_bytes() {
         };
         let of = "ab".repeat(16);
         let expected = format!("{kind}0000000000000014{of}02030708");
+        let encoded = hex(&event.encode().unwrap());
+        assert!(encoded[8 + 50..].starts_with(&expected), "{encoded}");
+    }
+}
+
+#[test]
+fn what_is_said_about_a_message_keeps_its_bytes() {
+    let of = "ab".repeat(16);
+    for (what, kind, length, text) in [
+        (About::Reply("hi".to_owned()), "0b", "12", "6869"),
+        (About::Reaction("!".to_owned()), "0c", "11", "21"),
+        (About::Change("hi".to_owned()), "0d", "12", "6869"),
+        (About::TakenBack, "0e", "10", ""),
+    ] {
+        let of_message = EventId([0xAB; 16]);
+        let event = Event {
+            id: EventId([1; 16]),
+            at: AT,
+            body: Body::About {
+                of: of_message,
+                what,
+            },
+        };
+        let expected = format!("{kind}00000000000000{length}{of}{text}");
         let encoded = hex(&event.encode().unwrap());
         assert!(encoded[8 + 50..].starts_with(&expected), "{encoded}");
     }

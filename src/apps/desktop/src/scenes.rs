@@ -7,7 +7,7 @@ use crate::pretended::{Pretended, chat_id, suggested};
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::Way;
 use alkanet_messaging_ui::words::WORDS;
-use alkanet_messaging_ui::{Backend, Input, Panel, Refusal, Screen, Start};
+use alkanet_messaging_ui::{Backend, Input, Panel, Purpose, Refusal, Screen, Start};
 use std::path::Path;
 
 /// A name, and how to get from an empty screen to the scene.
@@ -68,11 +68,20 @@ pub const SCENES: &[Scene] = &[
     ("meet-second", |screen| meet(screen, "alkanet:pretended")),
     ("picture", |screen| {
         chat(screen);
-        screen.panel = Panel::Picture(EventId([0; 16]));
+        screen.panel = Panel::Picture(EventId([3; 16]));
     }),
     ("send-picture", |screen| {
         chat(screen);
         screen.prepare(chat_id(1), Path::new("garden.jpg"));
+    }),
+    ("menu", |screen| {
+        chat(screen);
+        screen.marked = Some(EventId([5; 16]));
+    }),
+    ("reply", |screen| {
+        chat(screen);
+        screen.purpose = Some(Purpose::Reply(EventId([2; 16])));
+        screen.draft = rune::TextEdit::new("I will ask Omar");
     }),
     ("record", |screen| voice(screen, true)),
     ("recorded", |screen| voice(screen, false)),

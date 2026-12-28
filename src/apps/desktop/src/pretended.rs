@@ -57,14 +57,6 @@ pub fn suggested(invite: &str) -> Suggestion {
     }
 }
 
-const fn number(text: &str) -> u8 {
-    match text.len() {
-        0 => 0,
-        4 => 2,
-        _ => 1,
-    }
-}
-
 fn attached(text: &str) -> Option<Attachment> {
     let media = match text {
         "" => Media::Picture,
@@ -86,11 +78,12 @@ pub struct Pretended {
 
 impl Backend for Pretended {
     fn chats(&self) -> Vec<Chat> {
-        let message = |(age, (text, state)): (&u64, &(&str, State))| Message {
-            id: EventId([number(text); 16]),
+        let message = |(index, (age, (text, state))): (u8, (&u64, &(&str, State)))| Message {
+            id: EventId([index; 16]),
             at: (NOW - age) * 60_000,
             text: (*text).to_owned(),
             attachment: attached(text),
+            notes: crate::pretended_notes::notes(index),
             state: *state,
         };
         let chat = |(number, name): (u8, &str), talk: &[(&str, State)]| Chat {
@@ -100,7 +93,7 @@ impl Backend for Pretended {
             doubts: Vec::from_iter(
                 matches!(number, 4 | 7).then(|| Doubt::Resembles("Ben".to_owned())),
             ),
-            messages: AGES.iter().zip(talk).map(message).collect(),
+            messages: (0..).zip(AGES.iter().zip(talk)).map(message).collect(),
             unread: usize::from(number == 5),
             minute: NOW,
             unreadable: 0,

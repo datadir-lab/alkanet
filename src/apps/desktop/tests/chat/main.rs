@@ -10,6 +10,7 @@ mod forms;
 mod introducing;
 mod list;
 mod meeting;
+mod notes;
 #[path = "../shared/photo.rs"]
 mod photo;
 mod pictures;

@@ -47,6 +47,8 @@ pub static TRASH: Icon = sign!(
     "trash",
     r#"<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/>"#
 );
+pub static MORE: Icon = sign!("more", r#"<path d="M6 12v.01M12 12v.01M18 12v.01"/>"#);
+pub static CLOSE: Icon = sign!("close", r#"<path d="M6 6l12 12M18 6L6 18"/>"#);
 pub static WAITING: Icon = sign!(
     "waiting",
     r#"<path d="M12 21a9 9 0 100-18 9 9 0 000 18M12 7v5l3 2"/>"#

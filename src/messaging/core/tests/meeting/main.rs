@@ -8,6 +8,7 @@ mod blocked;
 mod board;
 mod checking;
 mod introducing;
+mod notes;
 mod people;
 #[path = "../plain/mod.rs"]
 mod plain;

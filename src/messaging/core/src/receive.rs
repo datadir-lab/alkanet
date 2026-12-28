@@ -8,10 +8,12 @@ use crate::client::Client;
 use crate::contact::{Message, State};
 use crate::meeting::Hello;
 use crate::names::tidy;
+use crate::notes::Notes;
 use crate::records::Part;
 use crate::who::Standing;
 use alkanet_crypto_core::{CryptoError, Identity, Moment, Sessions};
-use alkanet_envelope_core::{Address, Body, Envelope, Event, EventId};
+use alkanet_envelope_core::{About, Address, Body, Envelope, Event, EventId};
+use alloc::string::String;
 use alloc::vec::Vec;
 
 impl<S: Sessions> Client<S> {
@@ -135,7 +137,7 @@ impl<S: Sessions> Client<S> {
             Ok(piece) => return self.piece_arrived(from, piece, moment),
             Err(body) => body,
         };
-        let text = match body {
+        let (text, answers) = match body {
             Body::Delivered(ids) => return self.confirmed(from, ids),
             Body::Name(name) => return self.renamed(from, &name, event.at),
             Body::Suggest {
@@ -144,18 +146,45 @@ impl<S: Sessions> Client<S> {
                 invite,
             } => return self.suggested(from, number, &name, invite),
             Body::Agree { number, invite } => return self.agreed(from, number, &invite, moment),
-            Body::Text(text) | Body::Unknown { fallback: text } => text,
+            Body::About {
+                of,
+                what: About::Reply(text),
+            } => (text, Some(of)),
+            Body::About { of, what } => return self.note_arrived(from, of, what, event.at),
+            // From a newer version, which has nothing to say to this one.
+            Body::Unknown { fallback } if fallback.is_empty() => return,
+            Body::Text(text) | Body::Unknown { fallback: text } => (text, None),
             Body::Hello { .. } | Body::Account(_) | Body::Piece { .. } => return,
         };
-        let (id, at, state) = (event.id, event.at, State::Received);
+        self.said(from, (event.id, event.at), (text, answers), moment);
+    }
+
+    fn said(
+        &mut self,
+        from: Identity,
+        (id, at): (EventId, u64),
+        (text, answers): (String, Option<EventId>),
+        moment: &mut Moment<'_>,
+    ) {
+        let Some(contact) = self.contacts.get_mut(&from) else {
+            return;
+        };
+        let state = State::Received;
         let position = contact.append(Message {
             id,
             at,
             text,
             attachment: None,
+            notes: Notes {
+                answers,
+                ..Notes::default()
+            },
             state,
         });
         self.unsaved.mark(Part::Message(from, position));
+        if answers.is_some() {
+            self.unsaved.mark(Part::Notes(from, position));
+        }
         self.arrived(from, id, moment);
     }
 }

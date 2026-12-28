@@ -162,7 +162,10 @@ fn label(chat: &Chat) -> String {
     }
 }
 
-fn said(message: &Message) -> String {
+pub fn said(message: &Message) -> String {
+    if message.notes.is_gone {
+        return tr!("note.gone").to_owned();
+    }
     match message.attachment.as_ref().map(Attachment::media) {
         Some(Media::Picture) => tr!("side.picture").to_owned(),
         Some(Media::Voice) => tr!("side.voice").to_owned(),

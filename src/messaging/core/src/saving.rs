@@ -7,6 +7,7 @@ use crate::attachments::Attachment;
 use crate::client::{Client, CommandError};
 use crate::contact::Contact;
 use crate::mailbox::Mailbox;
+use crate::notes::Notes;
 use crate::records::{self, Changes, Part, Records};
 use crate::searching::Search;
 use alkanet_crypto_core::{CryptoError, Identity, Sessions};
@@ -93,6 +94,8 @@ impl<S: Sessions> Client<S> {
                 parts.push(Part::Message(*chat, at));
                 let pieces = message.attachment.iter().flat_map(Attachment::numbers);
                 parts.extend(pieces.map(|piece| Part::Piece(*chat, at, piece)));
+                let is_noted = message.notes != Notes::default();
+                parts.extend(is_noted.then_some(Part::Notes(*chat, at)));
             }
             let waiting = contact.outbox.iter();
             parts.extend(waiting.map(|(sealed, _)| Part::Outgoing(*chat, sealed.number)));
@@ -135,6 +138,9 @@ impl<S: Sessions> Client<S> {
             }
             Part::Message(_, position) => {
                 contact.and_then(|contact| Some(contact.message(position)?.write()))
+            }
+            Part::Notes(_, position) => {
+                contact.and_then(|contact| Some(contact.message(position)?.notes.write()))
             }
             Part::Piece(_, position, number) => contact.and_then(|contact| {
                 let picture = contact.message(position)?.attachment.as_ref();

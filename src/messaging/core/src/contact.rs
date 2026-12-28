@@ -6,6 +6,7 @@
 use crate::attachments::Attachment;
 use crate::checking::Check;
 use crate::introducing::{Promise, Suggestion};
+use crate::notes::Notes;
 use crate::receipts::Receipts;
 use crate::who::{Standing, Who};
 use alkanet_crypto_core::{Identity, PublicKey};
@@ -38,6 +39,7 @@ pub struct Message {
     /// Empty if something is attached.
     pub text: String,
     pub attachment: Option<Attachment>,
+    pub notes: Notes,
     pub state: State,
 }
 

@@ -94,6 +94,8 @@ pub enum Part {
     Outgoing(Identity, u64),
     /// Of a picture, by the position of its message and its own number.
     Piece(Identity, u64, u8),
+    /// What was said about a message, by its position.
+    Notes(Identity, u64),
 }
 
 impl Part {
@@ -110,6 +112,7 @@ impl Part {
             Self::Search(address) => (None, 11, Writer::new().fixed(&address.0)),
             Self::Message(chat, position) => (Some(chat), 6, Writer::new().number(position)),
             Self::Outgoing(chat, number) => (Some(chat), 7, Writer::new().number(number)),
+            Self::Notes(chat, position) => (Some(chat), 13, Writer::new().number(position)),
             Self::Piece(chat, position, number) => {
                 (Some(chat), 12, Writer::new().number(position).byte(number))
             }
@@ -134,6 +137,7 @@ impl Part {
             (6, Some(chat)) => Self::Message(chat, reader.number()?),
             (7, Some(chat)) => Self::Outgoing(chat, reader.number()?),
             (12, Some(chat)) => Self::Piece(chat, reader.number()?, reader.byte()?),
+            (13, Some(chat)) => Self::Notes(chat, reader.number()?),
             _ => return Err(FormatError::Invalid),
         };
         reader.end()?;
@@ -153,6 +157,7 @@ impl Part {
             | Self::Session(chat)
             | Self::Message(chat, _)
             | Self::Outgoing(chat, _)
+            | Self::Notes(chat, _)
             | Self::Piece(chat, ..) => Some(chat),
         }
     }

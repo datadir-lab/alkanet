@@ -140,3 +140,7 @@ From [first contact in practice](../research/13-first-contact.md).
 | T123 | Get at keys and chats with a dangerous recording | Every content of the right length is valid, and a piece cannot change what it belongs to | Tested: `every_content_can_be_played`, `wrong_lengths_are_refused`, `a_recording_cannot_become_a_picture` |
 | T124 | Listen while nobody notices that the microphone is on | It is on only after the button was pressed, and off as soon as another chat is open | Tested: `the_microphone_is_never_on_for_a_chat_that_nobody_sees` |
 | T125 | Pretend to be someone with an imitated voice | The chat belongs to an account and not to a voice, and people compare codes | Not solved: a voice message from a new contact proves nothing |
+| T126 | Change or delete what someone else said | Only the author can, and a changed message says so | Tested: `nobody_can_touch_the_words_of_another`, `a_picture_cannot_be_changed_into_a_text` |
+| T127 | Put words next to a message as a reaction | A reaction is one short sign without letters, digits or spaces | Tested: `a_reaction_is_a_sign_and_not_a_text` |
+| T128 | Read a deleted message from the disk | The text, the pieces and the notes are erased at once | Tested: `nothing_of_a_message_that_was_taken_back_is_left`, `every_note_is_saved_at_once` |
+| T129 | Keep a message that was taken back | None. The other device is asked, and can refuse | Not solved: whoever has read something can keep it, and the app says so |
