@@ -24,7 +24,7 @@ use std::sync::Arc;
 pub type Hosted = Device<SignalSessions>;
 
 pub struct Running {
-    private: Hosted,
+    pub(crate) private: Hosted,
     public: Option<Hosted>,
     /// Starts a client in the background.
     host: Box<dyn Fn(Client<SignalSessions>, Store) -> Hosted>,

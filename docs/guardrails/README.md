@@ -44,6 +44,7 @@ What is enforced today, and by which check. A test keeps this list complete.
 | What opens once is erased before it is shown | ADR-0046 | `tests/architecture/tests/once.rs` |
 | Forwarding does not say from whom | ADR-0047 | `tests/architecture/tests/forwarding.rs` |
 | No map is asked about a place, and contacts are asked before they are shared | ADR-0048 | `tests/architecture/tests/sharing.rs` |
+| A locked app has no keys and no chats in use | ADR-0049 | `tests/architecture/tests/locking.rs` |
 | Private mode uses only Tor, and only onion relays | ADR-0026 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/routes` and `tests/e2e` |
 | Requests to relays are encrypted to the key of the relay | ADR-0027 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/crypto/adapters/signal` and `tests/e2e` |
 | Private mode is tested with the official Tor program | ADR-0028 | `tests/architecture/tests/boundaries.rs`, which requires tests in `tests/tor` |

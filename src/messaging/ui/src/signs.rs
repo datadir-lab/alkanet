@@ -40,6 +40,10 @@ pub static PLACE: Icon = sign!(
     "place",
     r#"<path d="M12 21c4-5 6-8 6-11a6 6 0 10-12 0c0 3 2 6 6 11zM12 10v.01"/>"#
 );
+pub static LOCK: Icon = sign!(
+    "lock",
+    r#"<path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>"#
+);
 pub static MICROPHONE: Icon = sign!(
     "microphone",
     r#"<path d="M12 15a3 3 0 003-3V6a3 3 0 00-6 0v6a3 3 0 003 3M6 11v1a6 6 0 0012 0v-1M12 18v3"/>"#

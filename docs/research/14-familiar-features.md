@@ -33,7 +33,7 @@ comes from reporting about it. **[Inference]** is our own reasoning. We did not 
 | Forward | [At most five chats, fewer if forwarded often](https://faq.whatsapp.com/438030990196032/) | Yes | Done |
 | Search, star, pin, mute, archive | [Yes](https://faq.whatsapp.com/702087643854252/) | Yes | Done |
 | Disappearing messages | [1, 7 or 90 days](https://faq.whatsapp.com/3307102709559968) | Yes | Done |
-| Lock the app or a chat | Yes | The app needs a passphrase | #34 |
+| Lock the app or a chat | Yes | The app, by hand or after a pause. A single chat not yet | Done |
 | Open once | [Pictures, films and recordings](https://faq.whatsapp.com/1077018839582332) | Yes | Done |
 | Place, contact | [Also a live place](https://faq.whatsapp.com/453914586839706/) | Yes, without a map. Contacts are introduced, and both agree | Done |
 | Groups | Up to 1,024 people **[Secondary]** | No | #35, #36 |

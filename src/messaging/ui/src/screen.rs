@@ -17,7 +17,7 @@ use crate::searching::Wanted;
 use crate::sharing::Sharing;
 use crate::sound::{Draft, Playing};
 use alkanet_envelope_core::EventId;
-use alkanet_messaging_core::{Suggestion, Way};
+use alkanet_messaging_core::{Habits, Suggestion, Way};
 use rune::{SecretInput, TextEdit};
 
 /// What the main area shows.
@@ -131,6 +131,9 @@ pub struct Screen {
     pub found: Option<EventId>,
     /// Whether there are saved chats to unlock.
     pub locked: bool,
+    pub habits: Habits,
+    /// When someone used the app the last time, in seconds since 1970.
+    pub used_at: u64,
     /// Our own name.
     pub me: String,
     pub(crate) attention: Attention,
@@ -182,6 +185,8 @@ impl Screen {
             finding: Finding::default(),
             found: None,
             locked,
+            habits: Habits::default(),
+            used_at: 0,
             me: String::new(),
             attention: Attention::Here,
             chats: Vec::new(),
@@ -216,6 +221,7 @@ impl Screen {
             renew(&mut self.public, backend.public()),
             renew(&mut self.wanted, backend.wanted()),
             renew(&mut self.me, backend.name(Account::Private)),
+            renew(&mut self.habits, backend.habits()),
             renew(&mut self.unsaved, backend.problem()),
             renew(&mut self.looks, backend.looks()),
             renew(&mut self.recording, backend.draft()),

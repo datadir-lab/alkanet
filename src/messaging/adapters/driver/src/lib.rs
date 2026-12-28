@@ -39,15 +39,6 @@ impl Store for Nowhere {
     }
 }
 
-/// Replaces the store of a closed app, so that its files are free. Late answers change nothing then.
-struct Closed;
-
-impl Store for Closed {
-    fn save(&mut self, _: &Changes) -> Result<(), NotSaved> {
-        Err(NotSaved("The app is closed.".to_owned()))
-    }
-}
-
 struct Running<S: Sessions> {
     client: Client<S>,
     random: Box<dyn Random + Send>,
@@ -73,14 +64,15 @@ impl<S: Sessions> Running<S> {
 }
 
 struct Shared<S: Sessions> {
-    device: Mutex<Running<S>>,
+    /// `None` after the app was closed or locked. A late answer must not keep the keys in memory until then.
+    device: Mutex<Option<Running<S>>>,
     connection: Box<Connection>,
     changed: Box<dyn Fn() + Send + Sync>,
     running: AtomicUsize,
     stopped: AtomicBool,
 }
 
-/// A running client. Dropping it stops the background work and closes the store.
+/// A running client. Dropping it stops the background work, closes the store, and drops the keys at once.
 pub struct Device<S: Sessions + Send + 'static>(Arc<Shared<S>>);
 
 impl<S: Sessions + Send + 'static> Device<S> {
@@ -88,12 +80,12 @@ impl<S: Sessions + Send + 'static> Device<S> {
     pub fn start(client: Client<S>, surroundings: Surroundings) -> Self {
         let routes = surroundings.routes;
         let shared = Arc::new(Shared {
-            device: Mutex::new(Running {
+            device: Mutex::new(Some(Running {
                 client,
                 random: surroundings.random,
                 store: surroundings.store,
                 problem: None,
-            }),
+            })),
             connection: surroundings.connection,
             changed: surroundings.changed,
             running: AtomicUsize::new(0),
@@ -112,45 +104,56 @@ impl<S: Sessions + Send + 'static> Device<S> {
     /// Why changes are not saved at the moment. Nothing is sent until they are.
     #[must_use]
     pub fn problem(&self) -> Option<NotSaved> {
-        self.0.lock().problem.clone()
+        self.0.lock().as_ref()?.problem.clone()
     }
 
     /// Runs an action of the client now, and saves what it changed.
+    ///
+    /// # Panics
+    /// Never, because only dropping this removes the client.
     pub fn act<T>(&self, action: impl FnOnce(&mut Client<S>, Moment<'_>) -> T) -> T {
-        self.0.act(action)
+        self.0
+            .act(action)
+            .expect("the client is here until the drop")
     }
 }
 
 impl<S: Sessions + Send + 'static> Drop for Device<S> {
     fn drop(&mut self) {
         self.0.stopped.store(true, Ordering::Relaxed);
-        self.0.lock().store = Box::new(Closed);
+        let running = self.0.lock().take();
+        drop(running);
     }
 }
 
 impl<S: Sessions + Send + 'static> Shared<S> {
-    fn act<T>(&self, action: impl FnOnce(&mut Client<S>, Moment<'_>) -> T) -> T {
+    /// `None` if the app was closed, and nothing happened.
+    fn act<T>(&self, action: impl FnOnce(&mut Client<S>, Moment<'_>) -> T) -> Option<T> {
         let mut device = self.lock();
-        let Running { client, random, .. } = &mut *device;
+        let device = device.as_mut()?;
+        let Running { client, random, .. } = device;
         let result = action(client, now(&mut **random));
         device.save();
-        result
+        Some(result)
     }
 
     /// The requests to send now. There are none while changes are not saved: after a crash, we would not
     /// know what we sent, and could use keys twice.
     fn due(&self, routes: &[Mode]) -> Vec<Request> {
         let mut device = self.lock();
+        let Some(device) = device.as_mut() else {
+            return Vec::new();
+        };
         device.save();
         if device.problem.is_some() {
             return Vec::new();
         }
-        let Running { client, random, .. } = &mut *device;
+        let Running { client, random, .. } = device;
         client.due(now(&mut **random), routes)
     }
 
     /// A panic elsewhere must not make the chats unreadable, so a poisoned lock is still used.
-    fn lock(&self) -> MutexGuard<'_, Running<S>> {
+    fn lock(&self) -> MutexGuard<'_, Option<Running<S>>> {
         self.device.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }

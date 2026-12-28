@@ -5,12 +5,13 @@
 
 use crate::chats::{Chat, ago};
 use crate::finding;
+use crate::locking::lock_button;
 use crate::parts::{accent, avatar, heading, quiet_button, round_button};
 use crate::screen::{Panel, Screen};
 use crate::signs::{CLOSE, MUTED, PIN, PLUS, SEARCH, sign};
 use crate::{tr, tr_count};
 use alkanet_envelope_core::{Media, Place};
-use alkanet_messaging_core::{Attachment, Label, Message, Standing};
+use alkanet_messaging_core::{Attachment, Habits, Label, Message, Standing};
 use rune::tok::{Theme, radius, type_};
 use rune::{Color, El, ScrollSpec, Tx, col, row, text};
 
@@ -19,7 +20,7 @@ const WIDTH: f32 = 280.0;
 pub fn view(screen: &Screen, theme: &Theme) -> El {
     let draw = |index, chat: &Chat| {
         let is_open = screen.panel == Panel::Chat && screen.open == Some(chat.with);
-        contact(index, chat, is_open, theme)
+        contact(index, chat, (is_open, screen.habits), theme)
     };
     let list = if screen.finding.is_open {
         finding::view(screen, draw, theme)
@@ -91,10 +92,11 @@ fn header(screen: &Screen, theme: &Theme) -> El {
         .child(me)
         .child(heading(tr!("side.title"), theme).grow(1.0).min_w(0.0))
         .child(find)
+        .child(lock_button(theme))
         .child(new)
 }
 
-fn contact(index: usize, chat: &Chat, open: bool, theme: &Theme) -> El {
+fn contact(index: usize, chat: &Chat, (open, habits): (bool, Habits), theme: &Theme) -> El {
     let with = chat.with;
     row()
         .key(format!("contact-{index}"))
@@ -114,11 +116,11 @@ fn contact(index: usize, chat: &Chat, open: bool, theme: &Theme) -> El {
         })
         .on_press(move |screen: &mut Screen| screen.show_chat(with))
         .child(avatar(chat.title(), chat.color(), 42.0))
-        .child(summary(chat, theme))
+        .child(summary(chat, habits, theme))
 }
 
 /// The name and the last message, with when it was.
-fn summary(chat: &Chat, theme: &Theme) -> El {
+fn summary(chat: &Chat, habits: Habits, theme: &Theme) -> El {
     let last = chat.messages.last();
     let (line, color) = match (chat.standing, chat.suggestions.first()) {
         (Standing::Requested, _) if chat.is_public() => {
@@ -126,6 +128,9 @@ fn summary(chat: &Chat, theme: &Theme) -> El {
         }
         (Standing::Requested, _) => (tr!("side.request").to_owned(), theme.text),
         (_, Some(met)) => (tr!("side.suggestion", name = met.name), theme.text),
+        _ if habits.hides_messages && last.is_some() => {
+            (tr!("side.hidden").to_owned(), theme.text_secondary)
+        }
         _ => (
             last.map_or_else(|| begun(chat).to_owned(), said),
             theme.text_secondary,

@@ -7,6 +7,7 @@ use crate::attachments::Attachment;
 use crate::checking::Check;
 use crate::client::{Client, Profile};
 use crate::contact::{Contact, Destination, Message, Outgoing, State};
+use crate::habits::Habits;
 use crate::listing::Listing;
 use crate::mailbox::{Mailbox, Offer};
 use crate::noted::Notes;
@@ -48,7 +49,7 @@ impl<S: Sessions> Client<S> {
             return Ok(None);
         }
         let get = |part: Part| saved.get(&part.place()).ok_or(Damaged);
-        let (profile, mode, account, is_public) =
+        let (profile, mode, account, (is_public, habits)) =
             Profile::read(records::read(get(Part::Profile)?)?)?;
         let mut keys = records::read(get(Part::Keys)?)?;
         let sessions = S::restore(keys.sized()?)?;
@@ -63,6 +64,7 @@ impl<S: Sessions> Client<S> {
         };
         let mut client = Self::with(sessions, own, profile, mode);
         client.is_public = is_public;
+        client.habits = habits;
         for (place, value) in saved {
             client.add(Part::at(place)?, records::read(value)?)?;
         }
@@ -158,6 +160,9 @@ fn own<S: Sessions>(
     }
 }
 
+/// The profile, and what is saved with it.
+type Saved = (Profile, Mode, Option<PublicKey>, (bool, Habits));
+
 impl Profile {
     pub(crate) fn write(&self, mode: Mode, account: &PublicKey) -> Writer {
         records::write()
@@ -169,19 +174,21 @@ impl Profile {
 
     /// The account is missing if this was saved before there were any. The last part tells whether it is for a
     /// public address.
-    fn read(mut value: Reader<'_>) -> Result<(Self, Mode, Option<PublicKey>, bool), FormatError> {
+    fn read(mut value: Reader<'_>) -> Result<Saved, FormatError> {
         let mode = records::read_mode(&mut value)?;
         let profile = Self {
             name: value.text()?,
             relay: value.text()?,
         };
         if value.is_empty() {
-            return Ok((profile, mode, None, false));
+            return Ok((profile, mode, None, (false, Habits::default())));
         }
         let account = PublicKey(value.sized()?.to_vec());
         let is_public = !value.is_empty() && value.byte()? == 1;
+        let habits = if value.is_empty() { 0 } else { value.byte()? };
         value.end()?;
-        Ok((profile, mode, Some(account), is_public))
+        let device = (is_public, Habits::from_number(habits)?);
+        Ok((profile, mode, Some(account), device))
     }
 }
 
