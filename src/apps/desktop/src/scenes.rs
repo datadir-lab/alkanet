@@ -81,7 +81,7 @@ pub const SCENES: &[Scene] = &[
     ("reply", |screen| {
         chat(screen);
         screen.purpose = Some(Purpose::Reply(EventId([2; 16])));
-        screen.draft = rune::TextEdit::new("I will ask Omar");
+        screen.draft = rune::TextEdit::new("What time?");
     }),
     ("record", |screen| voice(screen, true)),
     ("recorded", |screen| voice(screen, false)),
