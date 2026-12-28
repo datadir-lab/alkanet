@@ -83,6 +83,10 @@ pub const SCENES: &[Scene] = &[
         screen.prepare(chat_id(1), Path::new("garden.jpg"));
         screen.once.picture = true;
     }),
+    ("forward", |screen| {
+        chat(screen);
+        screen.panel = Panel::Forward(EventId([2; 16]), vec![chat_id(5)]);
+    }),
     ("menu", |screen| {
         chat(screen);
         screen.marked = Some(EventId([5; 16]));

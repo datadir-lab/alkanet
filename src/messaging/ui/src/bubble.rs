@@ -36,10 +36,15 @@ pub fn content(screen: &Screen, chat: &Chat, message: &Message, is_new: bool, th
     let quote = message.notes.answers;
     let quote = quote.map(|of| notes::quote(chat, of, colour));
     let marks = marks(message, colour);
-    if quote.is_none() && marks.is_none() {
+    let origin = message.is_forwarded().then(|| {
+        let origin = text(tr!("note.forwarded")).font(type_::LABEL);
+        let line = row().key("forwarded").px(8.0).pt(2.0);
+        line.child(origin.color(colour.alpha(0.7)))
+    });
+    if quote.is_none() && marks.is_none() && origin.is_none() {
         return shown;
     }
-    let all = [quote, Some(shown), marks].into_iter().flatten();
+    let all = [origin, quote, Some(shown), marks].into_iter().flatten();
     all.fold(col().pt(4.0).gap(2.0).shrink().min_w(0.0), El::child)
 }
 

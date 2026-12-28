@@ -42,6 +42,12 @@ pub trait Noting {
     /// If it is gone.
     fn star(&mut self, with: ChatId, of: EventId, on: bool) -> Result<(), String>;
 
+    /// Sends a message to other chats of the same account.
+    ///
+    /// # Errors
+    /// If it cannot be forwarded, or one of them cannot be written to. Then nobody gets it.
+    fn forward(&mut self, message: (ChatId, EventId), to: &[ChatId]) -> Result<(), String>;
+
     /// Says how long new messages in this chat should stay. `None` for ever.
     ///
     /// # Errors

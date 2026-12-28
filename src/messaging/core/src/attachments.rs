@@ -5,7 +5,8 @@
 
 use crate::client::{Client, CommandError};
 use crate::contact::{Contact, Message, State};
-use crate::notes::Notes;
+use crate::forwarding::Origin;
+use crate::noted::Notes;
 use crate::records::{self, Part};
 use alkanet_crypto_core::{Identity, Moment, Sessions};
 use alkanet_envelope_core::{
@@ -22,6 +23,14 @@ pub const MAX_ATTACHMENT: usize = MAX_PIECE * MAX_PARTS as usize;
 
 /// Follows the number of parts in the record of a recording.
 const VOICE: u8 = 1;
+
+/// What is said about something that is sent.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Wrap {
+    Nothing,
+    Once,
+    Forwarded,
+}
 
 /// A picture or a recording, or the pieces of it that arrived so far. Nobody has checked yet that it is one.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -200,14 +209,14 @@ impl<S: Sessions> Client<S> {
         bytes: &[u8],
         moment: Moment<'_>,
     ) -> Result<EventId, CommandError> {
-        self.send_attachment(to, (media, bytes), false, moment)
+        self.send_attachment(to, (media, bytes), Wrap::Nothing, moment)
     }
 
     pub(crate) fn send_attachment(
         &mut self,
         to: Identity,
         (media, bytes): (Media, &[u8]),
-        is_once: bool,
+        wrap: Wrap,
         mut moment: Moment<'_>,
     ) -> Result<EventId, CommandError> {
         self.check_open(to)?;
@@ -224,14 +233,15 @@ impl<S: Sessions> Client<S> {
                 parts: ours.parts,
                 bytes: bytes.to_vec(),
             };
-            let body = if is_once {
-                Body::Once(Box::new(body))
-            } else {
-                body
+            let body = match wrap {
+                Wrap::Nothing => body,
+                Wrap::Once => Body::Once(Box::new(body)),
+                Wrap::Forwarded => Body::Forwarded(Box::new(body)),
             };
             self.send_part(to, Some(id), wishes.shorten(body), &mut moment)?;
         }
         self.send_receipts(to, &mut moment);
+        let is_once = wrap == Wrap::Once;
         let kept = if is_once {
             Attachment::new(media, ours.parts)
         } else {
@@ -245,6 +255,11 @@ impl<S: Sessions> Client<S> {
             notes: Notes {
                 ends_at,
                 is_once,
+                origin: if wrap == Wrap::Forwarded {
+                    Origin::Forwarded
+                } else {
+                    Origin::Written
+                },
                 ..Notes::default()
             },
             state: State::Waiting,

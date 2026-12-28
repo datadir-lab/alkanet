@@ -5,7 +5,7 @@
 
 use crate::client::{Client, CommandError};
 use crate::contact::{Contact, Message};
-use crate::notes::Notes;
+use crate::noted::Notes;
 use crate::records::Part;
 use alkanet_crypto_core::{Identity, Moment, Sessions};
 use alkanet_envelope_core::{Body, EventId, FormatError, Life, Reader, Writer};

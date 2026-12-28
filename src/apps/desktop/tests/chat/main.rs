@@ -7,6 +7,7 @@ mod about;
 mod app;
 mod checking;
 mod forms;
+mod forwarding;
 mod introducing;
 mod keeping;
 mod list;

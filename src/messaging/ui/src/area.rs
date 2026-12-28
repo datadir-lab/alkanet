@@ -7,8 +7,8 @@ use crate::parts::{note, problem, round_button};
 use crate::screen::{Panel, Screen};
 use crate::signs::BACK;
 use crate::{
-    about, chat, checking, forms, introducing, invites, new_chat, opening, pictures, public,
-    telling, tr,
+    about, chat, checking, forms, forwarding, introducing, invites, new_chat, opening, pictures,
+    public, telling, tr,
 };
 use alkanet_messaging_core::Standing;
 use rune::tok::Theme;
@@ -40,6 +40,7 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
         (Panel::Meet(suggestion), Some(chat)) => {
             introducing::meet(body, screen, (chat, suggestion), theme)
         }
+        (Panel::Forward(..), Some(chat)) => forwarding::view(body, screen, chat, theme),
         (Panel::About, Some(chat)) => about::view(body, screen, chat, theme),
         (Panel::SendPicture(to), Some(chat)) if *to == chat.with => {
             pictures::before_sending(body, screen, &chat.name, theme)

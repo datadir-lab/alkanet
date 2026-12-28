@@ -62,6 +62,8 @@ pub enum Panel {
     Direct,
     /// A picture from the open chat.
     Picture(EventId),
+    /// The question to whom this message is forwarded, and the answer so far.
+    Forward(EventId, Vec<ChatId>),
     /// What can be seen only now.
     Once,
     /// The chosen picture, before it is sent to this chat.

@@ -178,3 +178,36 @@ fn a_damaged_address_is_explained() {
     ben.press("add");
     assert!(ben.problem().contains("not a complete public address"));
 }
+
+/// Otherwise two people could compare messages, and find out that both accounts belong to Ana.
+#[test]
+fn forwarding_stays_inside_one_account() {
+    let relay = start_relay();
+    let [mut ana, mut ben, mut eve] = ["Ana", "Ben", "Eve"].map(|name| App::start(name, &relay));
+    become_contacts((&mut ana, "Ana"), (&mut eve, "Eve"));
+    let private = ana.runtime.state.chats[0].with;
+    let address = open_address(&mut ana, "The newspaper");
+    ask(&mut ben, &address, "Ben");
+    open_request(&mut ana);
+    ana.fill("contact-name", "Ben");
+    ana.press("allow");
+    ana.fill("draft", "thank you");
+    ana.press("send");
+    assert_eq!(ana.problem(), "");
+    ana.press("more");
+    ana.press("forward");
+    assert!(ana.runtime.find("receiver-0").is_some(), "{}", ana.seen());
+    assert!(ana.runtime.find("receiver-1").is_none(), "{}", ana.seen());
+    // Even if the list were wrong, the app refuses.
+    let Panel::Forward(message, _) = ana.runtime.state.panel.clone() else {
+        panic!("it asks to whom");
+    };
+    let panel = Panel::Forward(message, vec![private]);
+    ana.runtime.update(|screen, _| screen.panel = panel);
+    ana.draw();
+    ana.press("forward-now");
+    assert_ne!(ana.problem(), "");
+    let chats = &ana.runtime.state.chats;
+    let kept = chats.iter().find(|chat| chat.with == private);
+    assert_eq!(kept.expect("Eve is there").messages, []);
+}

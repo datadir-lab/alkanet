@@ -10,7 +10,7 @@ use crate::parts::{accent, note, quiet_button, round_button};
 use crate::screen::Screen;
 use crate::side::said;
 use crate::signs::{CLOSE, MORE, sign};
-use crate::tr;
+use crate::{forwarding, tr};
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::{Message, State};
 use rune::tok::{Theme, type_};
@@ -105,16 +105,7 @@ pub fn menu(chat: &Chat, message: &Message, theme: &Theme) -> El {
         signs = signs.child(reaction(index, sign, message, theme));
     }
     let actions = actions(chat, message, theme);
-    let is_starred = message.notes.is_starred;
-    let star = if is_starred {
-        tr!("note.unstar")
-    } else {
-        tr!("note.star")
-    };
-    let star = quiet_button("star", star, theme).on_press(move |screen: &mut Screen| {
-        screen.with_marked(|backend, chat, id| backend.star(chat, id, !is_starred));
-    });
-    let mut deleting = row().gap(6.0).child(star).child(deletes(
+    let mut deleting = row().gap(6.0).child(deletes(
         "delete-here",
         tr!("note.delete"),
         theme,
@@ -137,6 +128,7 @@ pub fn menu(chat: &Chat, message: &Message, theme: &Theme) -> El {
         .border(1.0, theme.card_border)
         .child(signs)
         .child(actions)
+        .child(keeping(message, theme))
         .child(deleting);
     let menu = if ours {
         menu.child(note(tr!("note.take-back.limits"), theme).w(300.0))
@@ -149,6 +141,21 @@ pub fn menu(chat: &Chat, message: &Message, theme: &Theme) -> El {
     } else {
         line.child(rune::spacer()).child(menu)
     }
+}
+
+/// Passing it on, and finding it again.
+fn keeping(message: &Message, theme: &Theme) -> El {
+    let is_starred = message.notes.is_starred;
+    let star = if is_starred {
+        tr!("note.unstar")
+    } else {
+        tr!("note.star")
+    };
+    let star = quiet_button("star", star, theme).on_press(move |screen: &mut Screen| {
+        screen.with_marked(|backend, chat, id| backend.star(chat, id, !is_starred));
+    });
+    let keeping = forwarding::offer(message, theme).into_iter();
+    keeping.fold(row().gap(6.0), El::child).child(star)
 }
 
 fn actions(chat: &Chat, message: &Message, theme: &Theme) -> El {
