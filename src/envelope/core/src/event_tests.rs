@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-use super::{Body, Event, EventId, MAX_PARTS, MAX_PIECE, MAX_TEXT};
+use super::{Body, Event, EventId, MAX_PARTS, MAX_PIECE, MAX_TEXT, Media};
 use crate::{Address, FormatError, Writer, padding};
 use alloc::{string::ToString, vec::Vec};
 
@@ -14,8 +14,9 @@ fn event(body: Body) -> Event {
 }
 
 fn picture(part: u8, parts: u8, length: usize) -> Body {
-    Body::Picture {
-        picture: EventId([8; 16]),
+    Body::Piece {
+        media: Media::Picture,
+        of: EventId([8; 16]),
         part,
         parts,
         bytes: [9].repeat(length),

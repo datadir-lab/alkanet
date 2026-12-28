@@ -136,3 +136,7 @@ From [first contact in practice](../research/13-first-contact.md).
 | T119 | Take over that program, and read files or use the network from there | None yet. It has the rights of the person who runs the app | Planned: #148 |
 | T120 | Block the app with a picture that takes forever, or fill its memory | The program is stopped, and only as much is read as an honest answer can have | Tested: `a_program_that_never_answers_is_stopped`, `a_program_cannot_fill_our_memory` |
 | T121 | Keep getting new pictures of someone | Profile pictures do not exist yet | Planned: #125 |
+| T122 | Guess from the size of a voice message what was said | One second always takes the same number of bytes, and only whole seconds are sent. The length stays visible | Tested: `the_size_depends_only_on_the_length` |
+| T123 | Get at keys and chats with a dangerous recording | Every content of the right length is valid, and a piece cannot change what it belongs to | Tested: `every_content_can_be_played`, `wrong_lengths_are_refused`, `a_recording_cannot_become_a_picture` |
+| T124 | Listen while nobody notices that the microphone is on | It is on only after the button was pressed, and off as soon as another chat is open | Tested: `the_microphone_is_never_on_for_a_chat_that_nobody_sees` |
+| T125 | Pretend to be someone with an imitated voice | The chat belongs to an account and not to a voice, and people compare codes | Not solved: a voice message from a new contact proves nothing |

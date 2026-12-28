@@ -19,6 +19,7 @@ const NAME: u8 = 6;
 const SUGGEST: u8 = 7;
 const AGREE: u8 = 8;
 const PICTURE: u8 = 9;
+const VOICE: u8 = 10;
 
 /// The longest name in bytes.
 pub const MAX_NAME: usize = 400;
@@ -38,6 +39,22 @@ pub const MAX_PARTS: u8 = 16;
 /// Identifies an event, however often and by whichever route it arrives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct EventId(pub [u8; 16]);
+
+/// What is too large for one event, and travels in pieces.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Media {
+    Picture,
+    Voice,
+}
+
+impl Media {
+    const fn kind(self) -> u8 {
+        match self {
+            Self::Picture => PICTURE,
+            Self::Voice => VOICE,
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Event {
@@ -74,9 +91,10 @@ pub enum Body {
         number: [u8; 16],
         invite: String,
     },
-    /// A piece of a picture. The pieces share the ID under which the picture is shown and confirmed.
-    Picture {
-        picture: EventId,
+    /// A piece of a picture or a recording. The pieces share the ID under which it is shown and confirmed.
+    Piece {
+        media: Media,
+        of: EventId,
         /// Counted from 0.
         part: u8,
         parts: u8,
@@ -118,15 +136,16 @@ impl Event {
                 invite,
             } => (SUGGEST, suggestion(number, name, invite)?),
             Body::Agree { number, invite } => (AGREE, suggestion(number, "", invite)?),
-            Body::Picture {
-                picture,
+            Body::Piece {
+                media,
+                of,
                 part,
                 parts,
                 bytes,
             } => {
                 check_piece(*part, *parts, bytes)?;
-                let content = Writer::new().fixed(&picture.0).byte(*part).byte(*parts);
-                (PICTURE, content.fixed(bytes).finish())
+                let content = Writer::new().fixed(&of.0).byte(*part).byte(*parts);
+                (media.kind(), content.fixed(bytes).finish())
             }
             Body::Unknown { .. } => return Err(FormatError::Invalid),
         };
@@ -176,7 +195,8 @@ fn decode_body(kind: u8, fallback: String, content: &[u8]) -> Result<Body, Forma
             account: reader.sized()?.to_vec(),
         },
         ACCOUNT => Body::Account(reader.take(content.len())?.to_vec()),
-        PICTURE => read_piece(&mut reader, content.len())?,
+        PICTURE => read_piece(Media::Picture, &mut reader, content.len())?,
+        VOICE => read_piece(Media::Voice, &mut reader, content.len())?,
         SUGGEST | AGREE => {
             let (number, name) = (reader.fixed()?, reader.text()?);
             let invite = reader.text()?;
@@ -212,13 +232,14 @@ fn suggestion(number: &[u8; 16], name: &str, invite: &str) -> Result<Vec<u8>, Fo
     Ok(content.sized(invite.as_bytes()).finish())
 }
 
-fn read_piece(reader: &mut Reader<'_>, length: usize) -> Result<Body, FormatError> {
-    let picture = EventId(reader.fixed()?);
+fn read_piece(media: Media, reader: &mut Reader<'_>, length: usize) -> Result<Body, FormatError> {
+    let of = EventId(reader.fixed()?);
     let (part, parts) = (reader.byte()?, reader.byte()?);
     let bytes = reader.take(length - 18)?.to_vec();
     check_piece(part, parts, &bytes)?;
-    Ok(Body::Picture {
-        picture,
+    Ok(Body::Piece {
+        media,
+        of,
         part,
         parts,
         bytes,

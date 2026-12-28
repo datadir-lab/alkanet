@@ -36,6 +36,17 @@ pub static PICTURE: Icon = sign!(
     "picture",
     r#"<path d="M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9v.01"/>"#
 );
+pub static MICROPHONE: Icon = sign!(
+    "microphone",
+    r#"<path d="M12 15a3 3 0 003-3V6a3 3 0 00-6 0v6a3 3 0 003 3M6 11v1a6 6 0 0012 0v-1M12 18v3"/>"#
+);
+pub static STOP: Icon = sign!("stop", r#"<path d="M7 7h10v10H7z"/>"#);
+pub static PLAY: Icon = sign!("play", r#"<path d="M8 5l11 7-11 7z"/>"#);
+pub static PAUSE: Icon = sign!("pause", r#"<path d="M9 6v12M15 6v12"/>"#);
+pub static TRASH: Icon = sign!(
+    "trash",
+    r#"<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/>"#
+);
 pub static WAITING: Icon = sign!(
     "waiting",
     r#"<path d="M12 21a9 9 0 100-18 9 9 0 000 18M12 7v5l3 2"/>"#

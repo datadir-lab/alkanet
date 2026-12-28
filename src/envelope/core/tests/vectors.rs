@@ -3,7 +3,7 @@
 
 //! Committed bytes. If one of these fails, old and new versions no longer understand each other.
 
-use alkanet_envelope_core::{Address, Body, Envelope, Event, EventId};
+use alkanet_envelope_core::{Address, Body, Envelope, Event, EventId, Media};
 use std::fmt::Write;
 
 const EVENT: &str =
@@ -58,21 +58,24 @@ fn accounts_keep_their_bytes() {
 }
 
 #[test]
-fn pieces_of_pictures_keep_their_bytes() {
-    let event = Event {
-        id: EventId([1; 16]),
-        at: AT,
-        body: Body::Picture {
-            picture: EventId([0xAB; 16]),
-            part: 2,
-            parts: 3,
-            bytes: vec![7, 8],
-        },
-    };
-    let picture = "ab".repeat(16);
-    let expected = format!("0900000000000000 14{picture}02030708").replace(' ', "");
-    let encoded = hex(&event.encode().unwrap());
-    assert!(encoded[8 + 50..].starts_with(&expected), "{encoded}");
+fn pieces_keep_their_bytes() {
+    for (kind, media) in [("09", Media::Picture), ("0a", Media::Voice)] {
+        let event = Event {
+            id: EventId([1; 16]),
+            at: AT,
+            body: Body::Piece {
+                media,
+                of: EventId([0xAB; 16]),
+                part: 2,
+                parts: 3,
+                bytes: vec![7, 8],
+            },
+        };
+        let of = "ab".repeat(16);
+        let expected = format!("{kind}0000000000000014{of}02030708");
+        let encoded = hex(&event.encode().unwrap());
+        assert!(encoded[8 + 50..].starts_with(&expected), "{encoded}");
+    }
 }
 
 #[test]

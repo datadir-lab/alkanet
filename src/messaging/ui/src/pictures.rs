@@ -8,7 +8,7 @@ use crate::parts::{button, heading, note, quiet_button, round_button, warning};
 use crate::screen::{Panel, Screen};
 use crate::signs::PICTURE;
 use crate::tr;
-use alkanet_messaging_core::{Message, Picture};
+use alkanet_messaging_core::{Attachment, Message};
 use alkanet_pictures_core::Trouble;
 use rune::tok::Theme;
 use rune::{El, FileDialogOptions, Pixels, SurfaceFit, Tx, col, row};
@@ -181,7 +181,7 @@ pub fn large(area: El, screen: &Screen, message: &Message, theme: &Theme) -> El 
 pub fn in_chat(
     screen: &Screen,
     message: &Message,
-    picture: &Picture,
+    picture: &Attachment,
     is_new: bool,
     theme: &Theme,
 ) -> El {

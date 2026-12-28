@@ -3,9 +3,9 @@
 
 //! A person we can write to, and what was said.
 
+use crate::attachments::Attachment;
 use crate::checking::Check;
 use crate::introducing::{Promise, Suggestion};
-use crate::pictures::Picture;
 use crate::receipts::Receipts;
 use crate::who::{Standing, Who};
 use alkanet_crypto_core::{Identity, PublicKey};
@@ -35,9 +35,9 @@ pub struct Message {
     pub id: EventId,
     /// Milliseconds since 1970, according to its author.
     pub at: u64,
-    /// Empty if this is a picture.
+    /// Empty if something is attached.
     pub text: String,
-    pub picture: Option<Picture>,
+    pub attachment: Option<Attachment>,
     pub state: State,
 }
 

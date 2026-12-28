@@ -6,7 +6,8 @@
 use alkanet_crypto_core::{Identity, Moment};
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};
 use alkanet_crypto_vault::{Cost, PassphraseVault};
-use alkanet_messaging_core::{Client, MAX_PICTURE, Message, Names, Picture, Profile, State};
+use alkanet_envelope_core::Media;
+use alkanet_messaging_core::{Attachment, Client, MAX_ATTACHMENT, Message, Names, Profile, State};
 use alkanet_messaging_disk::{Disk, OpenError};
 use alkanet_messaging_driver::{Device, Surroundings, now};
 use alkanet_routes_core::Mode;
@@ -121,8 +122,8 @@ impl App {
         self.device.act(|client, _| {
             let contact = client.contacts().get(&with);
             let message = contact.and_then(|contact| contact.messages.last());
-            let picture = message.and_then(|message| message.picture.as_ref());
-            picture.map_or(0, Picture::arrived)
+            let picture = message.and_then(|message| message.attachment.as_ref());
+            picture.map_or(0, Attachment::arrived)
         })
     }
 
@@ -251,10 +252,10 @@ fn a_picture_arrives_although_both_apps_are_closed_in_between() {
     let (ana, ben) = start();
     let (ana_id, ben_id) = introduce(&ana, &ben);
     ana.wait(|ana| ana.allows(ben_id));
-    let picture = b"lighthouse".repeat(MAX_PICTURE / 10);
+    let picture = b"lighthouse".repeat(MAX_ATTACHMENT / 10);
     let sent = ana
         .device
-        .act(|client, moment| client.send_picture(ben_id, &picture, moment));
+        .act(|client, moment| client.attach(ben_id, Media::Picture, &picture, moment));
     sent.expect("it is not too large");
     ben.wait(|ben| ben.pieces(ana_id) > 0);
     ana.quit();
@@ -264,7 +265,7 @@ fn a_picture_arrives_although_both_apps_are_closed_in_between() {
     ben.wait(|ben| ben.pieces(ana_id) == 16);
     let shown = ben.device.act(|client, _| {
         let message = client.contacts()[&ana_id].messages.last();
-        message.and_then(|message| message.picture.as_ref()?.bytes())
+        message.and_then(|message| message.attachment.as_ref()?.bytes())
     });
     assert!(shown == Some(picture), "it is the same picture");
     ana.wait(|ana| {

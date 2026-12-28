@@ -5,14 +5,14 @@
 
 use crate::app::{App, ana_and_ben, become_contacts, start_relay};
 use crate::photo::{SECRET, holds, photo};
-use alkanet_messaging_core::Picture;
+use alkanet_messaging_core::Attachment;
 use alkanet_messaging_ui::Panel;
 
 fn pictures(app: &App) -> Vec<Vec<u8>> {
     let chat = app.runtime.state.open_chat();
     let messages = chat.into_iter().flat_map(|chat| &chat.messages);
-    let pictures = messages.filter_map(|message| message.picture.as_ref());
-    pictures.filter_map(Picture::bytes).collect()
+    let pictures = messages.filter_map(|message| message.attachment.as_ref());
+    pictures.filter_map(Attachment::bytes).collect()
 }
 
 #[test]

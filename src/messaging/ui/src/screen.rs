@@ -11,6 +11,7 @@ use crate::inputs::Input;
 use crate::invites::Unused;
 use crate::public::Public;
 use crate::searching::Wanted;
+use crate::sound::{Draft, Playing};
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::{Suggestion, Way};
 use alkanet_routes_core::Mode;
@@ -106,6 +107,9 @@ pub struct Screen {
     pub tor_missing: bool,
     /// See [`crate::Album::looks`].
     pub(crate) looks: u64,
+    /// Our recording that was not sent yet.
+    pub recording: Option<Draft>,
+    pub playing: Option<Playing>,
     /// Whether there are saved chats to unlock.
     pub locked: bool,
     /// Our own name.
@@ -150,6 +154,8 @@ impl Screen {
             unsaved: None,
             tor_missing: false,
             looks: 0,
+            recording: None,
+            playing: None,
             locked,
             me: String::new(),
             attention: Attention::Here,
@@ -186,6 +192,8 @@ impl Screen {
             renew(&mut self.me, backend.name(Account::Private)),
             renew(&mut self.unsaved, backend.problem()),
             renew(&mut self.looks, backend.looks()),
+            renew(&mut self.recording, backend.draft()),
+            renew(&mut self.playing, backend.playing()),
             renew(&mut self.tor_missing, backend.is_tor_missing()),
         ];
         if !changed.contains(&true) {
@@ -241,6 +249,7 @@ impl Screen {
             self.contact_name = TextEdit::default();
         }
         self.show(Panel::Chat);
+        self.hush();
         self.look();
     }
 

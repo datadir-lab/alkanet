@@ -8,6 +8,7 @@
 extern crate alloc;
 
 mod answers;
+mod attachments;
 mod checking;
 mod client;
 mod contact;
@@ -17,7 +18,6 @@ mod listing;
 mod mailbox;
 mod meeting;
 mod names;
-mod pictures;
 mod public;
 mod reading;
 mod receipts;
@@ -30,13 +30,13 @@ mod telling;
 mod who;
 mod work;
 
+pub use attachments::{Attachment, MAX_ATTACHMENT};
 pub use checking::{Check, Compared, Way};
 pub use client::{Client, CommandError, Obstacle, Profile};
 pub use contact::{Contact, Message, State};
 pub use introducing::Suggestion;
 pub use inviting::{Names, OpenInvite};
 pub use names::Doubt;
-pub use pictures::{MAX_PICTURE, Picture};
 pub use public::OpenAddress;
 pub use records::{Changes, NotSaved, Place, Records, Store};
 pub use restoring::Damaged;

@@ -23,6 +23,7 @@ and LoRa use is designed into the format from the start. No browser client for n
 | [11-multiple-devices.md](11-multiple-devices.md) | One account on several devices: linking, removal, recovery |
 | [12-account-takeover.md](12-account-takeover.md) | How attackers get into messenger accounts |
 | [13-first-contact.md](13-first-contact.md) | How people meet, false names, and what others learn |
+| [14-familiar-features.md](14-familiar-features.md) | What people know from WhatsApp, and what of it costs protection |
 
 Each report labels facts, inferences and unverified claims. Read those labels before relying on a
 claim, especially ones that rest only on search excerpts.

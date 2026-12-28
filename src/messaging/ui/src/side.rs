@@ -8,7 +8,8 @@ use crate::parts::{accent, avatar, heading, round_button};
 use crate::screen::{Panel, Screen};
 use crate::signs::PLUS;
 use crate::{tr, tr_count};
-use alkanet_messaging_core::{Message, Standing};
+use alkanet_envelope_core::Media;
+use alkanet_messaging_core::{Attachment, Message, Standing};
 use rune::tok::{Theme, radius, type_};
 use rune::{Color, El, ScrollSpec, col, row, text};
 
@@ -162,9 +163,9 @@ fn label(chat: &Chat) -> String {
 }
 
 fn said(message: &Message) -> String {
-    if message.picture.is_some() {
-        tr!("side.picture").to_owned()
-    } else {
-        message.text.clone()
+    match message.attachment.as_ref().map(Attachment::media) {
+        Some(Media::Picture) => tr!("side.picture").to_owned(),
+        Some(Media::Voice) => tr!("side.voice").to_owned(),
+        None => message.text.clone(),
     }
 }

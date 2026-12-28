@@ -4,18 +4,23 @@
 //! Pretended people for pictures and tests.
 
 use alkanet_crypto_core::Identity;
-use alkanet_envelope_core::{Address, EventId};
+use alkanet_envelope_core::{Address, EventId, Media};
 use alkanet_messaging_core::{
-    Compared, Doubt, Message, Names, Obstacle, Picture, Standing, State, Suggestion, Trouble, Way,
+    Attachment, Compared, Doubt, Message, Names, Obstacle, Standing, State, Suggestion, Trouble,
+    Way,
 };
-use alkanet_messaging_ui::{Account, Backend, Chat, ChatId, Look, Public, Unused, Visible, Wanted};
+use alkanet_messaging_ui::{
+    Account, Backend, Chat, ChatId, Draft, Look, Playing, Public, Unused, Visible, Wanted,
+};
 use alkanet_routes_core::Mode;
 
 /// In minutes.
 const NOW: u64 = 30_000_000;
 const AGES: [u64; 7] = [3_000, 2_990, 185, 184, 183, 3, 0];
 
-/// A message without text is a picture.
+/// A message without text is a picture, and one with only this sign is a recording.
+const VOICE: &str = "🎤";
+
 const TALK: [(&str, State); 7] = [
     ("Are you coming to the garden on Sunday?", State::Received),
     ("Yes! I will bring the tomato plants 🍅", State::Delivered),
@@ -25,7 +30,7 @@ const TALK: [(&str, State); 7] = [
         State::Received,
     ),
     ("", State::Received),
-    ("Will do", State::Delivered),
+    (VOICE, State::Delivered),
     ("What time?", State::Sent),
     ("I am at the gate", State::Waiting),
 ];
@@ -52,21 +57,40 @@ pub fn suggested(invite: &str) -> Suggestion {
     }
 }
 
+const fn number(text: &str) -> u8 {
+    match text.len() {
+        0 => 0,
+        4 => 2,
+        _ => 1,
+    }
+}
+
+fn attached(text: &str) -> Option<Attachment> {
+    let media = match text {
+        "" => Media::Picture,
+        VOICE => Media::Voice,
+        _ => return None,
+    };
+    Attachment::whole(media, b"pretended")
+}
+
 /// People who only exist in pictures.
 #[derive(Default)]
 pub struct Pretended {
     /// Before the first chat.
     pub is_alone: bool,
     pub chosen: Option<Look>,
+    pub recording: Option<Draft>,
+    pub playing: Option<Playing>,
 }
 
 impl Backend for Pretended {
     fn chats(&self) -> Vec<Chat> {
         let message = |(age, (text, state)): (&u64, &(&str, State))| Message {
-            id: EventId([u8::from(!text.is_empty()); 16]),
+            id: EventId([number(text); 16]),
             at: (NOW - age) * 60_000,
             text: (*text).to_owned(),
-            picture: Picture::whole(b"pretended").filter(|_| text.is_empty()),
+            attachment: attached(text),
             state: *state,
         };
         let chat = |(number, name): (u8, &str), talk: &[(&str, State)]| Chat {

@@ -6,7 +6,8 @@
 use crate::errors::explain;
 use crate::running::Running;
 use crate::{Changed, decoding};
-use alkanet_messaging_core::{CommandError, MAX_PICTURE, Message, Picture};
+use alkanet_envelope_core::Media;
+use alkanet_messaging_core::{Attachment, CommandError, MAX_ATTACHMENT, Message};
 use alkanet_messaging_ui::{Album, ChatId, Look, Size, tr};
 use alkanet_pictures_core::{Pixels, Trouble};
 use alkanet_pictures_helper::Helper;
@@ -134,7 +135,7 @@ fn prepare(helper: Option<&Helper>, file: &Path) -> Result<Vec<u8>, Trouble> {
     let content = content
         .map_err(|_| Trouble::Broken)?
         .ok_or(Trouble::TooLarge)?;
-    let most = u32::try_from(MAX_PICTURE).unwrap_or(u32::MAX);
+    let most = u32::try_from(MAX_ATTACHMENT).unwrap_or(u32::MAX);
     helper.ok_or(Trouble::Missing)?.clean(content, most)
 }
 
@@ -151,7 +152,7 @@ impl Album for Running {
         if let Some((_, look)) = kept.looks.iter().find(|(other, _)| *other == key) {
             return look.clone();
         }
-        let picture = message.picture.as_ref().and_then(Picture::bytes);
+        let picture = message.attachment.as_ref().and_then(Attachment::bytes);
         let task = picture.map(|picture| Task::Show(key, picture));
         let is_started = task.is_some_and(|task| self.pictures.tasks.send(task).is_ok());
         if !is_started {
@@ -204,7 +205,8 @@ impl Album for Running {
             _ => return Err(tr!("picture.preparing").to_owned()),
         };
         let device = self.of(to.account)?;
-        let sent = device.act(|client, moment| client.send_picture(to.with, &encoded, moment));
+        let sent =
+            device.act(|client, moment| client.attach(to.with, Media::Picture, &encoded, moment));
         sent.map(drop).map_err(|error| match error {
             CommandError::TooLong => tr!("picture.too-large").to_owned(),
             other => explain(other),

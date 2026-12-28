@@ -3,11 +3,11 @@
 
 //! Envelopes from our mailboxes.
 
+use crate::attachments::Piece;
 use crate::client::Client;
 use crate::contact::{Message, State};
 use crate::meeting::Hello;
 use crate::names::tidy;
-use crate::pictures::Piece;
 use crate::records::Part;
 use crate::who::Standing;
 use alkanet_crypto_core::{CryptoError, Identity, Moment, Sessions};
@@ -145,14 +145,14 @@ impl<S: Sessions> Client<S> {
             } => return self.suggested(from, number, &name, invite),
             Body::Agree { number, invite } => return self.agreed(from, number, &invite, moment),
             Body::Text(text) | Body::Unknown { fallback: text } => text,
-            Body::Hello { .. } | Body::Account(_) | Body::Picture { .. } => return,
+            Body::Hello { .. } | Body::Account(_) | Body::Piece { .. } => return,
         };
         let (id, at, state) = (event.id, event.at, State::Received);
         let position = contact.append(Message {
             id,
             at,
             text,
-            picture: None,
+            attachment: None,
             state,
         });
         self.unsaved.mark(Part::Message(from, position));

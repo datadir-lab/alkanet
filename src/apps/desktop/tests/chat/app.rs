@@ -3,9 +3,12 @@
 
 //! An app without a window, and a relay for it.
 
+pub use crate::meeting::{ana_and_ben, become_contacts};
 pub use crate::relay::{nowhere, start_relay};
-use alkanet_messaging_core::Standing;
-use alkanet_messaging_ui::{Input, Panel, Screen, view};
+use crate::voice::Microphone;
+use alkanet_desktop::Equipment;
+use alkanet_desktop::sound::Sounds;
+use alkanet_messaging_ui::{Input, Screen, view};
 use alkanet_pictures_helper::Helper;
 use rune::{Env, Key, KeyEvent, Runtime, TextEdit};
 use std::path::PathBuf;
@@ -36,6 +39,7 @@ pub struct App {
     news: Receiver<()>,
     folder: Arc<Folder>,
     window: (f32, f32),
+    pub microphone: Microphone,
 }
 
 /// A folder that is deleted after the test.
@@ -77,6 +81,14 @@ impl App {
     }
 
     pub fn open_with(folder: Arc<Folder>, window: (f32, f32)) -> Self {
+        let microphone = Microphone::default();
+        let sounds = microphone.sounds();
+        let mut app = Self::with_sounds(folder, window, sounds);
+        app.microphone = microphone;
+        app
+    }
+
+    fn with_sounds(folder: Arc<Folder>, window: (f32, f32), sounds: Sounds) -> Self {
         let (sender, news) = channel();
         let changed = Arc::new(move || {
             let _ = sender.send(());
@@ -85,13 +97,16 @@ impl App {
             system_dark: true,
             scale: 1.0,
         };
-        let screen = alkanet_desktop::screen(changed, folder.0.clone(), Some(helper()));
+        let helper = Some(helper());
+        let equipment = Equipment { helper, sounds };
+        let screen = alkanet_desktop::screen(changed, folder.0.clone(), equipment);
         let runtime = Box::new(Runtime::new(screen, view, window, env));
         Self {
             runtime,
             news,
             folder,
             window,
+            microphone: Microphone::default(),
         }
     }
 
@@ -102,6 +117,18 @@ impl App {
         } = self;
         drop(runtime);
         Self::open(folder)
+    }
+
+    /// Closes the window, and opens the chats again on a computer with other sound.
+    pub fn restart_with(self, sounds: Sounds) -> Self {
+        let Self {
+            runtime, folder, ..
+        } = self;
+        drop(runtime);
+        let mut app = Self::with_sounds(folder, WINDOW, sounds);
+        app.fill("passphrase", PASSPHRASE);
+        app.press("start");
+        app
     }
 
     /// Everything that the screen says is wrong.
@@ -164,6 +191,13 @@ impl App {
         let with = chat.expect("they are in the list").with;
         self.runtime.update(|screen, _| screen.open = Some(with));
         self.draw();
+    }
+
+    /// Presses this person in the list.
+    pub fn open_from_list(&mut self, name: &str) {
+        let mut chats = self.runtime.state.chats.iter();
+        let index = chats.position(|chat| chat.name == name);
+        self.press(&format!("contact-{}", index.expect("they are in the list")));
     }
 
     pub fn fill(&mut self, field: &str, content: &str) {
@@ -238,41 +272,4 @@ impl App {
         let messages = chat.into_iter().flat_map(|chat| &chat.messages);
         messages.map(|message| message.text.clone()).collect()
     }
-}
-
-/// Ana and Ben, after Ben used Ana's invite.
-pub fn ana_and_ben() -> (App, App) {
-    let relay = start_relay();
-    let (mut ana, mut ben) = (App::start("Ana", &relay), App::start("Ben", &relay));
-    become_contacts((&mut ana, "Ana"), (&mut ben, "Ben"));
-    (ana, ben)
-}
-
-/// The second one uses an invite of the first one.
-pub fn become_contacts((ana, ana_name): (&mut App, &str), (ben, ben_name): (&mut App, &str)) {
-    let before = ana.runtime.state.chats.len();
-    ana.press("new-chat");
-    ana.press("invite");
-    ana.fill("guest-name", ben_name);
-    ana.press("make-invite");
-    let Panel::NewInvite(invite) = ana.runtime.state.panel.clone() else {
-        panic!("the invite is shown");
-    };
-    ana.press("done");
-    ben.press("new-chat");
-    ben.press("use-invite");
-    ben.fill("contact-name", ana_name);
-    ben.fill("invite-field", &invite);
-    ben.press("add");
-    ana.wait("someone used the invite", |screen| {
-        screen.chats.len() > before
-    });
-    ana.choose(ben_name);
-    ana.press("allow");
-    ben.choose(ana_name);
-    ben.wait("they know each other", |screen| {
-        screen
-            .open_chat()
-            .is_some_and(|chat| chat.standing == Standing::Confirmed)
-    });
 }

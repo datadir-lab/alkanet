@@ -74,6 +74,8 @@ pub const SCENES: &[Scene] = &[
         chat(screen);
         screen.prepare(chat_id(1), Path::new("garden.jpg"));
     }),
+    ("record", |screen| voice(screen, true)),
+    ("recorded", |screen| voice(screen, false)),
     ("send-no-picture", |screen| {
         chat(screen);
         screen.prepare(chat_id(1), Path::new("notes.txt"));
@@ -163,7 +165,7 @@ fn pretended(locked: bool, is_alone: bool) -> Screen {
     let connect = Box::new(move |_: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
         Ok(Box::new(Pretended {
             is_alone,
-            chosen: None,
+            ..Pretended::default()
         }))
     });
     Screen::new(connect, locked, 12)
@@ -171,6 +173,17 @@ fn pretended(locked: bool, is_alone: bool) -> Screen {
 
 fn chat(screen: &mut Screen) {
     pretend(screen, true);
+    let _ = screen.enter();
+    screen.open = Some(chat_id(1));
+    screen.refresh();
+}
+
+/// A recording for the first chat, which is still made or is being heard.
+fn voice(screen: &mut Screen, is_recording: bool) {
+    let connect = Box::new(move |_: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
+        Ok(Box::new(Pretended::with_voice(is_recording)))
+    });
+    *screen = Screen::new(connect, true, 12);
     let _ = screen.enter();
     screen.open = Some(chat_id(1));
     screen.refresh();

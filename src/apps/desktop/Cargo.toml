@@ -34,6 +34,7 @@ alkanet-relays-core.workspace = true
 alkanet-routes-core.workspace = true
 alkanet-routes-direct.workspace = true
 alkanet-routes-tor.workspace = true
+alkanet-voice-core.workspace = true
 rune.workspace = true
 rune-codecs.workspace = true
 rune-jpeg.workspace = true

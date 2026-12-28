@@ -9,12 +9,14 @@ mod checking;
 mod forms;
 mod introducing;
 mod list;
+mod meeting;
 #[path = "../shared/photo.rs"]
 mod photo;
 mod pictures;
 mod public;
 mod relay;
 mod strangers;
+mod voice;
 
 use alkanet_messaging_core::State;
 use alkanet_messaging_ui::Panel;

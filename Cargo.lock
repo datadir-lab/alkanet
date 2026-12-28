@@ -55,6 +55,7 @@ dependencies = [
  "alkanet-crypto-core",
  "alkanet-crypto-signal",
  "alkanet-crypto-vault",
+ "alkanet-envelope-core",
  "alkanet-identity-core",
  "alkanet-messaging-core",
  "alkanet-messaging-disk",
@@ -84,6 +85,7 @@ dependencies = [
  "alkanet-routes-core",
  "alkanet-routes-direct",
  "alkanet-routes-tor",
+ "alkanet-voice-core",
  "rune",
  "rune-codecs",
  "rune-jpeg",
@@ -217,6 +219,10 @@ version = "0.0.0"
 
 [[package]]
 name = "alkanet-routes-tor"
+version = "0.0.0"
+
+[[package]]
+name = "alkanet-voice-core"
 version = "0.0.0"
 
 [[package]]
@@ -1756,6 +1762,7 @@ dependencies = [
  "rune-host",
  "rune-image",
  "rune-json",
+ "rune-media-av",
  "rune-motion",
  "rune-preview",
  "rune-runtime",
@@ -2042,6 +2049,7 @@ dependencies = [
  "rune-image",
  "rune-json",
  "rune-layout",
+ "rune-media-surface",
  "rune-motion",
  "rune-paint",
  "rune-present",
@@ -2078,6 +2086,7 @@ dependencies = [
  "rune-el",
  "rune-image",
  "rune-layout",
+ "rune-media-surface",
  "rune-motion",
  "rune-paint",
  "rune-present",
