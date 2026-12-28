@@ -28,11 +28,15 @@ alkanet-messaging-core.workspace = true
 alkanet-messaging-disk.workspace = true
 alkanet-messaging-driver.workspace = true
 alkanet-messaging-ui.workspace = true
+alkanet-pictures-core.workspace = true
+alkanet-pictures-helper.workspace = true
 alkanet-relays-core.workspace = true
 alkanet-routes-core.workspace = true
 alkanet-routes-direct.workspace = true
 alkanet-routes-tor.workspace = true
 rune.workspace = true
+rune-codecs.workspace = true
+rune-jpeg.workspace = true
 
 [lints]
 workspace = true

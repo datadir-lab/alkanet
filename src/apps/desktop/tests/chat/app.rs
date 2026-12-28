@@ -3,55 +3,36 @@
 
 //! An app without a window, and a relay for it.
 
-use alkanet_crypto_signal::{RelayIdentity, SystemRandom};
+pub use crate::relay::{nowhere, start_relay};
 use alkanet_messaging_core::Standing;
 use alkanet_messaging_ui::{Input, Panel, Screen, view};
-use alkanet_relays_core::{Limits, MAX_MESSAGE, Mailboxes};
-use alkanet_routes_core::with_key;
-use alkanet_routes_direct::{read, write};
+use alkanet_pictures_helper::Helper;
 use rune::{Env, Key, KeyEvent, Runtime, TextEdit};
-use std::net::TcpListener;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, channel};
-use std::thread;
 use std::time::Duration;
 
 /// The smallest window that the app allows.
 const WINDOW: (f32, f32) = (640.0, 420.0);
 pub const PASSPHRASE: &str = "seven quiet lanterns";
 
-/// A relay that answers one connection after the other.
-pub fn start_relay() -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").expect("a port is free");
-    let address = listener
-        .local_addr()
-        .expect("it has an address")
-        .to_string();
-    let identity = RelayIdentity::create(&mut SystemRandom);
-    let address = with_key(&address, identity.public().0);
-    thread::spawn(move || {
-        let mut mailboxes = Mailboxes::new(Limits::default());
-        for mut connection in listener.incoming().map_while(Result::ok) {
-            if let Ok(request) = read(&mut connection, MAX_MESSAGE) {
-                let respond = |request: &[u8]| mailboxes.answer(request, 1);
-                let answer = identity.answer(&request, &mut SystemRandom, respond);
-                let _ = write(&mut connection, &answer.expect("apps ask correctly"));
-            }
-        }
-    });
-    address
-}
-
-/// The address of a relay that does not exist.
-pub fn nowhere() -> String {
-    with_key("127.0.0.1:1", [7; 32])
+/// Decodes pictures as the app does. The app starts itself for this, but here that would be the tests.
+fn helper() -> Helper {
+    let program = env!("CARGO_BIN_EXE_alkanet").into();
+    let patience = Duration::from_secs(60);
+    Helper::new(
+        program,
+        [alkanet_desktop::decoding::ARGUMENT.into()],
+        patience,
+    )
 }
 
 /// An app that is used through its screen only.
 pub struct App {
-    pub runtime: Runtime<Screen>,
+    /// Large, and some tests have three apps.
+    pub runtime: Box<Runtime<Screen>>,
     news: Receiver<()>,
     folder: Arc<Folder>,
     window: (f32, f32),
@@ -104,8 +85,8 @@ impl App {
             system_dark: true,
             scale: 1.0,
         };
-        let screen = alkanet_desktop::screen(changed, folder.0.clone());
-        let runtime = Runtime::new(screen, view, window, env);
+        let screen = alkanet_desktop::screen(changed, folder.0.clone(), Some(helper()));
+        let runtime = Box::new(Runtime::new(screen, view, window, env));
         Self {
             runtime,
             news,
@@ -209,6 +190,30 @@ impl App {
                 screen.refresh();
             });
         }
+        self.draw();
+    }
+
+    /// Waits until something is on the screen.
+    pub fn wait_for(&mut self, key: &str) {
+        self.draw();
+        while self.runtime.find(key).is_none() {
+            let news = self.news.recv_timeout(Duration::from_secs(60));
+            assert!(news.is_ok(), "`{key}` does not appear, {}", self.seen());
+            self.runtime.update(|screen, _| {
+                screen.refresh();
+            });
+            self.draw();
+        }
+    }
+
+    /// Chooses a file for the open chat, as after the dialog of the system.
+    pub fn attach(&mut self, name: &str, content: &[u8]) {
+        let file = self.folder.0.join(name);
+        std::fs::write(&file, content).expect("the folder of this app exists");
+        self.runtime.update(|screen, _| {
+            let open = screen.open.expect("a chat is open");
+            screen.prepare(open, &file);
+        });
         self.draw();
     }
 

@@ -36,10 +36,11 @@ What is enforced today, and by which check. A test keeps this list complete.
 | Nobody learns our name unless we choose it | ADR-0036 | `tests/architecture/tests/meeting.rs`, which requires tests in `src/messaging/core` |
 | Warnings stay visible in a chat, and reading is told to nobody | ADR-0039 | `tests/architecture/tests/screens.rs`, which requires tests in `src/` |
 | Pictures are part of the chat, and strangers cannot send any | ADR-0040 | `tests/architecture/tests/meeting.rs`, which requires tests in `src/messaging/core` |
+| Pictures are decoded in their own program, and hidden data is removed | ADR-0041 | `tests/architecture/tests/pictures.rs` |
 | Private mode uses only Tor, and only onion relays | ADR-0026 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/routes` and `tests/e2e` |
 | Requests to relays are encrypted to the key of the relay | ADR-0027 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/crypto/adapters/signal` and `tests/e2e` |
 | Private mode is tested with the official Tor program | ADR-0028 | `tests/architecture/tests/boundaries.rs`, which requires tests in `tests/tor` |
-| No native program is started except the pinned Tor | ADR-0029 | `tests/architecture/tests/plugins.rs`, `cargo xtask tor-release` |
+| No native program is started except the pinned Tor, and the app itself to decode a picture | ADR-0029 | `tests/architecture/tests/plugins.rs`, `cargo xtask tor-release` |
 | Limits on file size and complexity | ADR-0007 | `tests/architecture/tests/quality.rs`, Clippy |
 | Pull requests carry the milestone of a linked issue | ADR-0015 | `tests/architecture/tests/quality.rs`, `cargo xtask check-pr` |
 | SBOM and vulnerability scans | ADR-0008 | `tests/architecture/tests/quality.rs`, `cargo-deny`, `syft`, `grype` |

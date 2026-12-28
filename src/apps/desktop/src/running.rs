@@ -4,6 +4,7 @@
 //! Runs the private account, and a second one if there is a public address. See ADR-0038.
 
 use crate::errors::explain;
+use crate::pictures::Pictures;
 use crate::saved::{self, Opened, Store};
 use crate::{Changed, accounts, route};
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};
@@ -14,6 +15,7 @@ use alkanet_messaging_core::{
 };
 use alkanet_messaging_driver::{Device, Surroundings};
 use alkanet_messaging_ui::{Account, Backend, Chat, ChatId, Public, Unused, Visible, Wanted, tr};
+use alkanet_pictures_helper::Helper;
 use alkanet_routes_core::Mode;
 use alkanet_routes_tor::Tor;
 use std::sync::Arc;
@@ -28,10 +30,13 @@ pub struct Running {
     /// Where the public account is saved.
     store: Store,
     tor: Arc<Tor>,
+    pub(crate) pictures: Pictures,
 }
 
 impl Running {
-    pub fn start(opened: Opened, tor: Arc<Tor>, changed: Changed) -> Self {
+    pub fn start(opened: Opened, tor: Arc<Tor>, helper: Option<Helper>, changed: &Changed) -> Self {
+        let pictures = Pictures::start(helper, Arc::clone(changed));
+        let changed = Arc::clone(changed);
         let used = Arc::clone(&tor);
         let host = move |client, store| {
             let (used, changed) = (Arc::clone(&used), Arc::clone(&changed));
@@ -51,10 +56,11 @@ impl Running {
             host: Box::new(host),
             store,
             tor,
+            pictures,
         }
     }
 
-    fn of(&self, account: Account) -> Result<&Hosted, String> {
+    pub(crate) fn of(&self, account: Account) -> Result<&Hosted, String> {
         match account {
             Account::Private => Some(&self.private),
             Account::Public => self.public.as_ref(),
@@ -275,6 +281,7 @@ impl Backend for Running {
     }
 
     fn forget(&mut self, contact: ChatId) -> Result<(), String> {
+        self.pictures.forget(contact);
         let forgotten = self
             .of(contact.account)?
             .act(|client, _| client.forget(contact.with));

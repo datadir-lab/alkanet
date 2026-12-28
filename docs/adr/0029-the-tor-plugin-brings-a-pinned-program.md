@@ -19,7 +19,10 @@ Tor Project's version in Rust, would add at least 271 crates to our app. The off
   well, because a program can load what lies next to it.
 - `cargo xtask tor-release` checks our hashes against the list that the Tor Project signed. CI runs it for each
   change, and the daily run fails when a newer version is out.
-- Only `src/routes/adapters/tor` starts a program. Tor starts when it is needed first, again if it crashes, and stops
+- Only `src/routes/adapters/tor` starts a program of somebody else. The one other exception is the app itself: to decode
+  a picture, it starts its own file again with one fixed argument
+  ([ADR-0041](0041-pictures-are-decoded-in-their-own-program.md)).
+- Tor starts when it is needed first, again if it crashes, and stops
   with the app. If the app crashes, Tor notices it and stops.
 - Tor gets all settings as arguments, and connects only to onion services. The app still decides about modes and
   waiting ([ADR-0013](0013-messages-wait.md), [ADR-0026](0026-tor-only-to-onion-relays.md)).

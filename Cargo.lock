@@ -78,11 +78,15 @@ dependencies = [
  "alkanet-messaging-disk",
  "alkanet-messaging-driver",
  "alkanet-messaging-ui",
+ "alkanet-pictures-core",
+ "alkanet-pictures-helper",
  "alkanet-relays-core",
  "alkanet-routes-core",
  "alkanet-routes-direct",
  "alkanet-routes-tor",
  "rune",
+ "rune-codecs",
+ "rune-jpeg",
 ]
 
 [[package]]
@@ -179,9 +183,21 @@ dependencies = [
  "alkanet-crypto-core",
  "alkanet-envelope-core",
  "alkanet-messaging-core",
+ "alkanet-pictures-core",
  "alkanet-routes-core",
  "rune",
  "rune-i18n",
+]
+
+[[package]]
+name = "alkanet-pictures-core"
+version = "0.0.0"
+
+[[package]]
+name = "alkanet-pictures-helper"
+version = "0.0.0"
+dependencies = [
+ "alkanet-pictures-core",
 ]
 
 [[package]]
@@ -1624,6 +1640,7 @@ dependencies = [
  "rune-a11y",
  "rune-core",
  "rune-cpu-boot",
+ "rune-dbus",
  "rune-devtools",
  "rune-edit",
  "rune-el",
@@ -1673,6 +1690,14 @@ dependencies = [
 name = "rune-alloc"
 version = "0.1.0"
 source = "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+
+[[package]]
+name = "rune-codecs"
+version = "0.1.0"
+source = "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+dependencies = [
+ "rune-deflate",
+]
 
 [[package]]
 name = "rune-core"
@@ -1818,6 +1843,7 @@ dependencies = [
  "rune-a11y",
  "rune-core",
  "rune-cpu-boot",
+ "rune-dbus",
  "rune-el",
  "rune-gpu",
  "rune-image",
@@ -1869,6 +1895,11 @@ dependencies = [
  "rune-vector",
  "rune-win32",
 ]
+
+[[package]]
+name = "rune-jpeg"
+version = "0.1.0"
+source = "git+https://github.com/anomalyco/rune?rev=fe9b5cfd5409a32d66958d3ecad4645197ae2c75#fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
 
 [[package]]
 name = "rune-json"
@@ -2072,6 +2103,7 @@ dependencies = [
  "libc",
  "raw-window-handle",
  "rune-core",
+ "rune-dbus",
  "rune-el",
  "rune-gpu",
  "rune-host",

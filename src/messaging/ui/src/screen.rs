@@ -11,6 +11,7 @@ use crate::inputs::Input;
 use crate::invites::Unused;
 use crate::public::Public;
 use crate::searching::Wanted;
+use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::{Suggestion, Way};
 use alkanet_routes_core::Mode;
 use rune::{SecretInput, TextEdit};
@@ -54,6 +55,10 @@ pub enum Panel {
     Delete,
     /// The question whether the open chat may go around Tor.
     Direct,
+    /// A picture from the open chat.
+    Picture(EventId),
+    /// The chosen picture, before it is sent to this chat.
+    SendPicture(ChatId),
 }
 
 /// Which window has the focus.
@@ -99,6 +104,8 @@ pub struct Screen {
     /// Why changes cannot be saved at the moment.
     pub unsaved: Option<String>,
     pub tor_missing: bool,
+    /// See [`crate::Album::looks`].
+    pub(crate) looks: u64,
     /// Whether there are saved chats to unlock.
     pub locked: bool,
     /// Our own name.
@@ -142,6 +149,7 @@ impl Screen {
             tip: None,
             unsaved: None,
             tor_missing: false,
+            looks: 0,
             locked,
             me: String::new(),
             attention: Attention::Here,
@@ -177,6 +185,7 @@ impl Screen {
             renew(&mut self.wanted, backend.wanted()),
             renew(&mut self.me, backend.name(Account::Private)),
             renew(&mut self.unsaved, backend.problem()),
+            renew(&mut self.looks, backend.looks()),
             renew(&mut self.tor_missing, backend.is_tor_missing()),
         ];
         if !changed.contains(&true) {
@@ -217,6 +226,9 @@ impl Screen {
     }
 
     pub(crate) fn show(&mut self, panel: Panel) {
+        if let (Panel::SendPicture(_), Some(backend)) = (&self.panel, &mut self.backend) {
+            backend.put_back();
+        }
         self.panel = panel;
         self.problem = None;
         self.tried = false;

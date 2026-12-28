@@ -50,13 +50,14 @@ pub fn run(affected: &Affected, in_ci: bool) -> Outcome {
         Ok(built) => return Outcome::Failed(super::text(&built)),
         Err(error) => return Outcome::Failed(format!("cannot run cargo: {error}")),
     };
+    super::progress(in_ci, "The test programs are built");
     let mut programs = listed(&String::from_utf8_lossy(&built.stdout));
     let all = programs.len();
     programs.retain(|program| affected.includes(&program.folder));
     if programs.is_empty() {
         return Outcome::Failed("cargo listed no test programs".to_owned());
     }
-    let mut finished = run_all(programs);
+    let mut finished = run_all(programs, in_ci);
     finished.sort_by_key(|program| std::cmp::Reverse(program.took));
     let times = times(&finished, all);
     let failed: Vec<_> = finished
@@ -108,14 +109,14 @@ fn value(line: &str, key: &str) -> Option<String> {
     Some(value.replace("\\\\", "\\"))
 }
 
-fn run_all(programs: Vec<Program>) -> Vec<Finished> {
+fn run_all(programs: Vec<Program>, in_ci: bool) -> Vec<Finished> {
     let cores = thread::available_parallelism().map_or(2, usize::from);
     let waiting = Mutex::new(VecDeque::from(programs));
     let next = || waiting.lock().ok()?.pop_front();
     // Each program uses several cores itself.
     let worker = || {
         std::iter::from_fn(next)
-            .map(|program| run_one(&program))
+            .map(|program| run_one(&program, in_ci))
             .collect::<Vec<_>>()
     };
     thread::scope(|scope| {
@@ -138,9 +139,10 @@ fn run_all(programs: Vec<Program>) -> Vec<Finished> {
     })
 }
 
-fn run_one(program: &Program) -> Finished {
+fn run_one(program: &Program, in_ci: bool) -> Finished {
     let start = Instant::now();
     let name = name(&program.path);
+    super::progress(in_ci, &format!("{name} starts"));
     let mut command = Command::new(&program.path);
     command.arg("--quiet").current_dir(&program.folder);
     let outcome = match command.output() {
@@ -149,6 +151,7 @@ fn run_one(program: &Program) -> Finished {
         Err(error) => Outcome::Failed(format!("cannot run {name}: {error}")),
     };
     let took = start.elapsed();
+    super::progress(in_ci, &format!("{name} ended after {} s", took.as_secs()));
     Finished {
         name,
         took,

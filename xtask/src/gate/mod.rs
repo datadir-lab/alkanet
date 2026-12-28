@@ -63,7 +63,16 @@ fn timed(step: Step, affected: &Affected, in_ci: bool) -> (Outcome, Duration) {
         }
         _ => run_step(step, in_ci),
     };
-    (outcome, start.elapsed())
+    let took = start.elapsed();
+    progress(in_ci, &format!("{step:?} ended after {} s", took.as_secs()));
+    (outcome, took)
+}
+
+/// Says at once what happens. Otherwise nobody sees what was slow when GitHub stops the checks.
+fn progress(in_ci: bool, news: &str) {
+    if in_ci {
+        eprintln!("{news}");
+    }
 }
 
 /// GitHub shows lines that start with `::warning` next to the result.

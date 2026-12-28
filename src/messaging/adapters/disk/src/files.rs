@@ -4,7 +4,7 @@
 //! The folder with saved chats.
 
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, ErrorKind, Write};
+use std::io::{self, ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 
 const DATABASE: &str = "chats.redb";
@@ -32,6 +32,21 @@ pub fn holds_exactly(
         fs::read(folder.join(name)).is_ok_and(|bytes| hash(&bytes) == *sum)
     };
     !files.is_empty() && entries.count() == files.len() && files.iter().all(is_same)
+}
+
+/// Reads a file that the person chose to send. `None` if it is larger than `most`.
+///
+/// # Errors
+/// If it is no normal file, or cannot be read.
+pub fn read_chosen(path: &Path, most: u64) -> io::Result<Option<Vec<u8>>> {
+    // Opening a pipe or a device could wait forever.
+    if !fs::metadata(path)?.is_file() {
+        return Err(ErrorKind::InvalidInput.into());
+    }
+    let mut content = Vec::new();
+    let read = File::open(path)?.take(most + 1).read_to_end(&mut content)?;
+    let fits = u64::try_from(read).is_ok_and(|read| read <= most);
+    Ok(fits.then_some(content))
 }
 
 pub fn database(folder: &Path) -> PathBuf {
@@ -95,13 +110,24 @@ impl KeyFile for KeyFolder {
 
 #[cfg(test)]
 mod tests {
-    use super::{fs, holds_exactly};
+    use super::{fs, holds_exactly, read_chosen};
 
     /// Good enough to tell the files of this test apart.
     fn hash(bytes: &[u8]) -> [u8; 32] {
         let mut hash = [0; 32];
         hash[..bytes.len()].copy_from_slice(bytes);
         hash
+    }
+
+    #[test]
+    fn a_chosen_file_has_a_limit() {
+        let path = std::env::temp_dir().join(format!("alkanet-chosen-{}", std::process::id()));
+        fs::write(&path, "12345").unwrap();
+        assert_eq!(read_chosen(&path, 5).unwrap(), Some(b"12345".to_vec()));
+        assert_eq!(read_chosen(&path, 4).unwrap(), None);
+        fs::remove_file(&path).unwrap();
+        assert!(read_chosen(&path, 5).is_err());
+        assert!(read_chosen(&std::env::temp_dir(), 5).is_err());
     }
 
     #[test]

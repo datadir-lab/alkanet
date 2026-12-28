@@ -4,9 +4,11 @@
 //! Screens with pretended people, for pictures: `--snap screen.png --scene chat`.
 
 use crate::pretended::{Pretended, chat_id, suggested};
+use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::Way;
 use alkanet_messaging_ui::words::WORDS;
 use alkanet_messaging_ui::{Backend, Input, Panel, Refusal, Screen, Start};
+use std::path::Path;
 
 /// A name, and how to get from an empty screen to the scene.
 type Scene = (&'static str, fn(&mut Screen));
@@ -64,6 +66,18 @@ pub const SCENES: &[Scene] = &[
     }),
     ("meet-first", |screen| meet(screen, "")),
     ("meet-second", |screen| meet(screen, "alkanet:pretended")),
+    ("picture", |screen| {
+        chat(screen);
+        screen.panel = Panel::Picture(EventId([0; 16]));
+    }),
+    ("send-picture", |screen| {
+        chat(screen);
+        screen.prepare(chat_id(1), Path::new("garden.jpg"));
+    }),
+    ("send-no-picture", |screen| {
+        chat(screen);
+        screen.prepare(chat_id(1), Path::new("notes.txt"));
+    }),
     ("delete", |screen| {
         chat(screen);
         screen.panel = Panel::Delete;
@@ -147,7 +161,10 @@ fn pretend(screen: &mut Screen, locked: bool) {
 
 fn pretended(locked: bool, is_alone: bool) -> Screen {
     let connect = Box::new(move |_: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
-        Ok(Box::new(Pretended { is_alone }))
+        Ok(Box::new(Pretended {
+            is_alone,
+            chosen: None,
+        }))
     });
     Screen::new(connect, locked, 12)
 }

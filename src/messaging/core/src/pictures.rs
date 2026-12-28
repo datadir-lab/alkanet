@@ -32,6 +32,17 @@ impl Picture {
         }
     }
 
+    /// A whole picture, cut into pieces. `None` if it is empty or larger than [`MAX_PICTURE`].
+    #[must_use]
+    pub fn whole(bytes: &[u8]) -> Option<Self> {
+        let parts = u8::try_from(bytes.len().div_ceil(MAX_PIECE)).ok()?;
+        let pieces = (0..parts).zip(bytes.chunks(MAX_PIECE).map(Arc::from));
+        (1..=MAX_PARTS).contains(&parts).then(|| Self {
+            parts,
+            pieces: pieces.collect(),
+        })
+    }
+
     #[must_use]
     pub const fn parts(&self) -> u8 {
         self.parts
@@ -153,21 +164,16 @@ impl<S: Sessions> Client<S> {
         mut moment: Moment<'_>,
     ) -> Result<EventId, CommandError> {
         self.check_open(to)?;
-        let parts = u8::try_from(picture.len().div_ceil(MAX_PIECE)).unwrap_or(u8::MAX);
-        if picture.is_empty() || parts > MAX_PARTS {
-            return Err(CommandError::TooLong);
-        }
+        let ours = Picture::whole(picture).ok_or(CommandError::TooLong)?;
         let id = EventId(moment.bytes());
-        let mut ours = Picture::new(parts);
-        for (part, bytes) in (0..parts).zip(picture.chunks(MAX_PIECE)) {
+        for (part, bytes) in &ours.pieces {
             let body = Body::Picture {
                 picture: id,
-                part,
-                parts,
+                part: *part,
+                parts: ours.parts,
                 bytes: bytes.to_vec(),
             };
             self.send_part(to, Some(id), body, &mut moment)?;
-            ours.pieces.insert(part, bytes.into());
         }
         self.send_receipts(to, &mut moment);
         let message = Message {
