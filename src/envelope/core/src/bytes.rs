@@ -150,3 +150,6 @@ impl<'a> Reader<'a> {
         }
     }
 }
+pub fn utf8(bytes: &[u8]) -> Result<String, FormatError> {
+    String::from_utf8(bytes.to_vec()).map_err(|_| FormatError::Invalid)
+}

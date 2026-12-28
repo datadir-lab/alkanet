@@ -5,6 +5,7 @@
 
 use crate::client::{Client, CommandError};
 use crate::contact::Contact;
+use crate::fading::Wishes;
 use crate::records::Part;
 use crate::who::Standing;
 use alkanet_crypto_core::{Identity, Sessions};
@@ -47,7 +48,8 @@ impl Contact {
     /// What we did with this chat. It is the end of its record.
     pub(crate) fn write_ours(&self, writer: Writer) -> Writer {
         let writer = writer.byte(self.asked.into());
-        writer.number(self.read as u64).byte(self.labels.0)
+        let writer = writer.number(self.read as u64).byte(self.labels.0);
+        self.wishes.write(writer)
     }
 
     pub(crate) fn read_ours(&mut self, value: &mut Reader<'_>) -> Result<(), FormatError> {
@@ -61,6 +63,7 @@ impl Contact {
         if !value.is_empty() {
             self.labels = Labels(value.byte()?);
         }
+        self.wishes = Wishes::read(value)?;
         Ok(())
     }
 }

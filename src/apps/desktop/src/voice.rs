@@ -37,13 +37,15 @@ impl Voices {
         }
     }
 
-    /// Nothing of a deleted message stays, and it stops playing.
-    pub fn forget_one(&mut self, chat: ChatId, message: EventId) {
-        self.heard
-            .take_if(|(sound, _)| *sound == Sound::Sent(chat, message));
+    /// Nothing stays of a message that is gone, whoever deleted it. It also stops playing.
+    pub fn keep(&mut self, is_there: impl Fn(ChatId, EventId) -> bool) {
+        self.heard.take_if(|(sound, _)| match sound {
+            Sound::Sent(chat, message) => !is_there(*chat, *message),
+            Sound::Draft => false,
+        });
         let lines = self.lines.get_mut();
         let lines = lines.unwrap_or_else(PoisonError::into_inner);
-        lines.retain(|(of, id, _)| (*of, *id) != (chat, message));
+        lines.retain(|(chat, message, _)| is_there(*chat, *message));
     }
 
     /// Nothing of a deleted chat stays.

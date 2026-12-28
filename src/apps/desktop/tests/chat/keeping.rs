@@ -99,3 +99,19 @@ fn a_chat_marked_as_unread_stays_so_until_it_is_opened() {
     ana.open_from_list("Ben");
     assert!(!is_marked(&ana));
 }
+
+#[test]
+fn both_people_see_how_long_messages_stay() {
+    let (mut ana, mut ben) = ana_and_ben();
+    ana.press("about");
+    ana.press("life-week");
+    ana.press("back");
+    assert!(is_shown(&ana, "life"));
+    ben.wait_for("life");
+    say(&mut ana, &mut ben, "not for ever");
+    for app in [&ana, &ben] {
+        let chat = app.runtime.state.open_chat().expect("it is open");
+        let last = chat.messages.last().expect("it is there");
+        assert_ne!(last.notes.ends_at, 0);
+    }
+}

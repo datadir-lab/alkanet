@@ -5,17 +5,9 @@
 
 use crate::errors::explain;
 use crate::running::Running;
-use alkanet_envelope_core::EventId;
-use alkanet_messaging_core::Label;
-use alkanet_messaging_ui::{ChatId, Noting};
-
-impl Running {
-    /// Pictures and sound of it are in memory apart from the chat.
-    fn forget_message(&mut self, chat: ChatId, message: EventId) {
-        self.pictures.forget_one(chat, message);
-        self.voices.forget_one(chat, message);
-    }
-}
+use alkanet_envelope_core::{EventId, Life};
+use alkanet_messaging_core::{Label, Message};
+use alkanet_messaging_ui::{Chat, ChatId, Noting};
 
 impl Noting for Running {
     fn reply(&mut self, to: ChatId, of: EventId, text: &str) -> Result<(), String> {
@@ -39,14 +31,12 @@ impl Noting for Running {
     fn take_back(&mut self, with: ChatId, of: EventId) -> Result<(), String> {
         let device = self.of(with.account)?;
         let taken = device.act(|client, moment| client.take_back(with.with, of, moment));
-        self.forget_message(with, of);
         taken.map_err(explain)
     }
 
     fn delete_message(&mut self, with: ChatId, of: EventId) -> Result<(), String> {
         let device = self.of(with.account)?;
         let deleted = device.act(|client, _| client.delete_message(with.with, of));
-        self.forget_message(with, of);
         deleted.map_err(explain)
     }
 
@@ -60,5 +50,21 @@ impl Noting for Running {
         let device = self.of(with.account)?;
         let labelled = device.act(|client, _| client.label(with.with, label, on));
         labelled.map_err(explain)
+    }
+
+    fn set_life(&mut self, with: ChatId, life: Option<Life>) -> Result<(), String> {
+        let device = self.of(with.account)?;
+        let set = device.act(|client, moment| client.set_life(with.with, life, moment));
+        set.map_err(explain)
+    }
+
+    fn tidy(&mut self, chats: &[Chat]) {
+        let is_there = |with: ChatId, of: EventId| {
+            let mut chats = chats.iter().filter(|chat| chat.with == with);
+            let is_it = |message: &Message| message.id == of && !message.notes.is_gone;
+            chats.any(|chat| chat.messages.iter().any(is_it))
+        };
+        self.pictures.keep(is_there);
+        self.voices.keep(is_there);
     }
 }

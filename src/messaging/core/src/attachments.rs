@@ -197,6 +197,9 @@ impl<S: Sessions> Client<S> {
     ) -> Result<EventId, CommandError> {
         self.check_open(to)?;
         let ours = Attachment::whole(media, bytes).ok_or(CommandError::TooLong)?;
+        let contact = self.contacts.get(&to);
+        let contact = contact.ok_or(CommandError::UnknownContact)?;
+        let (wishes, ends_at) = (contact.wishes, contact.end_of_ours(moment.now));
         let id = EventId(moment.bytes());
         for (part, bytes) in &ours.pieces {
             let body = Body::Piece {
@@ -206,7 +209,7 @@ impl<S: Sessions> Client<S> {
                 parts: ours.parts,
                 bytes: bytes.to_vec(),
             };
-            self.send_part(to, Some(id), body, &mut moment)?;
+            self.send_part(to, Some(id), wishes.shorten(body), &mut moment)?;
         }
         self.send_receipts(to, &mut moment);
         let message = Message {
@@ -214,7 +217,10 @@ impl<S: Sessions> Client<S> {
             at: moment.now,
             text: String::new(),
             attachment: Some(ours),
-            notes: Notes::default(),
+            notes: Notes {
+                ends_at,
+                ..Notes::default()
+            },
             state: State::Waiting,
         };
         self.append(to, message)?;

@@ -30,6 +30,8 @@ pub struct Notes {
     pub changed_at: u64,
     /// Whether we want to find it again. Nobody is told.
     pub is_starred: bool,
+    /// When it disappears, by our clock. 0 if it stays.
+    pub ends_at: u64,
     /// Whether it was taken back or deleted. Then nothing of it is left.
     pub is_gone: bool,
 }
@@ -41,11 +43,21 @@ impl Notes {
             .sized(self.theirs.as_bytes())
             .number(self.theirs_at)
             .number(self.changed_at)
-            .byte(u8::from(self.is_gone) | u8::from(self.is_starred) << 1);
+            .byte(self.signs());
+        let writer = match self.ends_at {
+            0 => writer,
+            ends_at => writer.number(ends_at),
+        };
         match self.answers {
             Some(answers) => writer.fixed(&answers.0),
             None => writer,
         }
+    }
+
+    fn signs(&self) -> u8 {
+        let ends = self.ends_at != 0;
+        let signs = [self.is_gone, self.is_starred, ends].map(u8::from);
+        signs[0] | signs[1] << 1 | signs[2] << 2
     }
 
     pub(crate) fn read(value: &mut Reader<'_>) -> Result<Self, FormatError> {
@@ -59,6 +71,7 @@ impl Notes {
             changed_at,
             is_gone: is & 1 != 0,
             is_starred: is & 2 != 0,
+            ends_at: if is & 4 == 0 { 0 } else { value.number()? },
             answers: if value.is_empty() {
                 None
             } else {
@@ -278,7 +291,9 @@ impl<S: Sessions> Client<S> {
         what: About,
         moment: &mut Moment<'_>,
     ) -> Result<(), CommandError> {
-        self.send(with, Body::About { of, what }, moment)?;
+        // A new text belongs to its message, so that both can be deleted before they are sent.
+        let belongs = matches!(what, About::Change(_)).then_some(of);
+        self.send_part(with, belongs, Body::About { of, what }, moment)?;
         Ok(())
     }
 }

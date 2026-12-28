@@ -80,10 +80,10 @@ impl Pictures {
         Self { shelf, tasks }
     }
 
-    /// Nothing of a deleted message stays.
-    pub fn forget_one(&self, chat: ChatId, message: EventId) {
-        let is_other = |(of, id, _): &Key| (*of, *id) != (chat, message.0);
-        open(&self.shelf).looks.retain(|(key, _)| is_other(key));
+    /// Nothing stays of a message that is gone, whoever deleted it.
+    pub fn keep(&self, is_there: impl Fn(ChatId, EventId) -> bool) {
+        let looks = &mut open(&self.shelf).looks;
+        looks.retain(|((chat, message, _), _)| is_there(*chat, EventId(*message)));
     }
 
     /// Nothing of a deleted chat stays.

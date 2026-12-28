@@ -40,7 +40,7 @@ impl<S: Sessions> Client<S> {
             Ok((_, event)) => {
                 self.unsaved.mark(Part::Session(owner));
                 match Event::decode(&event) {
-                    Ok(event) => self.happened(address, owner, event, &mut moment),
+                    Ok(event) => self.unpack(address, owner, event, &mut moment),
                     Err(_) => self.unreadable(Some(owner)),
                 }
             }
@@ -108,6 +108,23 @@ impl<S: Sessions> Client<S> {
         }
     }
 
+    /// Takes a message out of what says how long it stays.
+    fn unpack(&mut self, address: Address, from: Identity, event: Event, moment: &mut Moment<'_>) {
+        let Body::Brief { life, body } = event.body else {
+            return self.happened(address, from, event, moment);
+        };
+        let of = match &*body {
+            Body::Piece { of, .. } => *of,
+            _ => event.id,
+        };
+        let event = Event {
+            body: *body,
+            ..event
+        };
+        self.happened(address, from, event, moment);
+        self.limit(from, of, life, moment.now);
+    }
+
     fn happened(
         &mut self,
         address: Address,
@@ -139,6 +156,7 @@ impl<S: Sessions> Client<S> {
         };
         let (text, answers) = match body {
             Body::Delivered(ids) => return self.confirmed(from, ids),
+            Body::Timer(life) => return self.wished(from, life, event.at),
             Body::Name(name) => return self.renamed(from, &name, event.at),
             Body::Suggest {
                 number,
@@ -154,7 +172,9 @@ impl<S: Sessions> Client<S> {
             // From a newer version, which has nothing to say to this one.
             Body::Unknown { fallback } if fallback.is_empty() => return,
             Body::Text(text) | Body::Unknown { fallback: text } => (text, None),
-            Body::Hello { .. } | Body::Account(_) | Body::Piece { .. } => return,
+            Body::Hello { .. } | Body::Account(_) | Body::Piece { .. } | Body::Brief { .. } => {
+                return;
+            }
         };
         self.said(from, (event.id, event.at), (text, answers), moment);
     }

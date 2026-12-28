@@ -177,6 +177,12 @@ impl<S: Sessions> Client<S> {
         mut moment: Moment<'_>,
     ) -> Result<EventId, CommandError> {
         self.check_open(to)?;
+        let contact = self.contacts.get(&to);
+        let contact = contact.ok_or(CommandError::UnknownContact)?;
+        let (body, ends_at) = (
+            contact.wishes.shorten(body),
+            contact.end_of_ours(moment.now),
+        );
         let id = self.send(to, body, &mut moment)?;
         self.send_receipts(to, &mut moment);
         let message = Message {
@@ -186,6 +192,7 @@ impl<S: Sessions> Client<S> {
             attachment: None,
             notes: Notes {
                 answers,
+                ends_at,
                 ..Notes::default()
             },
             state: State::Waiting,
@@ -206,7 +213,7 @@ impl<S: Sessions> Client<S> {
     pub(crate) fn append(&mut self, with: Identity, message: Message) -> Result<(), CommandError> {
         let contact = self.contacts.get_mut(&with);
         let contact = contact.ok_or(CommandError::UnknownContact)?;
-        let is_answer = message.notes.answers.is_some();
+        let is_noted = message.notes != Notes::default();
         let pieces: Vec<u8> = message
             .attachment
             .iter()
@@ -214,7 +221,7 @@ impl<S: Sessions> Client<S> {
             .collect();
         let position = contact.append(message);
         self.unsaved.mark(Part::Message(with, position));
-        if is_answer {
+        if is_noted {
             self.unsaved.mark(Part::Notes(with, position));
         }
         for piece in pieces {

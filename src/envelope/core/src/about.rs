@@ -8,7 +8,7 @@ use crate::event::{Body, EventId, MAX_TEXT};
 use alloc::string::String;
 use alloc::vec::Vec;
 
-const REPLY: u8 = 11;
+pub const REPLY: u8 = 11;
 const REACTION: u8 = 12;
 const CHANGE: u8 = 13;
 const TAKEN_BACK: u8 = 14;

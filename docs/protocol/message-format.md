@@ -25,6 +25,13 @@ Seen only by members of a chat.
 | 7, suggestion | Number (16 bytes), name of someone to meet (sized, at most 400 bytes), their invite (sized, at most 16,384 bytes). The invite is empty if they are asked later |
 | 8, agreement | Number of the suggestion (16 bytes), 4 zeros, invite for the other person (sized) |
 | 9, piece of a picture | ID of the picture (16 bytes), number of this piece counted from 0 (1 byte), number of pieces (1 byte, at most 16), then 1 to 60,000 bytes of the picture |
+| 10, piece of a recording | Like 9 |
+| 11, answer | ID of the message (16 bytes), then the text, UTF-8, at most 60,000 bytes |
+| 12, reaction | ID of the message (16 bytes), then one sign, UTF-8, at most 32 bytes. Empty to take it back |
+| 13, change | ID of the message (16 bytes), then the new text, UTF-8, at most 60,000 bytes |
+| 14, taken back | ID of the message (16 bytes) |
+| 15, timer | How long the author wants new messages to stay (1 byte): 0 for ever, 1 a day, 2 a week, 3 for 90 days |
+| 16, disappearing message | How long it stays (1 byte, 1 to 3), its kind (1 byte, only 1, 9, 10 or 11), then the content of that kind |
 
 A picture is shown under its own ID, and one "delivered" with this ID confirms all of it. Pieces that contradict earlier
 ones are ignored.
