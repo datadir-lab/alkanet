@@ -157,3 +157,8 @@ From [first contact in practice](../research/13-first-contact.md).
 | T140 | Say that our own picture opens once, so that we lose it | Only what someone sent can be limited by them | Tested: `nobody_can_limit_what_we_sent` |
 | T141 | Learn when someone looked at a picture | Opening sends nothing | Tested: `nobody_is_told_that_it_was_opened` |
 | T142 | Photograph the screen, or use an app that keeps it | None. The other device is asked, and can refuse | Not solved: the app says so before sending |
+| T143 | Learn from a forwarded message whom we know | It says only that we did not write it. The ID and the time are new, and what it answers is left out | Tested: `nobody_learns_from_whom_it_is`, `an_answer_is_forwarded_without_what_it_answers` |
+| T144 | Change the words of someone else while passing them on | A forwarded text cannot be changed later. | Tested: `forwarded_words_cannot_be_changed` |
+| T145 | Keep a disappearing message by forwarding it | It cannot be forwarded, and neither can what opens once | Tested: `what_should_not_stay_is_not_forwarded` |
+| T146 | Find out that a private and a public account belong together, because both forward the same | Forwarding stays inside one account | Tested: `forwarding_stays_inside_one_account` |
+| T147 | Leave out the mark, invent a forwarded message, or copy a text by hand | None. The mark is what the app of the sender says | Not solved: nobody can prove who wrote something without naming them |

@@ -7,7 +7,7 @@ use crate::attachments::Attachment;
 use crate::client::{Client, CommandError};
 use crate::contact::Contact;
 use crate::mailbox::Mailbox;
-use crate::notes::Notes;
+use crate::noted::Notes;
 use crate::records::{self, Changes, Part, Records};
 use crate::searching::Search;
 use alkanet_crypto_core::{CryptoError, Identity, Sessions};

@@ -5,7 +5,7 @@
 
 use crate::pretended::Pretended;
 use alkanet_envelope_core::{EventId, Life};
-use alkanet_messaging_core::{Label, Labels, Message, Notes, Wishes};
+use alkanet_messaging_core::{Label, Labels, Message, Notes, Origin, Wishes};
 use alkanet_messaging_ui::{Chat, ChatId, Noting, Opening};
 
 /// The chat with Omar has things that open once.
@@ -14,6 +14,10 @@ pub fn notes(chat: u8, index: u8) -> Notes {
     match index {
         _ if chat == 5 => Notes {
             is_once: index > 0,
+            ..nothing
+        },
+        2 => Notes {
+            origin: Origin::Forwarded,
             ..nothing
         },
         1 => Notes {
@@ -75,6 +79,10 @@ impl Noting for Pretended {
     }
 
     fn label(&mut self, _: ChatId, _: Label, _: bool) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn forward(&mut self, _: (ChatId, EventId), _: &[ChatId]) -> Result<(), String> {
         Ok(())
     }
 

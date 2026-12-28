@@ -8,7 +8,7 @@ use crate::checking::Check;
 use crate::fading::Wishes;
 use crate::introducing::{Promise, Suggestion};
 use crate::labels::Labels;
-use crate::notes::Notes;
+use crate::noted::Notes;
 use crate::receipts::Receipts;
 use crate::who::{Standing, Who};
 use alkanet_crypto_core::{Identity, PublicKey};

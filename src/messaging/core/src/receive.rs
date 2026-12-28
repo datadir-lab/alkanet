@@ -8,7 +8,7 @@ use crate::client::Client;
 use crate::contact::{Message, State};
 use crate::meeting::Hello;
 use crate::names::tidy;
-use crate::notes::Notes;
+use crate::noted::Notes;
 use crate::records::Part;
 use crate::who::Standing;
 use alkanet_crypto_core::{CryptoError, Identity, Moment, Sessions};
@@ -108,31 +108,7 @@ impl<S: Sessions> Client<S> {
         }
     }
 
-    /// Takes a message out of what says how long it stays, and whether it opens once.
-    fn unpack(&mut self, address: Address, from: Identity, event: Event, moment: &mut Moment<'_>) {
-        let (life, body) = match event.body {
-            Body::Brief { life, body } => (Some(life), *body),
-            body => (None, body),
-        };
-        let (is_once, body) = match body {
-            Body::Once(body) => (true, *body),
-            body => (false, body),
-        };
-        let of = match &body {
-            Body::Piece { of, .. } => *of,
-            _ => event.id,
-        };
-        let event = Event { body, ..event };
-        self.happened(address, from, event, moment);
-        if is_once {
-            self.limit_to_once(from, of);
-        }
-        if let Some(life) = life {
-            self.limit(from, of, life, moment.now);
-        }
-    }
-
-    fn happened(
+    pub(crate) fn happened(
         &mut self,
         address: Address,
         from: Identity,
@@ -183,7 +159,8 @@ impl<S: Sessions> Client<S> {
             | Body::Account(_)
             | Body::Piece { .. }
             | Body::Brief { .. }
-            | Body::Once(_) => {
+            | Body::Once(_)
+            | Body::Forwarded(_) => {
                 return;
             }
         };

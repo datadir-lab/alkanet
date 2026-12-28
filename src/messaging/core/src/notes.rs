@@ -6,90 +6,25 @@
 use crate::attachments::Attachment;
 use crate::client::{Client, CommandError};
 use crate::contact::{Contact, Message, State};
+use crate::noted::Notes;
 use crate::reactions::is_sign;
-use crate::records::{self, Part};
+use crate::records::Part;
 use alkanet_crypto_core::{Identity, Moment, Sessions};
-use alkanet_envelope_core::{About, Body, EventId, FormatError, Reader, Writer};
+use alkanet_envelope_core::{About, Body, EventId, FormatError, Reader};
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 /// How long our own messages can be changed, in milliseconds.
 pub const CHANGEABLE: u64 = 15 * 60_000;
 
-/// What was said about a message since it was written.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Notes {
-    /// The message that this one answers. It may be missing here.
-    pub answers: Option<EventId>,
-    /// Our reaction, or empty.
-    pub ours: String,
-    /// The reaction of the contact, or empty.
-    pub theirs: String,
-    /// When they reacted, by their clock.
-    pub theirs_at: u64,
-    /// When the author changed it last, by their clock. 0 if never.
-    pub changed_at: u64,
-    /// Whether we want to find it again. Nobody is told.
-    pub is_starred: bool,
-    /// When it disappears, by our clock. 0 if it stays.
-    pub ends_at: u64,
-    /// Whether it was taken back or deleted. Then nothing of it is left.
-    pub is_gone: bool,
-    /// Whether it can be opened once. If it is also gone, it was.
-    pub is_once: bool,
-}
-
-impl Notes {
-    pub(crate) fn write(&self) -> Writer {
-        let writer = records::write()
-            .sized(self.ours.as_bytes())
-            .sized(self.theirs.as_bytes())
-            .number(self.theirs_at)
-            .number(self.changed_at)
-            .byte(self.signs());
-        let writer = match self.ends_at {
-            0 => writer,
-            ends_at => writer.number(ends_at),
-        };
-        match self.answers {
-            Some(answers) => writer.fixed(&answers.0),
-            None => writer,
-        }
-    }
-
-    fn signs(&self) -> u8 {
-        let ends = self.ends_at != 0;
-        let signs = [self.is_gone, self.is_starred, ends, self.is_once].map(u8::from);
-        signs[0] | signs[1] << 1 | signs[2] << 2 | signs[3] << 3
-    }
-
-    pub(crate) fn read(value: &mut Reader<'_>) -> Result<Self, FormatError> {
-        let (ours, theirs) = (value.text()?, value.text()?);
-        let (theirs_at, changed_at) = (value.number()?, value.number()?);
-        let is = value.byte()?;
-        Ok(Self {
-            ours,
-            theirs,
-            theirs_at,
-            changed_at,
-            is_gone: is & 1 != 0,
-            is_starred: is & 2 != 0,
-            is_once: is & 8 != 0,
-            ends_at: if is & 4 == 0 { 0 } else { value.number()? },
-            answers: if value.is_empty() {
-                None
-            } else {
-                Some(EventId(value.fixed()?))
-            },
-        })
-    }
-}
-
 impl Message {
     /// Whether the person can still change it.
     #[must_use]
     pub fn is_changeable(&self, now: u64) -> bool {
-        self.is_ours() && self.attachment.is_none() && now.saturating_sub(self.at) < CHANGEABLE
+        self.is_ours()
+            && !self.is_forwarded()
+            && self.attachment.is_none()
+            && now.saturating_sub(self.at) < CHANGEABLE
     }
 
     #[must_use]
@@ -146,7 +81,11 @@ impl<S: Sessions> Client<S> {
             of,
             what: About::Reply(text.to_string()),
         };
-        self.say(to, body, (text, Some(of)), moment)
+        let notes = Notes {
+            answers: Some(of),
+            ..Notes::default()
+        };
+        self.say(to, body, (text, notes), moment)
     }
 
     /// Reacts to a message, instead of what we said to it before. Empty to take that back.
@@ -244,7 +183,10 @@ impl<S: Sessions> Client<S> {
                 }
             }
             About::Change(text)
-                if is_theirs && message.attachment.is_none() && !text.is_empty() =>
+                if is_theirs
+                    && !message.is_forwarded()
+                    && message.attachment.is_none()
+                    && !text.is_empty() =>
             {
                 if at >= message.notes.changed_at {
                     (message.text, message.notes.changed_at) = (text, at.max(1));

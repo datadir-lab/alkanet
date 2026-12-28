@@ -30,7 +30,7 @@ comes from reporting about it. **[Inference]** is our own reasoning. We did not 
 | Replies, reactions | [One reaction for each message](https://faq.whatsapp.com/424198503229937/) | Yes | Done |
 | Change a message | [15 minutes](https://techcrunch.com/2023/05/22/whatsapp-now-lets-you-edit-messages-with-a-15-minute-time-limit) | Yes | Done |
 | Delete for everyone | [Yes](https://faq.whatsapp.com/1370476507114859/), about two days **[Secondary]** | Yes | Done |
-| Forward | [At most five chats, fewer if forwarded often](https://faq.whatsapp.com/438030990196032/) | No | #155 |
+| Forward | [At most five chats, fewer if forwarded often](https://faq.whatsapp.com/438030990196032/) | Yes | Done |
 | Search, star, pin, mute, archive | [Yes](https://faq.whatsapp.com/702087643854252/) | Yes | Done |
 | Disappearing messages | [1, 7 or 90 days](https://faq.whatsapp.com/3307102709559968) | Yes | Done |
 | Lock the app or a chat | Yes | The app needs a passphrase | #34 |

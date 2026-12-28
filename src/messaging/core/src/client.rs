@@ -6,7 +6,7 @@
 use crate::attachments::Attachment;
 use crate::contact::{Contact, Message, State};
 use crate::mailbox::Mailbox;
-use crate::notes::Notes;
+use crate::noted::Notes;
 use crate::records::Part;
 use crate::saving::Unsaved;
 use crate::searching::Search;
@@ -165,7 +165,12 @@ impl<S: Sessions> Client<S> {
         text: &str,
         moment: Moment<'_>,
     ) -> Result<EventId, CommandError> {
-        self.say(to, Body::Text(text.to_string()), (text, None), moment)
+        self.say(
+            to,
+            Body::Text(text.to_string()),
+            (text, Notes::default()),
+            moment,
+        )
     }
 
     /// Sends a text, and shows it here too.
@@ -173,7 +178,7 @@ impl<S: Sessions> Client<S> {
         &mut self,
         to: Identity,
         body: Body,
-        (text, answers): (&str, Option<EventId>),
+        (text, notes): (&str, Notes),
         mut moment: Moment<'_>,
     ) -> Result<EventId, CommandError> {
         self.check_open(to)?;
@@ -190,11 +195,7 @@ impl<S: Sessions> Client<S> {
             at: moment.now,
             text: text.to_string(),
             attachment: None,
-            notes: Notes {
-                answers,
-                ends_at,
-                ..Notes::default()
-            },
+            notes: Notes { ends_at, ..notes },
             state: State::Waiting,
         };
         self.append(to, message)?;
@@ -270,12 +271,7 @@ impl<S: Sessions> Client<S> {
             .contacts
             .get_mut(&to)
             .ok_or(CommandError::UnknownContact)?;
-        if contact.request.is_some() {
-            return Err(CommandError::NotAllowed);
-        }
-        if contact.asked {
-            return Err(CommandError::NotAccepted);
-        }
+        contact.check_agreed()?;
         let id = EventId(moment.bytes());
         let event = Event {
             id,

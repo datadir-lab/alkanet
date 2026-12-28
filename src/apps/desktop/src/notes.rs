@@ -6,7 +6,7 @@
 use crate::errors::explain;
 use crate::running::Running;
 use alkanet_envelope_core::{EventId, Life};
-use alkanet_messaging_core::{Label, Message};
+use alkanet_messaging_core::{CommandError, Label, Message};
 use alkanet_messaging_ui::{Chat, ChatId, Noting};
 
 impl Noting for Running {
@@ -50,6 +50,17 @@ impl Noting for Running {
         let device = self.of(with.account)?;
         let labelled = device.act(|client, _| client.label(with.with, label, on));
         labelled.map_err(explain)
+    }
+
+    fn forward(&mut self, (from, of): (ChatId, EventId), to: &[ChatId]) -> Result<(), String> {
+        // Nobody may find out that two accounts belong together.
+        if to.iter().any(|chat| chat.account != from.account) {
+            return Err(explain(CommandError::UnknownContact));
+        }
+        let to: Vec<_> = to.iter().map(|chat| chat.with).collect();
+        let device = self.of(from.account)?;
+        let sent = device.act(|client, moment| client.forward((from.with, of), &to, moment));
+        sent.map_err(explain)
     }
 
     fn set_life(&mut self, with: ChatId, life: Option<Life>) -> Result<(), String> {

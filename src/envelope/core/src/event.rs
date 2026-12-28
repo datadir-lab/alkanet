@@ -6,6 +6,7 @@
 use crate::about::About;
 use crate::bytes::{FormatError, Reader, Writer, utf8};
 use crate::envelope::Address;
+use crate::forwarded;
 use crate::life::{self, Life};
 use crate::newer;
 use crate::once;
@@ -119,6 +120,8 @@ pub enum Body {
     },
     /// A piece of something that is deleted when it is opened.
     Once(Box<Self>),
+    /// A text or piece that someone else wrote.
+    Forwarded(Box<Self>),
     /// From a newer version. The sender wrote the fallback text for this case.
     Unknown {
         fallback: String,
@@ -199,6 +202,7 @@ pub fn content(body: &Body) -> Result<(u8, Vec<u8>), FormatError> {
         Body::Timer(life) => life::write_timer(*life),
         Body::Brief { life, body } => life::write_brief(*life, body)?,
         Body::Once(body) => once::write(body)?,
+        Body::Forwarded(body) => forwarded::write(body)?,
         Body::Unknown { .. } => return Err(FormatError::Invalid),
     })
 }

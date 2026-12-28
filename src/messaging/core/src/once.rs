@@ -3,7 +3,7 @@
 
 //! Pictures and recordings that can be opened once. See ADR-0046.
 
-use crate::attachments::Attachment;
+use crate::attachments::{Attachment, Wrap};
 use crate::client::{Client, CommandError};
 use crate::contact::Message;
 use crate::records::Part;
@@ -32,7 +32,7 @@ impl<S: Sessions> Client<S> {
         bytes: &[u8],
         moment: Moment<'_>,
     ) -> Result<EventId, CommandError> {
-        self.send_attachment(to, (media, bytes), true, moment)
+        self.send_attachment(to, (media, bytes), Wrap::Once, moment)
     }
 
     /// Takes out what can be opened once. It is erased here before anyone sees it, so that a crash does not give a

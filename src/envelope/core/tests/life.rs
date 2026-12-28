@@ -68,7 +68,7 @@ fn nothing_else_fits_inside() {
     let start = 4 + 1 + 16 + 8 + 1 + 4 + 4;
     // An unknown time, no time, and every kind that does not belong there.
     let bad = [(0, 9), (0, 0)].into_iter();
-    let kinds = [0, 2, 4, 5, 6, 7, 8, 12, 13, 14, 15, 16, 17, 255];
+    let kinds = [0, 2, 4, 5, 6, 7, 8, 12, 13, 14, 15, 16, 17, 18, 19, 255];
     for (at, value) in bad.chain(kinds.map(|kind| (1, kind))) {
         let mut wrong = good.clone();
         wrong[start + at] = value;
