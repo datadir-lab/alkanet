@@ -6,6 +6,7 @@
 use crate::about::REPLY;
 use crate::bytes::{FormatError, Reader, Writer};
 use crate::event::{self, Body, PICTURE, TEXT, VOICE};
+use crate::once::ONCE;
 use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -57,7 +58,7 @@ impl Life {
 
 /// Only what is shown in a chat can disappear. This also keeps one from being inside another.
 const fn can_disappear(kind: u8) -> bool {
-    matches!(kind, TEXT | REPLY | PICTURE | VOICE)
+    matches!(kind, TEXT | REPLY | PICTURE | VOICE | ONCE)
 }
 
 pub fn write_timer(life: Option<Life>) -> (u8, Vec<u8>) {

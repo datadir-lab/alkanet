@@ -11,6 +11,7 @@ use alkanet_crypto_core::{Identity, Moment, Sessions};
 use alkanet_envelope_core::{
     Body, EventId, FormatError, MAX_PARTS, MAX_PIECE, Media, Reader, Writer,
 };
+use alloc::boxed::Box;
 use alloc::collections::BTreeMap;
 use alloc::string::String;
 use alloc::sync::Arc;
@@ -68,11 +69,15 @@ impl Attachment {
         self.pieces.len()
     }
 
+    #[must_use]
+    pub fn is_whole(&self) -> bool {
+        self.arrived() == usize::from(self.parts)
+    }
+
     /// All of it, or `None` if something is missing.
     #[must_use]
     pub fn bytes(&self) -> Option<Vec<u8>> {
-        let is_whole = self.arrived() == usize::from(self.parts);
-        is_whole.then(|| {
+        self.is_whole().then(|| {
             let pieces = self.pieces.values();
             pieces.flat_map(|piece| piece.iter().copied()).collect()
         })
@@ -193,6 +198,16 @@ impl<S: Sessions> Client<S> {
         to: Identity,
         media: Media,
         bytes: &[u8],
+        moment: Moment<'_>,
+    ) -> Result<EventId, CommandError> {
+        self.send_attachment(to, (media, bytes), false, moment)
+    }
+
+    pub(crate) fn send_attachment(
+        &mut self,
+        to: Identity,
+        (media, bytes): (Media, &[u8]),
+        is_once: bool,
         mut moment: Moment<'_>,
     ) -> Result<EventId, CommandError> {
         self.check_open(to)?;
@@ -209,16 +224,27 @@ impl<S: Sessions> Client<S> {
                 parts: ours.parts,
                 bytes: bytes.to_vec(),
             };
+            let body = if is_once {
+                Body::Once(Box::new(body))
+            } else {
+                body
+            };
             self.send_part(to, Some(id), wishes.shorten(body), &mut moment)?;
         }
         self.send_receipts(to, &mut moment);
+        let kept = if is_once {
+            Attachment::new(media, ours.parts)
+        } else {
+            ours
+        };
         let message = Message {
             id,
             at: moment.now,
             text: String::new(),
-            attachment: Some(ours),
+            attachment: Some(kept),
             notes: Notes {
                 ends_at,
+                is_once,
                 ..Notes::default()
             },
             state: State::Waiting,
@@ -242,7 +268,7 @@ impl<S: Sessions> Client<S> {
             return;
         };
         attachment.pieces.insert(piece.part, piece.bytes.into());
-        let is_whole = attachment.arrived() == usize::from(attachment.parts);
+        let is_whole = attachment.is_whole();
         let position = position as u64;
         self.unsaved.mark(Part::Message(from, position));
         self.unsaved.mark(Part::Piece(from, position, piece.part));

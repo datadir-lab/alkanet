@@ -222,6 +222,9 @@ fn label(chat: &Chat) -> String {
 }
 
 pub fn said(message: &Message) -> String {
+    if message.notes.is_gone && message.notes.is_once {
+        return tr!("once.opened").to_owned();
+    }
     if message.notes.is_gone {
         return tr!("note.gone").to_owned();
     }

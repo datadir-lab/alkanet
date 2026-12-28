@@ -31,7 +31,8 @@ Seen only by members of a chat.
 | 13, change | ID of the message (16 bytes), then the new text, UTF-8, at most 60,000 bytes |
 | 14, taken back | ID of the message (16 bytes) |
 | 15, timer | How long the author wants new messages to stay (1 byte): 0 for ever, 1 a day, 2 a week, 3 for 90 days |
-| 16, disappearing message | How long it stays (1 byte, 1 to 3), its kind (1 byte, only 1, 9, 10 or 11), then the content of that kind |
+| 16, disappearing message | How long it stays (1 byte, 1 to 3), its kind (1 byte, only 1, 9, 10, 11 or 17), then the content of that kind |
+| 17, opens once | Kind (1 byte, only 9 or 10), then the content of that kind. It can be inside a disappearing message, and nothing else can be inside it |
 
 A picture is shown under its own ID, and one "delivered" with this ID confirms all of it. Pieces that contradict earlier
 ones are ignored.

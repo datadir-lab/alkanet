@@ -10,6 +10,7 @@ mod folder;
 #[cfg(test)]
 mod language_tests;
 mod notes;
+mod opening;
 pub mod pictures;
 #[cfg(any(test, feature = "tools"))]
 mod pretended;

@@ -4,7 +4,6 @@
 //! Records and plays voice messages. Nothing of a recording is on the disk before it is sent. See ADR-0042.
 
 use crate::Changed;
-use crate::errors::explain;
 use crate::running::Running;
 use crate::sound::{Heard, Sounds, Take};
 use alkanet_envelope_core::{EventId, Media};
@@ -108,7 +107,7 @@ impl Voice for Running {
         })
     }
 
-    fn send_recording(&mut self) -> Result<(), String> {
+    fn send_recording(&mut self, is_once: bool) -> Result<(), String> {
         self.stop_recording();
         let take = self.voices.take.as_ref();
         let recording = take.and_then(|(to, take)| Some((*to, encode(&take.samples())?)));
@@ -116,10 +115,7 @@ impl Voice for Running {
             self.discard();
             return Err(tr!("voice.empty").to_owned());
         };
-        let device = self.of(to.account)?;
-        let sent =
-            device.act(|client, moment| client.attach(to.with, Media::Voice, &recording, moment));
-        sent.map_err(explain)?;
+        self.send_attachment(to, (Media::Voice, &recording), is_once)?;
         self.discard();
         Ok(())
     }

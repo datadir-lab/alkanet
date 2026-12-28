@@ -3,11 +3,10 @@
 
 //! Decodes pictures in the background, one after the other, and keeps the last ones. See ADR-0041.
 
-use crate::errors::explain;
 use crate::running::Running;
 use crate::{Changed, decoding};
 use alkanet_envelope_core::{EventId, Media};
-use alkanet_messaging_core::{Attachment, CommandError, MAX_ATTACHMENT, Message};
+use alkanet_messaging_core::{Attachment, MAX_ATTACHMENT, Message};
 use alkanet_messaging_ui::{Album, ChatId, Look, Size, tr};
 use alkanet_pictures_core::{Pixels, Trouble};
 use alkanet_pictures_helper::Helper;
@@ -60,6 +59,7 @@ struct Chosen {
 pub struct Pictures {
     shelf: Arc<Mutex<Shelf>>,
     tasks: Sender<Task>,
+    can_show: bool,
 }
 
 fn open(shelf: &Mutex<Shelf>) -> MutexGuard<'_, Shelf> {
@@ -69,6 +69,7 @@ fn open(shelf: &Mutex<Shelf>) -> MutexGuard<'_, Shelf> {
 impl Pictures {
     pub fn start(helper: Option<Helper>, changed: Changed) -> Self {
         let shelf = Arc::new(Mutex::new(Shelf::default()));
+        let can_show = helper.is_some();
         let (tasks, todo) = channel();
         let used = Arc::clone(&shelf);
         thread::spawn(move || {
@@ -77,7 +78,16 @@ impl Pictures {
                 changed();
             }
         });
-        Self { shelf, tasks }
+        Self {
+            shelf,
+            tasks,
+            can_show,
+        }
+    }
+
+    #[must_use]
+    pub const fn can_show(&self) -> bool {
+        self.can_show
     }
 
     /// Nothing stays of a message that is gone, whoever deleted it.
@@ -205,17 +215,11 @@ impl Album for Running {
         open(&self.pictures.shelf).chosen = None;
     }
 
-    fn send_chosen(&mut self, to: ChatId) -> Result<(), String> {
+    fn send_chosen(&mut self, to: ChatId, is_once: bool) -> Result<(), String> {
         let encoded = match &open(&self.pictures.shelf).chosen {
             Some(chosen) if !chosen.encoded.is_empty() => chosen.encoded.clone(),
             _ => return Err(tr!("picture.preparing").to_owned()),
         };
-        let device = self.of(to.account)?;
-        let sent =
-            device.act(|client, moment| client.attach(to.with, Media::Picture, &encoded, moment));
-        sent.map(drop).map_err(|error| match error {
-            CommandError::TooLong => tr!("picture.too-large").to_owned(),
-            other => explain(other),
-        })
+        self.send_attachment(to, (Media::Picture, &encoded), is_once)
     }
 }

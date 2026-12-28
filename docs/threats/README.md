@@ -152,3 +152,8 @@ From [first contact in practice](../research/13-first-contact.md).
 | T135 | Read a message from the disk after its time | Text, pieces and the time of writing are erased, and nothing that waits is sent | Tested: `a_message_disappears_on_both_devices_and_disks`, `what_waits_too_long_is_never_sent`, `a_waiting_change_goes_with_its_message` |
 | T136 | Hide many messages inside one, to exhaust a device | Only what is shown in a chat fits inside, and only once | Tested: `nothing_else_fits_inside` |
 | T137 | Keep a disappearing message with a changed app or a photograph | None. The other device is asked, and can refuse | Not solved: whoever has read something can keep it, and the app says so |
+| T138 | Open something a second time, by stopping the app or going back | It is erased from the disk before it is shown | Tested: `it_opens_once_and_never_again`, `it_does_not_come_back`, `a_picture_is_seen_once_and_then_gone` |
+| T139 | Find it on the device of its author | The author keeps no copy that can be read | Tested: `its_author_keeps_no_copy` |
+| T140 | Say that our own picture opens once, so that we lose it | Only what someone sent can be limited by them | Tested: `nobody_can_limit_what_we_sent` |
+| T141 | Learn when someone looked at a picture | Opening sends nothing | Tested: `nobody_is_told_that_it_was_opened` |
+| T142 | Photograph the screen, or use an app that keeps it | None. The other device is asked, and can refuse | Not solved: the app says so before sending |

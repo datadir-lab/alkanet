@@ -41,6 +41,7 @@ What is enforced today, and by which check. A test keeps this list complete.
 | Only authors change or delete their messages, and a reaction is no text | ADR-0043 | `tests/architecture/tests/notes.rs` |
 | Nobody is told how we search and sort our chats | ADR-0044 | `tests/architecture/tests/order.rs` |
 | Nobody can make the messages of another person stay longer | ADR-0045 | `tests/architecture/tests/fading.rs` |
+| What opens once is erased before it is shown | ADR-0046 | `tests/architecture/tests/once.rs` |
 | Private mode uses only Tor, and only onion relays | ADR-0026 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/routes` and `tests/e2e` |
 | Requests to relays are encrypted to the key of the relay | ADR-0027 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/crypto/adapters/signal` and `tests/e2e` |
 | Private mode is tested with the official Tor program | ADR-0028 | `tests/architecture/tests/boundaries.rs`, which requires tests in `tests/tor` |

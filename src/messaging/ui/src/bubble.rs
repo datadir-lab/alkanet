@@ -6,8 +6,9 @@
 use crate::chats::Chat;
 use crate::parts::accent;
 use crate::screen::Screen;
+use crate::side::said;
 use crate::signs::{DELIVERED, FAILED, SENT, STAR, WAITING, sign};
-use crate::{notes, pictures, tr, voice};
+use crate::{notes, opening, pictures, tr, voice};
 use alkanet_envelope_core::Media;
 use alkanet_messaging_core::{Message, State};
 use rune::tok::{Theme, type_};
@@ -17,7 +18,7 @@ use rune::{Color, El, Icon, col, row, spacer, text};
 pub fn content(screen: &Screen, chat: &Chat, message: &Message, is_new: bool, theme: &Theme) -> El {
     let colour = colour(message, theme);
     if message.notes.is_gone {
-        let gone = text(tr!("note.gone")).font(type_::BODY.lh(19.0));
+        let gone = text(said(message)).font(type_::BODY.lh(19.0));
         return row()
             .key("gone")
             .px(8.0)
@@ -25,6 +26,7 @@ pub fn content(screen: &Screen, chat: &Chat, message: &Message, is_new: bool, th
             .child(gone.color(colour.alpha(0.7)));
     }
     let shown = match &message.attachment {
+        Some(attachment) if message.notes.is_once => opening::in_chat(message, attachment, colour),
         Some(recording) if recording.media() == Media::Voice => {
             voice::in_chat(screen, message, recording, theme)
         }

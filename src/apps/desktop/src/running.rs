@@ -12,7 +12,8 @@ use alkanet_crypto_signal::{SignalSessions, SystemRandom};
 use alkanet_envelope_core::Address;
 use alkanet_identity_core::{Invite, PublicAddress};
 use alkanet_messaging_core::{
-    Check, Client, CommandError, Compared, Names, OpenInvite, Profile, Searched, Suggestion, Way,
+    Check, Client, CommandError, Compared, Message, Names, OpenInvite, Profile, Searched,
+    Suggestion, Way,
 };
 use alkanet_messaging_driver::{Device, Surroundings};
 use alkanet_messaging_ui::{Account, Backend, Chat, ChatId, Public, Unused, Visible, Wanted, tr};
@@ -32,6 +33,8 @@ pub struct Running {
     tor: Arc<Tor>,
     pub(crate) pictures: Pictures,
     pub(crate) voices: Voices,
+    /// What was erased, and is still looked at.
+    pub(crate) opened: Option<(ChatId, Message)>,
 }
 
 impl Running {
@@ -60,6 +63,7 @@ impl Running {
             tor,
             pictures,
             voices,
+            opened: None,
         }
     }
 
@@ -196,9 +200,8 @@ impl Backend for Running {
     }
 
     fn write(&mut self, to: ChatId, text: &str) -> Result<(), String> {
-        let written = self
-            .of(to.account)?
-            .act(|client, moment| client.write(to.with, text, moment));
+        let device = self.of(to.account)?;
+        let written = device.act(|client, moment| client.write(to.with, text, moment));
         written.map(drop).map_err(explain)
     }
 
@@ -223,9 +226,8 @@ impl Backend for Running {
     }
 
     fn set_mode(&mut self, contact: ChatId, mode: Mode) -> Result<(), String> {
-        let changed = self
-            .of(contact.account)?
-            .act(|client, _| client.set_mode(contact.with, mode));
+        let device = self.of(contact.account)?;
+        let changed = device.act(|client, _| client.set_mode(contact.with, mode));
         changed.map_err(explain)
     }
 
@@ -234,9 +236,8 @@ impl Backend for Running {
     }
 
     fn tell_name(&mut self, with: ChatId, name: &str) -> Result<(), String> {
-        let told = self
-            .of(with.account)?
-            .act(|client, moment| client.tell_name(with.with, name, moment));
+        let device = self.of(with.account)?;
+        let told = device.act(|client, moment| client.tell_name(with.with, name, moment));
         told.map_err(explain)
     }
 
@@ -246,9 +247,8 @@ impl Backend for Running {
             return Err(explain(CommandError::UnknownContact));
         }
         let pair = pair.map(|(chat, name)| (chat.with, name));
-        let asked = self
-            .of(account)?
-            .act(|client, moment| client.introduce(pair, moment));
+        let device = self.of(account)?;
+        let asked = device.act(|client, moment| client.introduce(pair, moment));
         asked.map_err(explain)
     }
 
@@ -259,9 +259,8 @@ impl Backend for Running {
         names: Names<'_>,
     ) -> Result<Option<ChatId>, String> {
         let which = (from.with, suggestion.number);
-        let met = self
-            .of(from.account)?
-            .act(|client, moment| client.meet(which, names, moment));
+        let device = self.of(from.account)?;
+        let met = device.act(|client, moment| client.meet(which, names, moment));
         let chat = |with| ChatId { with, ..from };
         met.map(|met| met.map(chat)).map_err(explain)
     }
@@ -273,9 +272,8 @@ impl Backend for Running {
     }
 
     fn set_receipts(&mut self, with: ChatId, allowed: bool) -> Result<(), String> {
-        let changed = self
-            .of(with.account)?
-            .act(|client, _| client.set_receipts(with.with, allowed));
+        let device = self.of(with.account)?;
+        let changed = device.act(|client, _| client.set_receipts(with.with, allowed));
         changed.map_err(explain)
     }
 
@@ -286,15 +284,15 @@ impl Backend for Running {
     fn forget(&mut self, contact: ChatId) -> Result<(), String> {
         self.pictures.forget(contact);
         self.voices.forget(contact);
-        let forgotten = self
-            .of(contact.account)?
-            .act(|client, _| client.forget(contact.with));
+        self.opened.take_if(|(chat, _)| *chat == contact);
+        let device = self.of(contact.account)?;
+        let forgotten = device.act(|client, _| client.forget(contact.with));
         forgotten.map_err(explain)
     }
 
     fn problem(&self) -> Option<String> {
-        let problem = self.private.problem();
-        let problem = problem.or_else(|| self.public.as_ref()?.problem());
+        let public = || self.public.as_ref()?.problem();
+        let problem = self.private.problem().or_else(public);
         problem.map(|problem| problem.0)
     }
 }

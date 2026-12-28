@@ -5,6 +5,7 @@
 
 use crate::client::{Client, CommandError};
 use crate::contact::{Contact, Message};
+use crate::notes::Notes;
 use crate::records::Part;
 use alkanet_crypto_core::{Identity, Moment, Sessions};
 use alkanet_envelope_core::{Body, EventId, FormatError, Life, Reader, Writer};
@@ -60,6 +61,17 @@ impl Message {
     #[must_use]
     pub const fn has_ended(&self, now: u64) -> bool {
         self.notes.ends_at != 0 && self.notes.ends_at <= now
+    }
+}
+
+impl Notes {
+    /// Of a message that disappeared.
+    fn ended() -> Self {
+        Self {
+            is_gone: true,
+            ends_at: 1,
+            ..Self::default()
+        }
     }
 }
 
@@ -124,19 +136,22 @@ impl<S: Sessions> Client<S> {
         let mut ended: Vec<(Identity, EventId)> = Vec::new();
         for (with, contact) in &self.contacts {
             let messages = contact.messages.iter();
-            let ends = messages.filter(|one| one.has_ended(now) && !one.notes.is_gone);
+            let ends = messages.filter(|one| one.has_ended(now) && one.notes.ends_at != 1);
             ended.extend(ends.map(|message| (*with, message.id)));
         }
         for (with, of) in ended {
-            // It is there, because we have just seen it.
+            // It may be deleted already. Then only its place is left.
             let _ = self.delete_message(with, of);
             let contact = self.contacts.get_mut(&with);
-            let mut messages = contact
+            let messages = contact
                 .into_iter()
                 .flat_map(|contact| &mut contact.messages);
-            if let Some(message) = messages.find(|message| message.id == of) {
+            let mut places = (0..).zip(messages);
+            if let Some((position, message)) = places.find(|(_, message)| message.id == of) {
                 // Its place stays, but not when it was written.
-                (message.at, message.notes.ends_at) = (0, 1);
+                (message.at, message.notes) = (0, Notes::ended());
+                self.unsaved.mark(Part::Message(with, position));
+                self.unsaved.mark(Part::Notes(with, position));
             }
         }
     }

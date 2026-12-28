@@ -7,6 +7,8 @@ use crate::about::About;
 use crate::bytes::{FormatError, Reader, Writer, utf8};
 use crate::envelope::Address;
 use crate::life::{self, Life};
+use crate::newer;
+use crate::once;
 use crate::padding;
 use alloc::boxed::Box;
 use alloc::string::String;
@@ -115,6 +117,8 @@ pub enum Body {
         life: Life,
         body: Box<Self>,
     },
+    /// A piece of something that is deleted when it is opened.
+    Once(Box<Self>),
     /// From a newer version. The sender wrote the fallback text for this case.
     Unknown {
         fallback: String,
@@ -194,6 +198,7 @@ pub fn content(body: &Body) -> Result<(u8, Vec<u8>), FormatError> {
         Body::About { of, what } => what.write(*of)?,
         Body::Timer(life) => life::write_timer(*life),
         Body::Brief { life, body } => life::write_brief(*life, body)?,
+        Body::Once(body) => once::write(body)?,
         Body::Unknown { .. } => return Err(FormatError::Invalid),
     })
 }
@@ -237,7 +242,7 @@ pub fn decode_body(kind: u8, fallback: String, content: &[u8]) -> Result<Body, F
             }
         }
         _ => {
-            let Some(body) = decode_newer(kind, content)? else {
+            let Some(body) = newer::read(kind, content)? else {
                 return Ok(Body::Unknown { fallback });
             };
             reader.take(content.len())?;
@@ -250,14 +255,6 @@ pub fn decode_body(kind: u8, fallback: String, content: &[u8]) -> Result<Body, F
     }
     reader.end()?;
     Ok(body)
-}
-
-/// The kinds that have their own files. `None` if we know none like this.
-fn decode_newer(kind: u8, content: &[u8]) -> Result<Option<Body>, FormatError> {
-    match About::read(kind, content)? {
-        Some(body) => Ok(Some(body)),
-        None => life::read(kind, content),
-    }
 }
 
 /// Both kinds have the same parts. Only a suggestion has a name.

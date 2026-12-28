@@ -12,6 +12,7 @@ mod keeping;
 mod list;
 mod meeting;
 mod notes;
+mod once;
 #[path = "../shared/photo.rs"]
 mod photo;
 mod pictures;

@@ -6,9 +6,10 @@
 use crate::attachments::Attachment;
 use crate::client::{Client, CommandError};
 use crate::contact::{Contact, Message, State};
+use crate::reactions::is_sign;
 use crate::records::{self, Part};
 use alkanet_crypto_core::{Identity, Moment, Sessions};
-use alkanet_envelope_core::{About, Body, EventId, FormatError, MAX_REACTION, Reader, Writer};
+use alkanet_envelope_core::{About, Body, EventId, FormatError, Reader, Writer};
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
@@ -34,6 +35,8 @@ pub struct Notes {
     pub ends_at: u64,
     /// Whether it was taken back or deleted. Then nothing of it is left.
     pub is_gone: bool,
+    /// Whether it can be opened once. If it is also gone, it was.
+    pub is_once: bool,
 }
 
 impl Notes {
@@ -56,8 +59,8 @@ impl Notes {
 
     fn signs(&self) -> u8 {
         let ends = self.ends_at != 0;
-        let signs = [self.is_gone, self.is_starred, ends].map(u8::from);
-        signs[0] | signs[1] << 1 | signs[2] << 2
+        let signs = [self.is_gone, self.is_starred, ends, self.is_once].map(u8::from);
+        signs[0] | signs[1] << 1 | signs[2] << 2 | signs[3] << 3
     }
 
     pub(crate) fn read(value: &mut Reader<'_>) -> Result<Self, FormatError> {
@@ -71,6 +74,7 @@ impl Notes {
             changed_at,
             is_gone: is & 1 != 0,
             is_starred: is & 2 != 0,
+            is_once: is & 8 != 0,
             ends_at: if is & 4 == 0 { 0 } else { value.number()? },
             answers: if value.is_empty() {
                 None
@@ -79,17 +83,6 @@ impl Notes {
             },
         })
     }
-}
-
-/// Whether this is one sign, and not a text that pretends to be a reaction.
-fn is_sign(reaction: &str) -> bool {
-    let is_text = |letter: char| {
-        letter.is_alphanumeric()
-            || letter.is_whitespace()
-            || letter.is_control()
-            || matches!(letter, '\u{200B}' | '\u{200E}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{206F}')
-    };
-    reaction.len() <= MAX_REACTION && !reaction.chars().any(is_text)
 }
 
 impl Message {
@@ -111,6 +104,7 @@ impl Message {
         self.text = String::new();
         self.notes = Notes {
             is_gone: true,
+            ends_at: self.notes.ends_at,
             ..Notes::default()
         };
         pieces
