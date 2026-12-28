@@ -7,6 +7,7 @@ use crate::backend::{Backend, Connect};
 use crate::chat_id::{Account, ChatId};
 use crate::chats::{self, Chat};
 use crate::checks::Refused;
+use crate::finding::Finding;
 use crate::inputs::Input;
 use crate::invites::Unused;
 use crate::noting::Purpose;
@@ -15,7 +16,6 @@ use crate::searching::Wanted;
 use crate::sound::{Draft, Playing};
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::{Suggestion, Way};
-use alkanet_routes_core::Mode;
 use rune::{SecretInput, TextEdit};
 
 /// What the main area shows.
@@ -23,6 +23,8 @@ use rune::{SecretInput, TextEdit};
 pub enum Panel {
     #[default]
     Chat,
+    /// Nothing, after a chat was closed.
+    Away,
     /// The ways to start a chat, and the invites that were not used yet.
     New,
     /// The question who an invite is for.
@@ -114,6 +116,9 @@ pub struct Screen {
     /// The message whose menu is open.
     pub marked: Option<EventId>,
     pub purpose: Option<Purpose>,
+    pub finding: Finding,
+    /// The message that we jumped to.
+    pub found: Option<EventId>,
     /// Whether there are saved chats to unlock.
     pub locked: bool,
     /// Our own name.
@@ -162,6 +167,8 @@ impl Screen {
             playing: None,
             marked: None,
             purpose: None,
+            finding: Finding::default(),
+            found: None,
             locked,
             me: String::new(),
             attention: Attention::Here,
@@ -206,7 +213,8 @@ impl Screen {
             return false;
         }
         if self.open_chat().is_none() {
-            self.open = self.chats.first().map(|chat| chat.with);
+            let mut chats = self.chats.iter().filter(|chat| !chat.is_archived());
+            self.open = chats.next().map(|chat| chat.with);
         }
         self.look();
         true
@@ -220,20 +228,6 @@ impl Screen {
         if self.attempt(|backend| backend.forget(with)).is_some() {
             self.draft = TextEdit::default();
             self.open = None;
-            self.refresh();
-            self.show(Panel::Chat);
-        }
-    }
-
-    /// More protection applies at once. Less of it needs a confirmation first, see [`Panel::Direct`].
-    pub(crate) fn set_mode(&mut self, mode: Mode) {
-        let Some(with) = self.open else {
-            return;
-        };
-        if self
-            .attempt(|backend| backend.set_mode(with, mode))
-            .is_some()
-        {
             self.refresh();
             self.show(Panel::Chat);
         }
@@ -255,6 +249,7 @@ impl Screen {
             self.contact_name = TextEdit::default();
             self.forget_marks();
         }
+        self.found = None;
         self.show(Panel::Chat);
         self.hush();
         self.look();

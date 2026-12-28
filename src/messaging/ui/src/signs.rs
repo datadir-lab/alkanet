@@ -47,6 +47,19 @@ pub static TRASH: Icon = sign!(
     "trash",
     r#"<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/>"#
 );
+pub static SEARCH: Icon = sign!(
+    "search",
+    r#"<path d="M20 20l-4.5-4.5M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0z"/>"#
+);
+pub static STAR: Icon = sign!(
+    "star",
+    r#"<path d="M12 4l2.5 5.2 5.5.8-4 4 1 5.6-5-2.7-5 2.7 1-5.6-4-4 5.5-.8z"/>"#
+);
+pub static PIN: Icon = sign!("pin", r#"<path d="M9 4h6M10 4v6l-3 4h10l-3-4V4M12 14v6"/>"#);
+pub static MUTED: Icon = sign!(
+    "muted",
+    r#"<path d="M7 16V11a5 5 0 0 1 8-4M17 11v5M5 16h12M10 19h4M4 4l16 16"/>"#
+);
 pub static MORE: Icon = sign!("more", r#"<path d="M6 12v.01M12 12v.01M18 12v.01"/>"#);
 pub static CLOSE: Icon = sign!("close", r#"<path d="M6 6l12 12M18 6L6 18"/>"#);
 pub static WAITING: Icon = sign!(

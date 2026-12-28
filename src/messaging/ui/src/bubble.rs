@@ -6,7 +6,7 @@
 use crate::chats::Chat;
 use crate::parts::accent;
 use crate::screen::Screen;
-use crate::signs::{DELIVERED, FAILED, SENT, WAITING, sign};
+use crate::signs::{DELIVERED, FAILED, SENT, STAR, WAITING, sign};
 use crate::{notes, pictures, tr, voice};
 use alkanet_envelope_core::Media;
 use alkanet_messaging_core::{Message, State};
@@ -33,19 +33,36 @@ pub fn content(screen: &Screen, chat: &Chat, message: &Message, is_new: bool, th
     };
     let quote = message.notes.answers;
     let quote = quote.map(|of| notes::quote(chat, of, colour));
-    let changed = (message.notes.changed_at > 0).then(|| {
-        let changed = text(tr!("note.changed")).font(type_::LABEL);
-        row()
-            .key("changed")
-            .px(8.0)
-            .pb(4.0)
-            .child(changed.color(colour.alpha(0.7)))
-    });
-    if quote.is_none() && changed.is_none() {
+    let marks = marks(message, colour);
+    if quote.is_none() && marks.is_none() {
         return shown;
     }
-    let all = [quote, Some(shown), changed].into_iter().flatten();
+    let all = [quote, Some(shown), marks].into_iter().flatten();
     all.fold(col().pt(4.0).gap(2.0).shrink().min_w(0.0), El::child)
+}
+
+/// Whether it was changed, and whether we starred it.
+fn marks(message: &Message, colour: Color) -> Option<El> {
+    let colour = colour.alpha(0.7);
+    let changed = (message.notes.changed_at > 0).then(|| {
+        let changed = text(tr!("note.changed")).font(type_::LABEL);
+        changed.color(colour).key("changed")
+    });
+    let starred = message.notes.is_starred.then(|| {
+        let star = row().key("starred").role("image");
+        star.label(tr!("note.starred"))
+            .child(sign(&STAR, 13.0, colour))
+    });
+    if changed.is_none() && starred.is_none() {
+        return None;
+    }
+    let line = row().px(8.0).pb(4.0).gap(6.0).center_y();
+    Some(
+        [starred, changed]
+            .into_iter()
+            .flatten()
+            .fold(line, El::child),
+    )
 }
 
 const fn colour(message: &Message, theme: &Theme) -> Color {

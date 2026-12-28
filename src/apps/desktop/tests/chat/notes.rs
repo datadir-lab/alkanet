@@ -11,7 +11,7 @@ fn first(app: &App) -> &Message {
     chat.messages.first().expect("there is a message")
 }
 
-fn say(from: &mut App, to: &mut App, text: &str) {
+pub fn say(from: &mut App, to: &mut App, text: &str) {
     from.fill("draft", text);
     from.press("send");
     let count = from.texts().len();
@@ -36,6 +36,12 @@ fn people_react_and_answer() {
     say(&mut ana, &mut ben, "seven is better");
     assert!(ana.runtime.find("purpose").is_none());
     assert!(ben.runtime.find("quote").is_some());
+    ben.press("quote");
+    assert_eq!(
+        ben.runtime.state.found,
+        Some(first(&ben).id),
+        "it leads there"
+    );
     assert_eq!(ben.texts(), ["at six?", "seven is better"]);
 }
 

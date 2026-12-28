@@ -4,23 +4,28 @@
 //! The list of chats, like in other messengers.
 
 use crate::chats::{Chat, ago};
-use crate::parts::{accent, avatar, heading, round_button};
+use crate::finding;
+use crate::parts::{accent, avatar, heading, quiet_button, round_button};
 use crate::screen::{Panel, Screen};
-use crate::signs::PLUS;
+use crate::signs::{CLOSE, MUTED, PIN, PLUS, SEARCH, sign};
 use crate::{tr, tr_count};
 use alkanet_envelope_core::Media;
-use alkanet_messaging_core::{Attachment, Message, Standing};
+use alkanet_messaging_core::{Attachment, Label, Message, Standing};
 use rune::tok::{Theme, radius, type_};
-use rune::{Color, El, ScrollSpec, col, row, text};
+use rune::{Color, El, ScrollSpec, Tx, col, row, text};
 
 const WIDTH: f32 = 280.0;
 
 pub fn view(screen: &Screen, theme: &Theme) -> El {
-    let mut chats = col().key("contacts").w_full().gap(2.0);
-    for (index, chat) in screen.chats.iter().enumerate() {
+    let draw = |index, chat: &Chat| {
         let is_open = screen.panel == Panel::Chat && screen.open == Some(chat.with);
-        chats = chats.child(contact(index, chat, is_open, theme));
-    }
+        contact(index, chat, is_open, theme)
+    };
+    let list = if screen.finding.is_open {
+        finding::view(screen, draw, theme)
+    } else {
+        list(screen, draw, theme)
+    };
     col()
         .w(WIDTH)
         .h_full()
@@ -28,7 +33,36 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
         .gap(10.0)
         .fill(theme.card)
         .child(header(screen, theme))
-        .child(chats.scroll(ScrollSpec::default()).grow(1.0).min_h(0.0))
+        .child(list)
+}
+
+fn list(screen: &Screen, draw: impl Fn(usize, &Chat) -> El, theme: &Theme) -> El {
+    let mut chats = col().key("contacts").w_full().gap(2.0);
+    let mut has_archive = screen.finding.in_archive;
+    for (index, chat) in screen.chats.iter().enumerate() {
+        has_archive |= chat.is_archived();
+        if chat.is_archived() == screen.finding.in_archive {
+            chats = chats.child(draw(index, chat));
+        }
+    }
+    if has_archive {
+        chats = chats.child(archive(screen, theme));
+    }
+    chats.scroll(ScrollSpec::default()).grow(1.0).min_h(0.0)
+}
+
+/// Leads to the archived chats, and back.
+fn archive(screen: &Screen, theme: &Theme) -> El {
+    let label = if screen.finding.in_archive {
+        tr!("side.no-archive")
+    } else {
+        tr!("side.archive")
+    };
+    let button = quiet_button("archived", label, theme);
+    let button = button.on_press(|screen: &mut Screen| {
+        screen.finding.in_archive = !screen.finding.in_archive;
+    });
+    row().w_full().py(8.0).child(button)
 }
 
 fn header(screen: &Screen, theme: &Theme) -> El {
@@ -42,13 +76,21 @@ fn header(screen: &Screen, theme: &Theme) -> El {
         .child(avatar(&screen.me, 0, 36.0));
     let new = round_button("new-chat", &PLUS, tr!("side.new"), theme)
         .on_press(|screen: &mut Screen| screen.show(Panel::New));
+    let find = if screen.finding.is_open {
+        let close = round_button("stop-finding", &CLOSE, tr!("find.stop"), theme);
+        close.on_press(Screen::stop_finding)
+    } else {
+        let open = round_button("find", &SEARCH, tr!("find.label"), theme);
+        open.on_press(|screen: &mut Screen, tx: &mut Tx| screen.find(None, tx))
+    };
     row()
         .w_full()
         .px(4.0)
-        .gap(10.0)
+        .gap(8.0)
         .center_y()
         .child(me)
         .child(heading(tr!("side.title"), theme).grow(1.0).min_w(0.0))
+        .child(find)
         .child(new)
 }
 
@@ -107,6 +149,17 @@ fn summary(chat: &Chat, theme: &Theme) -> El {
                 .font(type_::SECTION)
                 .color(theme.text_secondary),
         );
+    let below = below(chat, (line, color), theme);
+    col()
+        .gap(3.0)
+        .grow(1.0)
+        .min_w(0.0)
+        .child(above)
+        .child(below)
+}
+
+/// The last message, and what we did with this chat.
+fn below(chat: &Chat, (line, color): (String, Color), theme: &Theme) -> El {
     let below = row().w_full().gap(6.0).center_y().child(
         text(line)
             .font(type_::BODY)
@@ -115,17 +168,18 @@ fn summary(chat: &Chat, theme: &Theme) -> El {
             .min_w(0.0)
             .max_lines(1),
     );
-    let below = if chat.is_new() {
-        below.child(badge(chat))
+    let signs = [(Label::Muted, &MUTED), (Label::Pinned, &PIN)];
+    let signs = signs
+        .into_iter()
+        .filter(|(label, _)| chat.labels.has(*label));
+    let below = signs.fold(below, |below, (_, which)| {
+        below.child(sign(which, 14.0, theme.text_secondary))
+    });
+    if chat.is_new() {
+        below.child(badge(chat, theme))
     } else {
         below
-    };
-    col()
-        .gap(3.0)
-        .grow(1.0)
-        .min_w(0.0)
-        .child(above)
-        .child(below)
+    }
 }
 
 /// What to say about a chat without messages.
@@ -138,7 +192,8 @@ fn begun(chat: &Chat) -> &'static str {
 }
 
 /// How many messages are new. A request has none, but also waits for us.
-fn badge(chat: &Chat) -> El {
+fn badge(chat: &Chat, theme: &Theme) -> El {
+    let is_quiet = chat.labels.has(Label::Muted) && chat.standing != Standing::Requested;
     let count = match chat.unread {
         0 => String::new(),
         count @ 1..100 => count.to_string(),
@@ -151,7 +206,11 @@ fn badge(chat: &Chat) -> El {
         .px(if count.len() > 1 { 5.0 } else { 0.0 })
         .center()
         .radius(size / 2.0)
-        .fill(accent())
+        .fill(if is_quiet {
+            theme.control_track
+        } else {
+            accent()
+        })
         .child(text(count).font(type_::SECTION).color(Color::WHITE))
 }
 

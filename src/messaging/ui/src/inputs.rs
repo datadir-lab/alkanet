@@ -20,6 +20,7 @@ pub enum Input {
     Second,
     Code,
     PublicName,
+    Search,
 }
 
 /// What a field says about itself. Empty texts are not shown.
@@ -34,7 +35,7 @@ pub struct Words {
 }
 
 impl Input {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Name,
         Self::Relay,
         Self::Passphrase,
@@ -47,6 +48,7 @@ impl Input {
         Self::Second,
         Self::Code,
         Self::PublicName,
+        Self::Search,
     ];
 
     /// Finds the field on the screen.
@@ -65,6 +67,7 @@ impl Input {
             Self::Second => "second-name",
             Self::Code => "their-code",
             Self::PublicName => "public-name",
+            Self::Search => "search",
         }
     }
 
@@ -82,7 +85,7 @@ impl Input {
             Self::Own => tr!("own.hint"),
             Self::First | Self::Second => tr!("introduce.hint"),
             Self::PublicName => tr!("public.name.hint"),
-            Self::Passphrase | Self::Repeated | Self::Code => "",
+            Self::Passphrase | Self::Repeated | Self::Code | Self::Search => "",
         };
         let hint = if self == Self::Passphrase && !screen.locked {
             tr!("passphrase.hint", count = screen.shortest)
@@ -119,6 +122,7 @@ impl Input {
             Self::First | Self::Second => return introducing::label(screen, self == Self::First),
             Self::Code => tr!("code.label"),
             Self::PublicName => tr!("public.name"),
+            Self::Search => tr!("find.label"),
         };
         label.to_owned()
     }
@@ -134,6 +138,7 @@ impl Screen {
             Input::Invite => &mut self.invite,
             Input::Own => &mut self.own_name,
             Input::PublicName => &mut self.public_name,
+            Input::Search => &mut self.finding.text,
             Input::First => &mut self.first_name,
             Input::Second => &mut self.second_name,
             // Secrets have their own kind of field, and never get here.
@@ -150,6 +155,7 @@ impl Screen {
             Input::Invite => &self.invite,
             Input::Own => &self.own_name,
             Input::PublicName => &self.public_name,
+            Input::Search => &self.finding.text,
             Input::First => &self.first_name,
             Input::Second => &self.second_name,
             Input::Code | Input::Passphrase | Input::Repeated => &self.code,

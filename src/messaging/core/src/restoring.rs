@@ -197,7 +197,7 @@ impl Contact {
         let writer = writer.sized(self.request.as_deref().unwrap_or_default());
         let writer = self.receipts.write(Check::write(self.check, writer));
         let writer = self.write_introductions(self.write_told(writer));
-        writer.byte(self.asked.into()).number(self.read as u64)
+        self.write_ours(writer)
     }
 
     fn read(value: &mut Reader<'_>) -> Result<Self, FormatError> {
@@ -224,13 +224,7 @@ impl Contact {
         }
         contact.read_told(value)?;
         contact.read_introductions(value)?;
-        contact.asked = !value.is_empty() && value.byte()? == 1;
-        // Nothing is new after an update that starts to count.
-        contact.read = if value.is_empty() {
-            usize::MAX
-        } else {
-            usize::try_from(value.number()?).map_err(|_| FormatError::Invalid)?
-        };
+        contact.read_ours(value)?;
         Ok(contact)
     }
 

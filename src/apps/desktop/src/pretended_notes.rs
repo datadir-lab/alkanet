@@ -5,7 +5,7 @@
 
 use crate::pretended::Pretended;
 use alkanet_envelope_core::EventId;
-use alkanet_messaging_core::Notes;
+use alkanet_messaging_core::{Label, Labels, Notes};
 use alkanet_messaging_ui::{ChatId, Noting};
 
 pub fn notes(index: u8) -> Notes {
@@ -18,8 +18,20 @@ pub fn notes(index: u8) -> Notes {
         5 => Notes {
             answers: Some(EventId([2; 16])),
             changed_at: 1,
+            is_starred: true,
             ..nothing
         },
+        _ => nothing,
+    }
+}
+
+/// The labels of the chat with this number.
+pub fn labels(chat: u8) -> Labels {
+    let nothing = Labels::default();
+    match chat {
+        2 => nothing.with(Label::Pinned, true),
+        3 => nothing.with(Label::Muted, true),
+        6 => nothing.with(Label::Archived, true),
         _ => nothing,
     }
 }
@@ -42,6 +54,14 @@ impl Noting for Pretended {
     }
 
     fn delete_message(&mut self, _: ChatId, _: EventId) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn star(&mut self, _: ChatId, _: EventId, _: bool) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn label(&mut self, _: ChatId, _: Label, _: bool) -> Result<(), String> {
         Ok(())
     }
 }

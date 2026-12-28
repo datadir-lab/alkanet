@@ -23,6 +23,7 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
         (Panel::New, _) | (_, None) if !screen.panel.is_independent() => {
             new_chat::view(body, screen, theme)
         }
+        (Panel::Away, _) => body.child(note(tr!("sort.away"), theme).key("away")),
         (Panel::Invite, _) => invites::invite(body, screen, theme),
         (Panel::NewInvite(invite), _) => invites::new_invite(body, invite, theme),
         (Panel::Me, _) => telling::me(body, screen, theme),
@@ -85,7 +86,7 @@ fn page(screen: &Screen, body: El, theme: &Theme) -> El {
 
 fn bar(screen: &Screen, theme: &Theme) -> El {
     let bar = row().w_full().h(56.0).px(12.0).center_y();
-    if screen.panel == Panel::Chat {
+    if matches!(screen.panel, Panel::Chat | Panel::Away) {
         bar
     } else {
         bar.child(round_button("back", &BACK, tr!("button.back"), theme).on_press(Screen::back))
@@ -98,6 +99,7 @@ impl Panel {
         matches!(
             self,
             Self::Invite
+                | Self::Away
                 | Self::NewInvite(_)
                 | Self::Me
                 | Self::UseInvite

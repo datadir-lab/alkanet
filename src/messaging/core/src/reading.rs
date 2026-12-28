@@ -5,6 +5,7 @@
 
 use crate::client::{Client, CommandError};
 use crate::contact::{Contact, State};
+use crate::labels::Label;
 use crate::records::Part;
 use alkanet_crypto_core::{Identity, Sessions};
 
@@ -26,8 +27,10 @@ impl<S: Sessions> Client<S> {
     pub fn mark_read(&mut self, with: Identity) -> Result<(), CommandError> {
         let contact = self.contacts.get_mut(&with);
         let contact = contact.ok_or(CommandError::UnknownContact)?;
-        if contact.read != contact.messages.len() {
+        let labels = contact.labels.with(Label::Unread, false);
+        if contact.read != contact.messages.len() || contact.labels != labels {
             contact.read = contact.messages.len();
+            contact.labels = labels;
             self.unsaved.mark(Part::Contact(with));
         }
         Ok(())

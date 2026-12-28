@@ -28,6 +28,8 @@ pub struct Notes {
     pub theirs_at: u64,
     /// When the author changed it last, by their clock. 0 if never.
     pub changed_at: u64,
+    /// Whether we want to find it again. Nobody is told.
+    pub is_starred: bool,
     /// Whether it was taken back or deleted. Then nothing of it is left.
     pub is_gone: bool,
 }
@@ -39,7 +41,7 @@ impl Notes {
             .sized(self.theirs.as_bytes())
             .number(self.theirs_at)
             .number(self.changed_at)
-            .byte(u8::from(self.is_gone));
+            .byte(u8::from(self.is_gone) | u8::from(self.is_starred) << 1);
         match self.answers {
             Some(answers) => writer.fixed(&answers.0),
             None => writer,
@@ -47,12 +49,16 @@ impl Notes {
     }
 
     pub(crate) fn read(value: &mut Reader<'_>) -> Result<Self, FormatError> {
+        let (ours, theirs) = (value.text()?, value.text()?);
+        let (theirs_at, changed_at) = (value.number()?, value.number()?);
+        let is = value.byte()?;
         Ok(Self {
-            ours: value.text()?,
-            theirs: value.text()?,
-            theirs_at: value.number()?,
-            changed_at: value.number()?,
-            is_gone: value.byte()? == 1,
+            ours,
+            theirs,
+            theirs_at,
+            changed_at,
+            is_gone: is & 1 != 0,
+            is_starred: is & 2 != 0,
             answers: if value.is_empty() {
                 None
             } else {
@@ -110,7 +116,7 @@ impl Contact {
         Ok(())
     }
 
-    fn find(&mut self, id: EventId) -> Option<(u64, &mut Message)> {
+    pub(crate) fn find(&mut self, id: EventId) -> Option<(u64, &mut Message)> {
         let mut messages = (0..).zip(&mut self.messages);
         messages.find(|(_, message)| message.id == id && !message.notes.is_gone)
     }
