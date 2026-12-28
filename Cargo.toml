@@ -57,9 +57,9 @@ test-support = { path = "tests/support", version = "0.0.0" }
 aes-gcm-siv = "0.12.1"
 argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "zeroize"] }
 async-trait = "0.1.79"
-getrandom = "0.3.4"
+getrandom = "0.4.4"
 libcrux-ml-dsa = { version = "0.0.13", default-features = false, features = ["mldsa65"] }
-rand_core = "0.9.5"
+rand_core = "0.10.1"
 redb = "5.0.1"
 sha2 = { version = "0.11.3", default-features = false }
 zeroize = "1.9.2"
