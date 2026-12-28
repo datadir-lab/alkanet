@@ -6,13 +6,25 @@
 use crate::chats::Chat;
 use crate::parts::{avatar, heading, note, quiet_button, section, warning};
 use crate::screen::{Panel, Screen};
-use crate::{checking, introducing, telling, tr};
+use crate::{checking, introducing, sorting, telling, tr};
 use alkanet_messaging_core::Standing;
 use alkanet_routes_core::Mode;
 use rune::tok::Theme;
 use rune::{El, col, row};
 
 impl Screen {
+    /// More protection applies at once. Less of it needs a confirmation first, see [`Panel::Direct`].
+    pub(crate) fn set_mode(&mut self, mode: Mode) {
+        let Some(with) = self.open else {
+            return;
+        };
+        let changed = self.attempt(|backend| backend.set_mode(with, mode));
+        if changed.is_some() {
+            self.refresh();
+            self.show(Panel::Chat);
+        }
+    }
+
     fn set_receipts(&mut self, allowed: bool) {
         let Some(with) = self.open else {
             return;
@@ -49,6 +61,7 @@ pub fn view(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
         .child(connection(chat, theme))
         .child(telling::tell(screen, chat, theme))
         .child(receipts(chat, theme))
+        .child(sorting::view(chat, theme))
         .child(row().gap(8.0).child(introduce).child(delete))
 }
 

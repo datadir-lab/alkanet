@@ -137,7 +137,13 @@ fn messages(screen: &Screen, chat: &Chat, theme: &Theme) -> El {
         let is_new = older == 0;
         older = older.saturating_sub(usize::from(bubble::is_picture(message)));
         let shown = bubble::content(screen, chat, message, is_new, theme);
-        messages = messages.child(bubble::bubble(index, message, shown, theme));
+        messages = messages.child(if screen.found == Some(message.id) {
+            bubble::bubble(index, message, shown, theme)
+                .fill(theme.control_track)
+                .radius(16.0)
+        } else {
+            bubble::bubble(index, message, shown, theme)
+        });
         let reactions = notes::reactions(message, theme);
         messages = reactions.into_iter().fold(messages, El::child);
         if screen.marked == Some(message.id) {

@@ -105,7 +105,16 @@ pub fn menu(chat: &Chat, message: &Message, theme: &Theme) -> El {
         signs = signs.child(reaction(index, sign, message, theme));
     }
     let actions = actions(chat, message, theme);
-    let mut deleting = row().gap(6.0).child(deletes(
+    let is_starred = message.notes.is_starred;
+    let star = if is_starred {
+        tr!("note.unstar")
+    } else {
+        tr!("note.star")
+    };
+    let star = quiet_button("star", star, theme).on_press(move |screen: &mut Screen| {
+        screen.with_marked(|backend, chat, id| backend.star(chat, id, !is_starred));
+    });
+    let mut deleting = row().gap(6.0).child(star).child(deletes(
         "delete-here",
         tr!("note.delete"),
         theme,
@@ -219,8 +228,9 @@ pub fn reactions(message: &Message, theme: &Theme) -> Option<El> {
     })
 }
 
-/// The beginning of the message that another one answers.
+/// The beginning of the message that another one answers. Pressing it leads there.
 pub fn quote(chat: &Chat, of: EventId, colour: Color) -> El {
+    let with = chat.with;
     let original = chat.messages.iter().find(|message| message.id == of);
     let words = match original {
         Some(message) => said(message),
@@ -234,6 +244,7 @@ pub fn quote(chat: &Chat, of: EventId, colour: Color) -> El {
         .min_w(0.0);
     row()
         .key("quote")
+        .on_press(move |screen: &mut Screen, tx: &mut Tx| screen.jump(with, of, tx))
         .px(8.0)
         .gap(8.0)
         .shrink()

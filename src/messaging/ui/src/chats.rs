@@ -7,7 +7,7 @@ use crate::chat_id::{Account, ChatId};
 use crate::checking::Checked;
 use crate::screen::{Attention, Panel, Screen};
 use crate::{tr, tr_count};
-use alkanet_messaging_core::{Doubt, Message, Obstacle, Standing, Suggestion};
+use alkanet_messaging_core::{Doubt, Label, Labels, Message, Obstacle, Standing, Suggestion};
 use alkanet_routes_core::Mode;
 use std::cmp::Reverse;
 
@@ -40,6 +40,7 @@ pub struct Chat {
     pub suggestions: Vec<Suggestion>,
     /// Whether they are told that messages arrived.
     pub receipts: bool,
+    pub labels: Labels,
     pub obstacle: Option<Obstacle>,
 }
 
@@ -64,16 +65,28 @@ impl Chat {
 
     /// Whether something here waits for us.
     pub(crate) fn is_new(&self) -> bool {
-        self.unread > 0 || self.standing == Standing::Requested || !self.suggestions.is_empty()
+        self.unread > 0
+            || self.is_for_later()
+            || self.standing == Standing::Requested
+            || !self.suggestions.is_empty()
     }
 
-    /// Requests are first, and then chats without a message, because they have just begun.
-    fn place(&self) -> (bool, Option<Reverse<u64>>) {
+    pub(crate) const fn is_for_later(&self) -> bool {
+        self.labels.has(Label::Unread)
+    }
+
+    pub(crate) const fn is_archived(&self) -> bool {
+        self.labels.has(Label::Archived)
+    }
+
+    /// Requests are first, then pinned chats, and then chats without a message, because they have just begun.
+    fn place(&self) -> (bool, bool, Option<Reverse<u64>>) {
         // Otherwise someone could stay at the top with a time in the future.
         let latest = (self.minute + 1) * 60_000;
         let last = self.messages.last();
         let last = last.map(|message| Reverse(message.at.min(latest)));
-        (self.standing != Standing::Requested, last)
+        let is_pinned = self.labels.has(Label::Pinned);
+        (self.standing != Standing::Requested, !is_pinned, last)
     }
 }
 
@@ -101,8 +114,9 @@ impl Screen {
         let (Some(chat), Some(backend)) = (chat, &mut self.backend) else {
             return;
         };
-        if chat.unread > 0 {
+        if chat.unread > 0 || chat.is_for_later() {
             backend.mark_read(chat.with);
+            chat.labels = chat.labels.with(Label::Unread, false);
             chat.unread = 0;
         }
     }

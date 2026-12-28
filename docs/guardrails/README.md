@@ -39,6 +39,7 @@ What is enforced today, and by which check. A test keeps this list complete.
 | Pictures are decoded in their own program, and hidden data is removed | ADR-0041 | `tests/architecture/tests/pictures.rs` |
 | The size of a voice message says only how long it is, and one place uses the microphone | ADR-0042 | `tests/architecture/tests/voice.rs` |
 | Only authors change or delete their messages, and a reaction is no text | ADR-0043 | `tests/architecture/tests/notes.rs` |
+| Nobody is told how we search and sort our chats | ADR-0044 | `tests/architecture/tests/order.rs` |
 | Private mode uses only Tor, and only onion relays | ADR-0026 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/routes` and `tests/e2e` |
 | Requests to relays are encrypted to the key of the relay | ADR-0027 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/crypto/adapters/signal` and `tests/e2e` |
 | Private mode is tested with the official Tor program | ADR-0028 | `tests/architecture/tests/boundaries.rs`, which requires tests in `tests/tor` |

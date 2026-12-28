@@ -6,6 +6,7 @@
 use crate::errors::explain;
 use crate::running::Running;
 use alkanet_envelope_core::EventId;
+use alkanet_messaging_core::Label;
 use alkanet_messaging_ui::{ChatId, Noting};
 
 impl Running {
@@ -47,5 +48,17 @@ impl Noting for Running {
         let deleted = device.act(|client, _| client.delete_message(with.with, of));
         self.forget_message(with, of);
         deleted.map_err(explain)
+    }
+
+    fn star(&mut self, with: ChatId, of: EventId, on: bool) -> Result<(), String> {
+        let device = self.of(with.account)?;
+        let starred = device.act(|client, _| client.star(with.with, of, on));
+        starred.map_err(explain)
+    }
+
+    fn label(&mut self, with: ChatId, label: Label, on: bool) -> Result<(), String> {
+        let device = self.of(with.account)?;
+        let labelled = device.act(|client, _| client.label(with.with, label, on));
+        labelled.map_err(explain)
     }
 }

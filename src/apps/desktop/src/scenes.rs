@@ -83,6 +83,23 @@ pub const SCENES: &[Scene] = &[
         screen.purpose = Some(Purpose::Reply(EventId([2; 16])));
         screen.draft = rune::TextEdit::new("What time?");
     }),
+    ("find", |screen| {
+        chat(screen);
+        screen.finding.is_open = true;
+        screen.finding.text = rune::TextEdit::new("What time?");
+        screen.found = Some(EventId([5; 16]));
+    }),
+    ("find-starred", |screen| {
+        chat(screen);
+        screen.finding.is_open = true;
+        screen.finding.only_starred = true;
+        screen.finding.within = Some(chat_id(1));
+    }),
+    ("away", |screen| {
+        chat(screen);
+        screen.panel = Panel::Away;
+        screen.finding.in_archive = true;
+    }),
     ("record", |screen| voice(screen, true)),
     ("recorded", |screen| voice(screen, false)),
     ("send-no-picture", |screen| {

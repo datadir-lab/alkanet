@@ -144,3 +144,6 @@ From [first contact in practice](../research/13-first-contact.md).
 | T127 | Put words next to a message as a reaction | A reaction is one short sign without letters, digits or spaces | Tested: `a_reaction_is_a_sign_and_not_a_text` |
 | T128 | Read a deleted message from the disk | The text, the pieces and the notes are erased at once | Tested: `nothing_of_a_message_that_was_taken_back_is_left`, `every_note_is_saved_at_once` |
 | T129 | Keep a message that was taken back | None. The other device is asked, and can refuse | Not solved: whoever has read something can keep it, and the app says so |
+| T130 | Learn which chats someone pins, mutes, archives or stars | It is sealed on the disk and creates no event | Tested: `nobody_is_told_how_we_keep_our_chats` |
+| T131 | Read what someone searched for | There is no index, and the words are erased when the search ends | Tested: `a_word_leads_to_its_message` |
+| T132 | Keep a deleted message through a star | The star is erased with the message | Tested: `a_star_does_not_keep_a_message` |

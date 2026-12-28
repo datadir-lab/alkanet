@@ -5,6 +5,7 @@
 
 use crate::chat_id::ChatId;
 use alkanet_envelope_core::EventId;
+use alkanet_messaging_core::Label;
 
 /// What a person can do with a message. Errors are sentences for people.
 pub trait Noting {
@@ -33,6 +34,18 @@ pub trait Noting {
     /// # Errors
     /// If it is gone.
     fn delete_message(&mut self, with: ChatId, of: EventId) -> Result<(), String>;
+
+    /// Stars a message, or removes the star. Nobody is told.
+    ///
+    /// # Errors
+    /// If it is gone.
+    fn star(&mut self, with: ChatId, of: EventId, on: bool) -> Result<(), String>;
+
+    /// Labels a chat, or removes the label. Nobody is told.
+    ///
+    /// # Errors
+    /// If the contact is unknown, or waits for our answer.
+    fn label(&mut self, with: ChatId, label: Label, on: bool) -> Result<(), String>;
 }
 
 /// What the text field is for, if not for a new message.

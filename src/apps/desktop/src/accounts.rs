@@ -40,6 +40,7 @@ pub fn chats(device: &Hosted, account: Account, elsewhere: &[String]) -> Vec<Cha
             }),
             mode: contact.mode,
             receipts: contact.gets_receipts(),
+            labels: contact.labels,
             told: contact.told.clone(),
             introduced_by: contact.introduced_by.map(id),
             suggestions: contact.suggestions.clone(),

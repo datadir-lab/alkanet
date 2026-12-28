@@ -98,16 +98,13 @@ impl Backend for Pretended {
             minute: NOW,
             unreadable: 0,
             receipts: true,
+            labels: crate::pretended_notes::labels(number),
             introduced_by: (number == 5).then(|| chat_id(1)),
             suggestions: Vec::from_iter((number == 1).then(|| suggested(""))),
             told: (number != 2).then(|| if number == 1 { "Ana" } else { "" }.to_owned()),
             asked: number == 6,
             checked: None,
-            mode: if number == 2 {
-                Mode::Fast
-            } else {
-                Mode::Private
-            },
+            mode: [Mode::Private, Mode::Fast][usize::from(number == 2)],
             obstacle: (number == 3).then_some(Obstacle::TheirRelay),
             standing: match number {
                 1 | 5 => Standing::Confirmed,
