@@ -9,7 +9,7 @@ use crate::parts::{accent, avatar, heading, quiet_button, round_button};
 use crate::screen::{Panel, Screen};
 use crate::signs::{CLOSE, MUTED, PIN, PLUS, SEARCH, sign};
 use crate::{tr, tr_count};
-use alkanet_envelope_core::Media;
+use alkanet_envelope_core::{Media, Place};
 use alkanet_messaging_core::{Attachment, Label, Message, Standing};
 use rune::tok::{Theme, radius, type_};
 use rune::{Color, El, ScrollSpec, Tx, col, row, text};
@@ -231,6 +231,10 @@ pub fn said(message: &Message) -> String {
     match message.attachment.as_ref().map(Attachment::media) {
         Some(Media::Picture) => tr!("side.picture").to_owned(),
         Some(Media::Voice) => tr!("side.voice").to_owned(),
-        None => message.text.clone(),
+        None => match Place::read(&message.text) {
+            Some(place) if place.name.is_empty() => tr!("place.unnamed").to_owned(),
+            Some(place) => tr!("side.place", name = place.name),
+            None => message.text.clone(),
+        },
     }
 }

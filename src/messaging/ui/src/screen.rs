@@ -14,6 +14,7 @@ use crate::noting::Purpose;
 use crate::opening::Once;
 use crate::public::Public;
 use crate::searching::Wanted;
+use crate::sharing::Sharing;
 use crate::sound::{Draft, Playing};
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::{Suggestion, Way};
@@ -68,6 +69,8 @@ pub enum Panel {
     Once,
     /// The chosen picture, before it is sent to this chat.
     SendPicture(ChatId),
+    /// The question which place is sent to this chat.
+    Place(ChatId),
 }
 
 /// Which window has the focus.
@@ -122,6 +125,7 @@ pub struct Screen {
     pub marked: Option<EventId>,
     pub purpose: Option<Purpose>,
     pub once: Once,
+    pub sharing: Sharing,
     pub finding: Finding,
     /// The message that we jumped to.
     pub found: Option<EventId>,
@@ -174,6 +178,7 @@ impl Screen {
             marked: None,
             purpose: None,
             once: Once::default(),
+            sharing: Sharing::default(),
             finding: Finding::default(),
             found: None,
             locked,
@@ -241,6 +246,7 @@ impl Screen {
             _ => {}
         }
         self.panel = panel;
+        self.sharing = Sharing::default();
         self.problem = None;
         self.tried = false;
         self.tip = None;
@@ -256,25 +262,6 @@ impl Screen {
         self.show(Panel::Chat);
         self.hush();
         self.look();
-    }
-
-    pub(crate) fn send(&mut self) {
-        let text = self.draft.text.trim().to_owned();
-        let Some(to) = self.open.filter(|_| !text.is_empty()) else {
-            return;
-        };
-        let purpose = self.purpose;
-        let sent = self.attempt(|backend| match purpose {
-            Some(Purpose::Reply(of)) => backend.reply(to, of, &text),
-            Some(Purpose::Change(of)) => backend.change(to, of, &text),
-            None => backend.write(to, &text),
-        });
-        if sent.is_some() {
-            self.purpose = None;
-            self.draft = TextEdit::default();
-            self.problem = None;
-            self.refresh();
-        }
     }
 
     /// Runs an action, and shows what went wrong. What the person typed stays.

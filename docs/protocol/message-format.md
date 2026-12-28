@@ -35,6 +35,9 @@ Seen only by members of a chat.
 | 17, opens once | Kind (1 byte, only 9 or 10), then the content of that kind. It can be inside a disappearing message, and nothing else can be inside it |
 | 18, forwarded | Kind (1 byte, only 1, 9 or 10), then the content of that kind. The author did not write it, and does not say who did. It can be inside a disappearing message |
 
+A text is a place if it is `geo:`, the degrees north, a comma and the degrees east, both with exactly five decimals and
+"-" for south and west. One line with a name can be before it. Anything else is an ordinary text.
+
 A picture is shown under its own ID, and one "delivered" with this ID confirms all of it. Pieces that contradict earlier
 ones are ignored.
 

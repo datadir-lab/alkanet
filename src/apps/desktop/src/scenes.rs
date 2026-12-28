@@ -87,6 +87,20 @@ pub const SCENES: &[Scene] = &[
         chat(screen);
         screen.panel = Panel::Forward(EventId([2; 16]), vec![chat_id(5)]);
     }),
+    ("share", |screen| {
+        chat(screen);
+        screen.sharing.is_open = true;
+    }),
+    ("share-place", |screen| {
+        chat(screen);
+        screen.panel = Panel::Place(chat_id(1));
+        screen.sharing.position = rune::TextEdit::new("somewhere");
+        screen.tried = true;
+    }),
+    ("place", |screen| {
+        chat(screen);
+        screen.open = Some(chat_id(3));
+    }),
     ("menu", |screen| {
         chat(screen);
         screen.marked = Some(EventId([5; 16]));

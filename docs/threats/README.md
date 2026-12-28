@@ -162,3 +162,8 @@ From [first contact in practice](../research/13-first-contact.md).
 | T145 | Keep a disappearing message by forwarding it | It cannot be forwarded, and neither can what opens once | Tested: `what_should_not_stay_is_not_forwarded` |
 | T146 | Find out that a private and a public account belong together, because both forward the same | Forwarding stays inside one account | Tested: `forwarding_stays_inside_one_account` |
 | T147 | Leave out the mark, invent a forwarded message, or copy a text by hand | None. The mark is what the app of the sender says | Not solved: nobody can prove who wrote something without naming them |
+| T148 | Learn from a map service where people meet | The app loads no map and starts no other program | Tested: `a_place_is_shared` |
+| T149 | Find a home through a position that says more than people think | Five decimals at most, and the form says how exact that is | Tested: `a_position_is_not_more_exact_than_a_metre` |
+| T150 | Hide something in a place that the card does not show | Then it is shown as a text | Tested: `a_card_hides_nothing` |
+| T151 | Pass on a contact who does not want that | Both people are asked first | Tested: `a_contact_is_shared_only_by_asking_both` |
+| T152 | Send someone to a wrong place, or say that we are where we are not | None. A place is what someone typed | Not solved: the app cannot know who is where |

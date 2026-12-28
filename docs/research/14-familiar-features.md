@@ -35,7 +35,7 @@ comes from reporting about it. **[Inference]** is our own reasoning. We did not 
 | Disappearing messages | [1, 7 or 90 days](https://faq.whatsapp.com/3307102709559968) | Yes | Done |
 | Lock the app or a chat | Yes | The app needs a passphrase | #34 |
 | Open once | [Pictures, films and recordings](https://faq.whatsapp.com/1077018839582332) | Yes | Done |
-| Place, contact | [Also a live place](https://faq.whatsapp.com/453914586839706/) | Introductions, where both agree | #156 |
+| Place, contact | [Also a live place](https://faq.whatsapp.com/453914586839706/) | Yes, without a map. Contacts are introduced, and both agree | Done |
 | Groups | Up to 1,024 people **[Secondary]** | No | #35, #36 |
 | Communities, channels | Yes | No | #37 |
 | Polls, events | Yes | No | #160 |

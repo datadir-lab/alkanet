@@ -5,8 +5,10 @@
 
 use crate::chat_id::ChatId;
 use crate::chats::Chat;
+use crate::screen::Screen;
 use alkanet_envelope_core::{EventId, Life};
 use alkanet_messaging_core::Label;
+use rune::TextEdit;
 
 /// What a person can do with a message. Errors are sentences for people.
 pub trait Noting {
@@ -75,6 +77,28 @@ impl Purpose {
     pub(crate) const fn of(self) -> EventId {
         match self {
             Self::Reply(of) | Self::Change(of) => of,
+        }
+    }
+}
+
+impl Screen {
+    /// Sends what is in the text field, for its purpose.
+    pub(crate) fn send(&mut self) {
+        let text = self.draft.text.trim().to_owned();
+        let Some(to) = self.open.filter(|_| !text.is_empty()) else {
+            return;
+        };
+        let purpose = self.purpose;
+        let sent = self.attempt(|backend| match purpose {
+            Some(Purpose::Reply(of)) => backend.reply(to, of, &text),
+            Some(Purpose::Change(of)) => backend.change(to, of, &text),
+            None => backend.write(to, &text),
+        });
+        if sent.is_some() {
+            self.purpose = None;
+            self.draft = TextEdit::default();
+            self.problem = None;
+            self.refresh();
         }
     }
 }

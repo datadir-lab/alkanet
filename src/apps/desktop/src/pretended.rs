@@ -41,6 +41,12 @@ const ONCE: [(&str, State); 3] = [
     ("", State::Received),
 ];
 
+const PLACES: [(&str, State); 3] = [
+    ("Where do we meet?", State::Received),
+    ("The old gate\ngeo:48.20820,16.37380", State::Delivered),
+    ("geo:-33.85680,151.21530", State::Received),
+];
+
 const PUBLIC: &str = "alkanet-public:pretended";
 
 /// The seventh is from the public address.
@@ -132,7 +138,7 @@ impl Backend for Pretended {
         vec![
             chat((1, "Ben"), &TALK),
             chat((2, "Chidi"), &TALK[1..2]),
-            chat((3, "Garden group host"), &[]),
+            chat((3, "Garden group host"), &PLACES),
             chat((4, "Dana"), &[]),
             chat((5, "Omar"), &ONCE),
             chat((6, "City library"), &[]),

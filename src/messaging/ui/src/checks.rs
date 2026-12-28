@@ -7,6 +7,7 @@
 use crate::fields::focus;
 use crate::inputs::Input;
 use crate::{Screen, tr};
+use alkanet_envelope_core::Position;
 use rune::Tx;
 
 /// What the app said about the content of a field.
@@ -70,7 +71,8 @@ impl Screen {
             Input::Invite => tr!("invite-text.missing"),
             Input::Code => tr!("code.incomplete"),
             Input::First | Input::Second => tr!("introduce.missing"),
-            Input::Own | Input::PublicName | Input::Search => return None,
+            Input::Position => tr!("position.missing"),
+            Input::Own | Input::PublicName | Input::Search | Input::Spot => return None,
         };
         if is_empty {
             Some(empty.to_owned())
@@ -86,6 +88,9 @@ impl Screen {
                 let is_complete = alkanet_routes_core::key(self.relay.text.trim()).is_some();
                 (!is_complete).then(|| tr!("relay.incomplete").to_owned())
             }
+            Input::Position => Position::read(&self.sharing.position.text)
+                .is_none()
+                .then(|| tr!("position.wrong").to_owned()),
             Input::Passphrase if !self.locked => {
                 let length = |passphrase: &str| passphrase.chars().count();
                 let is_long = self.passphrase.expose_secret(length) >= self.shortest;
