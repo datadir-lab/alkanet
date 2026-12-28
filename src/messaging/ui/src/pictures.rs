@@ -5,7 +5,7 @@
 
 use crate::chat_id::ChatId;
 use crate::opening::{self, Once};
-use crate::parts::{button, heading, note, quiet_button, round_button, warning};
+use crate::parts::{button, heading, note, quiet_button, warning};
 use crate::screen::{Panel, Screen};
 use crate::signs::PICTURE;
 use crate::tr;
@@ -117,14 +117,6 @@ pub fn takes_files(area: El, to: ChatId) -> El {
             screen.prepare(to, file);
         }
     })
-}
-
-pub fn attach_button(theme: &Theme) -> El {
-    round_button("attach", &PICTURE, tr!("picture.attach"), theme)
-        .w(40.0)
-        .h(40.0)
-        .radius(20.0)
-        .on_press(Screen::attach)
 }
 
 /// The picture as others will see it, and the last chance not to send it.

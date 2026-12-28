@@ -8,7 +8,7 @@ use crate::chats::{Chat, ago};
 use crate::parts::{avatar, note, pill, problem, warning};
 use crate::screen::Screen;
 use crate::signs::{NEXT, SEND, sign};
-use crate::{bubble, checking, fading, introducing, invites, notes, pictures, voice};
+use crate::{bubble, checking, fading, introducing, invites, notes, pictures, sharing, voice};
 use crate::{tr, tr_count};
 use alkanet_messaging_core::{Obstacle, Standing};
 use alkanet_routes_core::Mode;
@@ -38,7 +38,9 @@ pub fn view(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
         area
     } else {
         let purpose = notes::purpose(screen, chat, theme);
-        let area = purpose.into_iter().fold(area, El::child);
+        let choices = sharing::choices(screen, theme);
+        let above = [purpose, choices].into_iter().flatten();
+        let area = above.fold(area, El::child);
         pictures::takes_files(area.child(composer(screen, theme)), chat.with)
     }
 }
@@ -203,7 +205,7 @@ fn composer(screen: &Screen, theme: &Theme) -> El {
         .py(12.0)
         .gap(8.0)
         .items_end()
-        .child(pictures::attach_button(theme))
+        .child(sharing::open_button(theme))
         .child(input)
         .child(send)
 }

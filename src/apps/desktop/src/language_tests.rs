@@ -6,6 +6,7 @@
 
 use crate::pretended::Pretended;
 use crate::scenes::SCENES;
+use alkanet_envelope_core::Place;
 use alkanet_messaging_ui::words::WORDS;
 use alkanet_messaging_ui::{Backend, Screen, view};
 use rune::{Env, Runtime};
@@ -16,12 +17,16 @@ fn of_people() -> Vec<String> {
         "Ana",
         "Ben from the garden",
         "Lena from the choir",
+        "somewhere",
         "relay.example:4600",
         "alkanet:pretended",
         "alkanet-public:pretended",
     ];
     let mut texts = typed.map(str::to_owned).to_vec();
     for chat in Pretended::default().chats() {
+        let places = chat.messages.iter();
+        let places = places.filter_map(|message| Place::read(&message.text));
+        texts.extend(places.map(|place| place.name));
         texts.extend(chat.messages.into_iter().map(|message| message.text));
         texts.extend([chat.name, chat.claimed]);
     }

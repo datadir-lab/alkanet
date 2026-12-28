@@ -11,7 +11,7 @@ use crate::screen::Screen;
 use crate::side::said;
 use crate::signs::{CLOSE, MORE, sign};
 use crate::{forwarding, tr};
-use alkanet_envelope_core::EventId;
+use alkanet_envelope_core::{EventId, Place};
 use alkanet_messaging_core::{Message, State};
 use rune::tok::{Theme, type_};
 use rune::{Color, El, TextEdit, Tx, col, row, text};
@@ -168,7 +168,8 @@ fn actions(chat: &Chat, message: &Message, theme: &Theme) -> El {
         actions =
             actions.child(quiet_button("copy", tr!("note.copy"), theme).on_press(Screen::copy));
     }
-    if message.is_changeable(chat.minute * 60_000) {
+    let is_place = Place::read(&message.text).is_some();
+    if message.is_changeable(chat.minute * 60_000) && !is_place {
         let change = quiet_button("change", tr!("note.change"), theme);
         actions = actions.child(change.on_press(|screen: &mut Screen| {
             let purpose = screen.marked.map(Purpose::Change);

@@ -29,6 +29,7 @@ mod pictures;
 mod public;
 mod screen;
 mod searching;
+mod sharing;
 mod side;
 mod signs;
 mod sorting;
@@ -51,6 +52,7 @@ pub use pictures::{Album, Look, Size};
 pub use public::{Public, Visible};
 pub use screen::{Panel, Screen};
 pub use searching::Wanted;
+pub use sharing::Sharing;
 pub use sound::{DRAFT_LINES, Draft, LINES, Line, Playing, Sound, Speed, Voice};
 
 use rune::{Cx, El, tok};

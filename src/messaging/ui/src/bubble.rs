@@ -8,8 +8,8 @@ use crate::parts::accent;
 use crate::screen::Screen;
 use crate::side::said;
 use crate::signs::{DELIVERED, FAILED, SENT, STAR, WAITING, sign};
-use crate::{notes, opening, pictures, tr, voice};
-use alkanet_envelope_core::Media;
+use crate::{notes, opening, pictures, sharing, tr, voice};
+use alkanet_envelope_core::{Media, Place};
 use alkanet_messaging_core::{Message, State};
 use rune::tok::{Theme, type_};
 use rune::{Color, El, Icon, col, row, spacer, text};
@@ -31,7 +31,10 @@ pub fn content(screen: &Screen, chat: &Chat, message: &Message, is_new: bool, th
             voice::in_chat(screen, message, recording, theme)
         }
         Some(picture) => pictures::in_chat(screen, message, picture, is_new, theme),
-        None => words(message, theme),
+        None => match Place::read(&message.text) {
+            Some(place) => sharing::in_chat(&place, colour, theme),
+            None => words(message, theme),
+        },
     };
     let quote = message.notes.answers;
     let quote = quote.map(|of| notes::quote(chat, of, colour));

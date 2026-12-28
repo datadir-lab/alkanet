@@ -18,6 +18,7 @@ mod life;
 mod newer;
 mod once;
 mod padding;
+mod place;
 
 pub use about::{About, MAX_REACTION};
 pub use bytes::{FormatError, Reader, Writer};
@@ -26,3 +27,4 @@ pub use event::{
     Body, Event, EventId, MAX_INVITE, MAX_NAME, MAX_PARTS, MAX_PIECE, MAX_TEXT, Media,
 };
 pub use life::Life;
+pub use place::{Place, Position};

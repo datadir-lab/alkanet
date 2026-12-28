@@ -21,6 +21,8 @@ pub enum Input {
     Code,
     PublicName,
     Search,
+    Spot,
+    Position,
 }
 
 /// What a field says about itself. Empty texts are not shown.
@@ -35,7 +37,7 @@ pub struct Words {
 }
 
 impl Input {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 15] = [
         Self::Name,
         Self::Relay,
         Self::Passphrase,
@@ -49,6 +51,8 @@ impl Input {
         Self::Code,
         Self::PublicName,
         Self::Search,
+        Self::Spot,
+        Self::Position,
     ];
 
     /// Finds the field on the screen.
@@ -68,6 +72,8 @@ impl Input {
             Self::Code => "their-code",
             Self::PublicName => "public-name",
             Self::Search => "search",
+            Self::Spot => "spot",
+            Self::Position => "position",
         }
     }
 
@@ -85,6 +91,8 @@ impl Input {
             Self::Own => tr!("own.hint"),
             Self::First | Self::Second => tr!("introduce.hint"),
             Self::PublicName => tr!("public.name.hint"),
+            Self::Spot => tr!("spot.hint"),
+            Self::Position => tr!("position.hint"),
             Self::Passphrase | Self::Repeated | Self::Code | Self::Search => "",
         };
         let hint = if self == Self::Passphrase && !screen.locked {
@@ -98,12 +106,14 @@ impl Input {
             example: match self {
                 Self::Relay => tr!("relay.example"),
                 Self::Invite => tr!("invite-text.example"),
+                Self::Position => tr!("position.example"),
                 _ => "",
             },
             tip: match self {
                 Self::Relay => tr!("relay.tip"),
                 Self::Passphrase if !screen.locked => tr!("passphrase.tip"),
                 Self::Own => tr!("own.tip"),
+                Self::Position => tr!("position.tip"),
                 _ => "",
             },
         }
@@ -123,6 +133,8 @@ impl Input {
             Self::Code => tr!("code.label"),
             Self::PublicName => tr!("public.name"),
             Self::Search => tr!("find.label"),
+            Self::Spot => tr!("spot.label"),
+            Self::Position => tr!("position.label"),
         };
         label.to_owned()
     }
@@ -139,6 +151,8 @@ impl Screen {
             Input::Own => &mut self.own_name,
             Input::PublicName => &mut self.public_name,
             Input::Search => &mut self.finding.text,
+            Input::Spot => &mut self.sharing.spot,
+            Input::Position => &mut self.sharing.position,
             Input::First => &mut self.first_name,
             Input::Second => &mut self.second_name,
             // Secrets have their own kind of field, and never get here.
@@ -156,6 +170,8 @@ impl Screen {
             Input::Own => &self.own_name,
             Input::PublicName => &self.public_name,
             Input::Search => &self.finding.text,
+            Input::Spot => &self.sharing.spot,
+            Input::Position => &self.sharing.position,
             Input::First => &self.first_name,
             Input::Second => &self.second_name,
             Input::Code | Input::Passphrase | Input::Repeated => &self.code,

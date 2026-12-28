@@ -19,6 +19,7 @@ mod photo;
 mod pictures;
 mod public;
 mod relay;
+mod sharing;
 mod strangers;
 mod voice;
 
