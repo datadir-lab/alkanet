@@ -32,6 +32,10 @@ pub static PASTE: Icon = sign!(
     "paste",
     r#"<path d="M9 4h6v3H9zM9 5H6v16h12V5h-3M9 12h6M9 16h4"/>"#
 );
+pub static PICTURE: Icon = sign!(
+    "picture",
+    r#"<path d="M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9v.01"/>"#
+);
 pub static WAITING: Icon = sign!(
     "waiting",
     r#"<path d="M12 21a9 9 0 100-18 9 9 0 000 18M12 7v5l3 2"/>"#

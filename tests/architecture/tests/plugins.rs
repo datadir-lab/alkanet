@@ -45,14 +45,31 @@ fn only_plugin_tools_are_permissive() {
 #[test]
 fn only_the_pinned_tor_is_started() {
     let launcher = "src/routes/adapters/tor/src/own.rs";
+    // Starts only the app itself, to decode a picture.
+    let helper = "src/pictures/adapters/helper/src/lib.rs";
+    let user = "src/apps/desktop/src/pictures.rs";
     for (path, source) in files("src", ".rs") {
         let starts = source.contains("Command::new(");
         let is_test = path.contains("/tests/");
         assert!(
-            !starts || is_test || path == launcher,
+            !starts || is_test || path == launcher || path == helper,
             "ADR-0029: {path} must not start other programs"
         );
+        assert!(
+            is_test || !source.contains("Helper::new("),
+            "ADR-0029: {path} could start any program. Use `Helper::own`"
+        );
+        assert!(
+            is_test || path == user || !source.contains("Helper::own("),
+            "ADR-0029: only {user} starts the app again"
+        );
     }
+    assert!(
+        read(helper).contains("let this = std::env::current_exe()?;")
+            && read(helper).contains("Ok(Self::new(this, [argument.into()], patience))")
+            && read(user).contains("Helper::own(decoding::ARGUMENT, "),
+        "ADR-0029: the app starts only itself, with one fixed argument"
+    );
     let launcher = read(launcher);
     assert!(
         launcher.contains("if !(self.own.is_genuine)(&self.own.folder)"),

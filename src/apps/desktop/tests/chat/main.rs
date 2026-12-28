@@ -9,7 +9,11 @@ mod checking;
 mod forms;
 mod introducing;
 mod list;
+#[path = "../shared/photo.rs"]
+mod photo;
+mod pictures;
 mod public;
+mod relay;
 mod strangers;
 
 use alkanet_messaging_core::State;

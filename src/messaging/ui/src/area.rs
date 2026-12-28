@@ -6,7 +6,9 @@
 use crate::parts::{note, problem, round_button};
 use crate::screen::{Panel, Screen};
 use crate::signs::BACK;
-use crate::{about, chat, checking, forms, introducing, invites, new_chat, public, telling, tr};
+use crate::{
+    about, chat, checking, forms, introducing, invites, new_chat, pictures, public, telling, tr,
+};
 use alkanet_messaging_core::Standing;
 use rune::tok::Theme;
 use rune::{El, ScrollSpec, col, row};
@@ -37,6 +39,17 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
             introducing::meet(body, screen, (chat, suggestion), theme)
         }
         (Panel::About, Some(chat)) => about::view(body, screen, chat, theme),
+        (Panel::SendPicture(to), Some(chat)) if *to == chat.with => {
+            pictures::before_sending(body, screen, &chat.name, theme)
+        }
+        (Panel::Picture(id), Some(chat)) => {
+            let message = chat.messages.iter().find(|message| message.id == *id);
+            let Some(message) = message else {
+                return chat::view(area, screen, chat, theme);
+            };
+            let area = area.child(bar(screen, theme));
+            return pictures::large(area, screen, message, theme);
+        }
         (Panel::Delete, Some(chat)) => forms::delete(body, chat, theme),
         (Panel::Direct, Some(chat)) => forms::direct(body, chat, theme),
         (_, Some(chat)) if chat.standing == Standing::Requested => {
@@ -54,12 +67,6 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
 
 /// With an arrow that leads back, always at the same place.
 fn page(screen: &Screen, body: El, theme: &Theme) -> El {
-    let bar = row().w_full().h(56.0).px(12.0).center_y();
-    let bar = if screen.panel == Panel::Chat {
-        bar
-    } else {
-        bar.child(round_button("back", &BACK, tr!("button.back"), theme).on_press(Screen::back))
-    };
     let body = row()
         .w_full()
         .px(20.0)
@@ -69,7 +76,20 @@ fn page(screen: &Screen, body: El, theme: &Theme) -> El {
         .child(row().grow(1.0));
     let body = col().key("page").w_full().child(body);
     let body = body.scroll(ScrollSpec::default()).grow(1.0).min_h(0.0);
-    col().w_full().h_full().child(bar).child(body)
+    col()
+        .w_full()
+        .h_full()
+        .child(bar(screen, theme))
+        .child(body)
+}
+
+fn bar(screen: &Screen, theme: &Theme) -> El {
+    let bar = row().w_full().h(56.0).px(12.0).center_y();
+    if screen.panel == Panel::Chat {
+        bar
+    } else {
+        bar.child(round_button("back", &BACK, tr!("button.back"), theme).on_press(Screen::back))
+    }
 }
 
 impl Panel {

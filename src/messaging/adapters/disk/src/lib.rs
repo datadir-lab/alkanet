@@ -11,7 +11,7 @@ mod row;
 mod tests;
 
 pub use accounts::{Account, share, split};
-pub use files::{exists, holds_exactly};
+pub use files::{exists, holds_exactly, read_chosen};
 
 use crate::files::{KeyFile, KeyFolder};
 use alkanet_crypto_core::{CryptoError, Drawer, Identity, Random, Vault};

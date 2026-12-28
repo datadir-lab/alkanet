@@ -6,16 +6,17 @@
 use alkanet_crypto_core::Identity;
 use alkanet_envelope_core::{Address, EventId};
 use alkanet_messaging_core::{
-    Compared, Doubt, Message, Names, Obstacle, Standing, State, Suggestion, Trouble, Way,
+    Compared, Doubt, Message, Names, Obstacle, Picture, Standing, State, Suggestion, Trouble, Way,
 };
-use alkanet_messaging_ui::{Account, Backend, Chat, ChatId, Public, Unused, Visible, Wanted};
+use alkanet_messaging_ui::{Account, Backend, Chat, ChatId, Look, Public, Unused, Visible, Wanted};
 use alkanet_routes_core::Mode;
 
 /// In minutes.
 const NOW: u64 = 30_000_000;
-const AGES: [u64; 6] = [3_000, 2_990, 185, 184, 3, 0];
+const AGES: [u64; 7] = [3_000, 2_990, 185, 184, 183, 3, 0];
 
-const TALK: [(&str, State); 6] = [
+/// A message without text is a picture.
+const TALK: [(&str, State); 7] = [
     ("Are you coming to the garden on Sunday?", State::Received),
     ("Yes! I will bring the tomato plants 🍅", State::Delivered),
     (
@@ -23,6 +24,7 @@ const TALK: [(&str, State); 6] = [
          back, and nobody knows where the other one went.",
         State::Received,
     ),
+    ("", State::Received),
     ("Will do", State::Delivered),
     ("What time?", State::Sent),
     ("I am at the gate", State::Waiting),
@@ -51,18 +53,20 @@ pub fn suggested(invite: &str) -> Suggestion {
 }
 
 /// People who only exist in pictures.
+#[derive(Default)]
 pub struct Pretended {
     /// Before the first chat.
     pub is_alone: bool,
+    pub chosen: Option<Look>,
 }
 
 impl Backend for Pretended {
     fn chats(&self) -> Vec<Chat> {
         let message = |(age, (text, state)): (&u64, &(&str, State))| Message {
-            id: EventId([0; 16]),
+            id: EventId([u8::from(!text.is_empty()); 16]),
             at: (NOW - age) * 60_000,
             text: (*text).to_owned(),
-            picture: None,
+            picture: Picture::whole(b"pretended").filter(|_| text.is_empty()),
             state: *state,
         };
         let chat = |(number, name): (u8, &str), talk: &[(&str, State)]| Chat {

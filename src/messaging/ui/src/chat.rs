@@ -8,7 +8,7 @@ use crate::chats::{Chat, ago};
 use crate::parts::{accent, avatar, note, pill, problem, warning};
 use crate::screen::Screen;
 use crate::signs::{DELIVERED, FAILED, NEXT, SEND, SENT, WAITING, sign};
-use crate::{checking, introducing, invites};
+use crate::{checking, introducing, invites, pictures};
 use crate::{tr, tr_count};
 use alkanet_messaging_core::{Message, Obstacle, Standing, State};
 use alkanet_routes_core::Mode;
@@ -37,7 +37,7 @@ pub fn view(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     if chat.standing == Standing::Blocked || chat.asked {
         area
     } else {
-        area.child(composer(screen, theme))
+        pictures::takes_files(area.child(composer(screen, theme)), chat.with)
     }
 }
 
@@ -124,13 +124,23 @@ fn messages(screen: &Screen, chat: &Chat, theme: &Theme) -> El {
         messages = messages.child(pill(origin, theme).key("origin"));
     }
     let mut before = None;
+    let pictures = chat.messages.iter().filter(|one| one.picture.is_some());
+    let mut older = pictures.count().saturating_sub(pictures::NEWEST);
     for (index, message) in chat.messages.iter().enumerate() {
         let age = chat.age(message);
         if before.is_none_or(|before: u64| before.saturating_sub(age) >= PAUSE) {
             messages = messages.child(pill(ago(age), theme));
         }
         before = Some(age);
-        messages = messages.child(bubble(index, message, theme));
+        let content = match &message.picture {
+            Some(picture) => {
+                let is_new = older == 0;
+                older = older.saturating_sub(1);
+                pictures::in_chat(screen, message, picture, is_new, theme)
+            }
+            None => words(message, theme),
+        };
+        messages = messages.child(bubble(index, message, content, theme));
     }
     if chat.standing == Standing::Unconfirmed {
         let waiting = if chat.asked {
@@ -147,19 +157,24 @@ fn messages(screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     }
 }
 
-fn bubble(index: usize, message: &Message, theme: &Theme) -> El {
+fn words(message: &Message, theme: &Theme) -> El {
     let received = message.state == State::Received;
-    let color = if received { theme.card } else { accent() };
-    let content = text(content_of(message))
+    let content = text(message.text.clone())
         .font(type_::BODY.lh(19.0))
         .color(if received { theme.text } else { Color::WHITE })
         .shrink()
         .min_w(0.0)
         .wrap()
         .selectable(true);
+    row().px(8.0).py(4.0).shrink().min_w(0.0).child(content)
+}
+
+fn bubble(index: usize, message: &Message, content: El, theme: &Theme) -> El {
+    let received = message.state == State::Received;
+    let color = if received { theme.card } else { accent() };
     let bubble = row()
-        .px(12.0)
-        .py(8.0)
+        .px(4.0)
+        .py(4.0)
         .gap(8.0)
         .items_end()
         .radius(16.0)
@@ -179,7 +194,8 @@ fn bubble(index: usize, message: &Message, theme: &Theme) -> El {
     let mark = row()
         .role("image")
         .label(label)
-        .h(17.0)
+        .h(24.0)
+        .pr(6.0)
         .center_y()
         .child(sign(which, 14.0, Color::WHITE));
     let line = line.child(spacer());
@@ -245,19 +261,7 @@ fn composer(screen: &Screen, theme: &Theme) -> El {
         .py(12.0)
         .gap(8.0)
         .items_end()
+        .child(pictures::attach_button(theme))
         .child(input)
         .child(send)
-}
-
-/// What a message says, or something about it if it is no text.
-fn content_of(message: &Message) -> String {
-    let Some(picture) = &message.picture else {
-        return message.text.clone();
-    };
-    let (arrived, parts) = (picture.arrived(), usize::from(picture.parts()));
-    if arrived < parts {
-        tr!("chat.picture.arriving", arrived = arrived, parts = parts)
-    } else {
-        tr!("chat.picture").to_owned()
-    }
 }

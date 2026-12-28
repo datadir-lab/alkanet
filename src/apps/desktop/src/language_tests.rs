@@ -21,7 +21,7 @@ fn of_people() -> Vec<String> {
         "alkanet-public:pretended",
     ];
     let mut texts = typed.map(str::to_owned).to_vec();
-    for chat in (Pretended { is_alone: false }).chats() {
+    for chat in Pretended::default().chats() {
         texts.extend(chat.messages.into_iter().map(|message| message.text));
         texts.extend([chat.name, chat.claimed]);
     }
@@ -34,11 +34,7 @@ fn has_words(text: &str) -> bool {
 }
 
 pub fn screen_for(scene: fn(&mut Screen), window: (f32, f32)) -> Runtime<Screen> {
-    let mut screen = Screen::new(
-        Box::new(|_| Ok(Box::new(Pretended { is_alone: false }))),
-        false,
-        12,
-    );
+    let mut screen = Screen::new(Box::new(|_| Ok(Box::new(Pretended::default()))), false, 12);
     scene(&mut screen);
     let env = Env {
         system_dark: true,
