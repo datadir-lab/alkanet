@@ -9,12 +9,13 @@ use crate::invites::Unused;
 use crate::pictures::Album;
 use crate::public::Public;
 use crate::searching::Wanted;
+use crate::sound::Voice;
 use alkanet_envelope_core::Address;
 use alkanet_messaging_core::{Compared, Names, Suggestion, Way};
 use alkanet_routes_core::Mode;
 
 /// The running client. Errors are sentences for people.
-pub trait Backend: Album {
+pub trait Backend: Album + Voice {
     fn chats(&self) -> Vec<Chat>;
 
     /// Our own name in an account.

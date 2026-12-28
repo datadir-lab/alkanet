@@ -5,7 +5,8 @@
 
 use crate::public::code;
 use alkanet_crypto_core::{Identity, Sessions};
-use alkanet_messaging_core::{Client, Doubt, Standing, State};
+use alkanet_envelope_core::Media;
+use alkanet_messaging_core::{Attachment, Client, Doubt, Message, Standing, State};
 use std::collections::BTreeMap;
 
 /// Remembers what was already printed.
@@ -47,10 +48,7 @@ impl News {
                 if known.get(index) == Some(&message.state) {
                     continue;
                 }
-                let text = match message.picture {
-                    Some(_) => "(a picture, which cannot be shown here)".to_owned(),
-                    None => printable(&message.text),
-                };
+                let text = said(message);
                 lines.push(match message.state {
                     State::Received => format!("from {name}: {text}"),
                     state => format!("to {name} ({}): {text}", describe(state)),
@@ -63,6 +61,14 @@ impl News {
                 .collect();
         }
         lines
+    }
+}
+
+fn said(message: &Message) -> String {
+    match message.attachment.as_ref().map(Attachment::media) {
+        Some(Media::Picture) => "(a picture, which cannot be shown here)".to_owned(),
+        Some(Media::Voice) => "(a voice message, which cannot be played here)".to_owned(),
+        None => printable(&message.text),
     }
 }
 

@@ -3,9 +3,9 @@
 
 //! What a person can do.
 
+use crate::attachments::Attachment;
 use crate::contact::{Contact, Message, State};
 use crate::mailbox::Mailbox;
-use crate::pictures::Picture;
 use crate::records::Part;
 use crate::saving::Unsaved;
 use crate::searching::Search;
@@ -169,7 +169,7 @@ impl<S: Sessions> Client<S> {
             id,
             at: moment.now,
             text: text.to_string(),
-            picture: None,
+            attachment: None,
             state: State::Waiting,
         };
         self.append(to, message)?;
@@ -188,7 +188,11 @@ impl<S: Sessions> Client<S> {
     pub(crate) fn append(&mut self, with: Identity, message: Message) -> Result<(), CommandError> {
         let contact = self.contacts.get_mut(&with);
         let contact = contact.ok_or(CommandError::UnknownContact)?;
-        let pieces: Vec<u8> = message.picture.iter().flat_map(Picture::numbers).collect();
+        let pieces: Vec<u8> = message
+            .attachment
+            .iter()
+            .flat_map(Attachment::numbers)
+            .collect();
         let position = contact.append(message);
         self.unsaved.mark(Part::Message(with, position));
         for piece in pieces {

@@ -19,6 +19,7 @@ members = [
     "src/routes/adapters/direct",
     "src/routes/adapters/tor",
     "src/routes/core",
+    "src/voice/core",
     "tests/architecture",
     "tests/e2e",
     "tests/support",
@@ -45,6 +46,7 @@ alkanet-messaging-driver = { path = "src/messaging/adapters/driver", version = "
 alkanet-messaging-ui = { path = "src/messaging/ui", version = "0.0.0" }
 alkanet-pictures-core = { path = "src/pictures/core", version = "0.0.0" }
 alkanet-pictures-helper = { path = "src/pictures/adapters/helper", version = "0.0.0" }
+alkanet-voice-core = { path = "src/voice/core", version = "0.0.0" }
 alkanet-relays-core = { path = "src/relays/core", version = "0.0.0" }
 alkanet-routes-core = { path = "src/routes/core", version = "0.0.0" }
 alkanet-routes-direct = { path = "src/routes/adapters/direct", version = "0.0.0" }
@@ -86,10 +88,12 @@ features = [
     "headless",
     "icons",
     "jpeg-encode",
+    "macos-media",
     "metal-backend",
     "native-file-dialog",
     "text-edit",
     "text-full",
+    "windows-media",
     "x11",
 ]
 

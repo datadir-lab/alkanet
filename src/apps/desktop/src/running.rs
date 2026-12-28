@@ -6,7 +6,8 @@
 use crate::errors::explain;
 use crate::pictures::Pictures;
 use crate::saved::{self, Opened, Store};
-use crate::{Changed, accounts, route};
+use crate::voice::Voices;
+use crate::{Changed, Equipment, accounts, route};
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};
 use alkanet_envelope_core::Address;
 use alkanet_identity_core::{Invite, PublicAddress};
@@ -15,7 +16,6 @@ use alkanet_messaging_core::{
 };
 use alkanet_messaging_driver::{Device, Surroundings};
 use alkanet_messaging_ui::{Account, Backend, Chat, ChatId, Public, Unused, Visible, Wanted, tr};
-use alkanet_pictures_helper::Helper;
 use alkanet_routes_core::Mode;
 use alkanet_routes_tor::Tor;
 use std::sync::Arc;
@@ -31,11 +31,13 @@ pub struct Running {
     store: Store,
     tor: Arc<Tor>,
     pub(crate) pictures: Pictures,
+    pub(crate) voices: Voices,
 }
 
 impl Running {
-    pub fn start(opened: Opened, tor: Arc<Tor>, helper: Option<Helper>, changed: &Changed) -> Self {
-        let pictures = Pictures::start(helper, Arc::clone(changed));
+    pub fn start(opened: Opened, tor: Arc<Tor>, equipment: Equipment, changed: &Changed) -> Self {
+        let pictures = Pictures::start(equipment.helper, Arc::clone(changed));
+        let voices = Voices::new(equipment.sounds, Arc::clone(changed));
         let changed = Arc::clone(changed);
         let used = Arc::clone(&tor);
         let host = move |client, store| {
@@ -57,6 +59,7 @@ impl Running {
             store,
             tor,
             pictures,
+            voices,
         }
     }
 
@@ -282,6 +285,7 @@ impl Backend for Running {
 
     fn forget(&mut self, contact: ChatId) -> Result<(), String> {
         self.pictures.forget(contact);
+        self.voices.forget(contact);
         let forgotten = self
             .of(contact.account)?
             .act(|client, _| client.forget(contact.with));

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Pictures travel inside the chat, in several events. See ADR-0040.
+//! Pictures and recordings travel inside the chat, in several events. See ADR-0040.
 
 use crate::people::*;
 use alkanet_crypto_core::Identity;
-use alkanet_envelope_core::{Body, Envelope, EventId, MAX_PIECE};
-use alkanet_messaging_core::{CommandError, MAX_PICTURE, Message, State};
+use alkanet_envelope_core::{Body, Envelope, EventId, MAX_PIECE, Media};
+use alkanet_messaging_core::{CommandError, MAX_ATTACHMENT, Message, State};
 use alkanet_relays_core::{Refusal, Response};
 use alkanet_routes_core::Mode::Fast;
 
@@ -17,7 +17,7 @@ fn sample() -> Vec<u8> {
 }
 
 fn send(someone: &mut Someone, to: Identity, picture: &[u8]) -> Result<EventId, CommandError> {
-    someone.act(|client, moment| client.send_picture(to, picture, moment))
+    someone.act(|client, moment| client.attach(to, Media::Picture, picture, moment))
 }
 
 fn last(someone: &Someone, with: Identity) -> &Message {
@@ -26,7 +26,7 @@ fn last(someone: &Someone, with: Identity) -> &Message {
 }
 
 fn shown(someone: &Someone, with: Identity) -> Option<Vec<u8>> {
-    last(someone, with).picture.as_ref()?.bytes()
+    last(someone, with).attachment.as_ref()?.bytes()
 }
 
 /// A picture on the way from Ana to Ben.
@@ -38,8 +38,9 @@ fn on_the_way(ana: &mut Someone) -> Vec<Envelope> {
 }
 
 fn piece(picture: u8, part: u8, parts: u8) -> Body {
-    Body::Picture {
-        picture: EventId([picture; 16]),
+    Body::Piece {
+        media: Media::Picture,
+        of: EventId([picture; 16]),
         part,
         parts,
         bytes: vec![part; 3],
@@ -68,7 +69,7 @@ fn pieces_may_come_in_any_order_twice_and_after_a_restart() {
     sent.reverse();
     let rest = sent.split_off(1);
     assert_eq!(ben.exchange(sent.clone()), [], "no receipt for a part");
-    let picture = last(&ben, ANA).picture.clone().unwrap();
+    let picture = last(&ben, ANA).attachment.clone().unwrap();
     assert_eq!((picture.arrived(), picture.parts()), (1, 3));
     assert_eq!(picture.bytes(), None);
     ben.restart(|_| ());
@@ -114,12 +115,12 @@ fn a_picture_fails_as_a_whole() {
 #[test]
 fn pictures_have_a_limit_and_nothing_is_sent_beyond_it() {
     let (mut ana, _) = ana_and_ben();
-    for picture in [vec![1; MAX_PICTURE + 1], Vec::new()] {
+    for picture in [vec![1; MAX_ATTACHMENT + 1], Vec::new()] {
         assert_eq!(send(&mut ana, BEN, &picture), Err(CommandError::TooLong));
     }
     assert_eq!(send(&mut ana, EVE, &[1]), Err(CommandError::UnknownContact));
     assert_eq!(ana.exchange(Vec::new()), []);
-    assert!(send(&mut ana, BEN, &vec![1; MAX_PICTURE]).is_ok());
+    assert!(send(&mut ana, BEN, &vec![1; MAX_ATTACHMENT]).is_ok());
 }
 
 /// An attack: change what was already shown, or fill the chat with contradictions.
@@ -132,8 +133,9 @@ fn a_picture_cannot_be_exchanged_piece_by_piece() {
     }
     let before = shown(&ben, ANA);
     assert_eq!(before, Some(vec![0, 0, 0, 1, 1, 1]));
-    let other = Body::Picture {
-        picture: EventId([7; 16]),
+    let other = Body::Piece {
+        media: Media::Picture,
+        of: EventId([7; 16]),
         part: 0,
         parts: 2,
         bytes: vec![9; 3],
@@ -157,8 +159,9 @@ fn a_picture_cannot_take_the_place_of_a_message() {
     ben.exchange(ana.exchange(Vec::new()));
     let hers = last(&ben, ANA).id;
     for id in [ours, hers] {
-        let body = Body::Picture {
-            picture: id,
+        let body = Body::Piece {
+            media: Media::Picture,
+            of: id,
             part: 0,
             parts: 1,
             bytes: vec![1],
@@ -169,7 +172,7 @@ fn a_picture_cannot_take_the_place_of_a_message() {
     let messages = &ben.client.contacts()[&ANA].messages;
     let texts: Vec<_> = messages.iter().map(|message| &*message.text).collect();
     assert_eq!(texts, ["mine", "hers"]);
-    assert!(messages.iter().all(|message| message.picture.is_none()));
+    assert!(messages.iter().all(|message| message.attachment.is_none()));
 }
 
 /// An attack: show something to a person who has not agreed to anything.
@@ -193,4 +196,43 @@ fn strangers_cannot_send_pictures() {
     ana.exchange(vec![picture]);
     assert_eq!(ana.client.contacts()[&EVE].messages, []);
     assert_eq!(send(&mut ana, EVE, &[1]), Err(CommandError::NotAllowed));
+}
+
+#[test]
+fn a_recording_stays_a_recording() {
+    let (mut ana, mut ben) = ana_and_ben();
+    let sound = sample();
+    ana.act(|client, moment| client.attach(BEN, Media::Voice, &sound, moment))
+        .expect("it is small enough");
+    ben.exchange(ana.exchange(Vec::new()));
+    ana.restart(|_| ());
+    ben.restart(|_| ());
+    for (someone, with) in [(&ana, BEN), (&ben, ANA)] {
+        let attachment = last(someone, with).attachment.as_ref().unwrap();
+        assert_eq!(attachment.media(), Media::Voice);
+        assert_eq!(attachment.bytes(), Some(sample()));
+    }
+}
+
+/// An attack: let one decoder read what was meant for another.
+#[test]
+fn a_recording_cannot_become_a_picture() {
+    let (mut ana, mut ben) = ana_and_ben();
+    let of_voice = Body::Piece {
+        media: Media::Voice,
+        of: EventId([7; 16]),
+        part: 0,
+        parts: 2,
+        bytes: vec![1],
+    };
+    for body in [of_voice, piece(7, 1, 2)] {
+        let sent = from_ana(&mut ana, body);
+        ben.exchange(vec![sent]);
+    }
+    let attachment = last(&ben, ANA).attachment.as_ref().unwrap();
+    assert_eq!(
+        (attachment.media(), attachment.arrived()),
+        (Media::Voice, 1)
+    );
+    assert_eq!(ben.client.contacts()[&ANA].unreadable, 1);
 }

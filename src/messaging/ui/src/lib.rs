@@ -24,8 +24,10 @@ mod screen;
 mod searching;
 mod side;
 mod signs;
+mod sound;
 mod start;
 mod telling;
+mod voice;
 pub mod words;
 
 pub use backend::{Backend, Connect, Refusal, Start};
@@ -38,6 +40,7 @@ pub use pictures::{Album, Look, Size};
 pub use public::{Public, Visible};
 pub use screen::{Panel, Screen};
 pub use searching::Wanted;
+pub use sound::{DRAFT_LINES, Draft, LINES, Line, Playing, Sound, Speed, Voice};
 
 use rune::{Cx, El, tok};
 

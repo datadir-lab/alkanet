@@ -8,8 +8,9 @@ use crate::chats::{Chat, ago};
 use crate::parts::{accent, avatar, note, pill, problem, warning};
 use crate::screen::Screen;
 use crate::signs::{DELIVERED, FAILED, NEXT, SEND, SENT, WAITING, sign};
-use crate::{checking, introducing, invites, pictures};
+use crate::{checking, introducing, invites, pictures, voice};
 use crate::{tr, tr_count};
+use alkanet_envelope_core::Media;
 use alkanet_messaging_core::{Message, Obstacle, Standing, State};
 use alkanet_routes_core::Mode;
 use rune::tok::{Theme, type_};
@@ -124,7 +125,7 @@ fn messages(screen: &Screen, chat: &Chat, theme: &Theme) -> El {
         messages = messages.child(pill(origin, theme).key("origin"));
     }
     let mut before = None;
-    let pictures = chat.messages.iter().filter(|one| one.picture.is_some());
+    let pictures = chat.messages.iter().filter(|one| is_picture(one));
     let mut older = pictures.count().saturating_sub(pictures::NEWEST);
     for (index, message) in chat.messages.iter().enumerate() {
         let age = chat.age(message);
@@ -132,7 +133,10 @@ fn messages(screen: &Screen, chat: &Chat, theme: &Theme) -> El {
             messages = messages.child(pill(ago(age), theme));
         }
         before = Some(age);
-        let content = match &message.picture {
+        let content = match &message.attachment {
+            Some(recording) if recording.media() == Media::Voice => {
+                voice::in_chat(screen, message, recording, theme)
+            }
             Some(picture) => {
                 let is_new = older == 0;
                 older = older.saturating_sub(1);
@@ -155,6 +159,11 @@ fn messages(screen: &Screen, chat: &Chat, theme: &Theme) -> El {
         count => messages
             .child(note(tr_count!("chat.unreadable", u64::from(count)), theme).key("unreadable")),
     }
+}
+
+fn is_picture(message: &Message) -> bool {
+    let attachment = message.attachment.as_ref();
+    attachment.is_some_and(|attachment| attachment.media() == Media::Picture)
 }
 
 fn words(message: &Message, theme: &Theme) -> El {
@@ -219,6 +228,10 @@ fn progress(state: State) -> Option<(&'static Icon, &'static str)> {
 }
 
 fn composer(screen: &Screen, theme: &Theme) -> El {
+    let recording = screen.recording.as_ref();
+    if let Some(draft) = recording.filter(|draft| Some(draft.to) == screen.open) {
+        return voice::recorder(screen, draft, theme);
+    }
     let input = text_input(&screen.draft, type_::BODY.lh(20.0))
         .key("draft")
         .label(tr!("chat.message"))
@@ -238,23 +251,11 @@ fn composer(screen: &Screen, theme: &Theme) -> El {
         .border(1.0, theme.card_border)
         .child(input);
     let is_empty = screen.draft.text.trim().is_empty();
-    let send = row()
-        .key("send")
-        .role("button")
-        .label(tr!("chat.send"))
-        .focusable(true)
-        .w(40.0)
-        .h(40.0)
-        .center()
-        .radius(20.0)
-        .fill(if is_empty {
-            theme.control_track
-        } else {
-            accent()
-        })
-        .press_scale(0.95)
-        .on_press(Screen::send)
-        .child(sign(&SEND, 20.0, Color::WHITE));
+    let send = if is_empty {
+        voice::microphone()
+    } else {
+        voice::sending_button("send", &SEND, tr!("chat.send")).on_press(Screen::send)
+    };
     row()
         .w_full()
         .px(16.0)

@@ -3,12 +3,12 @@
 
 //! Brings a client back from what was saved.
 
+use crate::attachments::Attachment;
 use crate::checking::Check;
 use crate::client::{Client, Profile};
 use crate::contact::{Contact, Destination, Message, Outgoing, State};
 use crate::listing::Listing;
 use crate::mailbox::{Mailbox, Offer};
-use crate::pictures::Picture;
 use crate::receipts::Receipts;
 use crate::records::{self, Part, Records};
 use crate::searching::Search;
@@ -120,7 +120,7 @@ impl<S: Sessions> Client<S> {
             Part::Piece(chat, position, number) => {
                 let position = usize::try_from(position).map_err(|_| Damaged)?;
                 let message = self.known(chat)?.messages.get_mut(position);
-                let picture = message.and_then(|message| message.picture.as_mut());
+                let picture = message.and_then(|message| message.attachment.as_mut());
                 picture.ok_or(Damaged)?.add(number, value.sized()?)?;
             }
         }
@@ -250,7 +250,7 @@ impl Message {
             .number(self.at)
             .byte(records::state_number(self.state))
             .sized(self.text.as_bytes());
-        Picture::write(self.picture.as_ref(), writer)
+        Attachment::write(self.attachment.as_ref(), writer)
     }
 
     fn read(value: &mut Reader<'_>) -> Result<Self, FormatError> {
@@ -259,7 +259,7 @@ impl Message {
             at: value.number()?,
             state: records::read_state(value)?,
             text: value.text()?,
-            picture: Picture::read(value)?,
+            attachment: Attachment::read(value)?,
         })
     }
 }

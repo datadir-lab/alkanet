@@ -3,10 +3,10 @@
 
 //! Which changes of a client have to be saved.
 
+use crate::attachments::Attachment;
 use crate::client::{Client, CommandError};
 use crate::contact::Contact;
 use crate::mailbox::Mailbox;
-use crate::pictures::Picture;
 use crate::records::{self, Changes, Part, Records};
 use crate::searching::Search;
 use alkanet_crypto_core::{CryptoError, Identity, Sessions};
@@ -91,7 +91,7 @@ impl<S: Sessions> Client<S> {
             parts.extend([Part::Contact(*chat), Part::Session(*chat)]);
             for (at, message) in (0..).zip(&contact.messages) {
                 parts.push(Part::Message(*chat, at));
-                let pieces = message.picture.iter().flat_map(Picture::numbers);
+                let pieces = message.attachment.iter().flat_map(Attachment::numbers);
                 parts.extend(pieces.map(|piece| Part::Piece(*chat, at, piece)));
             }
             let waiting = contact.outbox.iter();
@@ -137,7 +137,7 @@ impl<S: Sessions> Client<S> {
                 contact.and_then(|contact| Some(contact.message(position)?.write()))
             }
             Part::Piece(_, position, number) => contact.and_then(|contact| {
-                let picture = contact.message(position)?.picture.as_ref();
+                let picture = contact.message(position)?.attachment.as_ref();
                 picture?.write_piece(number)
             }),
             Part::Outgoing(_, number) => contact.and_then(|contact| {
