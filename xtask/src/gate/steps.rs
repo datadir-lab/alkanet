@@ -17,6 +17,8 @@ pub enum Step {
     StagedSecrets,
     Secrets,
     TorRelease,
+    Toolchain,
+    AgentConfig,
 }
 
 type Commands = &'static [&'static [&'static str]];
@@ -79,6 +81,9 @@ impl Step {
             ]],
             Self::Secrets => &[&["gitleaks", "git", "--redact", "--no-banner"]],
             Self::TorRelease => &[&["cargo", "xtask", "tor-release"]],
+            Self::Toolchain => &[&["cargo", "xtask", "toolchain"]],
+            // Vendored unchanged from the maintainers' shared standard. See ADR-0051.
+            Self::AgentConfig => &[&["python3", "scripts/guardrails/agent-config-check.py"]],
         }
     }
 
@@ -93,7 +98,13 @@ impl Step {
 }
 
 const COMMIT: &[Step] = &[Step::Format, Step::StagedSecrets];
-const CHECKS: &[Step] = &[Step::Format, Step::Lint, Step::Build, Step::Test];
+const CHECKS: &[Step] = &[
+    Step::Toolchain,
+    Step::Format,
+    Step::Lint,
+    Step::Build,
+    Step::Test,
+];
 const POLICY: &[Step] = &[
     Step::Dependencies,
     Step::Vulnerabilities,
@@ -102,6 +113,7 @@ const POLICY: &[Step] = &[
     Step::WorkflowLock,
     Step::Secrets,
     Step::TorRelease,
+    Step::AgentConfig,
 ];
 
 pub fn for_gate(name: &str) -> Option<Vec<Step>> {

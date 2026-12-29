@@ -1,0 +1,5 @@
+{
+  "about": "Scripts that were over the limit of ADR-0052 when it started. They may only shrink. None today.",
+  "limit": 400,
+  "files": {}
+}

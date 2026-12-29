@@ -59,3 +59,54 @@ fn guardrails_list_every_accepted_adr() {
         );
     }
 }
+
+fn adr_files() -> Vec<(String, String)> {
+    files("docs/adr", ".md")
+        .into_iter()
+        .filter(|(path, _)| !path.ends_with("/README.md"))
+        .collect()
+}
+
+#[test]
+fn every_adr_has_a_valid_status_on_line_three() {
+    for (path, content) in adr_files() {
+        let status = content.lines().nth(2).unwrap_or_default();
+        let status = status.strip_prefix("- **Status:** ").unwrap_or_default();
+        let superseded = status
+            .strip_prefix("Superseded by ")
+            .is_some_and(|by| cited_adrs(by).len() == 1);
+        assert!(
+            ["Proposed", "Accepted"].contains(&status) || superseded,
+            "ADR-0001: line 3 of {path} must be `- **Status:** Proposed`, `Accepted` or              `Superseded by ADR-NNNN`"
+        );
+    }
+}
+
+#[test]
+fn the_index_lists_every_adr() {
+    let index = read("docs/adr/README.md");
+    for (path, _) in adr_files() {
+        let name = path.rsplit('/').next().unwrap_or_default();
+        assert!(
+            index.contains(&format!("]({name})")),
+            "ADR-0001: docs/adr/README.md does not list {name}"
+        );
+    }
+}
+
+#[test]
+fn decision_tests_are_neither_empty_nor_ignored() {
+    // Written in two parts, so that this file does not find itself.
+    let ignore = concat!("#[ig", "nore");
+    for (path, source) in &files("tests/architecture", ".rs") {
+        let lines: Vec<&str> = source.lines().map(str::trim).collect();
+        for window in lines.windows(3).filter(|window| window[0] == "#[test]") {
+            assert!(
+                !window[1].starts_with(ignore),
+                "ADR-0001: {path} ignores a test"
+            );
+            let empty = window[1].ends_with("{}") || (window[1].ends_with('{') && window[2] == "}");
+            assert!(!empty, "ADR-0001: {path} has an empty test: {}", window[1]);
+        }
+    }
+}
