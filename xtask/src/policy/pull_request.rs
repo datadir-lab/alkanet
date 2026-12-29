@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Pull requests: title, description, linked issues, milestone, sign-off and assignee.
+//! Pull requests: title, commits, description, linked issues, milestone, sign-off and assignee.
 
-use super::{attribution, commit, issues, signoff, variable};
+use super::{attribution, commit, history, issues, signoff, variable};
 
 const SECTIONS: [&str; 2] = ["## Changes", "## Known risks"];
 
@@ -21,7 +21,9 @@ A pull request description has exactly two sections, containing only bullet poin
 
 /// Checks the pull request that CI describes in environment variables.
 pub fn check_environment() -> Result<(), String> {
-    commit::check_message(&variable("PR_TITLE")?)?;
+    // The issue key of the maintainers' tracker is optional, so outside contributors can leave it out.
+    commit::check_title(&variable("PR_TITLE")?, false)?;
+    history::check_pull_request()?;
     // Dependency bots write their own descriptions and cannot be assigned.
     if variable("PR_AUTHOR_TYPE")? == "Bot" {
         return Ok(());

@@ -42,10 +42,14 @@ CI runs the same commands. Please do not skip hooks.
 ## Commits and pull requests
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org), for example
-`feat(sync): resend unacknowledged envelopes`, and are signed off (see [Licence](#licence)). Allowed types: feat, fix, docs, style, refactor, perf,
-test, build, ci, chore, revert. Leave out tool and co-author attribution.
+`feat(sync): resend unacknowledged envelopes`, and are signed off (see [Licence](#licence)). The header
+has at most 100 characters, a lower case scope, and a subject without a full stop at the end. Allowed
+types: feat, fix, perf, refactor, docs, test, build, ci, chore, revert, style, deps, release, ops, content, ux, seo.
+Leave out tool attribution. All rules are in [the workflow guide](docs/guardrails/workflow.md).
 
-Pull requests are squash-merged, so the title becomes the commit and follows the same rule. The
+Pull requests are squash-merged, so the title becomes the commit and follows the same rule, with at most
+90 characters. Maintainers may end the title with the key of their tracker, such as `(KEY-12)`; you do
+not need one. The
 description has exactly two sections with only bullet points, the author is assigned, and the milestone is
 the one of a linked issue:
 

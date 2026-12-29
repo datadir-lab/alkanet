@@ -65,6 +65,12 @@ jobs:
       - run: rustup toolchain install
       - run: bash .github/scripts/install-tools.sh
       - run: cargo xtask gate policy
+      # The headers that a push added to main follow the convention. See ADR-0050.
+      - if: github.event_name == 'push'
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: cargo xtask check-main
       - name: Keep the SBOM
         uses: actions/upload-artifact@v7.0.2
         with:

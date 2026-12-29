@@ -5,6 +5,7 @@
 
 mod gate;
 mod policy;
+mod toolchain;
 mod tor;
 
 use std::process::ExitCode;
@@ -22,6 +23,8 @@ Usage: cargo xtask <command>
   tor-release         check the pinned Tor against the signature of the Tor Project
   commit-msg <file>   check a commit message file
   check-pr            check the pull request described by PR_* variables
+  check-main          check the headers that a push to main added (PUSH_BEFORE, PUSH_AFTER)
+  toolchain           check that the Rust in use is the one in rust-toolchain.toml
   sync-issues         update the issues linked from that pull request
   guard-pr            check a `gh pr` command given as hook input on stdin";
 
@@ -38,6 +41,8 @@ fn main() -> ExitCode {
         ["tor-release"] => (tor::release::check(), 1),
         ["commit-msg", path] => (policy::commit::check_file(path), 1),
         ["check-pr"] => (policy::pull_request::check_environment(), 1),
+        ["check-main"] => (policy::history::check_main(), 1),
+        ["toolchain"] => (toolchain::check(), 1),
         ["sync-issues"] => (policy::issues::sync(), 1),
         ["guard-pr"] => (policy::guard::check_stdin(), BLOCK),
         _ => (Err(USAGE.to_owned()), 1),

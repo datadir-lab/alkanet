@@ -1,0 +1,20 @@
+# What a machine needs for this repository's agent setup. See docs/guardrails/agent-config.md.
+# There is no .mcp.json and there are no skills: these are the programs that the hooks, the gate and
+# the rust-analyzer plugin call. A missing policy tool is skipped locally and runs in CI.
+programs:
+  - cargo          # rustup; rust-toolchain.toml pins the version
+  - git
+  - gh             # cargo xtask check-pr, sync-issues and the actions-lock extension
+  - lefthook
+  - python3        # scripts/guardrails/agent-config-check.py
+  - protoc
+  - rust-analyzer
+  - gitleaks
+  - cargo-deny
+  - syft
+  - grype
+  - actionlint
+  - zizmor
+  - gpg            # cargo xtask tor-release
+env: []            # no ${VAR} without a default: there is no .mcp.json
+capabilities: [lsp] # rust-analyzer-lsp is installed by the machine's language server setup

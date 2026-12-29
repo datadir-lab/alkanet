@@ -6,9 +6,12 @@
 mod attribution;
 pub mod commit;
 pub mod guard;
+pub mod history;
 pub mod issues;
 pub mod pull_request;
 mod signoff;
+#[cfg(test)]
+mod vectors;
 
 /// Reads an environment variable that the workflow sets.
 fn variable(name: &str) -> Result<String, String> {
