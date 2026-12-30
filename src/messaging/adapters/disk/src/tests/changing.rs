@@ -7,7 +7,7 @@ use super::{open, states, story};
 use crate::tests::fragile::Hardware;
 use crate::tests::glass::{Glass, Seeded};
 use crate::{ChangeError, Disk, OpenError};
-use alkanet_crypto_core::{CryptoError, Vault};
+use alkanet_crypto_core::{CryptoError, Identity, Vault};
 use alkanet_messaging_core::{Records, Store};
 use test_support::seeds::for_each_seed;
 
@@ -146,4 +146,22 @@ fn a_piece_of_a_picture_is_read_after_a_new_passphrase() {
     let (mut disk, found) = open_with(&hardware, NEW).unwrap();
     assert_eq!(found[&piece], Vec::<u8>::new(), "only its place in memory");
     assert_eq!(disk.read(&piece), Ok(Some(b"bytes".to_vec())));
+}
+
+#[test]
+fn a_chat_whose_key_was_not_saved_yet_gets_a_new_key_too() {
+    let hardware = Hardware::new(1, usize::MAX);
+    let mut disk = saved(&hardware);
+    let carla = Some(Identity([3; 33]));
+    hardware.restart_after(0);
+    assert!(disk.save(&super::change(carla, 1, Some(b"first"))).is_err());
+    hardware.restart();
+    change(&mut disk, OLD).unwrap();
+    disk.save(&super::change(carla, 1, Some(b"second")))
+        .unwrap();
+    drop(disk);
+    let (_, found) = open_with(&hardware, NEW).unwrap();
+    let mut expected = states().last().cloned().unwrap();
+    super::change(carla, 1, Some(b"second")).apply(&mut expected);
+    assert_eq!(found, expected);
 }

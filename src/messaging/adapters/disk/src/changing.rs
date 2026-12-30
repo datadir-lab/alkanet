@@ -44,15 +44,16 @@ impl<V: Vault> Disk<V> {
         renew: impl FnOnce(&[u8]) -> Result<V, CryptoError>,
         progress: &mut dyn FnMut(u64, u64),
     ) -> Result<(), ChangeError> {
+        // What is waiting goes into the key file and the old database first, so that the new keys cover every drawer
+        // and the copy is complete. Without anything waiting, this writes nothing.
+        self.save(&Changes::default())
+            .map_err(|NotSaved(reason)| ChangeError::Failed(reason))?;
         let refused = ChangeError::Refused(CryptoError::Invalid);
         let locked = self.folder.read().map_err(failed_change)?.ok_or(refused)?;
         let new = renew(&locked).map_err(ChangeError::Refused)?;
         if !new.is_changing() || self.vault.is_changing() {
             return Err(ChangeError::Refused(CryptoError::Invalid));
         }
-        // What is waiting goes into the old database first, so that the copy is complete.
-        self.save(&Changes::default())
-            .map_err(|NotSaved(reason)| ChangeError::Failed(reason))?;
         self.folder.remove_next().map_err(failed_change)?;
         if let Err(error) = self.copy(&new, progress) {
             // The space goes back. The old passphrase opens everything as before.

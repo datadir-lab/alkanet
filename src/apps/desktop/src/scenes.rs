@@ -257,6 +257,7 @@ fn voice(screen: &mut Screen, is_recording: bool) {
 
 /// The form for a new passphrase, and how the change goes.
 fn changing(screen: &mut Screen, change: Option<Change>) {
+    let wrong = change == Some(Change::Wrong);
     let connect = Box::new(move |_: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
         let change = change.clone();
         Ok(Box::new(Pretended {
@@ -268,7 +269,10 @@ fn changing(screen: &mut Screen, change: Option<Change>) {
     let _ = screen.enter();
     screen.open = Some(chat_id(1));
     screen.panel = Panel::NewPassphrase;
-    screen.current = SecretInput::new("pretended old");
+    if wrong {
+        // Before the refresh, which refuses what is in the field then.
+        screen.current = SecretInput::new("pretended old");
+    }
     screen.refresh();
 }
 
