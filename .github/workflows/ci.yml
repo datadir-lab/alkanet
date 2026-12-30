@@ -78,3 +78,27 @@ jobs:
           path: target/sbom/alkanet.cdx.json
           if-no-files-found: error
           retention-days: 90
+
+  # Started by hand from the Actions tab, never on a push (ADR-0033). The numbers are in the log.
+  measurements:
+    name: measurements
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - run: bash .github/scripts/install-protoc.sh
+        shell: bash
+      - uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            ~/.cargo/git/db
+            target
+          key: measurements-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'Cargo.toml') }}
+          restore-keys: measurements-
+      - run: cargo xtask measure
