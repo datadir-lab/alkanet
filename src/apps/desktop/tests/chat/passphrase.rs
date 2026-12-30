@@ -57,3 +57,17 @@ fn a_new_passphrase_is_checked_before_anything_is_written() {
     assert!(ana.runtime.state.is_connected(), "{}", ana.seen());
     assert_eq!(ana.texts(), ["still here after the change"]);
 }
+
+#[test]
+fn the_app_does_not_lock_while_chats_get_new_keys() {
+    let (mut ana, _ben) = ana_and_ben();
+    ana.runtime
+        .update(|screen, _| screen.change = Some(Change::Running(1, 3)));
+    ana.runtime.update(|screen, _| screen.lock());
+    assert!(ana.runtime.state.is_connected(), "still open");
+    assert!(!ana.problem().is_empty(), "says why");
+    ana.runtime
+        .update(|screen, _| screen.change = Some(Change::Done));
+    ana.runtime.update(|screen, _| screen.lock());
+    assert!(!ana.runtime.state.is_connected(), "locks once done");
+}

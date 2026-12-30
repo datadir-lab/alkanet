@@ -209,6 +209,9 @@ pub const SCENES: &[Scene] = &[
         screen.passphrase = SecretInput::new("pretended new");
         screen.repeated = SecretInput::new("pretended new");
     }),
+    ("passphrase-keys", |screen| {
+        changing(screen, Some(Change::Running(0, 0)));
+    }),
     ("passphrase-changing", |screen| {
         changing(screen, Some(Change::Running(1_240, 3_100)));
     }),

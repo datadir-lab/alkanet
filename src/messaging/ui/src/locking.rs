@@ -29,6 +29,11 @@ impl Screen {
         let Some(backend) = &self.backend else {
             return;
         };
+        // The change of the passphrase would go on without anybody to see how it ends.
+        if matches!(self.change, Some(crate::Change::Running(..))) {
+            self.problem = Some(tr!("change.wait").to_owned());
+            return;
+        }
         // They would be lost.
         if let Some(reason) = backend.problem() {
             self.problem = Some(tr!("lock.unsaved", reason = reason));
