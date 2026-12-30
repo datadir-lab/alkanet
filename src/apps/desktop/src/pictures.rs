@@ -3,7 +3,8 @@
 
 //! Decodes pictures in the background, one after the other, and keeps the last ones. See ADR-0041.
 
-use crate::running::{Running, Source};
+use crate::opening::Source;
+use crate::running::Running;
 use crate::{Changed, decoding};
 use alkanet_envelope_core::{EventId, Media};
 use alkanet_messaging_core::{Attachment, MAX_ATTACHMENT, Message};
