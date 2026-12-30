@@ -11,6 +11,11 @@ updates:
     commit-message: { prefix: build }
     groups:
       cargo: { patterns: ["*"] }
+    # rand_core is held at 0.9 (patch updates only): the Signal library (ADR-0016)
+    # still needs 0.9 for the randomness of its keys. Lift when it moves to 0.10.
+    ignore:
+      - dependency-name: rand_core
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly, day: monday }
