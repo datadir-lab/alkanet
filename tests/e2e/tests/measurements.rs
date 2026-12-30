@@ -57,7 +57,8 @@ fn one_simulated_day_of_looking_into_mailboxes() {
         let (requests, request_bytes, answer_bytes) =
             (requests / 2, request_bytes / 2, answer_bytes / 2);
         println!(
-            "{mode:7?} | {requests:8} | {request_bytes:13} | {answer_bytes:12} | {} + {}",
+            "{:7} | {requests:8} | {request_bytes:13} | {answer_bytes:12} | {} + {}",
+            format!("{mode:?}"),
             request_bytes / requests,
             answer_bytes / requests
         );
