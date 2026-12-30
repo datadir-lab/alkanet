@@ -66,8 +66,12 @@ gh pr create --assignee "@me" --milestone "3. Command-line clients" \
 1. `main` accepts only squash-merged pull requests with passing checks. The squash commit is the title
    and ` (#12)`.
 2. The repository allows only squash merges, and the commit title is the title of the pull request.
-3. A person merges. Agents never merge.
-4. macOS is tested but not required, because GitHub sometimes has no Mac available. Look at a failed
+3. Agents squash-merge a pull request with passing checks after an owner's ok on it. Changes to
+   cryptography, the message format, keys, privacy guarantees, the licence, releases and anything people
+   see always need an owner's ok before merge.
+4. Agents squash-merge low-risk pull requests themselves when all checks pass: only docs, only tests,
+   CI checks that publish nothing, or dependency bumps that touch no cryptography.
+5. macOS is tested but not required, because GitHub sometimes has no Mac available. Look at a failed
    macOS run before merging.
 
 ## Ask an owner before
