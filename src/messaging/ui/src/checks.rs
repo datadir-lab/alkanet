@@ -46,6 +46,12 @@ impl Screen {
 
     /// Shows below a field why the app did not take it.
     pub(crate) fn refuse(&mut self, input: Input, problem: String, tx: &mut Tx) {
+        self.refuse_quietly(input, problem);
+        focus(tx, input);
+    }
+
+    /// The same without moving the focus, for an answer that came later.
+    pub(crate) fn refuse_quietly(&mut self, input: Input, problem: String) {
         self.tried = true;
         let content = self.content(input);
         self.refused = Some(Refused {
@@ -53,18 +59,22 @@ impl Screen {
             problem,
             content,
         });
-        focus(tx, input);
+    }
+
+    /// Whether the passphrase field asks for a new one.
+    pub(crate) fn asks_new(&self) -> bool {
+        !self.locked || self.panel == crate::Panel::NewPassphrase
     }
 
     fn missing(&self, input: Input) -> Option<String> {
         let is_empty = match input {
-            Input::Passphrase | Input::Repeated => self.secret(input).is_empty(),
+            Input::Passphrase | Input::Repeated | Input::Current => self.secret(input).is_empty(),
             _ => self.text(input).text.trim().is_empty(),
         };
         let empty = match input {
             Input::Name => tr!("name.missing"),
             Input::Relay => tr!("relay.missing"),
-            Input::Passphrase => tr!("passphrase.missing"),
+            Input::Passphrase | Input::Current => tr!("passphrase.missing"),
             Input::Repeated => tr!("repeated.missing"),
             Input::Guest => tr!("guest.missing"),
             Input::Contact => tr!("contact.missing"),
@@ -91,7 +101,7 @@ impl Screen {
             Input::Position => Position::read(&self.sharing.position.text)
                 .is_none()
                 .then(|| tr!("position.wrong").to_owned()),
-            Input::Passphrase if !self.locked => {
+            Input::Passphrase if self.asks_new() => {
                 let length = |passphrase: &str| passphrase.chars().count();
                 let is_long = self.passphrase.expose_secret(length) >= self.shortest;
                 (!is_long).then(|| tr!("passphrase.short", count = self.shortest))
@@ -107,7 +117,9 @@ impl Screen {
     /// Never contains a passphrase, only how often it was changed.
     fn content(&self, input: Input) -> String {
         match input {
-            Input::Passphrase | Input::Repeated => self.secret(input).revision().to_string(),
+            Input::Passphrase | Input::Repeated | Input::Current => {
+                self.secret(input).revision().to_string()
+            }
             _ => self.text(input).text.clone(),
         }
     }

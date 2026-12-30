@@ -49,7 +49,7 @@ pub trait Vault {
     fn open(&self, drawer: Drawer, place: &[u8], sealed: &[u8]) -> Result<Vec<u8>, CryptoError>;
 
     /// Whether it still keeps the old keys of a passphrase change that is not finished. [`Vault::open`] uses them
-    /// too, [`Vault::seal`] never. See ADR-0055.
+    /// too, [`Vault::seal`] never. See ADR-0059.
     fn is_changing(&self) -> bool {
         false
     }

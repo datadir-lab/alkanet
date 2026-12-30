@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! A new passphrase, and a new key for every drawer. See ADR-0055.
+//! A new passphrase, and a new key for every drawer. See ADR-0059.
 //!
 //! Rows sealed again in place would leave their old copies in the free pages of the database, where an old key file
 //! opens them. So every row goes into a new database, which replaces the old one. Only the key file says how far a

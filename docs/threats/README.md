@@ -173,6 +173,7 @@ From [first contact in practice](../research/13-first-contact.md).
 | T155 | Add a device or see the recovery phrase on an unlocked device | Both do not exist yet. They need the passphrase again | Planned: #103 |
 | T156 | Photograph the screen, or record it with another program | None on computers yet | Not solved: the app cannot stop a camera, or a program with the rights of the person |
 | T157 | Read parts of keys from freed or swapped memory | Keys are not overwritten everywhere | Not solved: the system can keep old copies, so a locked app protects less than a computer that is switched off |
+| T166 | Open the chats with an old copy of the key file and a passphrase that was changed | Every chat gets a new key, and the chats move to a new database | Tested: `an_old_key_file_opens_nothing_after_a_new_passphrase`, `a_power_failure_during_a_change_keeps_everything_under_one_passphrase`. Old blocks on the disk survive (ADR-0059) |
 
 ## Groups
 

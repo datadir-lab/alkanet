@@ -87,4 +87,5 @@ A test keeps this list complete.
 | [0056](0056-small-groups-send-one-copy-to-each-member.md) | Small groups send one copy to each member | Accepted |
 | [0057](0057-looks-slow-down-while-a-mailbox-is-empty.md) | Looks slow down while a mailbox is empty | Accepted |
 | [0058](0058-the-picture-decoder-is-locked-in-on-macos.md) | The picture decoder is locked in on macOS | Accepted |
+| [0059](0059-a-new-passphrase-gives-every-chat-a-new-key.md) | A new passphrase gives every chat a new key | Accepted |
 | [0060](0060-a-hung-test-program-is-stopped-and-named.md) | A hung test program is stopped and named | Accepted |

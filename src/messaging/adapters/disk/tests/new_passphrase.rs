@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! A new passphrase with the real vault: what an old key file still opens. See ADR-0055.
+//! A new passphrase with the real vault: what an old key file still opens. See ADR-0059.
 
 use alkanet_crypto_core::{CryptoError, Identity, Vault};
 use alkanet_crypto_vault::{Cost, PassphraseVault};

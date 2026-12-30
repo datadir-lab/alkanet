@@ -9,7 +9,7 @@ use std::io::{self, ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 
 const DATABASE: &str = "chats.redb";
-/// The copy that a passphrase change writes. See ADR-0055.
+/// The copy that a passphrase change writes. See ADR-0059.
 const NEXT_DATABASE: &str = "chats.redb.next";
 const KEYS: &str = "keys";
 const NEW_KEYS: &str = "keys.new";

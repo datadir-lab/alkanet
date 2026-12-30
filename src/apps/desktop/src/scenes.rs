@@ -7,7 +7,8 @@ use crate::pretended::{Pretended, chat_id, suggested};
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::Way;
 use alkanet_messaging_ui::words::WORDS;
-use alkanet_messaging_ui::{Backend, Input, Panel, Purpose, Refusal, Screen, Start};
+use alkanet_messaging_ui::{Backend, Change, Input, Panel, Purpose, Refusal, Screen, Start};
+use rune::SecretInput;
 use std::path::Path;
 
 /// A name, and how to get from an empty screen to the scene.
@@ -202,6 +203,18 @@ pub const SCENES: &[Scene] = &[
         chat(screen);
         screen.panel = Panel::NewInvite("alkanet:pretended".to_owned());
     }),
+    ("passphrase", |screen| changing(screen, None)),
+    ("passphrase-wrong", |screen| {
+        changing(screen, Some(Change::Wrong));
+        screen.passphrase = SecretInput::new("pretended new");
+        screen.repeated = SecretInput::new("pretended new");
+    }),
+    ("passphrase-changing", |screen| {
+        changing(screen, Some(Change::Running(1_240, 3_100)));
+    }),
+    ("passphrase-done", |screen| {
+        changing(screen, Some(Change::Done));
+    }),
     ("use-invite", |screen| {
         chat(screen);
         screen.own_name = rune::TextEdit::new("Ana");
@@ -239,6 +252,23 @@ fn voice(screen: &mut Screen, is_recording: bool) {
     *screen = Screen::new(connect, true, 12);
     let _ = screen.enter();
     screen.open = Some(chat_id(1));
+    screen.refresh();
+}
+
+/// The form for a new passphrase, and how the change goes.
+fn changing(screen: &mut Screen, change: Option<Change>) {
+    let connect = Box::new(move |_: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
+        let change = change.clone();
+        Ok(Box::new(Pretended {
+            change,
+            ..Pretended::default()
+        }))
+    });
+    *screen = Screen::new(connect, true, 12);
+    let _ = screen.enter();
+    screen.open = Some(chat_id(1));
+    screen.panel = Panel::NewPassphrase;
+    screen.current = SecretInput::new("pretended old");
     screen.refresh();
 }
 

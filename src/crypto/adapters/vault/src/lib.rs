@@ -16,7 +16,7 @@ use zeroize::Zeroizing;
 
 /// Each entry is a drawer and its key.
 const VERSION: u8 = 1;
-/// Each entry is a drawer, its key and its old key, while a passphrase change is not finished. See ADR-0055.
+/// Each entry is a drawer, its key and its old key, while a passphrase change is not finished. See ADR-0059.
 const CHANGING: u8 = 2;
 const ENTRY: usize = 48;
 const CHANGING_ENTRY: usize = 80;
@@ -55,7 +55,7 @@ impl PassphraseVault {
     }
 
     /// A vault for a new passphrase, with a new random key for every drawer. It keeps the current keys as old ones,
-    /// so that it opens what they sealed until [`Vault::finish_change`]. See ADR-0055.
+    /// so that it opens what they sealed until [`Vault::finish_change`]. See ADR-0059.
     ///
     /// # Errors
     /// If the passphrase is shorter than [`MIN_PASSPHRASE`], or the last change is not finished.

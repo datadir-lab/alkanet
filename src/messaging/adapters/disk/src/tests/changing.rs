@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Changing the passphrase, with a power failure at every possible moment. See ADR-0055.
+//! Changing the passphrase, with a power failure at every possible moment. See ADR-0059.
 
 use super::{open, states, story};
 use crate::tests::fragile::Hardware;
