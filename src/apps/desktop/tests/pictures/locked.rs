@@ -16,7 +16,8 @@ use std::process::{Command, Stdio};
 fn the_largest_phone_photo_is_cleaned_inside_the_lock() {
     // 64 million pixels, as large as an own photo may be. The JPEG encoder of the tests stops at 64 MiB.
     let (width, height) = (8000_u32, 8000_u32);
-    let row = |y: u32| (0..width).flat_map(move |x| [(x / 32) as u8, (y / 32) as u8, 128]);
+    let shade = |at: u32| u8::try_from(at / 32 % 256).expect("it is a byte");
+    let row = move |y: u32| (0..width).flat_map(move |x| [shade(x), shade(y), 128]);
     let rgb: Vec<u8> = (0..height).flat_map(row).collect();
     let photo = rune_codecs::png::encode_rgb8(width, height, &rgb).expect("a drawing");
     let cleaned = helper()
