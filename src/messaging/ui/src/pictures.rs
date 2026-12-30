@@ -53,6 +53,12 @@ pub trait Album {
     /// # Errors
     /// If it is not ready, or the contact is unknown or blocked.
     fn send_chosen(&mut self, to: ChatId, is_once: bool) -> Result<(), String>;
+
+    /// What a picture or a recording holds, read now from where it is kept (ADR-0057). Screens do not call this,
+    /// because it may wait for the disk.
+    fn bytes(&self, _chat: ChatId, _message: &Message) -> Option<Vec<u8>> {
+        None
+    }
 }
 
 /// The longest sides of a picture in a chat.

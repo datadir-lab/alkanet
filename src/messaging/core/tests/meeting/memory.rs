@@ -7,7 +7,7 @@
 use crate::people::{ANA, BEN, Someone, ana_and_ben};
 use crate::plain::Plain;
 use alkanet_envelope_core::{EventId, MAX_PIECE, Media};
-use alkanet_messaging_core::{Changes, Client, NotSaved, Place, Records, Store};
+use alkanet_messaging_core::{Attachment, Changes, Client, NotSaved, Place, Records, Store};
 
 /// A photo as large as they get.
 const PHOTO: usize = 960_000;
@@ -75,11 +75,12 @@ fn a_restored_client_holds_no_bytes_of_its_pictures() {
     client.saved();
     assert_eq!(client.unsaved_bytes(), 0);
     let messages = &client.contacts()[&ANA].messages;
-    assert!(
-        messages
-            .iter()
-            .all(|message| message.attachment.as_ref().is_some_and(|it| it.is_whole()))
-    );
+    assert!(messages.iter().all(|message| {
+        message
+            .attachment
+            .as_ref()
+            .is_some_and(Attachment::is_whole)
+    }));
     assert_eq!(store.reads, 0, "nothing is read before it is shown");
     let reading = client.reading(ANA, sent[299]).expect("it is whole");
     assert_eq!(reading.join(&mut store), Ok(Some(photo(299))));

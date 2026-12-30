@@ -33,9 +33,12 @@ pub struct Running {
     tor: Arc<Tor>,
     pub(crate) pictures: Pictures,
     pub(crate) voices: Voices,
-    /// What was erased, and is still looked at.
-    pub(crate) opened: Option<(ChatId, Message)>,
+    /// What was erased, and is still looked at, with its bytes.
+    pub(crate) opened: Option<(ChatId, Message, Arc<[u8]>)>,
 }
+
+/// Reads the bytes of a picture or a recording, in the thread that needs them (ADR-0057).
+pub type Source = Box<dyn FnOnce() -> Option<Vec<u8>> + Send>;
 
 impl Running {
     pub fn start(opened: Opened, tor: Arc<Tor>, equipment: Equipment, changed: &Changed) -> Self {
@@ -73,6 +76,21 @@ impl Running {
             Account::Public => self.public.as_ref(),
         }
         .ok_or_else(|| explain(CommandError::UnknownContact))
+    }
+
+    /// Where the bytes of a picture or a recording come from. Nothing is read yet.
+    pub(crate) fn source(&self, chat: ChatId, message: &Message) -> Option<Source> {
+        if let Some((_, _, bytes)) = self
+            .opened
+            .as_ref()
+            .filter(|(of, opened, _)| (*of, opened.id) == (chat, message.id))
+        {
+            let bytes = Arc::clone(bytes);
+            return Some(Box::new(move || Some(bytes.to_vec())));
+        }
+        let reader = self.of(chat.account).ok()?.reader();
+        let (with, of) = (chat.with, message.id);
+        Some(Box::new(move || reader.read(with, of)))
     }
 }
 
@@ -284,7 +302,7 @@ impl Backend for Running {
     fn forget(&mut self, contact: ChatId) -> Result<(), String> {
         self.pictures.forget(contact);
         self.voices.forget(contact);
-        self.opened.take_if(|(chat, _)| *chat == contact);
+        self.opened.take_if(|(chat, _, _)| *chat == contact);
         let device = self.of(contact.account)?;
         let forgotten = device.act(|client, _| client.forget(contact.with));
         forgotten.map_err(explain)

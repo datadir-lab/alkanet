@@ -7,7 +7,7 @@ use crate::Changed;
 use crate::running::Running;
 use crate::sound::{Heard, Sounds, Take};
 use alkanet_envelope_core::{EventId, Media};
-use alkanet_messaging_core::{Attachment, Message};
+use alkanet_messaging_core::Message;
 use alkanet_messaging_ui::{
     ChatId, DRAFT_LINES, Draft, LINES, Line, Playing, Sound, Speed, Voice, tr,
 };
@@ -60,10 +60,11 @@ impl Voices {
     }
 }
 
-fn samples(message: &Message) -> Option<Vec<i16>> {
+/// A recording is small, so it is read when it is needed (ADR-0057).
+fn samples(running: &Running, chat: ChatId, message: &Message) -> Option<Vec<i16>> {
     let attachment = message.attachment.as_ref()?;
-    let is_voice = attachment.media() == Media::Voice;
-    decode(&is_voice.then(|| Attachment::bytes(attachment))??)
+    let is_voice = attachment.media() == Media::Voice && attachment.is_whole();
+    decode(&is_voice.then(|| running.source(chat, message))??()?)
 }
 
 impl Voice for Running {
@@ -127,7 +128,7 @@ impl Voice for Running {
         if let Some((_, _, line)) = known.find(|(of, id, _)| (*of, *id) == (chat, message.id)) {
             return line.clone();
         }
-        let line = samples(message).map(|samples| Line {
+        let line = samples(self, chat, message).map(|samples| Line {
             seconds: samples.len() / RATE,
             levels: levels(&samples, LINES),
         });
@@ -147,10 +148,11 @@ impl Voice for Running {
             return Ok(());
         }
         let samples = match message {
-            Some((_, message)) => samples(message),
-            None => voices.take.as_ref().map(|(_, take)| take.samples()),
+            Some((chat, message)) => samples(self, chat, message),
+            None => self.voices.take.as_ref().map(|(_, take)| take.samples()),
         };
         let samples = samples.ok_or_else(|| tr!("voice.never").to_owned())?;
+        let voices = &mut self.voices;
         voices.heard = None;
         let heard = Heard::start(&voices.sounds, &samples, voices.speed, &voices.changed)?;
         voices.heard = Some((sound, heard));

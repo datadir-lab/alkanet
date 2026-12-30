@@ -47,7 +47,7 @@ impl Person {
         };
         let surroundings = Surroundings {
             random: Box::new(SystemRandom),
-            store: Box::new(Nowhere),
+            store: Box::new(Nowhere::default()),
             routes: vec![Mode::Fast, Mode::Private],
             connection: Box::new(connection),
             changed: Box::new(move || {

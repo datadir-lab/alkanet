@@ -32,6 +32,24 @@ pub enum Wrap {
     Forwarded,
 }
 
+impl Wrap {
+    fn around(self, body: Body) -> Body {
+        match self {
+            Self::Nothing => body,
+            Self::Once => Body::Once(Box::new(body)),
+            Self::Forwarded => Body::Forwarded(Box::new(body)),
+        }
+    }
+
+    fn origin(self) -> Origin {
+        if self == Self::Forwarded {
+            Origin::Forwarded
+        } else {
+            Origin::Written
+        }
+    }
+}
+
 /// What describes a picture or a recording: its kind, and which of its pieces arrived. Their bytes are in the
 /// store, and [`Client::reading`] finds them. Nobody has checked yet that it is one. See ADR-0057.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -224,11 +242,7 @@ impl<S: Sessions> Client<S> {
                 parts: ours.parts,
                 bytes: bytes.to_vec(),
             };
-            let body = match wrap {
-                Wrap::Nothing => body,
-                Wrap::Once => Body::Once(Box::new(body)),
-                Wrap::Forwarded => Body::Forwarded(Box::new(body)),
-            };
+            let body = wrap.around(body);
             self.send_part(to, Some(id), wishes.shorten(body), &mut moment)?;
         }
         self.send_receipts(to, &mut moment);
@@ -246,11 +260,7 @@ impl<S: Sessions> Client<S> {
             notes: Notes {
                 ends_at,
                 is_once,
-                origin: if wrap == Wrap::Forwarded {
-                    Origin::Forwarded
-                } else {
-                    Origin::Written
-                },
+                origin: wrap.origin(),
                 ..Notes::default()
             },
             state: State::Waiting,

@@ -3,8 +3,12 @@
 
 //! Runs a client in the background. Apps bring the randomness and the connection.
 
+mod reading;
+
+pub use reading::{Reader, Unopened};
+
 use alkanet_crypto_core::{Moment, Random, Sessions};
-use alkanet_messaging_core::{Changes, Client, NotSaved, Request, Store};
+use alkanet_messaging_core::{Changes, Client, NotSaved, Place, Records, Request, Store};
 use alkanet_routes_core::Mode;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -30,12 +34,26 @@ pub struct Surroundings {
     pub changed: Box<dyn Fn() + Send + Sync>,
 }
 
-/// Forgets everything when the app is closed.
-pub struct Nowhere;
+/// Forgets everything when the app is closed. Until then, it keeps pictures and recordings, because the client
+/// reads them from here (ADR-0057).
+#[derive(Default)]
+pub struct Nowhere(Records);
 
 impl Store for Nowhere {
-    fn save(&mut self, _: &Changes) -> Result<(), NotSaved> {
+    fn save(&mut self, changes: &Changes) -> Result<(), NotSaved> {
+        let pieces = changes.records.iter().filter(|(place, _)| place.is_piece());
+        let pieces = pieces.map(|(place, value)| (place.clone(), value.clone()));
+        let forgotten = changes.forgotten.clone();
+        Changes {
+            forgotten,
+            records: pieces.collect(),
+        }
+        .apply(&mut self.0);
         Ok(())
+    }
+
+    fn read(&mut self, place: &Place) -> Result<Option<Vec<u8>>, NotSaved> {
+        Ok(self.0.get(place).cloned())
     }
 }
 
@@ -63,7 +81,7 @@ impl<S: Sessions> Running<S> {
     }
 }
 
-struct Shared<S: Sessions> {
+pub(crate) struct Shared<S: Sessions> {
     /// `None` after the app was closed or locked. A late answer must not keep the keys in memory until then.
     device: Mutex<Option<Running<S>>>,
     connection: Box<Connection>,
@@ -73,7 +91,7 @@ struct Shared<S: Sessions> {
 }
 
 /// A running client. Dropping it stops the background work, closes the store, and drops the keys at once.
-pub struct Device<S: Sessions + Send + 'static>(Arc<Shared<S>>);
+pub struct Device<S: Sessions + Send + 'static>(pub(crate) Arc<Shared<S>>);
 
 impl<S: Sessions + Send + 'static> Device<S> {
     /// Starts the background work.
@@ -133,6 +151,24 @@ impl<S: Sessions + Send + 'static> Shared<S> {
         let device = device.as_mut()?;
         let Running { client, random, .. } = device;
         let result = action(client, now(&mut **random));
+        device.save();
+        Some(result)
+    }
+
+    /// Like [`Shared::act`], with the store, for reading pictures and recordings in it.
+    pub(crate) fn act_with<T>(
+        &self,
+        action: impl FnOnce(&mut Client<S>, &mut dyn Store, Moment<'_>) -> T,
+    ) -> Option<T> {
+        let mut device = self.lock();
+        let device = device.as_mut()?;
+        let Running {
+            client,
+            random,
+            store,
+            ..
+        } = device;
+        let result = action(client, &mut **store, now(&mut **random));
         device.save();
         Some(result)
     }

@@ -263,10 +263,12 @@ fn a_picture_arrives_although_both_apps_are_closed_in_between() {
 
     let (ana, ben) = start();
     ben.wait(|ben| ben.pieces(ana_id) == 16);
-    let shown = ben.device.act(|client, _| {
+    let last = ben.device.act(|client, _| {
         let message = client.contacts()[&ana_id].messages.last();
-        message.and_then(|message| message.attachment.as_ref()?.bytes())
+        message.map(|message| message.id)
     });
+    // Read from the disk, as when it is shown (ADR-0057).
+    let shown = ben.device.reader().read(ana_id, last.expect("it arrived"));
     assert!(shown == Some(picture), "it is the same picture");
     ana.wait(|ana| {
         ana.messages(ben_id)

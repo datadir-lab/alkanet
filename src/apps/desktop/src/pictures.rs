@@ -3,7 +3,7 @@
 
 //! Decodes pictures in the background, one after the other, and keeps the last ones. See ADR-0041.
 
-use crate::running::Running;
+use crate::running::{Running, Source};
 use crate::{Changed, decoding};
 use alkanet_envelope_core::{EventId, Media};
 use alkanet_messaging_core::{Attachment, MAX_ATTACHMENT, Message};
@@ -36,7 +36,8 @@ pub fn helper() -> Option<Helper> {
 type Key = (ChatId, [u8; 16], Size);
 
 enum Task {
-    Show(Key, Vec<u8>),
+    /// Read in this thread, so that the screen does not wait for the disk (ADR-0057).
+    Show(Key, Source),
     Prepare(u64, PathBuf),
 }
 
@@ -112,12 +113,14 @@ fn work(helper: Option<&Helper>, shelf: &Mutex<Shelf>, task: Task) {
             .map(|pixels| for_screen(&pixels))
     };
     match task {
-        Task::Show(key, picture) => {
+        Task::Show(key, source) => {
             let longest = match key.2 {
                 Size::InChat => IN_CHAT,
                 Size::Large => LARGE,
             };
-            let look = show(picture, longest).map_or_else(Look::Never, Look::Ready);
+            let picture = source().ok_or(Trouble::Missing);
+            let look = picture.and_then(|picture| show(picture, longest));
+            let look = look.map_or_else(Look::Never, Look::Ready);
             let mut shelf = open(shelf);
             if let Some(place) = shelf.looks.iter_mut().find(|(other, _)| *other == key) {
                 place.1 = look;
@@ -168,8 +171,12 @@ impl Album for Running {
         if let Some((_, look)) = kept.looks.iter().find(|(other, _)| *other == key) {
             return look.clone();
         }
-        let picture = message.attachment.as_ref().and_then(Attachment::bytes);
-        let task = picture.map(|picture| Task::Show(key, picture));
+        let is_whole = message
+            .attachment
+            .as_ref()
+            .is_some_and(Attachment::is_whole);
+        let source = is_whole.then(|| self.source(chat, message)).flatten();
+        let task = source.map(|source| Task::Show(key, source));
         let is_started = task.is_some_and(|task| self.pictures.tasks.send(task).is_ok());
         if !is_started {
             return Look::Never(Trouble::Missing);
@@ -213,6 +220,10 @@ impl Album for Running {
 
     fn put_back(&mut self) {
         open(&self.pictures.shelf).chosen = None;
+    }
+
+    fn bytes(&self, chat: ChatId, message: &Message) -> Option<Vec<u8>> {
+        self.source(chat, message)?()
     }
 
     fn send_chosen(&mut self, to: ChatId, is_once: bool) -> Result<(), String> {
