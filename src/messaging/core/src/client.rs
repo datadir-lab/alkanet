@@ -270,6 +270,7 @@ impl<S: Sessions> Client<S> {
         body: Body,
         moment: &mut Moment<'_>,
     ) -> Result<EventId, CommandError> {
+        let lists = self.lists_for(to);
         let contact = self
             .contacts
             .get_mut(&to)
@@ -279,6 +280,7 @@ impl<S: Sessions> Client<S> {
         let event = Event {
             id,
             at: moment.now,
+            lists,
             body,
         }
         .encode()?;
