@@ -28,8 +28,11 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
+      # The daily run is there for new vulnerabilities, which `policy` finds on Linux. GitHub often has
+      # no macOS runner free at that hour, so the job waits until its time limit and the run turns red.
+      # The daily run checks Linux and Windows only. Every push and pull request still checks macOS.
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ github.event_name == 'schedule' && fromJSON('["ubuntu-latest", "windows-latest"]') || fromJSON('["ubuntu-latest", "windows-latest", "macos-latest"]') }}
     steps:
       # A pull request is checked out merged. Its first parent shows what it changes.
       - uses: actions/checkout@v7.0.1
