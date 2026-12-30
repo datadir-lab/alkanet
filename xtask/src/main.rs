@@ -4,6 +4,7 @@
 //! Repository automation: `cargo xtask <command>`.
 
 mod gate;
+mod measure;
 mod policy;
 mod toolchain;
 mod tor;
@@ -18,6 +19,7 @@ Usage: cargo xtask <command>
   gate policy         dependencies, SBOM, vulnerabilities, workflows and secrets
   gate push           everything in `checks` and `policy` (pre-push hook)
   gate all            the same, and also the tests of parts that did not change
+  measure             run the measurements that tests skip, one at a time
   tor                 get the pinned Tor program for the tests, and print its folder
   plugins <folder>    put the plugins next to the app in this folder
   tor-release         check the pinned Tor against the signature of the Tor Project
@@ -36,6 +38,7 @@ fn main() -> ExitCode {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let (result, failure) = match args.as_slice() {
         ["gate", tier] => (gate::run(tier), 1),
+        ["measure"] => (measure::run(), 1),
         ["tor"] => (tor::fetch(), 1),
         ["plugins", folder] => (tor::install(folder), 1),
         ["tor-release"] => (tor::release::check(), 1),
