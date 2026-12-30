@@ -25,7 +25,7 @@ pub struct Place {
 
 impl Place {
     /// Whether a piece of a picture or a recording belongs here. A store needs not return its value when it
-    /// opens, because [`Store::read`] gets it when it is needed (ADR-0057).
+    /// opens, because [`Store::read`] gets it when it is needed (ADR-0054).
     #[must_use]
     pub fn is_piece(&self) -> bool {
         self.chat.is_some() && self.key.first() == Some(&PIECE)

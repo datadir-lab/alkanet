@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! The pieces of pictures stay on the disk until they are read. See ADR-0057.
+//! The pieces of pictures stay on the disk until they are read. See ADR-0054.
 
 use super::{ANA, forget, open, place};
 use crate::tests::fragile::Hardware;
@@ -44,7 +44,7 @@ fn opening_returns_the_places_of_pieces_but_not_their_bytes() {
     assert_eq!(pieces.len(), 300 * 16);
     assert!(
         pieces.iter().all(|(_, value)| value.is_empty()),
-        "ADR-0057: piece bytes in memory"
+        "ADR-0054: piece bytes in memory"
     );
     assert_eq!(
         found[&place(Some(ANA), 3)],

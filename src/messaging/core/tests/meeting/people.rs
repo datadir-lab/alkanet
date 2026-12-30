@@ -21,7 +21,7 @@ pub struct Someone {
     pub client: Client<Plain>,
     pub random: Counter,
     pub now: u64,
-    /// The pieces of pictures and recordings that a store would keep (ADR-0057).
+    /// The pieces of pictures and recordings that a store would keep (ADR-0054).
     pub pieces: Records,
 }
 

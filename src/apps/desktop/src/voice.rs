@@ -60,7 +60,7 @@ impl Voices {
     }
 }
 
-/// A recording is small, so it is read when it is needed (ADR-0057).
+/// A recording is small, so it is read when it is needed (ADR-0054).
 fn samples(running: &Running, chat: ChatId, message: &Message) -> Option<Vec<i16>> {
     let attachment = message.attachment.as_ref()?;
     let is_voice = attachment.media() == Media::Voice && attachment.is_whole();

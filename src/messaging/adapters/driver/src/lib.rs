@@ -35,7 +35,7 @@ pub struct Surroundings {
 }
 
 /// Forgets everything when the app is closed. Until then, it keeps pictures and recordings, because the client
-/// reads them from here (ADR-0057).
+/// reads them from here (ADR-0054).
 #[derive(Default)]
 pub struct Nowhere(Records);
 

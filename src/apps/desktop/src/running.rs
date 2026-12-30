@@ -37,7 +37,7 @@ pub struct Running {
     pub(crate) opened: Option<(ChatId, Message, Arc<[u8]>)>,
 }
 
-/// Reads the bytes of a picture or a recording, in the thread that needs them (ADR-0057).
+/// Reads the bytes of a picture or a recording, in the thread that needs them (ADR-0054).
 pub type Source = Box<dyn FnOnce() -> Option<Vec<u8>> + Send>;
 
 impl Running {

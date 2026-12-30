@@ -57,7 +57,7 @@ fn it_opens_once_and_never_again() {
     }
 }
 
-/// The app reads it before it is erased, and the store has nothing of it after a save. See ADR-0057.
+/// The app reads it before it is erased, and the store has nothing of it after a save. See ADR-0054.
 #[test]
 fn nothing_of_it_is_in_the_store_after_it_is_opened() {
     let (_, mut ben, id) = sent(&[77; 9]);

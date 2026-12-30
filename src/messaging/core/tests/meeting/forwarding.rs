@@ -170,7 +170,7 @@ fn forwarded_words_cannot_be_changed() {
     assert_eq!(last(&eve, BEN).text, "I agree");
 }
 
-/// After a restart, only the store has its bytes. See ADR-0057.
+/// After a restart, only the store has its bytes. See ADR-0054.
 #[test]
 fn a_picture_is_forwarded_after_a_restart() {
     let (mut ana, mut ben, mut eve) = three();

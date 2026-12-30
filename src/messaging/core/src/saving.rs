@@ -20,7 +20,7 @@ use alloc::vec::Vec;
 pub struct Unsaved {
     parts: BTreeSet<Part>,
     forgotten: Vec<Identity>,
-    /// The bytes of new pieces. Once they are saved, only the store has them (ADR-0057).
+    /// The bytes of new pieces. Once they are saved, only the store has them (ADR-0054).
     pieces: BTreeMap<Part, Arc<[u8]>>,
 }
 

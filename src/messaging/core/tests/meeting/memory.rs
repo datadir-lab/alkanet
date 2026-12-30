@@ -2,7 +2,7 @@
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
 //! Only what describes a picture or a recording is in memory. Its pieces are read from the store when they are
-//! needed. See ADR-0057.
+//! needed. See ADR-0054.
 
 use crate::people::{ANA, BEN, Someone, ana_and_ben};
 use crate::plain::Plain;
@@ -70,7 +70,7 @@ fn a_restored_client_holds_no_bytes_of_its_pictures() {
     assert_eq!(
         client.unsaved_bytes(),
         0,
-        "ADR-0057: no piece is in memory after a start"
+        "ADR-0054: no piece is in memory after a start"
     );
     client.saved();
     assert_eq!(client.unsaved_bytes(), 0);
@@ -113,7 +113,7 @@ fn new_pieces_stay_in_memory_until_they_are_saved() {
     assert_eq!(
         ben.client.unsaved_bytes(),
         0,
-        "ADR-0057: saved pieces leave memory"
+        "ADR-0054: saved pieces leave memory"
     );
     let reading = ben.client.reading(ANA, id).expect("it is whole");
     assert_eq!(reading.join(&mut store), Ok(Some(picture)));

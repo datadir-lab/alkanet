@@ -116,7 +116,7 @@ impl Person {
     }
 
     /// Compares what is saved with what the client knows: the records without the bytes of pieces, the places of
-    /// the pieces, and every picture and recording read back through the store (ADR-0057).
+    /// the pieces, and every picture and recording read back through the store (ADR-0054).
     fn compare(&self, problem: &str) {
         let everything = self.client.everything().expect("keys can be written");
         let mut saved = self.saved.clone();

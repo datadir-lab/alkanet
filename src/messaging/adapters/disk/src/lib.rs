@@ -154,7 +154,7 @@ impl<V: Vault> Disk<V> {
                 self.drawers.insert(chat, drawer);
             }
             self.rows.insert(place.clone(), number);
-            // Read when it is needed, so that pictures are not in memory (ADR-0057).
+            // Read when it is needed, so that pictures are not in memory (ADR-0054).
             let value = if place.is_piece() { Vec::new() } else { value };
             records.insert(place, value);
         }

@@ -36,7 +36,7 @@ pub fn helper() -> Option<Helper> {
 type Key = (ChatId, [u8; 16], Size);
 
 enum Task {
-    /// Read in this thread, so that the screen does not wait for the disk (ADR-0057).
+    /// Read in this thread, so that the screen does not wait for the disk (ADR-0054).
     Show(Key, Source),
     Prepare(u64, PathBuf),
 }

@@ -2,7 +2,7 @@
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
 //! The bytes of pictures and recordings stay in the store until they are shown, played, forwarded or opened.
-//! Reading them is up to the app, because this crate does no I/O. See ADR-0057.
+//! Reading them is up to the app, because this crate does no I/O. See ADR-0054.
 
 use crate::client::Client;
 use crate::records::{self, NotSaved, Part, Place, Store};

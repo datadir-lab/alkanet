@@ -68,7 +68,7 @@ fn a_contact_deleted_in_one_account_stays_in_the_other() {
     assert_eq!((of_private.len(), of_public.len()), (2, 1));
 }
 
-/// The pieces of a picture are read one at a time, and each account reads only its own (ADR-0038, ADR-0057).
+/// The pieces of a picture are read one at a time, and each account reads only its own (ADR-0038, ADR-0054).
 #[test]
 fn one_account_cannot_read_a_piece_of_the_other() {
     let piece = |chat| Place {

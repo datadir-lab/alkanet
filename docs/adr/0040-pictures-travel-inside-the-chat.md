@@ -27,7 +27,7 @@ there. Our events can hold 60,000 bytes, and the chat already encrypts, repeats,
 - A relay sees several large envelopes in a row, and can guess that this is a picture and how large it is.
 - 960 kB are enough for a picture that was made smaller, but not for films or other large files. Those need a decision
   of their own.
-- Pictures are in memory while the app runs, like all messages.
+- Pictures are in memory while the app runs, like all messages. Narrowed by ADR-0054: only what describes them is.
 
 ## Alternatives
 

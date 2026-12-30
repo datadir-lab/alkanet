@@ -267,7 +267,7 @@ fn a_picture_arrives_although_both_apps_are_closed_in_between() {
         let message = client.contacts()[&ana_id].messages.last();
         message.map(|message| message.id)
     });
-    // Read from the disk, as when it is shown (ADR-0057).
+    // Read from the disk, as when it is shown (ADR-0054).
     let shown = ben.device.reader().read(ana_id, last.expect("it arrived"));
     assert!(shown == Some(picture), "it is the same picture");
     ana.wait(|ana| {

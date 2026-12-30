@@ -2,7 +2,7 @@
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
 //! Reads pictures and recordings in the store, under the lock of the device, when they are shown, played,
-//! forwarded or opened. See ADR-0057.
+//! forwarded or opened. See ADR-0054.
 
 use crate::{Device, Shared};
 use alkanet_crypto_core::{Identity, Sessions};

@@ -67,7 +67,7 @@ impl<S: Sessions> Client<S> {
         client.habits = habits;
         for (place, value) in saved {
             match Part::at(place)? {
-                // The store keeps its bytes (ADR-0057). Many stores do not even return them.
+                // The store keeps its bytes (ADR-0054). Many stores do not even return them.
                 Part::Piece(chat, position, number) => client.add_piece(chat, position, number)?,
                 part => client.add(part, records::read(value)?)?,
             }

@@ -51,7 +51,7 @@ impl Wrap {
 }
 
 /// What describes a picture or a recording: its kind, and which of its pieces arrived. Their bytes are in the
-/// store, and [`Client::reading`] finds them. Nobody has checked yet that it is one. See ADR-0057.
+/// store, and [`Client::reading`] finds them. Nobody has checked yet that it is one. See ADR-0054.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Attachment {
     media: Media,
