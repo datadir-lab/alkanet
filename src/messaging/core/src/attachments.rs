@@ -42,10 +42,9 @@ impl Wrap {
     }
 
     fn origin(self) -> Origin {
-        if self == Self::Forwarded {
-            Origin::Forwarded
-        } else {
-            Origin::Written
+        match self {
+            Self::Forwarded => Origin::Forwarded,
+            Self::Nothing | Self::Once => Origin::Written,
         }
     }
 }
