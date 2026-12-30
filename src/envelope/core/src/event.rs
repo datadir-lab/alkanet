@@ -15,7 +15,10 @@ use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec::Vec;
 
+/// Events without [`Lists`]. Still written to contacts whose account we do not know yet, and still read.
 const VERSION: u8 = 1;
+/// Events that name the device lists that their author knows.
+const WITH_LISTS: u8 = 2;
 pub const TEXT: u8 = 1;
 const DELIVERED: u8 = 2;
 /// 3 was a first message without an account.
@@ -62,11 +65,31 @@ impl Media {
     }
 }
 
+/// Which device list of an account someone knows: its term, and the number of the list in that term. A higher
+/// term is newer whatever the number.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Known {
+    pub term: u64,
+    pub number: u64,
+}
+
+/// The device lists that the author of an event knows, so that whoever is behind notices it even when a relay
+/// drops the messages that carry a new list. Only a signed list changes what anyone knows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Lists {
+    /// The newest list of the reader's account that the author has.
+    pub yours: Known,
+    /// The author's own newest list.
+    pub mine: Known,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Event {
     pub id: EventId,
     /// Milliseconds since 1970, according to the sender.
     pub at: u64,
+    /// `None` until both sides know each other's account, and in events from older versions.
+    pub lists: Option<Lists>,
     pub body: Body,
 }
 
@@ -135,13 +158,24 @@ impl Event {
     /// If the text is too long, or the event is of a kind that only newer versions can write.
     pub fn encode(&self) -> Result<Vec<u8>, FormatError> {
         let (kind, content) = content(&self.body)?;
+        let version = if self.lists.is_some() {
+            WITH_LISTS
+        } else {
+            VERSION
+        };
         let event = Writer::new()
-            .byte(VERSION)
+            .byte(version)
             .fixed(&self.id.0)
-            .number(self.at)
-            .byte(kind)
-            .sized(b"")
-            .sized(&content);
+            .number(self.at);
+        let event = match self.lists {
+            Some(Lists { yours, mine }) => event
+                .number(yours.term)
+                .number(yours.number)
+                .number(mine.term)
+                .number(mine.number),
+            None => event,
+        };
+        let event = event.byte(kind).sized(b"").sized(&content);
         padding::pad(&event.finish())
     }
 
@@ -149,15 +183,37 @@ impl Event {
     /// If the bytes are not exactly one padded event.
     pub fn decode(padded: &[u8]) -> Result<Self, FormatError> {
         let mut reader = Reader::new(padding::unpad(padded)?);
-        reader.version(VERSION)?;
+        let version = reader.byte()?;
+        if version != VERSION && version != WITH_LISTS {
+            return Err(FormatError::UnknownVersion(version));
+        }
         let id = EventId(reader.fixed()?);
         let at = reader.number()?;
+        let lists = if version == WITH_LISTS {
+            let mut known = || -> Result<Known, FormatError> {
+                Ok(Known {
+                    term: reader.number()?,
+                    number: reader.number()?,
+                })
+            };
+            Some(Lists {
+                yours: known()?,
+                mine: known()?,
+            })
+        } else {
+            None
+        };
         let kind = reader.byte()?;
         let fallback = reader.text()?;
         let content = reader.sized()?;
         reader.end()?;
         let body = decode_body(kind, fallback, content)?;
-        Ok(Self { id, at, body })
+        Ok(Self {
+            id,
+            at,
+            lists,
+            body,
+        })
     }
 }
 

@@ -3,11 +3,16 @@
 
 //! Committed bytes. If one of these fails, old and new versions no longer understand each other.
 
-use alkanet_envelope_core::{About, Address, Body, Envelope, Event, EventId, Media};
+use alkanet_envelope_core::{About, Address, Body, Envelope, Event, EventId, Known, Lists, Media};
 use std::fmt::Write;
 
 const EVENT: &str =
     "0000002401000102030405060708090a0b0c0d0e0f0000019b5a2c8d000100000000000000026869";
+/// The same event in version 2, which names the lists that its author knows: 1/2 of the reader, 3/4 of its own.
+const EVENT_WITH_LISTS: &str = "0000004402000102030405060708090a0b0c0d0e0f0000019b5a2c8d00\
+                                00000000000000010000000000000002\
+                                00000000000000030000000000000004\
+                                0100000000000000026869";
 const ENVELOPE: &str = "01abababababababababababababababababababababababababababababababab\
                         0000019b5a2c8d0000000003010203";
 const AT: u64 = 0x0000_019B_5A2C_8D00;
@@ -25,11 +30,31 @@ fn events_keep_their_bytes() {
     let event = Event {
         id,
         at: AT,
+        lists: None,
         body: Body::Text("hi".to_owned()),
     };
     let encoded = event.encode().unwrap();
     assert_eq!(encoded.len(), 256);
     assert_eq!(hex(&encoded).trim_end_matches('0'), EVENT);
+}
+
+#[test]
+fn events_with_known_lists_keep_their_bytes() {
+    let id = EventId(std::array::from_fn(|index| u8::try_from(index).unwrap()));
+    let lists = Lists {
+        yours: Known { term: 1, number: 2 },
+        mine: Known { term: 3, number: 4 },
+    };
+    let event = Event {
+        id,
+        at: AT,
+        lists: Some(lists),
+        body: Body::Text("hi".to_owned()),
+    };
+    let encoded = event.encode().unwrap();
+    assert_eq!(encoded.len(), 256);
+    assert_eq!(hex(&encoded).trim_end_matches('0'), EVENT_WITH_LISTS);
+    assert_eq!(Event::decode(&encoded), Ok(event));
 }
 
 #[test]
@@ -52,7 +77,14 @@ fn accounts_keep_their_bytes() {
         (hello, hello_bytes),
     ] {
         let id = EventId(std::array::from_fn(|index| u8::try_from(index).unwrap()));
-        let encoded = Event { id, at: AT, body }.encode().unwrap();
+        let encoded = Event {
+            id,
+            at: AT,
+            lists: None,
+            body,
+        }
+        .encode()
+        .unwrap();
         assert!(hex(&encoded)[8..].starts_with(&format!("{start}{bytes}")));
     }
 }
@@ -63,6 +95,7 @@ fn pieces_keep_their_bytes() {
         let event = Event {
             id: EventId([1; 16]),
             at: AT,
+            lists: None,
             body: Body::Piece {
                 media,
                 of: EventId([0xAB; 16]),
@@ -91,6 +124,7 @@ fn what_is_said_about_a_message_keeps_its_bytes() {
         let event = Event {
             id: EventId([1; 16]),
             at: AT,
+            lists: None,
             body: Body::About {
                 of: of_message,
                 what,
@@ -119,6 +153,7 @@ fn damaged_bytes_never_panic_and_have_one_form() {
     let event = Event {
         id: EventId([1; 16]),
         at: AT,
+        lists: None,
         body: Body::Text("hello".to_owned()),
     };
     let event = event.encode().unwrap();
