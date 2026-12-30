@@ -12,6 +12,8 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 const VERSION: u8 = 1;
+/// The kind of record of a piece.
+const PIECE: u8 = 12;
 
 /// Where a record belongs.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -19,6 +21,15 @@ pub struct Place {
     /// The chat that this is part of, or `None` for the device itself.
     pub chat: Option<Identity>,
     pub key: Vec<u8>,
+}
+
+impl Place {
+    /// Whether a piece of a picture or a recording belongs here. A store needs not return its value when it
+    /// opens, because [`Store::read`] gets it when it is needed (ADR-0057).
+    #[must_use]
+    pub fn is_piece(&self) -> bool {
+        self.chat.is_some() && self.key.first() == Some(&PIECE)
+    }
 }
 
 /// Everything that is saved. It contains private keys and messages.
@@ -68,6 +79,24 @@ pub trait Store {
     /// # Errors
     /// If they could not be saved. The device must not send anything then.
     fn save(&mut self, changes: &Changes) -> Result<(), NotSaved>;
+
+    /// The value that was saved in a place, or `None` if there is none, or it cannot be read now.
+    ///
+    /// # Errors
+    /// If the store could not be read.
+    fn read(&mut self, place: &Place) -> Result<Option<Vec<u8>>, NotSaved>;
+}
+
+/// Keeps records in memory, until it is dropped.
+impl Store for Records {
+    fn save(&mut self, changes: &Changes) -> Result<(), NotSaved> {
+        changes.apply(self);
+        Ok(())
+    }
+
+    fn read(&mut self, place: &Place) -> Result<Option<Vec<u8>>, NotSaved> {
+        Ok(self.get(place).cloned())
+    }
 }
 
 /// The kinds of records. Within a chat, restoring follows this order.
@@ -113,9 +142,11 @@ impl Part {
             Self::Message(chat, position) => (Some(chat), 6, Writer::new().number(position)),
             Self::Outgoing(chat, number) => (Some(chat), 7, Writer::new().number(number)),
             Self::Notes(chat, position) => (Some(chat), 13, Writer::new().number(position)),
-            Self::Piece(chat, position, number) => {
-                (Some(chat), 12, Writer::new().number(position).byte(number))
-            }
+            Self::Piece(chat, position, number) => (
+                Some(chat),
+                PIECE,
+                Writer::new().number(position).byte(number),
+            ),
         };
         let key = Writer::new().byte(kind).fixed(&name.finish()).finish();
         Place { chat, key }
@@ -136,7 +167,7 @@ impl Part {
             (11, None) => Self::Search(Address(reader.fixed()?)),
             (6, Some(chat)) => Self::Message(chat, reader.number()?),
             (7, Some(chat)) => Self::Outgoing(chat, reader.number()?),
-            (12, Some(chat)) => Self::Piece(chat, reader.number()?, reader.byte()?),
+            (PIECE, Some(chat)) => Self::Piece(chat, reader.number()?, reader.byte()?),
             (13, Some(chat)) => Self::Notes(chat, reader.number()?),
             _ => return Err(FormatError::Invalid),
         };

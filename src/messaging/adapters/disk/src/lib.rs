@@ -4,6 +4,7 @@
 //! Keeps chats on the disk. Nothing is written that a vault has not sealed. See ADR-0021.
 
 mod accounts;
+mod creating;
 mod files;
 mod row;
 
@@ -13,16 +14,13 @@ mod tests;
 pub use accounts::{Account, share, split};
 pub use files::{exists, holds_exactly, read_chosen};
 
+use crate::creating::create;
 use crate::files::{KeyFile, KeyFolder};
 use alkanet_crypto_core::{CryptoError, Drawer, Identity, Random, Vault};
 use alkanet_messaging_core::{Changes, NotSaved, Place, Records, Store};
-use redb::{
-    Database, DatabaseError, ReadableDatabase, ReadableTable, StorageError, TableDefinition,
-    TableError,
-};
+use redb::{Database, ReadableDatabase, ReadableTable, TableDefinition, TableError};
 use std::collections::BTreeMap;
 use std::fmt::Display;
-use std::io::ErrorKind;
 use std::path::Path;
 
 const ROWS: TableDefinition<'_, u64, &[u8]> = TableDefinition::new("rows");
@@ -156,6 +154,8 @@ impl<V: Vault> Disk<V> {
                 self.drawers.insert(chat, drawer);
             }
             self.rows.insert(place.clone(), number);
+            // Read when it is needed, so that pictures are not in memory (ADR-0057).
+            let value = if place.is_piece() { Vec::new() } else { value };
             records.insert(place, value);
         }
         Ok(records)
@@ -249,38 +249,22 @@ impl<V: Vault> Store for Disk<V> {
         }
         Ok(())
     }
-}
 
-/// Opens the database, or creates it.
-///
-/// If the power failed while it was created, it has no valid start, and there are no keys yet. Then it
-/// never held anything, so we begin again.
-fn create(
-    key_file: &dyn KeyFile,
-    open: impl Fn() -> Result<Database, DatabaseError>,
-    clear: impl Fn() -> std::io::Result<()>,
-) -> Result<Database, OpenError> {
-    let first = open();
-    let no_database = matches!(
-        &first,
-        Err(DatabaseError::Storage(StorageError::Io(error))) if error.kind() == ErrorKind::InvalidData
-    );
-    if no_database && key_file.read().map_err(failed)?.is_none() {
-        clear().map_err(failed)?;
-        return open().map_err(explain);
-    }
-    first.map_err(explain)
-}
-
-fn explain(error: DatabaseError) -> OpenError {
-    match error {
-        DatabaseError::DatabaseAlreadyOpen => OpenError::InUse,
-        DatabaseError::Storage(StorageError::Corrupted(_)) => OpenError::Damaged,
-        DatabaseError::Storage(StorageError::Io(error))
-            if error.kind() == ErrorKind::InvalidData =>
-        {
-            OpenError::Damaged
-        }
-        error => failed(error),
+    fn read(&mut self, place: &Place) -> Result<Option<Vec<u8>>, NotSaved> {
+        let Some(row) = self.rows.get(place).copied() else {
+            return Ok(None);
+        };
+        let reading = self.database.begin_read().map_err(not_saved)?;
+        let table = match reading.open_table(ROWS) {
+            Ok(table) => table,
+            Err(TableError::TableDoesNotExist(_)) => return Ok(None),
+            Err(error) => return Err(not_saved(error)),
+        };
+        let Some(sealed) = table.get(row).map_err(not_saved)? else {
+            return Ok(None);
+        };
+        // A forgotten chat has no key any more, so its rows cannot be opened.
+        let opened = row::open(&self.vault, row, sealed.value());
+        Ok(opened.filter(|(at, _)| at == place).map(|(_, value)| value))
     }
 }

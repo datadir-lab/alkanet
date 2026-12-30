@@ -26,7 +26,8 @@ fn forward(
     from: (Identity, EventId),
     to: &[Identity],
 ) -> Result<(), CommandError> {
-    who.act(|client, moment| client.forward(from, to, moment))
+    let bytes = who.bytes(from.0, from.1);
+    who.act(|client, moment| client.forward(from, to, bytes.as_deref(), moment))
 }
 
 /// Ana writes to Ben.
@@ -94,7 +95,7 @@ fn pictures_are_forwarded_and_stay_marked() {
     eve.exchange(sent);
     let arrived = last(&eve, BEN).clone();
     assert!(arrived.is_forwarded());
-    assert_eq!(arrived.attachment.unwrap().bytes(), Some(vec![7; 70_000]));
+    assert_eq!(eve.bytes(BEN, arrived.id), Some(vec![7; 70_000]));
     // Forwarding our copy again does not make it ours.
     let ours = last(&ben, EVE).id;
     forward(&mut ben, (EVE, ours), &[ANA]).unwrap();

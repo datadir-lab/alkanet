@@ -66,7 +66,11 @@ impl<S: Sessions> Client<S> {
         client.is_public = is_public;
         client.habits = habits;
         for (place, value) in saved {
-            client.add(Part::at(place)?, records::read(value)?)?;
+            match Part::at(place)? {
+                // The store keeps its bytes (ADR-0057). Many stores do not even return them.
+                Part::Piece(chat, position, number) => client.add_piece(chat, position, number)?,
+                part => client.add(part, records::read(value)?)?,
+            }
         }
         for contact in client.contacts.values_mut() {
             contact.read = contact.read.min(contact.messages.len());
@@ -123,14 +127,16 @@ impl<S: Sessions> Client<S> {
             Part::Notes(chat, position) => {
                 self.known(chat)?.restore_notes(position, &mut value)?;
             }
-            Part::Piece(chat, position, number) => {
-                let position = usize::try_from(position).map_err(|_| Damaged)?;
-                let message = self.known(chat)?.messages.get_mut(position);
-                let picture = message.and_then(|message| message.attachment.as_mut());
-                picture.ok_or(Damaged)?.add(number, value.sized()?)?;
-            }
+            Part::Piece(chat, position, number) => self.add_piece(chat, position, number)?,
         }
         Ok(value.end()?)
+    }
+
+    fn add_piece(&mut self, chat: Identity, position: u64, number: u8) -> Result<(), Damaged> {
+        let position = usize::try_from(position).map_err(|_| Damaged)?;
+        let message = self.known(chat)?.messages.get_mut(position);
+        let picture = message.and_then(|message| message.attachment.as_mut());
+        Ok(picture.ok_or(Damaged)?.add(number)?)
     }
 
     fn known(&mut self, chat: Identity) -> Result<&mut Contact, Damaged> {

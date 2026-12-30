@@ -8,7 +8,7 @@ use alkanet_crypto_core::{AccountKey, Identity, Moment, PublicKey};
 use alkanet_envelope_core::{Body, Envelope, Event, EventId, Reader};
 use alkanet_identity_core::{Invite, Proof};
 use alkanet_messaging_core::{
-    Client, CommandError, Names, Place, Profile, Records, Standing, State,
+    Changes, Client, CommandError, Names, Place, Profile, Records, Standing, State,
 };
 use alkanet_relays_core::{Request, Response};
 use alkanet_routes_core::Mode::Fast;
@@ -21,6 +21,8 @@ pub struct Someone {
     pub client: Client<Plain>,
     pub random: Counter,
     pub now: u64,
+    /// The pieces of pictures and recordings that a store would keep (ADR-0057).
+    pub pieces: Records,
 }
 
 impl Someone {
@@ -43,6 +45,7 @@ impl Someone {
             client,
             random,
             now: 1,
+            pieces: Records::new(),
         }
     }
 
@@ -130,12 +133,48 @@ impl Someone {
         requests.into_iter().map(|request| request.relay).collect()
     }
 
+    /// Saves the pieces that changed, as a store would.
+    pub fn keep_pieces(&mut self) {
+        let changes = self.client.changes().expect("it can be saved");
+        let records = changes.records.into_iter();
+        let pieces = records.filter(|(place, _)| place.is_piece()).collect();
+        let forgotten = changes.forgotten;
+        Changes {
+            forgotten,
+            records: pieces,
+        }
+        .apply(&mut self.pieces);
+    }
+
+    /// What a picture or a recording holds, read as an app reads it: from the store, and what is not saved yet
+    /// from memory.
+    pub fn bytes(&self, with: Identity, of: EventId) -> Option<Vec<u8>> {
+        let reading = self.client.reading(with, of)?;
+        reading
+            .join(&mut self.pieces.clone())
+            .expect("memory can be read")
+    }
+
     /// Changes what is saved while the app is closed.
+    ///
+    /// # Panics
+    /// If the store would not hold exactly the pieces that the client knows, or the client keeps bytes of them.
     pub fn restart(&mut self, change: impl FnOnce(&mut Records)) {
+        self.keep_pieces();
+        let held: Vec<&Place> = self.pieces.keys().collect();
+        assert_eq!(
+            held,
+            Vec::from_iter(&self.client.pieces()),
+            "a piece was lost"
+        );
         let mut saved = self.client.everything().expect("it can be saved");
+        saved.extend(self.pieces.clone());
         change(&mut saved);
+        self.pieces = saved.clone();
+        self.pieces.retain(|place, _| place.is_piece());
         let restored = self.act(|_, moment| Client::restore(&saved, moment));
         self.client = restored.expect("nothing is damaged").expect("not empty");
+        assert_eq!(self.client.unsaved_bytes(), 0, "only the store has pieces");
     }
 
     pub fn standing(&self, with: Identity) -> Option<Standing> {

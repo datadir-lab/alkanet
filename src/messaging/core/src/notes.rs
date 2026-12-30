@@ -205,7 +205,7 @@ impl<S: Sessions> Client<S> {
     fn erase(&mut self, with: Identity, of: EventId) -> Option<()> {
         let (position, message) = self.contacts.get_mut(&with)?.find(of)?;
         for piece in message.erase() {
-            self.unsaved.mark(Part::Piece(with, position, piece));
+            self.unsaved.erase(Part::Piece(with, position, piece));
         }
         self.unsaved.mark(Part::Message(with, position));
         self.unsaved.mark(Part::Notes(with, position));

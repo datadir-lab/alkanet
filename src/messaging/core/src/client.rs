@@ -213,8 +213,8 @@ impl<S: Sessions> Client<S> {
         Ok(())
     }
 
-    /// Shows a message in the chat.
-    pub(crate) fn append(&mut self, with: Identity, message: Message) -> Result<(), CommandError> {
+    /// Shows a message in the chat, and returns its position.
+    pub(crate) fn append(&mut self, with: Identity, message: Message) -> Result<u64, CommandError> {
         let contact = self.contacts.get_mut(&with);
         let contact = contact.ok_or(CommandError::UnknownContact)?;
         let is_noted = message.notes != Notes::default();
@@ -231,7 +231,7 @@ impl<S: Sessions> Client<S> {
         for piece in pieces {
             self.unsaved.mark(Part::Piece(with, position, piece));
         }
-        Ok(())
+        Ok(position)
     }
 
     /// Changes how messages to a contact travel. A stricter mode also applies to waiting messages. A

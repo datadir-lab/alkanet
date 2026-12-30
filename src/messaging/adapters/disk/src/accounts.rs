@@ -8,7 +8,7 @@
 
 use alkanet_crypto_core::Identity;
 use alkanet_messaging_core::{Changes, NotSaved, Place, Records, Store};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 /// Marks the chats of the public account. The first byte of a key names its kind, and is always smaller.
 const MARK: u8 = 0x80;
@@ -90,9 +90,12 @@ impl<S: Store> Account<S> {
     }
 
     fn change(&self, changes: &Changes) -> Result<(), NotSaved> {
-        // Another thread that failed left the store as it was after its last change.
-        let mut store = self.store.lock().unwrap_or_else(PoisonError::into_inner);
-        store.save(changes)
+        self.open().save(changes)
+    }
+
+    /// Another thread that failed left the store as it was after its last change.
+    fn open(&self) -> MutexGuard<'_, S> {
+        self.store.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -113,5 +116,14 @@ impl<S: Store> Store for Account<S> {
                 .map(|(at, value)| (place(at), value.clone()))
                 .collect(),
         })
+    }
+
+    /// Only in its own places, named as in [`Store::save`]: one account cannot read the other's.
+    fn read(&mut self, place: &Place) -> Result<Option<Vec<u8>>, NotSaved> {
+        let place = Place {
+            chat: self.name(place.chat),
+            key: place.key.clone(),
+        };
+        self.open().read(&place)
     }
 }

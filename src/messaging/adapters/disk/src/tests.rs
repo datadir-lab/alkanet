@@ -5,6 +5,7 @@
 
 mod accounts;
 mod fragile;
+mod pieces;
 
 use crate::{Disk, OpenError, exists};
 use alkanet_crypto_core::{CryptoError, Drawer, Identity, Vault};

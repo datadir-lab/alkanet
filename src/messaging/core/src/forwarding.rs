@@ -38,6 +38,17 @@ impl Message {
     }
 }
 
+/// Whether the bytes are those of the picture or recording, as far as we can tell, or there is neither.
+fn fits(attachment: Option<&Attachment>, bytes: Option<&[u8]>) -> bool {
+    match (attachment, bytes) {
+        (None, None) => true,
+        (Some(attachment), Some(bytes)) => {
+            Attachment::whole(attachment.media(), bytes).as_ref() == Some(attachment)
+        }
+        _ => false,
+    }
+}
+
 impl Contact {
     /// Whether both sides agreed to write to each other.
     pub(crate) const fn check_agreed(&self) -> Result<(), CommandError> {
@@ -53,14 +64,16 @@ impl Contact {
 
 impl<S: Sessions> Client<S> {
     /// Sends a message to other chats. They learn that we did not write it, and not who did. Either all of them get
-    /// it or none.
+    /// it or none. A picture or a recording needs its bytes, which [`Client::reading`] says where to read.
     ///
     /// # Errors
-    /// If it cannot be forwarded, or for nobody or more than [`MAX_FORWARDS`], or for the reasons of [`Client::write`].
+    /// If it cannot be forwarded, or the bytes do not fit it, or for nobody or more than [`MAX_FORWARDS`], or for
+    /// the reasons of [`Client::write`].
     pub fn forward(
         &mut self,
         (from, of): (Identity, EventId),
         to: &[Identity],
+        bytes: Option<&[u8]>,
         mut moment: Moment<'_>,
     ) -> Result<(), CommandError> {
         if !(1..=MAX_FORWARDS).contains(&to.len()) {
@@ -76,12 +89,12 @@ impl<S: Sessions> Client<S> {
         let contact = self.contacts.get_mut(&from);
         let contact = contact.ok_or(CommandError::UnknownContact)?;
         let (_, message) = contact.find(of).ok_or(CommandError::NotPossible)?;
-        if !message.is_forwardable() {
+        if !message.is_forwardable() || !fits(message.attachment.as_ref(), bytes) {
             return Err(CommandError::NotPossible);
         }
         let message = message.clone();
         for with in to {
-            self.pass_on(*with, &message, moment.again())?;
+            self.pass_on(*with, (&message, bytes), moment.again())?;
         }
         Ok(())
     }
@@ -89,7 +102,7 @@ impl<S: Sessions> Client<S> {
     fn pass_on(
         &mut self,
         to: Identity,
-        message: &Message,
+        (message, bytes): (&Message, Option<&[u8]>),
         moment: Moment<'_>,
     ) -> Result<EventId, CommandError> {
         // What we wrote ourselves is ours in every chat.
@@ -99,14 +112,13 @@ impl<S: Sessions> Client<S> {
             Origin::Forwarded
         };
         let is_forwarded = origin == Origin::Forwarded;
-        if let Some(attachment) = &message.attachment {
-            let bytes = attachment.bytes().ok_or(CommandError::NotPossible)?;
+        if let (Some(attachment), Some(bytes)) = (&message.attachment, bytes) {
             let wrap = if is_forwarded {
                 Wrap::Forwarded
             } else {
                 Wrap::Nothing
             };
-            return self.send_attachment(to, (attachment.media(), &bytes), wrap, moment);
+            return self.send_attachment(to, (attachment.media(), bytes), wrap, moment);
         }
         let body = Body::Text(message.text.clone());
         let body = if is_forwarded {
