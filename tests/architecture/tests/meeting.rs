@@ -71,3 +71,19 @@ fn pictures_are_part_of_the_chat() {
     let missing = missing_tests(&files("src/messaging/core", ".rs"), &required);
     assert!(missing.is_empty(), "ADR-0040: messaging lacks {missing:?}");
 }
+
+#[test]
+fn pictures_are_read_when_needed() {
+    let required = [
+        "a_restored_client_holds_no_bytes_of_its_pictures",
+        "new_pieces_stay_in_memory_until_they_are_saved",
+        "a_forgotten_chat_cannot_be_read",
+        "opening_returns_the_places_of_pieces_but_not_their_bytes",
+        "a_piece_of_a_forgotten_chat_cannot_be_read",
+        "one_account_cannot_read_a_piece_of_the_other",
+        "a_picture_is_forwarded_after_a_restart",
+        "nothing_of_it_is_in_the_store_after_it_is_opened",
+    ];
+    let missing = missing_tests(&files("src", ".rs"), &required);
+    assert!(missing.is_empty(), "ADR-0054: src lacks {missing:?}");
+}

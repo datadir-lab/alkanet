@@ -46,7 +46,7 @@ fn keys_leave_the_memory_while_a_request_is_on_its_way() {
         client,
         Surroundings {
             random: Box::new(Watched(dropped)),
-            store: Box::new(Nowhere),
+            store: Box::new(Nowhere::default()),
             routes: vec![Mode::Fast],
             connection: Box::new(move |_| {
                 let _ = asked.lock().unwrap().send(());

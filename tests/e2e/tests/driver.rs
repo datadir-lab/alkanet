@@ -4,7 +4,7 @@
 //! Two devices with real threads and clocks, and a relay in memory.
 
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};
-use alkanet_messaging_core::{Changes, Client, NotSaved, Profile, State, Store};
+use alkanet_messaging_core::{Changes, Client, NotSaved, Place, Profile, State, Store};
 use alkanet_messaging_driver::{Device, Nowhere, Surroundings, now};
 use alkanet_routes_core::Mode;
 use e2e_tests::online::NAMES;
@@ -27,7 +27,7 @@ fn device(name: &str, relay: &Relay) -> (Device<SignalSessions>, Receiver<()>) {
         client,
         Surroundings {
             random: Box::new(SystemRandom),
-            store: Box::new(Nowhere),
+            store: Box::new(Nowhere::default()),
             routes: vec![Mode::Fast],
             connection: Box::new(move |request| relay.answer(&request.bytes, 1)),
             changed: Box::new(move || {
@@ -93,6 +93,10 @@ impl Store for FullDisk {
         }
         let _ = self.tried.send("saved");
         Ok(())
+    }
+
+    fn read(&mut self, _: &Place) -> Result<Option<Vec<u8>>, NotSaved> {
+        Ok(None)
     }
 }
 

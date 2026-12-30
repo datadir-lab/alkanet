@@ -6,7 +6,7 @@
 use alkanet_crypto_core::{Identity, Moment, Sessions};
 use alkanet_crypto_signal::SignalSessions;
 use alkanet_envelope_core::{FormatError, Reader};
-use alkanet_messaging_core::{Client, Place, Profile, Records, Request};
+use alkanet_messaging_core::{Attachment, Client, Place, Profile, Records, Request};
 use alkanet_routes_core::Mode;
 use test_support::random::Random;
 
@@ -107,8 +107,37 @@ impl Person {
         let changes = self.client.changes().expect("keys can be written");
         changes.apply(&mut self.saved);
         self.client.saved();
+        assert_eq!(
+            self.client.unsaved_bytes(),
+            0,
+            "saved pieces stay in memory"
+        );
+        self.compare("a change was not reported");
+    }
+
+    /// Compares what is saved with what the client knows: the records without the bytes of pieces, the places of
+    /// the pieces, and every picture and recording read back through the store (ADR-0054).
+    fn compare(&self, problem: &str) {
         let everything = self.client.everything().expect("keys can be written");
-        assert!(self.saved == everything, "a change was not reported");
+        let mut saved = self.saved.clone();
+        saved.retain(|place, _| !place.is_piece());
+        assert!(saved == everything, "{problem}");
+        let pieces = self.saved.keys().filter(|place| place.is_piece());
+        assert!(pieces.eq(&self.client.pieces()), "{problem}: pieces differ");
+        let mut store = self.saved.clone();
+        for (with, contact) in self.client.contacts() {
+            let whole = contact.messages.iter().filter(|message| {
+                message
+                    .attachment
+                    .as_ref()
+                    .is_some_and(Attachment::is_whole)
+            });
+            for message in whole {
+                let reading = self.client.reading(*with, message.id).expect("it is whole");
+                let read = reading.join(&mut store).expect("memory can be read");
+                assert!(read.is_some(), "{problem}: a picture cannot be read");
+            }
+        }
     }
 
     /// Stops the app without a warning, and starts it again. Whatever was not saved is gone.
@@ -120,8 +149,12 @@ impl Person {
             Client::restore(&self.saved, now(&mut self.random)).expect("nothing is damaged");
         self.client = restored.expect("something was saved");
         self.starts += 1;
-        let everything = self.client.everything().expect("keys can be written");
-        assert!(self.saved == everything, "restoring lost something");
+        assert_eq!(
+            self.client.unsaved_bytes(),
+            0,
+            "pieces are read from the store"
+        );
+        self.compare("restoring lost something");
     }
 
     /// Turns what is saved into what the app wrote before there were accounts, and starts the new app.

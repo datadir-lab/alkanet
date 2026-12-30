@@ -22,7 +22,7 @@ pub fn open(folder: Option<&Path>, profile: Profile) -> Result<Opened, OpenError
         Client::new(sessions, profile, mode, now(&mut SystemRandom))
     };
     let Some(folder) = folder else {
-        return Ok((Box::new(Nowhere), new()));
+        return Ok((Box::new(Nowhere::default()), new()));
     };
     println!("passphrase, at least 12 characters (it stays visible here):");
     let passphrase = io::stdin().lock().lines().next();

@@ -5,7 +5,7 @@
 
 use crate::app::{App, ana_and_ben};
 use crate::photo::photo;
-use alkanet_messaging_core::{Attachment, Message};
+use alkanet_messaging_core::Message;
 use alkanet_messaging_ui::Panel;
 
 fn last(app: &App) -> Message {
@@ -14,7 +14,9 @@ fn last(app: &App) -> Message {
 }
 
 fn bytes(app: &App) -> Option<Vec<u8>> {
-    last(app).attachment.as_ref().and_then(Attachment::bytes)
+    let message = last(app);
+    message.attachment.as_ref()?;
+    app.runtime.state.bytes(&message)
 }
 
 /// Ben sends a picture that opens once.
@@ -63,6 +65,8 @@ fn a_recording_is_heard_until_its_page_is_left() {
     ana.wait_for("open-once");
     ana.press("open-once");
     assert_eq!(bytes(&ana), None);
+    // Read in the background, like a picture (ADR-0054).
+    ana.wait_for("play");
     ana.press("play");
     assert!(ana.runtime.state.playing.is_some(), "{}", ana.seen());
     ana.press("back");

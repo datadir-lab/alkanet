@@ -37,6 +37,7 @@ The rules themselves, by topic, are in the guides beside this file; `AGENTS.md` 
 | Nobody learns our name unless we choose it | ADR-0036 | `tests/architecture/tests/meeting.rs`, which requires tests in `src/messaging/core` |
 | Warnings stay visible in a chat, and reading is told to nobody | ADR-0039 | `tests/architecture/tests/screens.rs`, which requires tests in `src/` |
 | Pictures are part of the chat, and strangers cannot send any | ADR-0040 | `tests/architecture/tests/meeting.rs`, which requires tests in `src/messaging/core` |
+| Only what describes a picture is in memory; its pieces are read from the store when needed | ADR-0054 | `tests/architecture/tests/meeting.rs`, which requires tests in `src` |
 | Pictures are decoded in their own program, and hidden data is removed | ADR-0041 | `tests/architecture/tests/pictures.rs` |
 | The size of a voice message says only how long it is, and one place uses the microphone | ADR-0042 | `tests/architecture/tests/voice.rs` |
 | Only authors change or delete their messages, and a reaction is no text | ADR-0043 | `tests/architecture/tests/notes.rs` |

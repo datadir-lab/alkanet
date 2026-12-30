@@ -15,10 +15,11 @@ fn message(of: &Someone, with: Identity) -> &Message {
     chat.messages.last().expect("there is one")
 }
 
-/// Whether these bytes are in anything that is saved.
-fn is_saved(who: &Someone, what: &[u8]) -> bool {
+/// Whether these bytes are in anything that is saved, the pieces in the store included.
+fn is_saved(who: &mut Someone, what: &[u8]) -> bool {
+    who.keep_pieces();
     let disk = who.client.everything().expect("it can be saved");
-    let mut records = disk.values();
+    let mut records = disk.values().chain(who.pieces.values());
     records.any(|one| one.windows(what.len()).any(|part| part == what))
 }
 
@@ -40,12 +41,11 @@ fn it_opens_once_and_never_again() {
     assert!(message(&ben, ANA).opens_once(), "it was not opened yet");
     let mut disk = ben.client.everything().unwrap();
     ben.client.saved();
-    let opened = ben.client.open_once(ANA, id).unwrap();
-    assert_eq!(opened.attachment.unwrap().bytes(), Some(vec![77; 9]));
+    ben.client.open_once(ANA, id).unwrap();
     // Erased at the moment when it is handed out, and not when someone has finished looking.
     ben.client.changes().unwrap().apply(&mut disk);
     assert_eq!(disk, ben.client.everything().unwrap());
-    assert!(!is_saved(&ben, &[77; 9]));
+    assert!(!is_saved(&mut ben, &[77; 9]));
     for _ in 0..2 {
         assert_eq!(
             ben.client.open_once(ANA, id),
@@ -55,6 +55,23 @@ fn it_opens_once_and_never_again() {
         assert!(left.notes.is_gone && left.notes.is_once && left.attachment.is_none());
         ben.restart(|_| ());
     }
+}
+
+/// The app reads it before it is erased, and the store has nothing of it after a save. See ADR-0054.
+#[test]
+fn nothing_of_it_is_in_the_store_after_it_is_opened() {
+    let (_, mut ben, id) = sent(&[77; 9]);
+    ben.restart(|_| ());
+    assert!(!ben.pieces.is_empty());
+    assert_eq!(ben.bytes(ANA, id), Some(vec![77; 9]), "read first");
+    ben.client.open_once(ANA, id).unwrap();
+    assert_eq!(ben.bytes(ANA, id), None);
+    ben.keep_pieces();
+    ben.client.saved();
+    assert!(
+        ben.pieces.is_empty(),
+        "the store has nothing of it after a save"
+    );
 }
 
 /// Otherwise it would lie on the device of its author for ever.
@@ -67,7 +84,7 @@ fn its_author_keeps_no_copy() {
     assert_eq!(ours.attachment.as_ref().unwrap().arrived(), 0);
     assert_eq!(ours.attachment.unwrap().media(), Media::Voice);
     ana.exchange(Vec::new());
-    assert!(!is_saved(&ana, &[78; 9]));
+    assert!(!is_saved(&mut ana, &[78; 9]));
     ana.restart(|_| ());
     assert_eq!(message(&ana, BEN).state, State::Sent);
     let refused = ana.client.open_once(BEN, ours.id);
@@ -99,8 +116,8 @@ fn half_a_picture_is_not_used_up() {
         Err(CommandError::NotPossible)
     );
     ben.exchange(vec![last]);
-    let opened = ben.client.open_once(ANA, id).unwrap();
-    assert_eq!(opened.attachment.unwrap().bytes(), Some(picture));
+    assert_eq!(ben.bytes(ANA, id), Some(picture));
+    ben.client.open_once(ANA, id).unwrap();
 }
 
 /// An attack: send the pieces again, to fill the place of what was opened.
@@ -146,7 +163,8 @@ fn nobody_can_limit_what_we_sent() {
     let mut messages = ana.client.contacts()[&BEN].messages.iter();
     let kept = messages.find(|message| message.id == ours).unwrap();
     assert!(!kept.notes.is_once);
-    assert_eq!(kept.attachment.as_ref().unwrap().bytes(), Some(vec![4; 9]));
+    assert!(kept.attachment.is_some());
+    assert_eq!(ana.bytes(BEN, ours), Some(vec![4; 9]));
 }
 
 #[test]
@@ -173,5 +191,5 @@ fn it_also_disappears_after_the_time_of_the_chat() {
     assert_eq!(count(&ben), 0, "nothing says that there was one");
     let chat = &ben.client.contacts()[&ANA];
     assert!(chat.messages.iter().all(|message| message.at == 0));
-    assert!(!is_saved(&ben, &[6; 9]));
+    assert!(!is_saved(&mut ben, &[6; 9]));
 }

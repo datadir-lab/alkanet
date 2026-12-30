@@ -26,7 +26,8 @@ fn forward(
     from: (Identity, EventId),
     to: &[Identity],
 ) -> Result<(), CommandError> {
-    who.act(|client, moment| client.forward(from, to, moment))
+    let bytes = who.bytes(from.0, from.1);
+    who.act(|client, moment| client.forward(from, to, bytes.as_deref(), moment))
 }
 
 /// Ana writes to Ben.
@@ -94,7 +95,7 @@ fn pictures_are_forwarded_and_stay_marked() {
     eve.exchange(sent);
     let arrived = last(&eve, BEN).clone();
     assert!(arrived.is_forwarded());
-    assert_eq!(arrived.attachment.unwrap().bytes(), Some(vec![7; 70_000]));
+    assert_eq!(eve.bytes(BEN, arrived.id), Some(vec![7; 70_000]));
     // Forwarding our copy again does not make it ours.
     let ours = last(&ben, EVE).id;
     forward(&mut ben, (EVE, ours), &[ANA]).unwrap();
@@ -167,4 +168,27 @@ fn forwarded_words_cannot_be_changed() {
     let forged = crate::people::forge(&sent[0], BEN, &sent[0], Body::About { of: passed, what });
     eve.exchange(vec![forged]);
     assert_eq!(last(&eve, BEN).text, "I agree");
+}
+
+/// After a restart, only the store has its bytes. See ADR-0054.
+#[test]
+fn a_picture_is_forwarded_after_a_restart() {
+    let (mut ana, mut ben, mut eve) = three();
+    let id = ana.act(|client, moment| client.attach(BEN, Media::Picture, &vec![8; 70_000], moment));
+    ben.exchange(ana.exchange(Vec::new()));
+    ben.restart(|_| ());
+    assert_eq!(ben.client.unsaved_bytes(), 0);
+    let id = id.unwrap();
+    let missing = ben.act(|client, moment| client.forward((ANA, id), &[EVE], None, moment));
+    assert_eq!(
+        missing,
+        Err(CommandError::NotPossible),
+        "it needs its bytes"
+    );
+    let wrong = ben.act(|client, moment| client.forward((ANA, id), &[EVE], Some(&[8; 9]), moment));
+    assert_eq!(wrong, Err(CommandError::NotPossible), "they must fit");
+    forward(&mut ben, (ANA, id), &[EVE]).unwrap();
+    eve.exchange(ben.exchange(Vec::new()));
+    let arrived = last(&eve, BEN).id;
+    assert_eq!(eve.bytes(BEN, arrived), Some(vec![8; 70_000]));
 }
