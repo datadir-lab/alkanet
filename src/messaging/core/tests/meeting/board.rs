@@ -8,7 +8,7 @@ use crate::plain;
 use alkanet_crypto_core::Identity;
 use alkanet_envelope_core::{Address, Envelope};
 use alkanet_identity_core::PublicAddress;
-use alkanet_messaging_core::{Client, CommandError, Names};
+use alkanet_messaging_core::{Client, CommandError, Names, Request as Sent};
 use alkanet_relays_core::{Refusal, Request, Response};
 use alkanet_routes_core::Mode::Fast;
 use std::collections::{BTreeMap, BTreeSet};
@@ -20,6 +20,8 @@ pub struct Board {
     pub dropped: Vec<Address>,
     /// A relay from before there were cards.
     pub is_old: bool,
+    /// Where cards were put up, in this order.
+    pub shown: Vec<Address>,
     answered: usize,
     open: BTreeSet<Address>,
     letters: Vec<Envelope>,
@@ -54,6 +56,7 @@ impl Board {
                 if card.is_empty() {
                     self.cards.remove(&address);
                 } else {
+                    self.shown.push(address);
                     self.cards.insert(address, card);
                 }
                 Response::Done
@@ -88,10 +91,43 @@ impl Board {
 
     fn answer_due(&mut self, someone: &mut Someone) {
         for request in someone.act(|client, moment| client.due(moment, &[Fast])) {
-            let answer = self.answer(plain::request(&request.bytes), someone.now);
-            let answer = plain::answer(&request.bytes, &answer);
-            someone.act(|client, moment| client.answer(request.id, Some(&answer), moment));
+            self.reply(someone, &request);
         }
+    }
+
+    /// Does what was asked, and tells the app.
+    pub fn reply(&mut self, someone: &mut Someone, request: &Sent) {
+        let answer = self.answer(plain::request(&request.bytes), someone.now);
+        let answer = plain::answer(&request.bytes, &answer);
+        someone.act(|client, moment| client.answer(request.id, Some(&answer), moment));
+    }
+
+    /// Does what was asked, but the answer is lost on the way.
+    pub fn lose_answer(&mut self, request: &Sent) {
+        self.answer(plain::request(&request.bytes), 0);
+    }
+
+    /// Answers everything until a card is to be put up, and returns that request without doing it.
+    pub fn hold_card(&mut self, someone: &mut Someone) -> Sent {
+        for _ in 0..40 {
+            someone.now += 60_000;
+            let mut held = None;
+            for request in someone.act(|client, moment| client.due(moment, &[Fast])) {
+                let shows = matches!(
+                    plain::request(&request.bytes),
+                    Request::Show { card, .. } if !card.is_empty()
+                );
+                if shows && held.is_none() {
+                    held = Some(request);
+                } else {
+                    self.reply(someone, &request);
+                }
+            }
+            if let Some(held) = held {
+                return held;
+            }
+        }
+        panic!("the card is never sent");
     }
 
     /// The relay takes the card, but does not answer when it is asked for letters.

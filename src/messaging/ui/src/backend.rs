@@ -40,6 +40,11 @@ pub trait Backend: Album + Locking + Noting + Opening + Voice {
     /// Gives up the public address. Contacts stay.
     fn close_public(&mut self);
 
+    /// How many given-up public addresses the relay may still show. Without a public account, none.
+    fn taking_down(&self) -> usize {
+        0
+    }
+
     /// People whom we look for at their public addresses.
     fn wanted(&self) -> Vec<Wanted>;
 
