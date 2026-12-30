@@ -4,12 +4,12 @@
 //! A new passphrase with the real vault: what an old key file still opens. See ADR-0059.
 
 use alkanet_crypto_core::{CryptoError, Identity, Vault};
+use alkanet_crypto_signal::SystemRandom;
 use alkanet_crypto_vault::{Cost, PassphraseVault};
 use alkanet_messaging_core::{Changes, Place, Records, Store};
 use alkanet_messaging_disk::{ChangeError, Disk};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
-use test_support::random::Random;
 
 /// Fast enough for tests, and far too weak for people.
 const CHEAP: Cost = Cost {
@@ -19,18 +19,6 @@ const CHEAP: Cost = Cost {
 };
 const OLD: &str = "four dry herbs";
 const NEW: &str = "five wet stones";
-
-struct Seeded(Random);
-
-impl alkanet_crypto_core::Random for Seeded {
-    fn fill(&mut self, bytes: &mut [u8]) {
-        self.0.fill(bytes);
-    }
-}
-
-const fn seeded() -> Seeded {
-    Seeded(Random::new(1))
-}
 
 fn folder(name: &str) -> PathBuf {
     let folder = std::env::temp_dir().join(format!("alkanet-{name}-{}", std::process::id()));
@@ -43,15 +31,15 @@ fn open(
     passphrase: &str,
     cost: Cost,
 ) -> Result<(Disk<PassphraseVault>, Records), alkanet_messaging_disk::OpenError> {
-    Disk::open(folder, Box::new(seeded()), |locked| match locked {
+    Disk::open(folder, Box::new(SystemRandom), |locked| match locked {
         Some(locked) => PassphraseVault::unlock(locked, passphrase),
-        None => PassphraseVault::create(passphrase, cost, &mut seeded()),
+        None => PassphraseVault::create(passphrase, cost, &mut SystemRandom),
     })
 }
 
 fn change(disk: &mut Disk<PassphraseVault>, old: &str, cost: Cost) -> Result<(), ChangeError> {
     let renew =
-        |locked: &[u8]| PassphraseVault::unlock(locked, old)?.renew(NEW, cost, &mut seeded());
+        |locked: &[u8]| PassphraseVault::unlock(locked, old)?.renew(NEW, cost, &mut SystemRandom);
     disk.change(renew, &mut |_, _| {})
 }
 
@@ -155,7 +143,7 @@ fn a_wrong_or_short_passphrase_writes_nothing() {
     let wrong = change(&mut disk, "four dry herbz", CHEAP);
     assert_eq!(wrong, Err(ChangeError::Refused(CryptoError::Invalid)));
     let short = disk.change(
-        |locked| PassphraseVault::unlock(locked, OLD)?.renew("short", CHEAP, &mut seeded()),
+        |locked| PassphraseVault::unlock(locked, OLD)?.renew("short", CHEAP, &mut SystemRandom),
         &mut |_, _| {},
     );
     assert_eq!(
@@ -168,7 +156,7 @@ fn a_wrong_or_short_passphrase_writes_nothing() {
 }
 
 /// Measures a change of a store with 10,000 messages and 50 pictures, at the real cost. Run it with
-/// `cargo test --release -p alkanet-messaging-disk -- --ignored --nocapture`.
+/// `cargo test --release -p alkanet-apps-desktop --test new_passphrase -- --ignored --nocapture`.
 #[test]
 #[ignore = "a measurement, which takes seconds"]
 fn a_change_of_a_large_store_is_measured() {

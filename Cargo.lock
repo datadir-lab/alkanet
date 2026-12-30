@@ -164,7 +164,6 @@ name = "alkanet-messaging-disk"
 version = "0.0.0"
 dependencies = [
  "alkanet-crypto-core",
- "alkanet-crypto-vault",
  "alkanet-envelope-core",
  "alkanet-messaging-core",
  "redb",
