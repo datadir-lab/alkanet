@@ -100,6 +100,8 @@ fn an_old_key_file_opens_nothing_after_a_new_passphrase() {
     for changes in records(10, 0, 0) {
         disk.save(&changes).unwrap();
     }
+    // Windows does not let anybody read a database that is open.
+    drop(disk);
     let old_keys = std::fs::read(folder.join("keys")).unwrap();
     let old_vault = PassphraseVault::unlock(&old_keys, OLD).unwrap();
     let database = || std::fs::read(folder.join("chats.redb")).unwrap();
@@ -107,11 +109,7 @@ fn an_old_key_file_opens_nothing_after_a_new_passphrase() {
         openable(&old_vault, &database()) >= 10,
         "the search finds rows"
     );
-    let (_, expected) = {
-        drop(disk);
-        open(&folder, OLD, CHEAP).unwrap()
-    };
-    let (mut disk, _) = open(&folder, OLD, CHEAP).unwrap();
+    let (mut disk, expected) = open(&folder, OLD, CHEAP).unwrap();
     change(&mut disk, OLD, CHEAP).unwrap();
     drop(disk);
     let keys = std::fs::read(folder.join("keys")).unwrap();
@@ -135,11 +133,12 @@ fn a_wrong_or_short_passphrase_writes_nothing() {
     let folder = folder("wrong-passphrase");
     let (mut disk, _) = open(&folder, OLD, CHEAP).unwrap();
     disk.save(&records(3, 0, 0)[1]).unwrap();
-    let bytes = || {
-        let read = |name| std::fs::read(folder.join(name)).unwrap();
-        (read("keys"), read("chats.redb"))
-    };
-    let before = bytes();
+    let keys = || std::fs::read(folder.join("keys")).unwrap();
+    // Windows does not let anybody read a database that is open. redb rewrites its header when it opens a file, so
+    // the bytes of the database are compared by the disk tests, in memory.
+    drop(disk);
+    let before = keys();
+    let (mut disk, saved) = open(&folder, OLD, CHEAP).unwrap();
     let wrong = change(&mut disk, "four dry herbz", CHEAP);
     assert_eq!(wrong, Err(ChangeError::Refused(CryptoError::Invalid)));
     let short = disk.change(
@@ -150,8 +149,10 @@ fn a_wrong_or_short_passphrase_writes_nothing() {
         short,
         Err(ChangeError::Refused(CryptoError::ShortPassphrase))
     );
-    assert_eq!(bytes(), before);
     drop(disk);
+    assert_eq!(keys(), before);
+    assert!(!folder.join("chats.redb.next").exists());
+    assert_eq!(open(&folder, OLD, CHEAP).unwrap().1, saved);
     std::fs::remove_dir_all(&folder).unwrap();
 }
 

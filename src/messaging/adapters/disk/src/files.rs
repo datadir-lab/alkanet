@@ -96,6 +96,14 @@ impl KeyFolder {
     }
 
     /// Makes renames and deletions in the folder last. Windows writes them with the file, Unix with the folder.
+    #[cfg_attr(
+        not(unix),
+        expect(
+            clippy::unused_self,
+            clippy::unnecessary_wraps,
+            reason = "only Unix needs the folder synced"
+        )
+    )]
     fn sync(&self) -> io::Result<()> {
         #[cfg(unix)]
         File::open(&self.0)?.sync_all()?;
