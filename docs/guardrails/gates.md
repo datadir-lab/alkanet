@@ -13,6 +13,7 @@ fails if one of them runs `cargo` directly.
 | `cargo xtask gate policy` | Dependencies, SBOM, vulnerabilities, workflows, workflow lock, secrets, Tor pin, agent setup | CI on Linux |
 | `cargo xtask gate push` | `checks` and `policy` together | pre-push hook |
 | `cargo xtask gate all` | The same with all tests | on request, and as on `main` |
+| `cargo xtask measure` | The measurements that tests skip, one at a time, with their output | on request, from the Actions tab |
 
 ## What is in the steps
 
@@ -45,7 +46,7 @@ fails if one of them runs `cargo` directly.
 ## CI
 
 1. `.github/workflows/ci.yml`: `checks` on three systems, `policy` on Linux, daily for new
-   vulnerabilities, and `cargo xtask check-main` on a push to `main`.
+   vulnerabilities, `cargo xtask check-main` on a push to `main`, and `measurements`, started by hand.
 2. `.github/workflows/pull-request.yml`: `cargo xtask check-pr`, and `cargo xtask sync-issues` for the
    state of linked issues.
 3. Changes to `main` need a pull request with passing checks (GitHub ruleset `main`).
