@@ -14,6 +14,7 @@ alkanet-messaging-core.workspace = true
 redb.workspace = true
 
 [dev-dependencies]
+alkanet-crypto-vault.workspace = true
 test-support.workspace = true
 
 [lints]

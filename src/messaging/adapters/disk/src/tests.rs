@@ -4,13 +4,16 @@
 //! Saving with a power failure at every possible moment.
 
 mod accounts;
+mod changing;
 mod fragile;
+mod glass;
 mod pieces;
 
 use crate::{Disk, OpenError, exists};
 use alkanet_crypto_core::{CryptoError, Drawer, Identity, Vault};
 use alkanet_messaging_core::{Changes, Place, Records, Store};
-use fragile::{Glass, Hardware, Seeded};
+use fragile::Hardware;
+use glass::{Glass, Seeded};
 use test_support::seeds::for_each_seed;
 
 const ANA: Identity = Identity([1; 33]);
@@ -78,10 +81,11 @@ fn live(hardware: &Hardware, from: usize) -> Result<usize, OpenError> {
 }
 
 fn open(hardware: &Hardware) -> Result<(Disk<Glass>, Records), OpenError> {
-    let keys = Box::new(hardware.clone());
-    Disk::open_with(hardware, keys, Box::new(Seeded::new(1)), |locked| {
-        Glass::unlock(locked)
-    })
+    Disk::open_in(
+        Box::new(hardware.clone()),
+        Box::new(Seeded::new(1)),
+        Glass::unlock,
+    )
 }
 
 /// Everything that is saved after each number of steps.

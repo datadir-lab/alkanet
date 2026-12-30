@@ -14,8 +14,12 @@ use alkanet_envelope_core::{FormatError, Reader, Writer};
 use std::collections::BTreeMap;
 use zeroize::Zeroizing;
 
+/// Each entry is a drawer and its key.
 const VERSION: u8 = 1;
+/// Each entry is a drawer, its key and its old key, while a passphrase change is not finished. See ADR-0055.
+const CHANGING: u8 = 2;
 const ENTRY: usize = 48;
+const CHANGING_ENTRY: usize = 80;
 
 /// One random key for each drawer. A key made from the passphrase encrypts them all.
 pub struct PassphraseVault {
@@ -23,6 +27,8 @@ pub struct PassphraseVault {
     header: Vec<u8>,
     outer: Key,
     keys: BTreeMap<Drawer, Key>,
+    /// The keys before a passphrase change, until it is finished. Empty otherwise.
+    old: BTreeMap<Drawer, Key>,
 }
 
 impl PassphraseVault {
@@ -41,10 +47,34 @@ impl PassphraseVault {
         let mut salt = [0; 16];
         random.fill(&mut salt);
         Ok(Self {
-            header: write_header(salt, cost),
+            header: write_header(VERSION, salt, cost),
             outer: passphrase::derive(passphrase, salt, cost)?,
             keys: BTreeMap::from([(Drawer::DEVICE, cipher::new_key(random))]),
+            old: BTreeMap::new(),
         })
+    }
+
+    /// A vault for a new passphrase, with a new random key for every drawer. It keeps the current keys as old ones,
+    /// so that it opens what they sealed until [`Vault::finish_change`]. See ADR-0055.
+    ///
+    /// # Errors
+    /// If the passphrase is shorter than [`MIN_PASSPHRASE`], or the last change is not finished.
+    pub fn renew(
+        &self,
+        passphrase: &str,
+        cost: Cost,
+        random: &mut dyn Random,
+    ) -> Result<Self, CryptoError> {
+        // Its old keys would be lost, and with them what they sealed.
+        if self.is_changing() {
+            return Err(CryptoError::Invalid);
+        }
+        let mut renewed = Self::create(passphrase, cost, random)?;
+        renewed.keys = (self.keys.keys())
+            .map(|drawer| (*drawer, cipher::new_key(random)))
+            .collect();
+        renewed.old.clone_from(&self.keys);
+        Ok(renewed)
     }
 
     /// Opens what [`Vault::lock`] returned.
@@ -52,21 +82,41 @@ impl PassphraseVault {
     /// # Errors
     /// [`CryptoError::Invalid`] if the passphrase is wrong or the bytes are damaged. Nobody can tell which.
     pub fn unlock(locked: &[u8], passphrase: &str) -> Result<Self, CryptoError> {
-        let (salt, cost, sealed) = read_header(locked).map_err(|_| CryptoError::Invalid)?;
-        let header = write_header(salt, cost);
+        let (version, salt, cost, sealed) =
+            read_header(locked).map_err(|_| CryptoError::Invalid)?;
+        let header = write_header(version, salt, cost);
         let outer = passphrase::derive(passphrase, salt, cost)?;
-        let keys = Zeroizing::new(cipher::open(&outer, &header, sealed)?);
-        let (entries, []) = keys.as_chunks::<ENTRY>() else {
-            return Err(CryptoError::Invalid);
-        };
-        let keys: BTreeMap<_, _> = entries.iter().map(read_entry).collect();
+        let content = Zeroizing::new(cipher::open(&outer, &header, sealed)?);
+        let (mut keys, mut old) = (BTreeMap::new(), BTreeMap::new());
+        if version == CHANGING {
+            let (entries, []) = content.as_chunks::<CHANGING_ENTRY>() else {
+                return Err(CryptoError::Invalid);
+            };
+            for entry in entries {
+                let (drawer, rest) = entry.split_at(16);
+                let (key, old_key) = rest.split_at(32);
+                keys.insert(read_drawer(drawer), read_key(key));
+                old.insert(read_drawer(drawer), read_key(old_key));
+            }
+        } else {
+            let (entries, []) = content.as_chunks::<ENTRY>() else {
+                return Err(CryptoError::Invalid);
+            };
+            for entry in entries {
+                let (drawer, key) = entry.split_at(16);
+                keys.insert(read_drawer(drawer), read_key(key));
+            }
+        }
         if !keys.contains_key(&Drawer::DEVICE) {
             return Err(CryptoError::Invalid);
         }
+        // A version 1 header, so that the next lock writes version 1 again once the change is finished.
+        let header = write_header(VERSION, salt, cost);
         Ok(Self {
             header,
             outer,
             keys,
+            old,
         })
     }
 
@@ -84,25 +134,41 @@ impl Vault for PassphraseVault {
         let mut name = [0; 16];
         random.fill(&mut name);
         let drawer = Drawer(name);
-        self.keys.insert(drawer, cipher::new_key(random));
+        let key = cipher::new_key(random);
+        if self.is_changing() {
+            // Every entry of a changing key file has an old key. Nothing was sealed with this one before.
+            self.old.insert(drawer, key.clone());
+        }
+        self.keys.insert(drawer, key);
         drawer
     }
 
     fn remove(&mut self, drawer: Drawer) {
         if drawer != Drawer::DEVICE {
             self.keys.remove(&drawer);
+            self.old.remove(&drawer);
         }
     }
 
     fn lock(&self, random: &mut dyn Random) -> Result<Vec<u8>, CryptoError> {
+        let changing = self.is_changing();
+        let (version, size) = if changing {
+            (CHANGING, CHANGING_ENTRY)
+        } else {
+            (VERSION, ENTRY)
+        };
+        let header = [&[version], &self.header[1..]].concat();
         // Reserved up front, because growing would leave copies of the keys in memory.
-        let mut keys = Zeroizing::new(Vec::with_capacity(self.keys.len() * ENTRY));
+        let mut keys = Zeroizing::new(Vec::with_capacity(self.keys.len() * size));
         for (drawer, key) in &self.keys {
             keys.extend(drawer.0);
             keys.extend(key.as_slice());
+            if changing {
+                keys.extend(self.old.get(drawer).ok_or(CryptoError::Invalid)?.as_slice());
+            }
         }
-        let sealed = cipher::seal(&self.outer, &self.header, &keys, random)?;
-        Ok([self.header.as_slice(), &sealed].concat())
+        let sealed = cipher::seal(&self.outer, &header, &keys, random)?;
+        Ok([header.as_slice(), &sealed].concat())
     }
 
     fn seal(
@@ -116,34 +182,56 @@ impl Vault for PassphraseVault {
     }
 
     fn open(&self, drawer: Drawer, place: &[u8], sealed: &[u8]) -> Result<Vec<u8>, CryptoError> {
-        cipher::open(self.key(drawer)?, place, sealed)
+        let opened = cipher::open(self.key(drawer)?, place, sealed);
+        match self.old.get(&drawer) {
+            Some(old) if opened.is_err() => cipher::open(old, place, sealed),
+            _ => opened,
+        }
+    }
+
+    fn is_changing(&self) -> bool {
+        !self.old.is_empty()
+    }
+
+    fn finish_change(&mut self) {
+        self.old.clear();
     }
 }
 
-fn read_entry(entry: &[u8; ENTRY]) -> (Drawer, Key) {
+fn read_drawer(bytes: &[u8]) -> Drawer {
     let mut drawer = Drawer([0; 16]);
-    let mut key = Key::default();
-    drawer.0.copy_from_slice(&entry[..16]);
-    key.copy_from_slice(&entry[16..]);
-    (drawer, key)
+    drawer.0.copy_from_slice(bytes);
+    drawer
 }
 
-fn write_header(salt: [u8; 16], cost: Cost) -> Vec<u8> {
-    let header = Writer::new().byte(VERSION).fixed(&salt);
+fn read_key(bytes: &[u8]) -> Key {
+    let mut key = Key::default();
+    key.copy_from_slice(bytes);
+    key
+}
+
+fn write_header(version: u8, salt: [u8; 16], cost: Cost) -> Vec<u8> {
+    let header = Writer::new().byte(version).fixed(&salt);
     [cost.memory, cost.passes, cost.lanes]
         .into_iter()
         .fold(header, |header, value| header.fixed(&value.to_be_bytes()))
         .finish()
 }
 
-fn read_header(locked: &[u8]) -> Result<([u8; 16], Cost, &[u8]), FormatError> {
+/// The version, the salt and the cost, and what follows them.
+type Header<'a> = (u8, [u8; 16], Cost, &'a [u8]);
+
+fn read_header(locked: &[u8]) -> Result<Header<'_>, FormatError> {
     let mut reader = Reader::new(locked);
-    reader.version(VERSION)?;
+    let version = reader.byte()?;
+    if version != VERSION && version != CHANGING {
+        return Err(FormatError::UnknownVersion(version));
+    }
     let salt = reader.fixed()?;
     let cost = Cost {
         memory: u32::from_be_bytes(reader.fixed()?),
         passes: u32::from_be_bytes(reader.fixed()?),
         lanes: u32::from_be_bytes(reader.fixed()?),
     };
-    Ok((salt, cost, reader.rest()))
+    Ok((version, salt, cost, reader.rest()))
 }
