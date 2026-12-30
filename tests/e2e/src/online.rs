@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! People with real devices and connections, in private mode.
+//! People with real devices and connections.
 
 use alkanet_crypto_core::{Identity, Moment};
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};
 use alkanet_messaging_core::{Client, Names, Profile, Request, Standing, State};
-use alkanet_messaging_driver::{Device, Nowhere, Surroundings, now};
+use alkanet_messaging_driver::{Connection, Device, Nowhere, Surroundings, now};
 use alkanet_relays_core::MAX_MESSAGE;
 use alkanet_routes_core::Mode;
 use alkanet_routes_direct::{ask, exchange};
@@ -21,7 +21,7 @@ pub const NAMES: Names<'_> = Names {
     ours: "",
 };
 
-/// A person with a device in private mode.
+/// A person with a device. Started with [`Person::start`], it is in private mode.
 pub struct Person {
     pub device: Device<SignalSessions>,
     news: Receiver<()>,
@@ -30,13 +30,6 @@ pub struct Person {
 impl Person {
     #[must_use]
     pub fn start(name: &str, relay: &str, tor: &Arc<Tor>) -> Self {
-        let profile = Profile {
-            name: name.to_owned(),
-            relay: relay.to_owned(),
-        };
-        let sessions = SignalSessions::new(&mut SystemRandom);
-        let client = Client::new(sessions, profile, Mode::Private, now(&mut SystemRandom));
-        let (sender, news) = channel();
         let tor = Arc::clone(tor);
         let connection = move |request: &Request| match request.mode {
             Mode::Fast => ask(&request.relay, &request.bytes, MAX_MESSAGE).ok(),
@@ -45,11 +38,24 @@ impl Person {
                 exchange(&mut connection, &request.bytes, MAX_MESSAGE).ok()
             }
         };
+        Self::start_with(name, relay, Mode::Private, Box::new(connection))
+    }
+
+    /// A person whose device starts in `mode`, and reaches relays through `connection`.
+    #[must_use]
+    pub fn start_with(name: &str, relay: &str, mode: Mode, connection: Box<Connection>) -> Self {
+        let profile = Profile {
+            name: name.to_owned(),
+            relay: relay.to_owned(),
+        };
+        let sessions = SignalSessions::new(&mut SystemRandom);
+        let client = Client::new(sessions, profile, mode, now(&mut SystemRandom));
+        let (sender, news) = channel();
         let surroundings = Surroundings {
             random: Box::new(SystemRandom),
             store: Box::new(Nowhere),
             routes: vec![Mode::Fast, Mode::Private],
-            connection: Box::new(connection),
+            connection,
             changed: Box::new(move || {
                 let _ = sender.send(());
             }),
