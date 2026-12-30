@@ -46,6 +46,9 @@ pub fn chats(device: &Hosted, account: Account, elsewhere: &[String]) -> Vec<Cha
             introduced_by: contact.introduced_by.map(id),
             suggestions: contact.suggestions.clone(),
             obstacle: client.obstacle(*with),
+            lines: contact.lines.clone(),
+            awaits_list: contact.awaits_list(),
+            list_is_old: contact.list_is_old(moment.now),
         };
         contacts.map(chat).collect()
     })

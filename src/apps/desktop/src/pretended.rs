@@ -6,8 +6,8 @@
 use alkanet_crypto_core::Identity;
 use alkanet_envelope_core::{Address, EventId, Media};
 use alkanet_messaging_core::{
-    Attachment, Compared, Doubt, Message, Names, Obstacle, Standing, State, Suggestion, Trouble,
-    Way,
+    Attachment, Change, Compared, Doubt, Line, Message, Names, Obstacle, Standing, State,
+    Suggestion, Trouble, Way,
 };
 use alkanet_messaging_ui::{
     Account, Backend, Chat, ChatId, Draft, Look, Playing, Public, Unused, Visible, Wanted,
@@ -125,6 +125,15 @@ impl Backend for Pretended {
             checked: None,
             mode: [Mode::Private, Mode::Fast][usize::from(number == 2)],
             obstacle: (number == 3).then_some(Obstacle::TheirRelay),
+            lines: Vec::from_iter((number == 5).then_some(Line {
+                at: (NOW - AGES[1] - 5) * 60_000,
+                change: Change::Devices {
+                    added: 1,
+                    removed: 0,
+                },
+            })),
+            awaits_list: false,
+            list_is_old: false,
             standing: match number {
                 1 | 5 => Standing::Confirmed,
                 2 => Standing::Blocked,
@@ -261,6 +270,10 @@ impl Backend for Pretended {
 
     fn is_tor_missing(&self) -> bool {
         true
+    }
+
+    fn unblock(&mut self, _: ChatId) -> Result<(), String> {
+        Ok(())
     }
 
     fn forget(&mut self, _: ChatId) -> Result<(), String> {

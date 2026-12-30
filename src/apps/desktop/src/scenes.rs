@@ -19,6 +19,15 @@ pub const SCENES: &[Scene] = &[
         chat(screen);
         screen.open = Some(chat_id(2));
     }),
+    ("news", |screen| {
+        chat(screen);
+        screen.open = Some(chat_id(5));
+    }),
+    ("unblock", |screen| {
+        chat(screen);
+        screen.open = Some(chat_id(2));
+        screen.panel = Panel::Unblock;
+    }),
     ("unconfirmed", |screen| {
         chat(screen);
         screen.open = Some(chat_id(3));

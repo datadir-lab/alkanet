@@ -5,12 +5,12 @@
 //! is one press on their name away.
 
 use crate::chats::{Chat, ago};
-use crate::parts::{avatar, note, pill, problem, warning};
-use crate::screen::Screen;
+use crate::parts::{avatar, note, pill, problem, quiet_button, warning};
+use crate::screen::{Panel, Screen};
 use crate::signs::{NEXT, SEND, sign};
 use crate::{bubble, checking, fading, introducing, invites, notes, pictures, sharing, voice};
 use crate::{tr, tr_count};
-use alkanet_messaging_core::{Obstacle, Standing};
+use alkanet_messaging_core::{Change, Obstacle, Standing};
 use alkanet_routes_core::Mode;
 use rune::tok::{Theme, type_};
 use rune::{El, ScrollSpec, col, hairline, row, text, text_input};
@@ -94,15 +94,52 @@ fn notices(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
         .then(|| ("standing", tr!("chat.blocked", name = chat.name)));
     let waiting = waiting(screen, chat).map(|reason| ("waiting", reason));
     let doubt = invites::doubt(chat).map(|doubt| ("doubt", doubt));
-    for (key, text) in [blocked, waiting, doubt].into_iter().flatten() {
+    let lists = lists(chat).map(|reason| ("lists", reason));
+    for (key, text) in [blocked, waiting, lists, doubt].into_iter().flatten() {
         notices = notices.child(warning(text).key(key));
         count += 1;
+    }
+    if chat.standing == Standing::Blocked {
+        let unblock = quiet_button("unblock", tr!("chat.unblock"), theme)
+            .on_press(|screen: &mut Screen| screen.show(Panel::Unblock));
+        notices = notices.child(row().child(unblock));
     }
     if count == 0 && chat.suggestions.is_empty() {
         return area;
     }
     area.child(introducing::suggestions(notices, chat, theme).py(10.0))
         .child(hairline(theme.card_border))
+}
+
+/// What we know is missing about the contact's devices.
+fn lists(chat: &Chat) -> Option<String> {
+    if chat.standing == Standing::Blocked {
+        None
+    } else if chat.list_is_old {
+        Some(tr!("chat.list.old", name = chat.name))
+    } else if chat.awaits_list {
+        Some(tr!("chat.list.waiting", name = chat.name))
+    } else {
+        None
+    }
+}
+
+/// One line in the chat about news of the contact's account.
+fn line(chat: &Chat, change: Change) -> String {
+    let name = &chat.name;
+    match change {
+        Change::MainReplaced => tr!("chat.news.main", name = name),
+        Change::PhraseReplaced => tr!("chat.news.phrase", name = name),
+        Change::Devices { added, removed: 0 } => {
+            tr_count!("chat.news.added", u64::from(added), name = name)
+        }
+        Change::Devices { added: 0, removed } => {
+            tr_count!("chat.news.removed", u64::from(removed), name = name)
+        }
+        Change::Devices { .. } => tr!("chat.news.devices", name = name),
+        Change::Conflict => tr!("chat.news.conflict", name = name),
+        Change::Unblocked => tr!("chat.news.unblocked", name = name),
+    }
 }
 
 /// Why messages do not move, if we know that they cannot.
@@ -133,7 +170,11 @@ fn messages(screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     let mut before = None;
     let pictures = chat.messages.iter().filter(|one| bubble::is_picture(one));
     let mut older = pictures.count().saturating_sub(pictures::NEWEST);
+    let mut lines = chat.lines.iter().peekable();
     for (index, message) in chat.messages.iter().enumerate() {
+        while let Some(news) = lines.next_if(|news| news.at <= message.at) {
+            messages = messages.child(pill(line(chat, news.change), theme).key("news"));
+        }
         let age = chat.age(message);
         if before.is_none_or(|before: u64| before.saturating_sub(age) >= PAUSE) {
             messages = messages.child(pill(ago(age), theme));
@@ -154,6 +195,9 @@ fn messages(screen: &Screen, chat: &Chat, theme: &Theme) -> El {
         if screen.marked == Some(message.id) {
             messages = messages.child(notes::menu(chat, message, theme));
         }
+    }
+    for news in lines {
+        messages = messages.child(pill(line(chat, news.change), theme).key("news"));
     }
     if chat.standing == Standing::Unconfirmed {
         let waiting = if chat.asked {

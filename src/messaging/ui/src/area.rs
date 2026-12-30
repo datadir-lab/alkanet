@@ -56,6 +56,7 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
         (Panel::Once, Some(chat)) => return opening::view(area, screen, chat, theme),
         (Panel::Delete, Some(chat)) => forms::delete(body, chat, theme),
         (Panel::Direct, Some(chat)) => forms::direct(body, chat, theme),
+        (Panel::Unblock, Some(chat)) => forms::unblock(body, chat, theme),
         (_, Some(chat)) if chat.standing == Standing::Requested => {
             invites::request(body, screen, chat, theme)
         }

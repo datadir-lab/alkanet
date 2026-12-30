@@ -8,7 +8,7 @@ use crate::checking::Checked;
 use crate::screen::{Attention, Panel, Screen};
 use crate::{tr, tr_count};
 use alkanet_messaging_core::{
-    Doubt, Label, Labels, Message, Obstacle, Standing, Suggestion, Wishes,
+    Doubt, Label, Labels, Line, Message, Obstacle, Standing, Suggestion, Wishes,
 };
 use alkanet_routes_core::Mode;
 use std::cmp::Reverse;
@@ -46,6 +46,12 @@ pub struct Chat {
     /// How long messages stay.
     pub wishes: Wishes,
     pub obstacle: Option<Obstacle>,
+    /// News about their account, shown between the messages.
+    pub lines: Vec<Line>,
+    /// Whether they named a newer device list than we have, and we wait for it.
+    pub awaits_list: bool,
+    /// Whether their device list is so old that only their main device is written to.
+    pub list_is_old: bool,
 }
 
 impl Chat {
