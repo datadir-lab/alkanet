@@ -95,7 +95,9 @@ impl<S: Sessions> Client<S> {
 
     fn add(&mut self, part: Part, mut value: Reader<'_>) -> Result<(), Damaged> {
         match part {
-            Part::Profile | Part::Keys | Part::Account | Part::Recovery => return Ok(()),
+            Part::Profile | Part::Keys | Part::Account | Part::Recovery | Part::Piece(..) => {
+                return Ok(());
+            }
             Part::Contact(chat) => {
                 self.contacts.insert(chat, Contact::read(&mut value)?);
             }
@@ -127,19 +129,11 @@ impl<S: Sessions> Client<S> {
             Part::Notes(chat, position) => {
                 self.known(chat)?.restore_notes(position, &mut value)?;
             }
-            Part::Piece(chat, position, number) => self.add_piece(chat, position, number)?,
         }
         Ok(value.end()?)
     }
 
-    fn add_piece(&mut self, chat: Identity, position: u64, number: u8) -> Result<(), Damaged> {
-        let position = usize::try_from(position).map_err(|_| Damaged)?;
-        let message = self.known(chat)?.messages.get_mut(position);
-        let picture = message.and_then(|message| message.attachment.as_mut());
-        Ok(picture.ok_or(Damaged)?.add(number)?)
-    }
-
-    fn known(&mut self, chat: Identity) -> Result<&mut Contact, Damaged> {
+    pub(crate) fn known(&mut self, chat: Identity) -> Result<&mut Contact, Damaged> {
         self.contacts.get_mut(&chat).ok_or(Damaged)
     }
 }

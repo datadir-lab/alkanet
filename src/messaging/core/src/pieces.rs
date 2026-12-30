@@ -6,6 +6,7 @@
 
 use crate::client::Client;
 use crate::records::{self, NotSaved, Part, Place, Store};
+use crate::restoring::Damaged;
 use alkanet_crypto_core::{Identity, Sessions};
 use alkanet_envelope_core::{EventId, Media};
 use alloc::sync::Arc;
@@ -60,6 +61,14 @@ fn piece_of(value: &[u8]) -> Option<&[u8]> {
 }
 
 impl<S: Sessions> Client<S> {
+    /// Notes a piece that was saved. Its bytes stay in the store.
+    pub(crate) fn add_piece(&mut self, chat: Identity, at: u64, number: u8) -> Result<(), Damaged> {
+        let position = usize::try_from(at).map_err(|_| Damaged)?;
+        let message = self.known(chat)?.messages.get_mut(position);
+        let picture = message.and_then(|message| message.attachment.as_mut());
+        Ok(picture.ok_or(Damaged)?.add(number)?)
+    }
+
     /// Where to read a picture or a recording. `None` if there is none, or a piece did not arrive yet.
     #[must_use]
     pub fn reading(&self, with: Identity, of: EventId) -> Option<Reading> {
