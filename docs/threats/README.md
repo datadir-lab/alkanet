@@ -173,3 +173,13 @@ From [first contact in practice](../research/13-first-contact.md).
 | T155 | Add a device or see the recovery phrase on an unlocked device | Both do not exist yet. They need the passphrase again | Planned: #103 |
 | T156 | Photograph the screen, or record it with another program | None on computers yet | Not solved: the app cannot stop a camera, or a program with the rights of the person |
 | T157 | Read parts of keys from freed or swapped memory | Keys are not overwritten everywhere | Not solved: the system can keep old copies, so a locked app protects less than a computer that is switched off |
+
+## Groups
+
+| ID | Attack | Defence | State |
+|---|---|---|---|
+| T160 | Send different messages to different members | Each message names the last ones its author saw, and the others see a note | Planned: #35 |
+| T161 | Put someone into a group without asking | People are invited and agree first | Planned: #35 |
+| T162 | Remove a member and have them add others during a split | Removal wins, and additions by a removed member do not count | Planned: #36 |
+| T163 | Take over a group by removing the other owners | Removing an owner needs two other owners | Planned: #36 |
+| T164 | Learn who belongs to a group from the files they fetch | Separate IDs and keys for each member, unused IDs, another relay over Tor | Not solved: a relay still sees how often and when a file is fetched |
