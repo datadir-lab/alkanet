@@ -27,8 +27,10 @@ is in memory. Its pieces are read from the disk when needed."
 ## Consequences
 
 - Memory no longer grows with the pictures in the chats. Measured for 300 pictures of 960 kB: the records that the
-  disk returns hold 0 bytes instead of 288 MB.
-- Opening still decrypts every piece once. It took 0.19 s for those 300 pictures. A faster start needs pieces in a
+  disk returns hold 0 bytes instead of 288 MB, and memory no longer grows by 329 MB when the app opens.
+- The database keeps at most 4 MB of its file in memory. Its default cache would keep the sealed pictures that were
+  read when the app opened.
+- Opening still decrypts every piece once. It took 0.11 to 0.13 s for those 300 pictures. A faster start needs pieces in a
   table of their own, which changes saved data and needs a decision of its own.
 - Showing a picture waits for a read of up to 16 rows in the background.
 

@@ -65,6 +65,8 @@ fn a_recording_is_heard_until_its_page_is_left() {
     ana.wait_for("open-once");
     ana.press("open-once");
     assert_eq!(bytes(&ana), None);
+    // Read in the background, like a picture (ADR-0054).
+    ana.wait_for("play");
     ana.press("play");
     assert!(ana.runtime.state.playing.is_some(), "{}", ana.seen());
     ana.press("back");

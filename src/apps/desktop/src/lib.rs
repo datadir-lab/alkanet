@@ -28,6 +28,7 @@ mod saved;
 mod scenes;
 pub mod sound;
 mod voice;
+mod voice_lines;
 #[cfg(test)]
 mod warning_tests;
 

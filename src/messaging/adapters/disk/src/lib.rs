@@ -24,6 +24,9 @@ use std::fmt::Display;
 use std::path::Path;
 
 const ROWS: TableDefinition<'_, u64, &[u8]> = TableDefinition::new("rows");
+/// What the database keeps of its file in memory. Its default would keep the sealed pictures that are read when the
+/// app opens (ADR-0054).
+const CACHE: usize = 4 * 1024 * 1024;
 
 /// Why saved chats cannot be opened.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -78,7 +81,7 @@ impl<V: Vault> Disk<V> {
         let key_file = Box::new(KeyFolder::new(folder));
         let database = create(
             &*key_file,
-            || Database::create(&path),
+            || Database::builder().set_cache_size(CACHE).create(&path),
             || files::clear(&path),
         )?;
         Self::start(database, key_file, random, unlock)
@@ -92,7 +95,12 @@ impl<V: Vault> Disk<V> {
         random: Box<dyn Random + Send>,
         unlock: impl FnOnce(Option<&[u8]>) -> Result<V, CryptoError>,
     ) -> Result<(Self, Records), OpenError> {
-        let open = || Database::builder().create_with_backend(backend.clone());
+        let open = || {
+            let mut builder = Database::builder();
+            builder
+                .set_cache_size(CACHE)
+                .create_with_backend(backend.clone())
+        };
         let clear = || backend.set_len(0).map_err(std::io::Error::other);
         let database = create(&*key_file, open, clear)?;
         Self::start(database, key_file, random, unlock)

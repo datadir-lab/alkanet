@@ -6,13 +6,12 @@
 use crate::Changed;
 use crate::running::Running;
 use crate::sound::{Heard, Sounds, Take};
+use crate::voice_lines::Lines;
 use alkanet_envelope_core::{EventId, Media};
 use alkanet_messaging_core::Message;
-use alkanet_messaging_ui::{
-    ChatId, DRAFT_LINES, Draft, LINES, Line, Playing, Sound, Speed, Voice, tr,
-};
+use alkanet_messaging_ui::{ChatId, DRAFT_LINES, Draft, Line, Playing, Sound, Speed, Voice, tr};
 use alkanet_voice_core::{RATE, decode, encode, levels};
-use std::sync::{Mutex, PoisonError};
+use std::sync::Arc;
 
 pub struct Voices {
     sounds: Sounds,
@@ -20,19 +19,18 @@ pub struct Voices {
     take: Option<(ChatId, Take)>,
     heard: Option<(Sound, Heard)>,
     speed: Speed,
-    /// What recordings look like, because decoding them for every picture of the screen is slow.
-    lines: Mutex<Vec<(ChatId, EventId, Option<Line>)>>,
+    lines: Lines,
 }
 
 impl Voices {
-    pub const fn new(sounds: Sounds, changed: Changed) -> Self {
+    pub fn new(sounds: Sounds, changed: Changed) -> Self {
         Self {
             sounds,
+            lines: Lines::start(Arc::clone(&changed)),
             changed,
             take: None,
             heard: None,
             speed: Speed::Normal,
-            lines: Mutex::new(Vec::new()),
         }
     }
 
@@ -42,9 +40,7 @@ impl Voices {
             Sound::Sent(chat, message) => !is_there(*chat, *message),
             Sound::Draft => false,
         });
-        let lines = self.lines.get_mut();
-        let lines = lines.unwrap_or_else(PoisonError::into_inner);
-        lines.retain(|(chat, message, _)| is_there(*chat, *message));
+        self.lines.retain(|(chat, message)| is_there(chat, message));
     }
 
     /// Nothing of a deleted chat stays.
@@ -54,9 +50,7 @@ impl Voices {
             Sound::Draft => self.take.is_none(),
             Sound::Sent(of, _) => *of == chat,
         });
-        let lines = self.lines.get_mut();
-        let lines = lines.unwrap_or_else(PoisonError::into_inner);
-        lines.retain(|(of, _, _)| *of != chat);
+        self.lines.retain(|(of, _)| of != chat);
     }
 }
 
@@ -122,18 +116,10 @@ impl Voice for Running {
     }
 
     fn line(&self, chat: ChatId, message: &Message) -> Option<Line> {
-        let lines = self.voices.lines.lock();
-        let mut lines = lines.unwrap_or_else(PoisonError::into_inner);
-        let mut known = lines.iter();
-        if let Some((_, _, line)) = known.find(|(of, id, _)| (*of, *id) == (chat, message.id)) {
-            return line.clone();
-        }
-        let line = samples(self, chat, message).map(|samples| Line {
-            seconds: samples.len() / RATE,
-            levels: levels(&samples, LINES),
-        });
-        lines.push((chat, message.id, line.clone()));
-        line
+        let attachment = message.attachment.as_ref()?;
+        let is_voice = attachment.media() == Media::Voice && attachment.is_whole();
+        let source = || is_voice.then(|| self.source(chat, message)).flatten();
+        self.voices.lines.get((chat, message.id), source)
     }
 
     fn play(&mut self, message: Option<(ChatId, &Message)>) -> Result<(), String> {

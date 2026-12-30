@@ -67,9 +67,9 @@ fn opening_three_hundred_large_pictures() {
     drop(disk);
     let before = resident();
     let (disk, kept, seconds) = open(&folder);
-    let grown = resident().saturating_sub(before) / 1_000;
+    let grown = resident().saturating_sub(before);
     println!("Opened {PICTURES} pictures of 960 kB in {seconds:.2} s.");
-    println!("Records kept {kept} bytes; memory grew by {grown} MB.");
+    println!("Records kept {kept} bytes; memory grew by {grown} kB.");
     drop(disk);
     std::fs::remove_dir_all(&folder).expect("it can be deleted");
 }
