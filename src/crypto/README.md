@@ -22,6 +22,7 @@ The only place with cryptographic code. Everything else uses the interface in `c
 - `FrameSealer`, `FrameOpener` and `Side`: the frames of one call. `adapters/calls` has them, with one key for each
   direction ([ADR-0069](../../docs/adr/0069-calls-go-through-tor-with-a-constant-size.md)).
 - `Random` and `Moment`: randomness and time, passed in so that simulations can be repeated.
+- `Secret`: private bytes, read only with `Secret::expose`. `AnswerKey` follows the same rules.
 
 ## Rules
 
@@ -31,11 +32,15 @@ The only place with cryptographic code. Everything else uses the interface in `c
 - A person we have a session with cannot start a second one, except with a new invite.
 - `Sessions::save` returns private keys. Only a `Vault` may keep them
   ([ADR-0021](../../docs/adr/0021-saved-data-is-sealed.md)).
+- Secrets are a `Secret` or another type that cannot be copied, compared or printed, and is erased when dropped
+  ([ADR-0059](../../docs/adr/0059-secrets-cannot-be-copied-or-printed.md)).
+- [LIBRARIES.md](LIBRARIES.md) names every primitive, its library, how far it was checked, and why we chose it.
 - Changes here need an owner's approval.
 
 ## Tests
 
-`cargo test --package alkanet-crypto-core`. The promises are tested in
+`cargo test --package alkanet-crypto-core`, including `compile_fail` examples that show that secrets cannot be
+cloned, compared or printed, and `tests/secrets.rs`. The promises are tested in
 `adapters/signal/tests/sessions.rs`: `cargo test --package alkanet-crypto-signal`.
 `adapters/signal/tests/signatures.rs` attacks signatures, and checks one that another implementation made.
 `adapters/signal/tests/requests.rs` attacks requests on their way to a relay.
