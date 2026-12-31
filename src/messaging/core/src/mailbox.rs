@@ -39,6 +39,9 @@ pub struct Mailbox {
     pub open: bool,
     pub done: Option<u64>,
     pub next_look: u64,
+    /// How long to wait after the next empty answer on a fast route, in milliseconds; 0 for the shortest wait.
+    /// It is not saved, so after a restart we look quickly again.
+    pub idle_wait: u64,
 }
 
 impl Mailbox {
@@ -57,6 +60,7 @@ impl Mailbox {
             open: false,
             done: None,
             next_look: 0,
+            idle_wait: 0,
         }
     }
 
