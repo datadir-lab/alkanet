@@ -16,11 +16,11 @@ fn secrets_cannot_be_copied_or_printed() {
     for (folder, _) in crypto {
         for (path, source) in files(&format!("src/{folder}/src"), ".rs") {
             checked += 1;
-            for (name, derive) in copyable_secrets(&source) {
-                panic!(
-                    "ADR-0059: {path}: `{name}` must not derive `{derive}`. Only these may: {PUBLIC_KEYS:?}"
-                );
-            }
+            let found = copyable_secrets(&source);
+            assert!(
+                found.is_empty(),
+                "ADR-0059: {path}: {found:?} must not derive `Clone`, `Copy` or `Debug`. Only these may: {PUBLIC_KEYS:?}"
+            );
         }
     }
     assert!(checked > 0, "ADR-0059: found no source files in src/crypto");

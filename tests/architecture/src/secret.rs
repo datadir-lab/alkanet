@@ -90,6 +90,6 @@ mod tests {
                       #[derive(Clone, Copy, Debug)]\npub struct Drawer([u8; 16]);\n\
                       #[derive(Clone)]\nstruct PrivateKey;\n\
                       #[derive(Clone)]\nconst X: u8 = 1;\npub struct SigningKey;";
-        assert!(copyable_secrets(source).is_empty());
+        assert_eq!(copyable_secrets(source), Vec::<(String, String)>::new());
     }
 }
