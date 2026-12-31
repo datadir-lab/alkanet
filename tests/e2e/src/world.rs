@@ -7,6 +7,7 @@ use crate::person::{Person, START};
 use crate::relay::{Relay, relay_at, relay_hosts};
 use crate::traffic::Traffic;
 use alkanet_crypto_core::Identity;
+use alkanet_envelope_core::Address;
 use alkanet_messaging_core::{Standing, State};
 use alkanet_relays_core::Request;
 use alkanet_routes_core::Mode;
@@ -23,6 +24,15 @@ const SHOWN_EVENTS: usize = 25;
 /// The number of a request. The bits above say in which run of the app it was sent.
 const REQUEST_BITS: u32 = 32;
 
+/// A relay was asked for the next envelope in a mailbox.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Look {
+    /// Milliseconds since 1970.
+    pub at: u64,
+    pub relay: Node,
+    pub address: Address,
+}
+
 pub struct World {
     pub network: Network,
     /// Every request and answer that was delivered, as all relays together can read it.
@@ -31,6 +41,8 @@ pub struct World {
     pub wire: Vec<Vec<u8>>,
     /// What all people sent to relays and got back.
     pub traffic: Traffic,
+    /// Every look into a mailbox that reached a relay, as that relay saw it.
+    pub looks: Vec<Look>,
     people: Vec<Person>,
     relays: Vec<Relay>,
     events: Vec<String>,
@@ -48,6 +60,7 @@ impl World {
             read_by_relays: Vec::new(),
             wire: Vec::new(),
             traffic: Traffic::default(),
+            looks: Vec::new(),
             people: Vec::new(),
             relays: Vec::new(),
             events: Vec::new(),
@@ -230,6 +243,12 @@ impl World {
             let mut seen = Vec::new();
             let relay = self.relay(*to);
             let answer = relay.answer_and_show(bytes, now, |read| seen.push(read.to_vec()));
+            for read in &seen {
+                if let Ok(Request::Next { address, .. }) = Request::decode(read) {
+                    let (at, relay) = (now, *to);
+                    self.looks.push(Look { at, relay, address });
+                }
+            }
             self.read_by_relays.extend(seen);
             if let Some(answer) = answer {
                 self.network.send(*to, *from, &frame(id, &answer));

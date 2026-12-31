@@ -5,6 +5,7 @@
 
 use crate::client::Client;
 use crate::contact::{Outgoing, State};
+use crate::mailbox::Mailbox;
 use crate::records::Part;
 use alkanet_crypto_core::{Identity, Moment, Sessions};
 use alkanet_envelope_core::{Address, EventId};
@@ -15,10 +16,15 @@ use alkanet_routes_core::Mode;
 const RETRY_AFTER: u64 = 5_000;
 /// If the relay does not know what we want.
 const ASK_AGAIN_AFTER: u64 = 600_000;
+/// After an empty mailbox. Each further empty answer doubles the pause, up to the latest (ADR-0057).
 const LOOK_AGAIN_AFTER: u64 = 2_000;
-/// Up to twice as long, by chance. Looking everywhere at the same moments would show the relay which
-/// mailboxes belong together.
+const LOOK_AT_LATEST_AFTER: u64 = 60_000;
+/// Up to twice as long, by chance, at every step. Looking everywhere at the same moments would show the relay
+/// which mailboxes belong together.
 const LOOK_AGAIN_AFTER_TOR: u64 = 8_000;
+const LOOK_AT_LATEST_AFTER_TOR: u64 = 120_000;
+/// A reply may follow, so the pause stays short for a while before it grows.
+const QUICK_AFTER_AN_ENVELOPE: u64 = 300_000;
 
 impl<S: Sessions> Client<S> {
     pub(crate) fn mailbox_answered(
@@ -43,19 +49,20 @@ impl<S: Sessions> Client<S> {
             }
             Some(Response::Empty) => {
                 let is_public = mailbox.listing.is_some();
-                mailbox.next_look = now
-                    + match mode {
-                        Mode::Fast => LOOK_AGAIN_AFTER,
-                        Mode::Private => {
-                            let luck = u64::from(u16::from_be_bytes(moment.bytes()));
-                            LOOK_AGAIN_AFTER_TOR + luck * LOOK_AGAIN_AFTER_TOR / u64::from(u16::MAX)
-                        }
-                    };
+                let luck = if matches!(mode, Mode::Private) {
+                    moment.bytes()
+                } else {
+                    [0; 2]
+                };
+                mailbox.next_look = now + pause_after_empty(mailbox, mode, now, luck);
                 if is_public {
                     self.delete_old_keys(now, Some(address));
                 }
             }
             Some(Response::Envelope { number, envelope }) => {
+                // Only this mailbox starts fast again. Nothing that we do resets one, or a relay could link them.
+                mailbox.empty_looks = 0;
+                mailbox.quick_until = now + QUICK_AFTER_AN_ENVELOPE;
                 mailbox.done = Some(number);
                 self.receive(address, &envelope, moment);
             }
@@ -137,6 +144,23 @@ impl<S: Sessions> Client<S> {
         }
         if let Some(position) = contact.advance(of, state) {
             self.unsaved.mark(Part::Message(to, position));
+        }
+    }
+}
+
+/// How long to wait after an empty answer: twice as long each time, up to the latest (ADR-0057).
+fn pause_after_empty(mailbox: &mut Mailbox, mode: Mode, now: u64, luck: [u8; 2]) -> u64 {
+    if now < mailbox.quick_until {
+        mailbox.empty_looks = 0;
+    }
+    let steps = mailbox.empty_looks.min(20);
+    mailbox.empty_looks = mailbox.empty_looks.saturating_add(1);
+    let longer = |first: u64, latest: u64| first.saturating_mul(1 << steps).min(latest);
+    match mode {
+        Mode::Fast => longer(LOOK_AGAIN_AFTER, LOOK_AT_LATEST_AFTER),
+        Mode::Private => {
+            let pause = longer(LOOK_AGAIN_AFTER_TOR, LOOK_AT_LATEST_AFTER_TOR);
+            pause + u64::from(u16::from_be_bytes(luck)) * pause / u64::from(u16::MAX)
         }
     }
 }
