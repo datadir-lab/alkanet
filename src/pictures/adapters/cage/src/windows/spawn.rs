@@ -14,7 +14,7 @@ use std::ptr;
 use windows_sys::Win32::Foundation::{HANDLE, HANDLE_FLAG_INHERIT, SetHandleInformation};
 use windows_sys::Win32::Security::SECURITY_CAPABILITIES;
 use windows_sys::Win32::System::Threading::{
-    CREATE_NO_WINDOW, CREATE_UNICODE_ENVIRONMENT, CreateProcessW, DeleteProcThreadAttributeList,
+    CREATE_UNICODE_ENVIRONMENT, CreateProcessW, DETACHED_PROCESS, DeleteProcThreadAttributeList,
     EXTENDED_STARTUPINFO_PRESENT, GetExitCodeProcess, INFINITE, InitializeProcThreadAttributeList,
     LPPROC_THREAD_ATTRIBUTE_LIST, PROC_THREAD_ATTRIBUTE_CHILD_PROCESS_POLICY,
     PROC_THREAD_ATTRIBUTE_HANDLE_LIST, PROC_THREAD_ATTRIBUTE_JOB_LIST,
@@ -146,7 +146,9 @@ fn create(
     let environment = text::environment()?;
     let folder = text::system_folder()?;
     let folder = folder.as_ref().map_or(ptr::null(), Vec::as_ptr);
-    let flags = EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT;
+    // No console at all (not `CREATE_NO_WINDOW`): a console program starts `conhost.exe`, which the child-process
+    // policy forbids, and the program then stops at start-up with `STATUS_DLL_INIT_FAILED` (found on CI in 2026).
+    let flags = EXTENDED_STARTUPINFO_PRESENT | DETACHED_PROCESS | CREATE_UNICODE_ENVIRONMENT;
     let mut created = PROCESS_INFORMATION::default();
     #[allow(unsafe_code, reason = "a system call")]
     // SAFETY: `application` ends with a zero; `line` ends with a zero and is writable, as the call may change it;
