@@ -23,10 +23,13 @@ members = [
     "src/voice/core",
     "tests/architecture",
     "tests/e2e",
+    "tests/fuzz/checks",
     "tests/support",
     "tests/tor",
     "xtask",
 ]
+# Its own workspace, with a nightly. See ADR-0064.
+exclude = ["tests/fuzz"]
 
 [workspace.package]
 version = "0.0.0"
