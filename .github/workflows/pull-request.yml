@@ -8,9 +8,9 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: pull-request-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+# No concurrency group: every run finishes. Opening a pull request with an assignee and a milestone
+# sends several events in the same second, and a cancelled `pull request rules` check counts as
+# missing, so it blocks the merge although every other check is green. A run takes about a minute.
 
 env:
   GH_REPO: ${{ github.repository }}
