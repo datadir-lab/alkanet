@@ -12,6 +12,12 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
+#[cfg(target_os = "linux")]
+mod linux;
+mod locked;
+
+pub use locked::{Kind, START, lock, locked_or_refused};
+
 /// The program that decodes. It is started once for each picture.
 #[derive(Clone, Debug)]
 pub struct Helper {
@@ -68,7 +74,7 @@ impl Helper {
     }
 
     fn ask(&self, job: Job, picture: Vec<u8>) -> Result<Answer, Trouble> {
-        let mut running = self.start().ok_or(Trouble::Missing)?;
+        let mut running = self.start(Kind::of(job)).ok_or(Trouble::Missing)?;
         let (mut input, output) = running.pipes().ok_or(Trouble::Missing)?;
         thread::spawn(move || {
             // The program may refuse before it has read everything.
@@ -89,11 +95,12 @@ impl Helper {
         job.check(&answer.map_err(|_| Trouble::Broken)?)
     }
 
-    fn start(&self) -> Option<Running> {
+    fn start(&self, kind: Kind) -> Option<Running> {
         let mut command = Command::new(&self.program);
         // Settings of the system can hold secrets of other programs.
         command
             .args(&self.arguments)
+            .arg(kind.argument())
             .env_clear()
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

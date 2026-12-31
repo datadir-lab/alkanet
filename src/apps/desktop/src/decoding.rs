@@ -4,6 +4,7 @@
 //! Decodes pictures. Runs as a program of its own, which never sees keys or chats. See ADR-0041.
 
 use alkanet_pictures_core::{Answer, Job, Pixels, Trouble, turn_of};
+use alkanet_pictures_helper::Kind;
 use rune_codecs::{AlphaMode, CodecError, png};
 use rune_jpeg::JpegError;
 use std::io::{Read, Write};
@@ -32,15 +33,32 @@ const THEIR_MEMORY: usize = 32_000_000;
 ///
 /// # Errors
 /// If the app does not listen any more.
-pub fn run(mut input: impl Read, mut output: impl Write) -> std::io::Result<()> {
+pub fn run(input: impl Read, output: impl Write) -> std::io::Result<()> {
+    reply(input, output, |_| true)
+}
+
+/// The same, but only a job of the kind that the program was locked in for (ADR-0055).
+///
+/// # Errors
+/// If the app does not listen any more.
+pub fn run_only(kind: Kind, input: impl Read, output: impl Write) -> std::io::Result<()> {
+    reply(input, output, |job| kind.allows(job))
+}
+
+fn reply(
+    mut input: impl Read,
+    mut output: impl Write,
+    allowed: impl Fn(Job) -> bool,
+) -> std::io::Result<()> {
     let mut question = Vec::new();
     input.read_to_end(&mut question)?;
-    output.write_all(&answer(&question).to_bytes())?;
+    output.write_all(&answer(&question, allowed).to_bytes())?;
     output.flush()
 }
 
-fn answer(question: &[u8]) -> Answer {
+fn answer(question: &[u8], allowed: impl Fn(Job) -> bool) -> Answer {
     let done = match Job::read(question) {
+        Some((job, _)) if !allowed(job) => Err(Trouble::Unknown),
         Some((Job::Clean { most }, file)) => clean(file, most).map(Answer::Cleaned),
         Some((Job::Show { longest }, picture)) => show(picture, longest).map(Answer::Shown),
         None => Err(Trouble::Unknown),

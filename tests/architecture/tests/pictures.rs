@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Enforces ADR-0041.
+//! Enforces ADR-0041 and ADR-0055.
 
 use architecture_tests::boundary::missing_tests;
 use architecture_tests::source::{files, read};
@@ -59,4 +59,47 @@ fn attacks_with_pictures_are_tested() {
     ];
     let missing = missing_tests(&sources.concat(), &required);
     assert!(missing.is_empty(), "ADR-0041: {missing:?} are missing");
+}
+
+#[test]
+fn the_decoder_is_locked_in_on_linux() {
+    let sources = [
+        files("src/pictures/adapters/helper", ".rs"),
+        files("src/apps/desktop/tests/pictures", ".rs"),
+    ];
+    let required = [
+        "a_program_that_was_taken_over_cannot_get_out",
+        "a_program_that_cannot_lock_itself_in_decodes_nothing",
+        "a_locked_in_program_still_runs",
+        "the_largest_phone_photo_is_cleaned_inside_the_lock",
+        "a_program_started_to_show_cleans_nothing",
+        "the_program_starts_with_little_memory",
+    ];
+    let missing = missing_tests(&sources.concat(), &required);
+    assert!(missing.is_empty(), "ADR-0055: {missing:?} are missing");
+    let main = read("src/apps/desktop/src/main.rs");
+    let locks = main.find("locked_or_refused(kind, ");
+    let decodes = main.find("decoding::run_only(kind, ");
+    assert!(
+        locks
+            .zip(decodes)
+            .is_some_and(|(locks, decodes)| locks < decodes),
+        "ADR-0055: the program must lock itself in before it reads a picture"
+    );
+    let linux = read("src/pictures/adapters/helper/src/linux.rs");
+    let steps = [
+        "limit_memory(most)?;",
+        "set_no_new_privs(true)?;",
+        "forbid_files_and_network();",
+        "allow_only_decoding()",
+    ];
+    let places: Vec<_> = steps.iter().map(|step| linux.find(step)).collect();
+    assert!(
+        places.iter().all(Option::is_some) && places.is_sorted(),
+        "ADR-0055: the lock goes memory, no new rights, Landlock, seccomp"
+    );
+    assert!(
+        linux.contains("SeccompAction::KillProcess") && linux.contains("apply_filter_all_threads"),
+        "ADR-0055: any other system call stops every thread"
+    );
 }
