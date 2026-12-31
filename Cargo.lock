@@ -2656,6 +2656,9 @@ dependencies = [
  "alkanet-crypto-signal",
  "alkanet-messaging-core",
  "alkanet-messaging-disk",
+ "alkanet-relays-core",
+ "alkanet-routes-core",
+ "alkanet-routes-direct",
  "alkanet-routes-tor",
  "e2e-tests",
 ]
