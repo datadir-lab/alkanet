@@ -5,6 +5,7 @@
 
 use crate::person::{Person, START};
 use crate::relay::{Relay, relay_at, relay_hosts};
+use crate::traffic::Traffic;
 use alkanet_crypto_core::Identity;
 use alkanet_messaging_core::{Standing, State};
 use alkanet_relays_core::Request;
@@ -28,6 +29,8 @@ pub struct World {
     pub read_by_relays: Vec<Vec<u8>>,
     /// The same, as someone on the way sees it.
     pub wire: Vec<Vec<u8>>,
+    /// What all people sent to relays and got back.
+    pub traffic: Traffic,
     people: Vec<Person>,
     relays: Vec<Relay>,
     events: Vec<String>,
@@ -44,6 +47,7 @@ impl World {
             network: Network::new(seed, conditions),
             read_by_relays: Vec::new(),
             wire: Vec::new(),
+            traffic: Traffic::default(),
             people: Vec::new(),
             relays: Vec::new(),
             events: Vec::new(),
@@ -222,6 +226,7 @@ impl World {
         self.wire.push(bytes.to_vec());
         let now = self.now();
         if to.0 >= FIRST_RELAY {
+            self.traffic.count_request(bytes);
             let mut seen = Vec::new();
             let relay = self.relay(*to);
             let answer = relay.answer_and_show(bytes, now, |read| seen.push(read.to_vec()));
@@ -230,6 +235,7 @@ impl World {
                 self.network.send(*to, *from, &frame(id, &answer));
             }
         } else {
+            self.traffic.count_answer(bytes);
             self.answered(*to, id, bytes);
         }
     }

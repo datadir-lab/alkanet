@@ -6,6 +6,7 @@
 mod authority;
 mod config;
 pub mod connections;
+pub mod control;
 pub mod network;
 pub mod program;
 pub mod service;
