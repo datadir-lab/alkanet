@@ -28,7 +28,14 @@ use std::path::Path;
 const ROWS: TableDefinition<'_, u64, &[u8]> = TableDefinition::new("rows");
 /// What the database keeps of its file in memory. Its default would keep the sealed pictures that are read when the
 /// app opens (ADR-0054).
-pub(crate) const CACHE: usize = 4 * 1024 * 1024;
+const CACHE: usize = 4 * 1024 * 1024;
+
+/// How every database file is opened.
+fn builder() -> redb::Builder {
+    let mut builder = Database::builder();
+    builder.set_cache_size(CACHE);
+    builder
+}
 
 /// Why saved chats cannot be opened.
 #[derive(Clone, Debug, PartialEq, Eq)]

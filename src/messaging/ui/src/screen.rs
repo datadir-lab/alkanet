@@ -285,17 +285,6 @@ impl Screen {
         self.hush();
         self.look();
     }
-
-    /// Runs an action, and shows what went wrong. What the person typed stays.
-    pub(crate) fn attempt<T>(
-        &mut self,
-        action: impl FnOnce(&mut dyn Backend) -> Result<T, String>,
-    ) -> Option<T> {
-        let backend = self.backend.as_mut()?;
-        action(backend.as_mut())
-            .map_err(|problem| self.problem = Some(problem))
-            .ok()
-    }
 }
 
 /// Puts in the new value, and returns whether it is another one.

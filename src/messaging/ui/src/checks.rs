@@ -4,6 +4,7 @@
 //! What is wrong with a field. Nothing is wrong before the first try, and a problem goes away as soon as it is
 //! fixed. See ADR-0035.
 
+use crate::backend::Backend;
 use crate::fields::focus;
 use crate::inputs::Input;
 use crate::{Screen, tr};
@@ -19,6 +20,17 @@ pub struct Refused {
 }
 
 impl Screen {
+    /// Runs an action, and shows what went wrong. What the person typed stays.
+    pub(crate) fn attempt<T>(
+        &mut self,
+        action: impl FnOnce(&mut dyn Backend) -> Result<T, String>,
+    ) -> Option<T> {
+        let backend = self.backend.as_mut()?;
+        action(backend.as_mut())
+            .map_err(|problem| self.problem = Some(problem))
+            .ok()
+    }
+
     /// What to show below a field.
     #[must_use]
     pub fn problem_of(&self, input: Input) -> Option<String> {

@@ -262,10 +262,7 @@ impl Folder for Hardware {
             self.file(true);
             self.sync_names()?;
         }
-        let mut builder = Database::builder();
-        builder
-            .set_cache_size(crate::CACHE)
-            .create_with_backend(self.file(next))
+        crate::builder().create_with_backend(self.file(next))
     }
 
     fn clear(&self) -> io::Result<()> {

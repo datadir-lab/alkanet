@@ -119,9 +119,7 @@ impl Folder for KeyFolder {
             File::create(&path)?.sync_all()?;
             self.sync()?;
         }
-        Database::builder()
-            .set_cache_size(crate::CACHE)
-            .create(path)
+        crate::builder().create(path)
     }
 
     fn clear(&self) -> io::Result<()> {
