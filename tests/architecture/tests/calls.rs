@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! Enforces ADR-0057.
+
+use architecture_tests::boundary::missing_tests;
+use architecture_tests::source::files;
+
+/// The rules of calls, and the attacks on their frames.
+const REQUIRED: [&str; 8] = [
+    "a_stranger_cannot_ring",
+    "calls_are_off_until_allowed",
+    "ringing_tells_the_caller_nothing",
+    "silence_and_speech_look_the_same",
+    "an_old_or_changed_frame_is_refused",
+    "a_changed_frame_or_counter_is_refused",
+    "each_direction_has_its_own_key",
+    "a_call_stops_ringing_after_a_minute",
+];
+
+#[test]
+fn calls_carry_their_rules_as_tests() {
+    let sources = [
+        files("src/calls", ".rs"),
+        files("src/crypto/adapters/calls", ".rs"),
+    ];
+    let missing = missing_tests(&sources.concat(), &REQUIRED);
+    assert!(missing.is_empty(), "ADR-0057: {missing:?} are missing");
+}
+
+#[test]
+fn calls_use_no_other_route() {
+    for (path, source) in files("src/calls", ".rs") {
+        let reaches_out = ["std::net", "TcpStream", "UdpSocket", "routes_direct"]
+            .iter()
+            .find(|name| source.contains(*name));
+        assert!(
+            reaches_out.is_none(),
+            "ADR-0057: {path} must not reach the network ({reaches_out:?}); calls travel only through Tor"
+        );
+    }
+}

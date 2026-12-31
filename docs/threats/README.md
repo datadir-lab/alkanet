@@ -183,3 +183,17 @@ From [first contact in practice](../research/13-first-contact.md).
 | T162 | Remove a member and have them add others during a split | Removal wins, and additions by a removed member do not count | Planned: #36 |
 | T163 | Take over a group by removing the other owners | Removing an owner needs two other owners | Planned: #36 |
 | T164 | Learn who belongs to a group from the files they fetch | Separate IDs and keys for each member, unused IDs, another relay over Tor | Not solved: a relay still sees how often and when a file is fetched |
+
+## Calls
+
+| ID | Attack | Defence | State |
+|---|---|---|---|
+| T170 | Ring someone who never accepted us, or who did not allow calls | Offers from anyone else are dropped, and nothing is shown | Rules tested: `a_stranger_cannot_ring`, `calls_are_off_until_allowed` |
+| T171 | Ring to find out whether someone's device is there | Ringing and declining send nothing back | Rules tested: `ringing_tells_the_caller_nothing` |
+| T172 | Recognise words from the sizes and times of encrypted frames | Every frame has one size and leaves at one pace, also in silence | Rules tested: `silence_and_speech_look_the_same` |
+| T173 | Play an old frame again, or change one on the way | A sealed counter, played only if newer | Rules tested: `an_old_or_changed_frame_is_refused`, `a_changed_frame_or_counter_is_refused` |
+| T174 | Reflect our own frames back to us | One key for each direction | Rules tested: `each_direction_has_its_own_key` |
+| T175 | Keep a meeting token to join a later call | Tokens work once, and calls stop ringing after a minute | Planned: #157 |
+| T176 | Learn the IP address of the other side | Calls only through Tor to the onion relay, never a weaker route | Planned: #157 |
+| T177 | See that a call happens, when, and how long | None. The relay sees it, also through Tor | Not solved: the constant size hides words, not the length of a call |
+| T178 | Match the two sides of a call by watching the whole network | None. That needs a mixnet with more delay | Not solved: out of scope of ADR-0057 |

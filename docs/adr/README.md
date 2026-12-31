@@ -85,3 +85,4 @@ A test keeps this list complete.
 | [0054](0054-pictures-are-read-when-needed.md) | Pictures are read when they are needed | Accepted |
 | [0055](0055-the-picture-decoder-is-locked-in-on-linux.md) | The picture decoder is locked in on Linux | Accepted |
 | [0056](0056-small-groups-send-one-copy-to-each-member.md) | Small groups send one copy to each member | Accepted |
+| [0057](0057-calls-go-through-tor-with-a-constant-size.md) | Calls go through Tor, with frames of one size at one pace | Accepted |
