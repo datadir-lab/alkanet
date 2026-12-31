@@ -4,7 +4,7 @@
 //! Creates the program inside its job and its `AppContainer` at once, so that none of its code runs outside them.
 
 use super::container::{self, Sid};
-use super::{done, job, text};
+use super::{desktop, done, job, text};
 use std::ffi::OsString;
 use std::io::{self, PipeReader, PipeWriter};
 use std::marker::PhantomData;
@@ -138,7 +138,9 @@ fn create(
     attributes.set(PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES, &capabilities)?;
     attributes.set(PROC_THREAD_ATTRIBUTE_HANDLE_LIST, &inherited)?;
     attributes.set(PROC_THREAD_ATTRIBUTE_CHILD_PROCESS_POLICY, &policy)?;
-    let startup = startup(&mut attributes, inherited)?;
+    let mut desktop = desktop::path(sid)?;
+    let mut startup = startup(&mut attributes, inherited)?;
+    startup.StartupInfo.lpDesktop = desktop.as_mut_ptr();
     let application = text::wide(program.as_os_str())?;
     let mut line = text::command_line(program, arguments)?;
     let environment = text::environment()?;
@@ -148,7 +150,7 @@ fn create(
     let mut created = PROCESS_INFORMATION::default();
     #[allow(unsafe_code, reason = "a system call")]
     // SAFETY: `application` ends with a zero; `line` ends with a zero and is writable, as the call may change it;
-    // `environment` is a block of settings that ends with two zeros; `folder` is null or ends with a zero; `startup` and its attribute list are valid, and what the list points to
+    // `environment` is a block of settings that ends with two zeros; `folder` is null or ends with a zero, and `desktop` ends with a zero; `startup` and its attribute list are valid, and what the list points to
     // (`jobs`, `capabilities`, `inherited`, `policy`) lives until after the call; `created` is a place for the result.
     let result = unsafe {
         CreateProcessW(

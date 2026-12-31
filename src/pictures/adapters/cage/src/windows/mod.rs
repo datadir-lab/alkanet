@@ -5,6 +5,7 @@
 
 mod check;
 mod container;
+mod desktop;
 mod job;
 mod spawn;
 mod text;

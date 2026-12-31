@@ -83,7 +83,7 @@ impl Drop for Sid {
 }
 
 /// Memory that the system allocated for us, freed with `LocalFree`.
-struct Local(*mut c_void);
+pub struct Local(pub *mut c_void);
 
 impl Drop for Local {
     fn drop(&mut self) {
@@ -125,7 +125,7 @@ pub fn grant(program: &Path, sid: &Sid) -> io::Result<()> {
         // No list at all lets everyone in.
         return Ok(());
     }
-    let access = entry(sid);
+    let access = entry(sid, FILE_GENERIC_READ | FILE_GENERIC_EXECUTE);
     let mut new: *mut ACL = ptr::null_mut();
     #[allow(unsafe_code, reason = "a system call")]
     // SAFETY: one valid entry whose SID lives in `sid`, `old` is a valid list inside `descriptor`, and `new` is a
@@ -153,10 +153,22 @@ pub fn grant(program: &Path, sid: &Sid) -> io::Result<()> {
     win32(error)
 }
 
-/// Read and run, for this one SID, on this one file.
-fn entry(sid: &Sid) -> EXPLICIT_ACCESS_W {
+/// An access list that lets only this `AppContainer` in, with `rights`.
+pub fn only(sid: &Sid, rights: u32) -> io::Result<Local> {
+    let access = entry(sid, rights);
+    let mut new: *mut ACL = ptr::null_mut();
+    #[allow(unsafe_code, reason = "a system call")]
+    // SAFETY: one valid entry whose SID lives in `sid`, no old list, and `new` is a place for the result.
+    let error = unsafe { SetEntriesInAclW(1, &raw const access, ptr::null(), &raw mut new) };
+    let new = Local(new.cast());
+    win32(error)?;
+    Ok(new)
+}
+
+/// `rights` for this one SID.
+fn entry(sid: &Sid, rights: u32) -> EXPLICIT_ACCESS_W {
     EXPLICIT_ACCESS_W {
-        grfAccessPermissions: FILE_GENERIC_READ | FILE_GENERIC_EXECUTE,
+        grfAccessPermissions: rights,
         grfAccessMode: GRANT_ACCESS,
         grfInheritance: NO_INHERITANCE,
         Trustee: TRUSTEE_W {
