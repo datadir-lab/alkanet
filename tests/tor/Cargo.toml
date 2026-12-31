@@ -22,6 +22,9 @@ e2e-tests.workspace = true
 alkanet-crypto-signal.workspace = true
 alkanet-messaging-core.workspace = true
 alkanet-messaging-disk.workspace = true
+alkanet-relays-core.workspace = true
+alkanet-routes-core.workspace = true
+alkanet-routes-direct.workspace = true
 alkanet-routes-tor.workspace = true
 
 [lints]
