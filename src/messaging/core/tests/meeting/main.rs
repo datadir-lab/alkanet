@@ -11,6 +11,7 @@ mod fading;
 mod forwarding;
 mod introducing;
 mod labels;
+mod memory;
 mod notes;
 mod once;
 mod people;

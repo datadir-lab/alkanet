@@ -7,9 +7,29 @@ use crate::errors::explain;
 use crate::running::Running;
 use alkanet_envelope_core::{EventId, Media};
 use alkanet_messaging_core::{Attachment, CommandError, Message};
+use alkanet_messaging_driver::Unopened;
 use alkanet_messaging_ui::{ChatId, Opening, tr};
+use std::sync::Arc;
+
+/// Reads the bytes of a picture or a recording, in the thread that needs them (ADR-0054).
+pub type Source = Box<dyn FnOnce() -> Option<Vec<u8>> + Send>;
 
 impl Running {
+    /// Where the bytes of a picture or a recording come from. Nothing is read yet.
+    pub(crate) fn source(&self, chat: ChatId, message: &Message) -> Option<Source> {
+        if let Some((_, _, bytes)) = self
+            .opened
+            .as_ref()
+            .filter(|(of, opened, _)| (*of, opened.id) == (chat, message.id))
+        {
+            let bytes = Arc::clone(bytes);
+            return Some(Box::new(move || Some(bytes.to_vec())));
+        }
+        let reader = self.of(chat.account).ok()?.reader();
+        let (with, of) = (chat.with, message.id);
+        Some(Box::new(move || reader.read(with, of)))
+    }
+
     /// Sends a picture or a recording.
     pub(crate) fn send_attachment(
         &self,
@@ -39,18 +59,23 @@ impl Opening for Running {
             return Err(tr!("picture.no-helper").to_owned());
         }
         let device = self.of(chat.account)?;
-        let opened = device.act(|client, _| client.open_once(chat.with, message.id));
-        self.opened = Some((chat, opened.map_err(explain)?));
+        let (opened, bytes) = device
+            .open_once(chat.with, message.id)
+            .map_err(|unopened| match unopened {
+                Unopened::Refused(error) => explain(error),
+                Unopened::Unreadable => tr!("once.unreadable").to_owned(),
+            })?;
+        self.opened = Some((chat, opened, bytes.into()));
         Ok(())
     }
 
     fn opened(&self) -> Option<(ChatId, &Message)> {
-        let (chat, message) = self.opened.as_ref()?;
+        let (chat, message, _) = self.opened.as_ref()?;
         Some((*chat, message))
     }
 
     fn close_once(&mut self) {
-        if let Some((chat, message)) = self.opened.take() {
+        if let Some((chat, message, _)) = self.opened.take() {
             let is_other = |of: ChatId, id: EventId| (of, id) != (chat, message.id);
             self.pictures.keep(is_other);
             self.voices.keep(is_other);

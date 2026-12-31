@@ -26,7 +26,7 @@ fn last(someone: &Someone, with: Identity) -> &Message {
 }
 
 fn shown(someone: &Someone, with: Identity) -> Option<Vec<u8>> {
-    last(someone, with).attachment.as_ref()?.bytes()
+    someone.bytes(with, last(someone, with).id)
 }
 
 /// A picture on the way from Ana to Ben.
@@ -71,7 +71,7 @@ fn pieces_may_come_in_any_order_twice_and_after_a_restart() {
     assert_eq!(ben.exchange(sent.clone()), [], "no receipt for a part");
     let picture = last(&ben, ANA).attachment.clone().unwrap();
     assert_eq!((picture.arrived(), picture.parts()), (1, 3));
-    assert_eq!(picture.bytes(), None);
+    assert_eq!(shown(&ben, ANA), None);
     ben.restart(|_| ());
     ben.exchange([sent, rest].concat());
     assert_eq!(shown(&ben, ANA), Some(sample()));
@@ -210,7 +210,7 @@ fn a_recording_stays_a_recording() {
     for (someone, with) in [(&ana, BEN), (&ben, ANA)] {
         let attachment = last(someone, with).attachment.as_ref().unwrap();
         assert_eq!(attachment.media(), Media::Voice);
-        assert_eq!(attachment.bytes(), Some(sample()));
+        assert_eq!(shown(someone, with), Some(sample()));
     }
 }
 

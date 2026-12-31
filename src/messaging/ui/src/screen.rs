@@ -17,7 +17,7 @@ use crate::searching::Wanted;
 use crate::sharing::Sharing;
 use crate::sound::{Draft, Playing};
 use alkanet_envelope_core::EventId;
-use alkanet_messaging_core::{Habits, Suggestion, Way};
+use alkanet_messaging_core::{Habits, Message, Suggestion, Way};
 use rune::{SecretInput, TextEdit};
 
 /// What the main area shows.
@@ -205,6 +205,12 @@ impl Screen {
     #[must_use]
     pub fn open_chat(&self) -> Option<&Chat> {
         self.chats.iter().find(|chat| Some(chat.with) == self.open)
+    }
+
+    /// What a picture or a recording in the open chat holds. It may wait for the disk.
+    #[must_use]
+    pub fn bytes(&self, message: &Message) -> Option<Vec<u8>> {
+        self.backend.as_ref()?.bytes(self.open?, message)
     }
 
     /// Fetches the chats. Returns whether anything changed.

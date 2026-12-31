@@ -3,6 +3,7 @@
 
 //! Pictures that tell too much, and pictures that are made to do damage. See ADR-0041.
 
+mod locked;
 #[path = "../shared/photo.rs"]
 mod photo;
 

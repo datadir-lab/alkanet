@@ -7,13 +7,13 @@ use crate::client::{Client, CommandError};
 use crate::contact::{Contact, Message, State};
 use crate::forwarding::Origin;
 use crate::noted::Notes;
-use crate::records::{self, Part};
+use crate::records::Part;
 use alkanet_crypto_core::{Identity, Moment, Sessions};
 use alkanet_envelope_core::{
     Body, EventId, FormatError, MAX_PARTS, MAX_PIECE, Media, Reader, Writer,
 };
 use alloc::boxed::Box;
-use alloc::collections::BTreeMap;
+use alloc::collections::BTreeSet;
 use alloc::string::String;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
@@ -32,13 +32,30 @@ pub enum Wrap {
     Forwarded,
 }
 
-/// A picture or a recording, or the pieces of it that arrived so far. Nobody has checked yet that it is one.
+impl Wrap {
+    fn around(self, body: Body) -> Body {
+        match self {
+            Self::Nothing => body,
+            Self::Once => Body::Once(Box::new(body)),
+            Self::Forwarded => Body::Forwarded(Box::new(body)),
+        }
+    }
+
+    fn origin(self) -> Origin {
+        match self {
+            Self::Forwarded => Origin::Forwarded,
+            Self::Nothing | Self::Once => Origin::Written,
+        }
+    }
+}
+
+/// What describes a picture or a recording: its kind, and which of its pieces arrived. Their bytes are in the
+/// store, and [`Client::reading`] finds them. Nobody has checked yet that it is one. See ADR-0054.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Attachment {
     media: Media,
     parts: u8,
-    /// Shared, because screens copy messages all the time.
-    pieces: BTreeMap<u8, Arc<[u8]>>,
+    arrived: BTreeSet<u8>,
 }
 
 impl Attachment {
@@ -46,19 +63,19 @@ impl Attachment {
         Self {
             media,
             parts,
-            pieces: BTreeMap::new(),
+            arrived: BTreeSet::new(),
         }
     }
 
-    /// All of it, cut into pieces. `None` if it is empty or larger than [`MAX_ATTACHMENT`].
+    /// What describes these bytes, all of which are here. `None` if they are empty or larger than
+    /// [`MAX_ATTACHMENT`].
     #[must_use]
     pub fn whole(media: Media, bytes: &[u8]) -> Option<Self> {
         let parts = u8::try_from(bytes.len().div_ceil(MAX_PIECE)).ok()?;
-        let pieces = (0..parts).zip(bytes.chunks(MAX_PIECE).map(Arc::from));
         (1..=MAX_PARTS).contains(&parts).then(|| Self {
             media,
             parts,
-            pieces: pieces.collect(),
+            arrived: (0..parts).collect(),
         })
     }
 
@@ -75,7 +92,7 @@ impl Attachment {
     /// How many parts are here.
     #[must_use]
     pub fn arrived(&self) -> usize {
-        self.pieces.len()
+        self.arrived.len()
     }
 
     #[must_use]
@@ -83,30 +100,20 @@ impl Attachment {
         self.arrived() == usize::from(self.parts)
     }
 
-    /// All of it, or `None` if something is missing.
-    #[must_use]
-    pub fn bytes(&self) -> Option<Vec<u8>> {
-        self.is_whole().then(|| {
-            let pieces = self.pieces.values();
-            pieces.flat_map(|piece| piece.iter().copied()).collect()
-        })
-    }
-
     pub(crate) fn numbers(&self) -> impl Iterator<Item = u8> {
-        self.pieces.keys().copied()
+        self.arrived.iter().copied()
     }
 
-    pub(crate) fn write_piece(&self, number: u8) -> Option<Writer> {
-        let piece = self.pieces.get(&number)?;
-        Some(records::write().sized(piece))
+    pub(crate) fn has(&self, number: u8) -> bool {
+        self.arrived.contains(&number)
     }
 
-    /// Adds what was saved.
-    pub(crate) fn add(&mut self, number: u8, piece: &[u8]) -> Result<(), FormatError> {
+    /// Notes a piece that was saved.
+    pub(crate) fn add(&mut self, number: u8) -> Result<(), FormatError> {
         if number >= self.parts {
             return Err(FormatError::Invalid);
         }
-        self.pieces.insert(number, piece.into());
+        self.arrived.insert(number);
         Ok(())
     }
 
@@ -192,7 +199,7 @@ impl Contact {
         let fits = message.state == State::Received
             && attachment.media == piece.media
             && attachment.parts == piece.parts
-            && !attachment.pieces.contains_key(&piece.part);
+            && !attachment.has(piece.part);
         fits.then_some(position)
     }
 }
@@ -225,19 +232,16 @@ impl<S: Sessions> Client<S> {
         let contact = contact.ok_or(CommandError::UnknownContact)?;
         let (wishes, ends_at) = (contact.wishes, contact.end_of_ours(moment.now));
         let id = EventId(moment.bytes());
-        for (part, bytes) in &ours.pieces {
+        let pieces: Vec<Arc<[u8]>> = bytes.chunks(MAX_PIECE).map(Arc::from).collect();
+        for (part, bytes) in (0..).zip(&pieces) {
             let body = Body::Piece {
                 media,
                 of: id,
-                part: *part,
+                part,
                 parts: ours.parts,
                 bytes: bytes.to_vec(),
             };
-            let body = match wrap {
-                Wrap::Nothing => body,
-                Wrap::Once => Body::Once(Box::new(body)),
-                Wrap::Forwarded => Body::Forwarded(Box::new(body)),
-            };
+            let body = wrap.around(body);
             self.send_part(to, Some(id), wishes.shorten(body), &mut moment)?;
         }
         self.send_receipts(to, &mut moment);
@@ -255,16 +259,17 @@ impl<S: Sessions> Client<S> {
             notes: Notes {
                 ends_at,
                 is_once,
-                origin: if wrap == Wrap::Forwarded {
-                    Origin::Forwarded
-                } else {
-                    Origin::Written
-                },
+                origin: wrap.origin(),
                 ..Notes::default()
             },
             state: State::Waiting,
         };
-        self.append(to, message)?;
+        let position = self.append(to, message)?;
+        if !is_once {
+            for (part, bytes) in (0..).zip(pieces) {
+                self.unsaved.keep(Part::Piece(to, position, part), bytes);
+            }
+        }
         Ok(id)
     }
 
@@ -282,11 +287,12 @@ impl<S: Sessions> Client<S> {
         let Some(attachment) = &mut contact.messages[position].attachment else {
             return;
         };
-        attachment.pieces.insert(piece.part, piece.bytes.into());
+        attachment.arrived.insert(piece.part);
         let is_whole = attachment.is_whole();
         let position = position as u64;
         self.unsaved.mark(Part::Message(from, position));
-        self.unsaved.mark(Part::Piece(from, position, piece.part));
+        let part = Part::Piece(from, position, piece.part);
+        self.unsaved.keep(part, piece.bytes.into());
         if is_whole {
             self.arrived(from, piece.of, moment);
         }

@@ -8,10 +8,11 @@ use crate::client::{Client, CommandError};
 use crate::contact::Contact;
 use crate::mailbox::Mailbox;
 use crate::noted::Notes;
-use crate::records::{self, Changes, Part, Records};
+use crate::records::{self, Changes, Part, Place, Records};
 use crate::searching::Search;
 use alkanet_crypto_core::{CryptoError, Identity, Sessions};
-use alloc::collections::BTreeSet;
+use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::sync::Arc;
 use alloc::vec::Vec;
 
 /// What changed since it was last saved.
@@ -19,6 +20,8 @@ use alloc::vec::Vec;
 pub struct Unsaved {
     parts: BTreeSet<Part>,
     forgotten: Vec<Identity>,
+    /// The bytes of new pieces. Once they are saved, only the store has them (ADR-0054).
+    pieces: BTreeMap<Part, Arc<[u8]>>,
 }
 
 impl Unsaved {
@@ -26,8 +29,30 @@ impl Unsaved {
         self.parts.insert(part);
     }
 
+    /// Marks a new piece, and keeps its bytes until it is saved.
+    pub fn keep(&mut self, part: Part, bytes: Arc<[u8]>) {
+        self.mark(part);
+        self.pieces.insert(part, bytes);
+    }
+
+    pub fn piece(&self, part: Part) -> Option<&Arc<[u8]>> {
+        self.pieces.get(&part)
+    }
+
+    /// Lets go of the bytes of an erased piece, so that it is not in memory any more.
+    pub fn erase(&mut self, part: Part) {
+        self.mark(part);
+        self.pieces.remove(&part);
+    }
+
+    /// How many bytes of pieces wait to be saved.
+    pub fn bytes(&self) -> usize {
+        self.pieces.values().map(|piece| piece.len()).sum()
+    }
+
     fn forget(&mut self, chat: Identity) {
         self.parts.retain(|part| part.chat() != Some(chat));
+        self.pieces.retain(|part, _| part.chat() != Some(chat));
         self.forgotten.push(chat);
     }
 }
@@ -43,29 +68,60 @@ impl<S: Sessions> Client<S> {
             ..Changes::default()
         };
         for part in &self.unsaved.parts {
+            if self.is_saved_piece(*part) {
+                continue;
+            }
             let value = self.value(*part)?;
             changes.records.insert(part.place(), value);
         }
         Ok(changes)
     }
 
-    /// Call this once everything in [`Client::changes`] is saved.
+    /// Call this once everything in [`Client::changes`] is saved. The bytes of new pieces are dropped then: from
+    /// now on, they are read from the store.
     pub fn saved(&mut self) {
         self.unsaved = Unsaved::default();
     }
 
-    /// Everything that has to be on disk when no changes are left. Tests compare the two.
+    /// How many bytes of pictures and recordings are in memory, because they are not saved yet.
+    #[must_use]
+    pub fn unsaved_bytes(&self) -> usize {
+        self.unsaved.bytes()
+    }
+
+    /// Everything that has to be on disk when no changes are left, apart from the pieces of pictures and
+    /// recordings, which [`Client::pieces`] lists. Tests compare the two.
     ///
     /// # Errors
     /// If keys cannot be written as bytes.
     pub fn everything(&self) -> Result<Records, CryptoError> {
         let mut records = Records::new();
-        for part in self.parts() {
+        let parts = self.parts().into_iter();
+        for part in parts.filter(|part| !matches!(part, Part::Piece(..))) {
             if let Some(value) = self.value(part)? {
                 records.insert(part.place(), value);
             }
         }
         Ok(records)
+    }
+
+    /// The places of all pieces that have to be in the store.
+    #[must_use]
+    pub fn pieces(&self) -> BTreeSet<Place> {
+        let parts = self.parts().into_iter();
+        let pieces = parts.filter(|part| matches!(part, Part::Piece(..)));
+        pieces.map(Part::place).collect()
+    }
+
+    /// A piece that is there, and only the store has its bytes. It cannot have changed.
+    fn is_saved_piece(&self, part: Part) -> bool {
+        let Part::Piece(chat, position, number) = part else {
+            return false;
+        };
+        let contact = self.contacts.get(&chat);
+        let message = contact.and_then(|contact| contact.message(position));
+        let is_there = message.and_then(|message| message.attachment.as_ref());
+        is_there.is_some_and(|it| it.has(number)) && self.unsaved.piece(part).is_none()
     }
 
     /// Deletes a contact and the chat. The other person is not told.
@@ -141,7 +197,11 @@ impl<S: Sessions> Client<S> {
             }
             Part::Piece(_, position, number) => contact.and_then(|contact| {
                 let picture = contact.message(position)?.attachment.as_ref();
-                picture?.write_piece(number)
+                let piece = self
+                    .unsaved
+                    .piece(part)
+                    .filter(|_| picture.is_some_and(|it| it.has(number)));
+                Some(records::write().sized(piece?))
             }),
             Part::Outgoing(_, number) => contact.and_then(|contact| {
                 let mut waiting = contact.outbox.iter();

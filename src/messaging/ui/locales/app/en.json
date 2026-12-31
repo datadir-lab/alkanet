@@ -171,6 +171,7 @@
   "once.arriving": "Arriving: {{arrived}} of {{parts}}",
   "once.last": "It is already deleted from the chat. When you leave this page, it is gone.",
   "once.opened": "You opened this once",
+  "once.unreadable": "It cannot be read now, so it was not opened. Try again later.",
   "voice.record": "Record a voice message",
   "voice.recording": "The microphone is on",
   "voice.stop": "Stop recording",

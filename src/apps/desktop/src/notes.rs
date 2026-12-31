@@ -59,7 +59,7 @@ impl Noting for Running {
         }
         let to: Vec<_> = to.iter().map(|chat| chat.with).collect();
         let device = self.of(from.account)?;
-        let sent = device.act(|client, moment| client.forward((from.with, of), &to, moment));
+        let sent = device.forward((from.with, of), &to);
         sent.map_err(explain)
     }
 
@@ -74,7 +74,7 @@ impl Noting for Running {
             let mut chats = chats.iter().filter(|chat| chat.with == with);
             let is_it = |message: &Message| message.id == of && !message.notes.is_gone;
             let mut opened = self.opened.iter();
-            opened.any(|(chat, message)| (*chat, message.id) == (with, of))
+            opened.any(|(chat, message, _)| (*chat, message.id) == (with, of))
                 || chats.any(|chat| chat.messages.iter().any(is_it))
         };
         self.pictures.keep(is_there);

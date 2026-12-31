@@ -33,8 +33,8 @@ pub struct Running {
     tor: Arc<Tor>,
     pub(crate) pictures: Pictures,
     pub(crate) voices: Voices,
-    /// What was erased, and is still looked at.
-    pub(crate) opened: Option<(ChatId, Message)>,
+    /// What was erased, and is still looked at, with its bytes.
+    pub(crate) opened: Option<(ChatId, Message, Arc<[u8]>)>,
 }
 
 impl Running {
@@ -284,7 +284,7 @@ impl Backend for Running {
     fn forget(&mut self, contact: ChatId) -> Result<(), String> {
         self.pictures.forget(contact);
         self.voices.forget(contact);
-        self.opened.take_if(|(chat, _)| *chat == contact);
+        self.opened.take_if(|(chat, _, _)| *chat == contact);
         let device = self.of(contact.account)?;
         let forgotten = device.act(|client, _| client.forget(contact.with));
         forgotten.map_err(explain)

@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 alkanet-crypto-core.workspace = true
+alkanet-envelope-core.workspace = true
 alkanet-messaging-core.workspace = true
 alkanet-routes-core.workspace = true
 

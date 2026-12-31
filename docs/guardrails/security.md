@@ -24,6 +24,7 @@
 | Saved data is sealed | ADR-0021 |
 | Receipts say little; nobody learns our name unless we choose | ADR-0032, ADR-0036 |
 | Pictures are decoded in their own program | ADR-0041 |
+| That program is locked in on Linux | ADR-0055 |
 | A locked app has no keys and no chats in use | ADR-0049 |
 
 ## Secrets
