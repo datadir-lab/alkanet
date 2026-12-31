@@ -56,17 +56,20 @@ impl State {
             "--jq",
             NOW,
         ])?;
-        Self::parse(&answer).ok_or_else(|| format!("gh pr view {number}: unexpected answer"))
+        Ok(Self::parse(&answer))
     }
 
-    fn parse(answer: &str) -> Option<Self> {
+    /// `gh` trims its answer, so empty fields at the end are missing; they count as empty, and the
+    /// checks below say what is wrong.
+    fn parse(answer: &str) -> Self {
         let mut parts = answer.splitn(4, '\n');
-        Some(Self {
-            title: parts.next()?.to_owned(),
-            milestone: parts.next()?.to_owned(),
-            assignees: parts.next()?.to_owned(),
-            body: parts.next().unwrap_or_default().to_owned(),
-        })
+        let mut next = || parts.next().unwrap_or_default().to_owned();
+        Self {
+            title: next(),
+            milestone: next(),
+            assignees: next(),
+            body: next(),
+        }
     }
 }
 
@@ -140,22 +143,27 @@ mod tests {
 
     #[test]
     fn reads_the_current_state() {
-        let state = State::parse("ci: a title\n1. Foundation\nana bo\n## Changes\n\n- One\n")
-            .expect("four parts");
+        let state = State::parse("ci: a title\n1. Foundation\nana bo\n## Changes\n\n- One");
         assert_eq!(state.title, "ci: a title");
         assert_eq!(state.milestone, "1. Foundation");
         assert_eq!(state.assignees, "ana bo");
-        assert_eq!(state.body, "## Changes\n\n- One\n");
-        let empty = State::parse("ci: a title\n\n\n").expect("empty fields");
-        assert_eq!(
-            (
-                empty.milestone.as_str(),
-                empty.assignees.as_str(),
-                empty.body.as_str()
-            ),
-            ("", "", "")
-        );
-        assert!(State::parse("ci: a title").is_none());
+        assert_eq!(state.body, "## Changes\n\n- One");
+    }
+
+    #[test]
+    fn missing_fields_at_the_end_are_empty() {
+        // What `gh` prints, trimmed, for a pull request without milestone, assignee or description.
+        for answer in [
+            "ci: a title",
+            "ci: a title\n1. Foundation",
+            "ci: a title\n\nana",
+        ] {
+            let state = State::parse(answer);
+            assert_eq!(state.title, "ci: a title");
+            assert_eq!(state.body, "", "{answer}");
+            assert!(check_body(&state.body).is_err(), "{answer}");
+        }
+        assert_eq!(State::parse("ci: a title\n1. Foundation").assignees, "");
     }
 
     #[test]
