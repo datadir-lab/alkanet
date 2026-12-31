@@ -75,7 +75,7 @@ fn run(attack: &str, locked: bool, port: u16, file: &Path) -> (bool, String) {
 #[cfg(target_os = "macos")]
 fn refused() -> String {
     let log = Command::new("/usr/bin/log")
-        .args(["show", "--last", "2m", "--style", "compact"])
+        .args(["show", "--last", "10m", "--style", "compact"])
         .args(["--predicate", "sender == \"Sandbox\""])
         .output();
     let program = std::env::current_exe().expect("this program has a path");
@@ -85,7 +85,9 @@ fn refused() -> String {
         .to_string_lossy();
     log.map_or_default(|log| {
         let log = String::from_utf8_lossy(&log.stdout);
-        let ours = log.lines().filter(|line| line.contains(name.as_ref()));
+        let ours = log
+            .lines()
+            .filter(|line| line.contains(name.as_ref()) || line.contains(": alkanet("));
         ours.collect::<Vec<_>>().join("\n")
     })
 }

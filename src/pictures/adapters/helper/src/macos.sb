@@ -13,8 +13,16 @@
     (subpath "/System/Volumes/Preboot/Cryptexes")
     (subpath "/private/var/db/dyld"))
 
-; dyld lists the root folder and asks two settings of the system when it starts a program (seen on macOS 15).
+; dyld and the C library ask these when a program starts (seen on macOS 15). Rust cannot start a thread without the
+; page size. CPU features (hw.optional.*) tell the decoders which fast instructions they may use.
 (allow file-read-data (literal "/"))
+(allow file-read-metadata (literal "/") (literal "/var"))
 (allow sysctl-read
     (sysctl-name "kern.bootargs")
-    (sysctl-name "security.mac.lockdown_mode_state"))
+    (sysctl-name "kern.iossupportversion")
+    (sysctl-name "kern.osproductversion")
+    (sysctl-name "kern.osvariant_status")
+    (sysctl-name "security.mac.lockdown_mode_state")
+    (sysctl-name "hw.ephemeral_storage")
+    (sysctl-name "hw.pagesize_compat")
+    (sysctl-name-prefix "hw.optional."))
