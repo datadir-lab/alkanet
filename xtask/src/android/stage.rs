@@ -39,7 +39,8 @@ pub fn copy(from: &Path, to: &Path) -> Result<(), String> {
             .unwrap_or_default()
             .to_string_lossy()
             .into_owned();
-        if !name.ends_with(".kt") || LEFT_OUT.contains(&name.as_str()) {
+        let is_kotlin = path.extension().is_some_and(|extension| extension == "kt");
+        if !is_kotlin || LEFT_OUT.contains(&name.as_str()) {
             continue;
         }
         let mut source = fs::read_to_string(&path).map_err(|error| format!("{name}: {error}"))?;

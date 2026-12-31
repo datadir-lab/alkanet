@@ -56,7 +56,7 @@ fn status(program: &str, args: &[&str]) -> Result<(), String> {
     }
 }
 
-fn report(what: &str, problems: Vec<String>) -> Result<(), String> {
+fn report(what: &str, problems: &[String]) -> Result<(), String> {
     if problems.is_empty() {
         println!("android: {what}: ok");
         Ok(())
@@ -76,13 +76,13 @@ fn features() -> Result<(), String> {
     )?;
     report(
         "Rune features for phones",
-        scan::features(&String::from_utf8_lossy(&tree)),
+        &scan::features(&String::from_utf8_lossy(&tree)),
     )
 }
 
 fn rev() -> Result<String, String> {
     let rev = pin::pinned(&read("Cargo.toml")?)?;
-    report("Cargo.lock", pin::lock(&read("Cargo.lock")?, &rev))?;
+    report("Cargo.lock", &pin::lock(&read("Cargo.lock")?, &rev))?;
     Ok(rev)
 }
 
@@ -104,7 +104,7 @@ fn tool() -> Result<(), String> {
         ];
         status("cargo", &[&args[..], &["rune-cli"]].concat())?;
     }
-    report("build tool", pin::tool(&read(&installed)?, &rev))
+    report("build tool", &pin::tool(&read(&installed)?, &rev))
 }
 
 fn kotlin_host(rev: &str) -> Result<PathBuf, String> {
@@ -137,20 +137,11 @@ fn build(abi: &str, release: bool) -> Result<(), String> {
     let rev = rev()?;
     tool()?;
     let host = kotlin_host(&rev)?;
-    report("Kotlin host", pin::kotlin(&host.to_string_lossy(), &rev))?;
+    report("Kotlin host", &pin::kotlin(&host.to_string_lossy(), &rev))?;
     let profile = if release { "release" } else { "debug" };
     let staged = PathBuf::from(format!("{OUT}/kotlin"));
     stage::copy(&host, &staged)?;
-    let mut manifest = format!("{APP}/AndroidManifest.xml");
-    if !release {
-        let debug = read(&manifest)?.replacen(
-            "<application",
-            "<application android:debuggable=\"true\"",
-            1,
-        );
-        manifest = format!("{OUT}/AndroidManifest.debug.xml");
-        fs::write(&manifest, debug).map_err(|error| format!("{manifest}: {error}"))?;
-    }
+    let manifest = manifest(release)?;
     let out = format!("{OUT}/apk/{profile}/{abi}");
     let staged = staged.to_string_lossy().into_owned();
     let mut args = vec![
@@ -177,7 +168,25 @@ fn build(abi: &str, release: bool) -> Result<(), String> {
         args.extend(["--features", "inspect"]);
     }
     status(&format!("{OUT}/tool/bin/rune"), &args)?;
-    let built = fs::read_dir(&out)
+    name_apk(&out, profile, abi)
+}
+
+/// The manifest of the app. A debug build is debuggable, so that it can be inspected.
+fn manifest(release: bool) -> Result<String, String> {
+    let manifest = format!("{APP}/AndroidManifest.xml");
+    if release {
+        return Ok(manifest);
+    }
+    let debuggable = "<application android:debuggable=\"true\"";
+    let debug = read(&manifest)?.replacen("<application", debuggable, 1);
+    let path = format!("{OUT}/AndroidManifest.debug.xml");
+    fs::write(&path, debug).map_err(|error| format!("{path}: {error}"))?;
+    Ok(path)
+}
+
+/// Copies the APK that the tool built in `out` to a name that says what it is.
+fn name_apk(out: &str, profile: &str, abi: &str) -> Result<(), String> {
+    let built = fs::read_dir(out)
         .map_err(|error| format!("{out}: {error}"))?
         .filter_map(|entry| entry.ok().map(|entry| entry.path()))
         .find(|path| path.extension().is_some_and(|extension| extension == "apk"))
@@ -208,13 +217,13 @@ fn check(apk: &Path, release: bool) -> Result<(), String> {
     )?;
     report(
         &format!("{apk} manifest"),
-        scan::manifest(&String::from_utf8_lossy(&xmltree)),
+        &scan::manifest(&String::from_utf8_lossy(&xmltree)),
     )?;
     report(
         &format!("{apk} DEX"),
-        scan::dex(&output("unzip", &["-p", &apk, "classes*.dex"])?),
+        &scan::dex(&output("unzip", &["-p", &apk, "classes*.dex"])?),
     )?;
-    report(&format!("{apk} native library"), scan::native(&native))?;
+    report(&format!("{apk} native library"), &scan::native(&native))?;
     let download = fs::metadata(&apk)
         .map_err(|error| format!("{apk}: {error}"))?
         .len();
@@ -226,7 +235,7 @@ fn check(apk: &Path, release: bool) -> Result<(), String> {
         "android: {apk}: download {download} bytes, installed {} bytes",
         installed.unwrap_or("?")
     );
-    report(&format!("{apk} size"), scan::size(download))
+    report(&format!("{apk} size"), &scan::size(download))
 }
 
 fn aapt2() -> Result<String, String> {
