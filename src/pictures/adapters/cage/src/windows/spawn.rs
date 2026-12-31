@@ -177,10 +177,10 @@ struct Attributes<'a> {
 impl<'a> Attributes<'a> {
     fn new(count: u32) -> io::Result<Self> {
         let mut size = 0;
+        let place = &raw mut size;
         #[allow(unsafe_code, reason = "a system call")]
-        // SAFETY: a null list only asks for the size, which is written to `size`. This call always fails.
-        let _ =
-            unsafe { InitializeProcThreadAttributeList(ptr::null_mut(), count, 0, &raw mut size) };
+        // SAFETY: a null list only asks for the size, which is written to `place`. This call always fails.
+        let _ = unsafe { InitializeProcThreadAttributeList(ptr::null_mut(), count, 0, place) };
         let mut buffer = vec![0_usize; size.div_ceil(size_of::<usize>())];
         #[allow(unsafe_code, reason = "a system call")]
         // SAFETY: `buffer` has at least `size` bytes, aligned for pointers, and lives as long as the list.
