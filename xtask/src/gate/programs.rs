@@ -5,6 +5,7 @@
 
 use super::Outcome;
 use super::affected::Affected;
+use super::running::{self, Ended};
 use std::collections::VecDeque;
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
@@ -30,6 +31,10 @@ const EXAMPLES: &[&str] = &[
 ];
 /// How many of the slowest programs are named.
 const NAMED: usize = 8;
+/// A test program that runs longer is stopped and named (ADR-0060). Above the five minutes of a whole gate
+/// (ADR-0033), so that a slow but healthy computer passes, and below the 15 minutes after which CI stops the
+/// job without saying which test hung.
+const LIMIT: Duration = Duration::from_mins(6);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Program {
@@ -68,7 +73,7 @@ pub fn run(affected: &Affected, in_ci: bool) -> Outcome {
         })
         .collect();
     if !failed.is_empty() {
-        return Outcome::Failed(failed.join("\n"));
+        return Outcome::Failed(format!("{}\n{times}", failed.join("\n")));
     }
     match super::run_command(EXAMPLES, in_ci) {
         Outcome::Passed(_) => Outcome::Passed(times),
@@ -116,7 +121,7 @@ fn run_all(programs: Vec<Program>, in_ci: bool) -> Vec<Finished> {
     // Each program uses several cores itself.
     let worker = || {
         std::iter::from_fn(next)
-            .map(|program| run_one(&program, in_ci))
+            .map(|program| run_one(&program, in_ci, LIMIT))
             .collect::<Vec<_>>()
     };
     thread::scope(|scope| {
@@ -139,19 +144,29 @@ fn run_all(programs: Vec<Program>, in_ci: bool) -> Vec<Finished> {
     })
 }
 
-fn run_one(program: &Program, in_ci: bool) -> Finished {
-    let start = Instant::now();
-    let name = name(&program.path);
-    super::progress(in_ci, &format!("{name} starts"));
+fn run_one(program: &Program, in_ci: bool, limit: Duration) -> Finished {
     let mut command = Command::new(&program.path);
     command.arg("--quiet").current_dir(&program.folder);
-    let outcome = match command.output() {
-        Ok(output) if output.status.success() => Outcome::Passed(String::new()),
-        Ok(output) => Outcome::Failed(format!("> {name}\n{}", super::text(&output))),
-        Err(error) => Outcome::Failed(format!("cannot run {name}: {error}")),
+    judged(name(&program.path), command, in_ci, limit)
+}
+
+/// Runs a test program, stops it at the limit, and says how it ended.
+fn judged(name: String, command: Command, in_ci: bool, limit: Duration) -> Finished {
+    let start = Instant::now();
+    super::progress(in_ci, &format!("{name} starts"));
+    let seconds = limit.as_secs();
+    let (outcome, news) = match running::run(command, limit) {
+        Ok(Ended::Passed) => (Outcome::Passed(String::new()), None),
+        Ok(Ended::Failed(output)) => (Outcome::Failed(format!("> {name}\n{output}")), None),
+        Ok(Ended::Hung(output)) => {
+            let hung = format!("{name} stopped after {seconds} s: it hung");
+            (Outcome::Failed(format!("> {hung}\n{output}")), Some(hung))
+        }
+        Err(error) => (Outcome::Failed(format!("cannot run {name}: {error}")), None),
     };
     let took = start.elapsed();
-    super::progress(in_ci, &format!("{name} ended after {} s", took.as_secs()));
+    let news = news.unwrap_or_else(|| format!("{name} ended after {} s", took.as_secs()));
+    super::progress(in_ci, &news);
     Finished {
         name,
         took,
@@ -184,8 +199,37 @@ fn times(finished: &[Finished], all: usize) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Program, listed, name};
+    use super::super::running::tests::{SLOW, fake};
+    use super::{Outcome, Program, judged, listed, name};
     use std::path::Path;
+    use std::time::Duration;
+
+    const LIMIT: Duration = Duration::from_secs(2);
+
+    #[test]
+    fn a_hung_program_is_stopped_and_named() {
+        let finished = judged("fake".to_owned(), fake(true), false, LIMIT);
+        assert!(finished.took < LIMIT * 5, "it was stopped in time");
+        let Outcome::Failed(text) = finished.outcome else {
+            panic!("a hung program fails");
+        };
+        assert!(
+            text.starts_with("> fake stopped after 2 s: it hung"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn what_a_hung_program_printed_is_kept() {
+        let finished = judged("fake".to_owned(), fake(true), false, LIMIT);
+        assert!(matches!(&finished.outcome, Outcome::Failed(text) if text.contains(SLOW)));
+        let passed = judged("fake".to_owned(), fake(false), false, LIMIT);
+        assert_eq!(
+            passed.outcome,
+            Outcome::Passed(String::new()),
+            "passed ones stay quiet"
+        );
+    }
 
     const MESSAGES: &str = r#"
 {"reason":"compiler-artifact","manifest_path":"C:\\a\\src\\x\\Cargo.toml","profile":{"test":true},"executable":"C:\\a\\target\\x-12ab.exe"}

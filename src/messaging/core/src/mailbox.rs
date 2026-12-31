@@ -39,6 +39,10 @@ pub struct Mailbox {
     pub open: bool,
     pub done: Option<u64>,
     pub next_look: u64,
+    /// Empty answers since the last envelope. Not saved: after a start, every mailbox is looked into soon.
+    pub empty_looks: u32,
+    /// Until then, pauses stay short, because a reply may come. Not saved either.
+    pub quick_until: u64,
 }
 
 impl Mailbox {
@@ -57,6 +61,8 @@ impl Mailbox {
             open: false,
             done: None,
             next_look: 0,
+            empty_looks: 0,
+            quick_until: 0,
         }
     }
 
