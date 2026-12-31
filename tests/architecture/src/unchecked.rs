@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Finds code that the compiler does not check, and checks that each use gives its reasons (ADR-0057).
+//! Finds code that the compiler does not check, and checks that each use gives its reasons (ADR-0059).
 
 /// The keyword, written in two parts so that this file does not find itself.
 pub const KEYWORD: &str = concat!("uns", "afe");

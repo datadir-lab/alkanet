@@ -1,4 +1,4 @@
-# 0057. The picture decoder is locked in on Windows
+# 0059. The picture decoder is locked in on Windows
 
 - **Status:** Accepted
 - **Date:** 2026-12-31

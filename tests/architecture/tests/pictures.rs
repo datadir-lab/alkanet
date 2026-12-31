@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Enforces ADR-0041, ADR-0055, ADR-0057 and ADR-0058.
+//! Enforces ADR-0041, ADR-0055, ADR-0059 and ADR-0058.
 
 use architecture_tests::boundary::missing_tests;
 use architecture_tests::slice::internal_dependencies;
@@ -115,12 +115,12 @@ fn the_decoder_is_locked_in_on_windows() {
         let caged = path.starts_with(&format!("{CAGE}/"));
         assert!(
             caged || !uses(&source),
-            "ADR-0057: {path} uses `{KEYWORD}`, which only {CAGE} may"
+            "ADR-0059: {path} uses `{KEYWORD}`, which only {CAGE} may"
         );
         let lines = unexplained(&source);
         assert!(
             lines.is_empty(),
-            "ADR-0057: {path} lines {lines:?} need a `// SAFETY:` comment directly above, and an `allow` with a \
+            "ADR-0059: {path} lines {lines:?} need a `// SAFETY:` comment directly above, and an `allow` with a \
              reason above that"
         );
     }
@@ -135,7 +135,7 @@ fn the_decoder_is_locked_in_on_windows() {
             spawn.contains(&format!(
                 "attributes.set(PROC_THREAD_ATTRIBUTE_{attribute}, "
             )),
-            "ADR-0057: the program must be created with `{attribute}`"
+            "ADR-0059: the program must be created with `{attribute}`"
         );
     }
     let job = read(&format!("{CAGE}/src/windows/job.rs"));
@@ -148,17 +148,17 @@ fn the_decoder_is_locked_in_on_windows() {
         assert!(
             job.contains(&format!("| JOB_OBJECT_LIMIT_{limit}"))
                 || job.contains(&format!("= JOB_OBJECT_LIMIT_{limit}")),
-            "ADR-0057: the job must set `{limit}`"
+            "ADR-0059: the job must set `{limit}`"
         );
     }
     assert!(
         job.contains("LimitFlags = LIMITS;") && !job.contains("BREAKAWAY"),
-        "ADR-0057: the job sets its limits, and never lets the program break away"
+        "ADR-0059: the job sets its limits, and never lets the program break away"
     );
     let lock = read("src/pictures/adapters/helper/src/locked.rs");
     assert!(
         lock.contains("return alkanet_pictures_cage::check(kind.limit());"),
-        "ADR-0057: on Windows the program must check its lock before it reads a picture"
+        "ADR-0059: on Windows the program must check its lock before it reads a picture"
     );
 }
 
@@ -173,7 +173,7 @@ fn the_cage_keeps_every_lint() {
     for lint in lints.lines().filter(|line| !line.is_empty()) {
         assert!(
             manifest.contains(lint),
-            "ADR-0057: the cage lacks the lint `{lint}`"
+            "ADR-0059: the cage lacks the lint `{lint}`"
         );
     }
     for lint in [
@@ -181,13 +181,13 @@ fn the_cage_keeps_every_lint() {
         "undocumented_unsafe_blocks = \"deny\"",
         "license.workspace = true",
     ] {
-        assert!(manifest.contains(lint), "ADR-0057: the cage lacks `{lint}`");
+        assert!(manifest.contains(lint), "ADR-0059: the cage lacks `{lint}`");
     }
     for (folder, manifest) in crates() {
         let uses_cage = internal_dependencies(&manifest).contains(&"alkanet-pictures-cage".into());
         assert!(
             !uses_cage || folder == "pictures/adapters/helper",
-            "ADR-0057: only the helper may start the cage, not src/{folder}"
+            "ADR-0059: only the helper may start the cage, not src/{folder}"
         );
     }
 }

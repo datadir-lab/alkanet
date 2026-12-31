@@ -85,5 +85,6 @@ A test keeps this list complete.
 | [0054](0054-pictures-are-read-when-needed.md) | Pictures are read when they are needed | Accepted |
 | [0055](0055-the-picture-decoder-is-locked-in-on-linux.md) | The picture decoder is locked in on Linux | Accepted |
 | [0056](0056-small-groups-send-one-copy-to-each-member.md) | Small groups send one copy to each member | Accepted |
-| [0057](0057-the-picture-decoder-is-locked-in-on-windows.md) | The picture decoder is locked in on Windows | Accepted |
+| [0057](0057-looks-slow-down-while-a-mailbox-is-empty.md) | Looks slow down while a mailbox is empty | Accepted |
 | [0058](0058-the-picture-decoder-is-locked-in-on-macos.md) | The picture decoder is locked in on macOS | Accepted |
+| [0059](0059-the-picture-decoder-is-locked-in-on-windows.md) | The picture decoder is locked in on Windows | Accepted |

@@ -11,7 +11,7 @@ use std::path::Path;
 pub const PROFILE: &str = include_str!("macos.sb");
 
 /// Applies the rules before the program runs. `sandbox_init` would need code that the compiler does not check
-/// (ADR-0057).
+/// (ADR-0059).
 const SANDBOX: &str = "/usr/bin/sandbox-exec";
 
 /// A file that every Mac has and that the rules never allow. If the program can see it, it is not locked in.
