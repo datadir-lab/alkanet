@@ -6,8 +6,9 @@
 use super::{text, win32};
 use std::ffi::{OsStr, c_void};
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::ptr;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 use windows_sys::Win32::Foundation::LocalFree;
 use windows_sys::Win32::Security::Authorization::{
@@ -36,12 +37,27 @@ const ALREADY_EXISTS: i32 = 0x8007_00B7_u32 as i32;
 pub struct Sid(PSID);
 
 impl Sid {
+    /// The SID, from the profile. Only the first call of an app run makes the profile; later ones only derive the SID,
+    /// which needs no lock and no registry.
     pub fn new() -> io::Result<Self> {
         // Decoders start side by side. A second caller must wait until the first has finished the profile, or its
         // SID names a profile that does not work yet (`ERROR_FILE_NOT_FOUND`, `ERROR_BAD_ENVIRONMENT` on CI in 2026).
         static MAKING: Mutex<()> = Mutex::new(());
-        let _one_at_a_time = MAKING.lock().unwrap_or_else(PoisonError::into_inner);
+        static MADE: AtomicBool = AtomicBool::new(false);
         let name = text::wide(OsStr::new(NAME))?;
+        if MADE.load(Ordering::Acquire) {
+            return Self::derive(&name);
+        }
+        let _one_at_a_time = MAKING.lock().unwrap_or_else(PoisonError::into_inner);
+        if MADE.load(Ordering::Acquire) {
+            return Self::derive(&name);
+        }
+        let sid = Self::make(&name)?;
+        MADE.store(true, Ordering::Release);
+        Ok(sid)
+    }
+
+    fn make(name: &[u16]) -> io::Result<Self> {
         let mut sid = ptr::null_mut();
         let place = &raw mut sid;
         let n = name.as_ptr();
@@ -49,7 +65,7 @@ impl Sid {
         // SAFETY: the three strings end with a zero, no capabilities are passed, and `place` is a place for the result.
         let result = unsafe { CreateAppContainerProfile(n, n, n, ptr::null(), 0, place) };
         if result == ALREADY_EXISTS {
-            return Self::derive(&name);
+            return Self::derive(name);
         }
         Self::checked(result, sid)
     }
@@ -103,9 +119,21 @@ impl Drop for Local {
     }
 }
 
+/// Like `grant`, but each program file only once per app run: a file that got its entry keeps it.
+pub fn grant_once(program: &Path, sid: &Sid) -> io::Result<()> {
+    static READABLE: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+    let mut readable = READABLE.lock().unwrap_or_else(PoisonError::into_inner);
+    if readable.iter().any(|known| known == program) {
+        return Ok(());
+    }
+    grant(program, sid)?;
+    readable.push(program.to_path_buf());
+    Ok(())
+}
+
 /// Lets the `AppContainer` read and run this one file, and nothing else. A file that already has the entry is left as
 /// it is. Never the folder, and never all `AppContainers`.
-pub fn grant(program: &Path, sid: &Sid) -> io::Result<()> {
+fn grant(program: &Path, sid: &Sid) -> io::Result<()> {
     let path = text::wide(program.as_os_str())?;
     let mut old: *mut ACL = ptr::null_mut();
     let mut descriptor = ptr::null_mut();

@@ -88,7 +88,7 @@ pub fn start(program: &Path, arguments: &[OsString], memory: u64) -> io::Result<
     let sid = Sid::new()?;
     // If the entry cannot be added, the program may still be readable, as under Program Files. If it is not, the
     // system refuses to create the process below, and nothing is decoded.
-    let _ = container::grant(&program, &sid);
+    let _ = container::grant_once(&program, &sid);
     let job = job::new(usize::try_from(memory).map_err(io::Error::other)?)?;
     let (child_input, input) = io::pipe()?;
     let (output, child_output) = io::pipe()?;
