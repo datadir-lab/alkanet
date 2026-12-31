@@ -78,8 +78,16 @@ fn refused() -> String {
         .args(["show", "--last", "2m", "--style", "compact"])
         .args(["--predicate", "sender == \"Sandbox\""])
         .output();
-    log.map(|log| String::from_utf8_lossy(&log.stdout).into_owned())
-        .unwrap_or_default()
+    let program = std::env::current_exe().expect("this program has a path");
+    let name = program
+        .file_name()
+        .expect("it has a name")
+        .to_string_lossy();
+    log.map_or_default(|log| {
+        let log = String::from_utf8_lossy(&log.stdout);
+        let ours = log.lines().filter(|line| line.contains(name.as_ref()));
+        ours.collect::<Vec<_>>().join("\n")
+    })
 }
 
 #[cfg(target_os = "linux")]
