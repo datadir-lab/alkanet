@@ -45,9 +45,10 @@ fn restoring_checks_the_identity_too() {
         key: vec![2],
     };
     let other = Plain::new(EVE).save().unwrap();
+    let other = other.expose();
     let length = saved[&place].len() - other.len();
     let mut keys = saved[&place][..length].to_vec();
-    keys.extend(other);
+    keys.extend_from_slice(other);
     saved.insert(place, keys);
     let moment = Moment {
         now: 1,

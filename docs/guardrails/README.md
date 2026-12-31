@@ -18,6 +18,7 @@ The rules themselves, by topic, are in the guides beside this file; `AGENTS.md` 
 | Messages wait instead of using a weaker route | ADR-0013 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/routes/core` |
 | Bridges are kept apart from transports | ADR-0014 | `tests/architecture/tests/boundaries.rs` |
 | Cryptographic crates are used only in `src/crypto` | ADR-0016 | `tests/architecture/tests/boundaries.rs` |
+| Secrets cannot be copied, compared or printed, and are erased when dropped | ADR-0059 | `tests/architecture/tests/secrets.rs`, which requires tests in `src/crypto/core`, the compiler |
 | Tests wait for conditions, never a fixed time | ADR-0017 | `tests/architecture/tests/quality.rs` |
 | Rune is used only in `ui` parts and apps, without developer tools | ADR-0018 | `tests/architecture/tests/boundaries.rs` |
 | Plugins use only the plugin SDK, and the app uses no plugin | ADR-0019 | `tests/architecture/tests/plugins.rs` |

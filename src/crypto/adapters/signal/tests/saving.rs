@@ -24,10 +24,12 @@ fn moment(random: &mut Seeded) -> Moment<'_> {
 /// The same device after a restart, with the sessions with `known`.
 fn restart(sessions: &SignalSessions, known: &[Identity]) -> SignalSessions {
     let saved = sessions.save().expect("keys can be saved");
-    let mut again = SignalSessions::restore(&saved).expect("we wrote it");
+    let mut again = SignalSessions::restore(saved.expose()).expect("we wrote it");
     for with in known {
         let session = sessions.save_session(*with).expect("there is a session");
-        again.restore_session(*with, &session).expect("we wrote it");
+        again
+            .restore_session(*with, session.expose())
+            .expect("we wrote it");
     }
     again
 }
@@ -69,8 +71,8 @@ fn a_forgotten_session_is_gone() {
     ben.start(&keys, moment(&mut random)).unwrap();
     ben.forget(ana.identity());
     assert_eq!(
-        ben.save_session(ana.identity()),
-        Err(CryptoError::NoSession)
+        ben.save_session(ana.identity()).err(),
+        Some(CryptoError::NoSession)
     );
     let sealed = ben.seal(ana.identity(), b"hello", moment(&mut random));
     assert_eq!(sealed, Err(CryptoError::NoSession));
@@ -82,10 +84,11 @@ fn damaged_keys_are_refused() {
     let mut ana = SignalSessions::new(&mut random);
     ana.publish_keys(moment(&mut random)).unwrap();
     let saved = ana.save().unwrap();
+    let saved = saved.expose();
     for length in 0..saved.len() {
         assert!(SignalSessions::restore(&saved[..length]).is_err());
     }
-    let longer = [saved.as_slice(), &[0]].concat();
+    let longer = [saved, &[0]].concat();
     let newer = [&[2], &saved[1..]].concat();
     for damaged in [longer, newer] {
         assert!(SignalSessions::restore(&damaged).is_err());

@@ -21,12 +21,12 @@ pub fn key(relay: &str) -> Option<[u8; 32]> {
 /// The address that people enter, made of host and port, or several of them, and the key.
 #[must_use]
 pub fn with_key(addresses: &str, key: [u8; 32]) -> String {
-    format!("{addresses}#{}", write_key(key))
+    format!("{addresses}#{}", write_key(&key))
 }
 
 /// A key as 64 digits from 0 to f.
 #[must_use]
-pub fn write_key(key: [u8; 32]) -> String {
+pub fn write_key(key: &[u8; 32]) -> String {
     let mut text = String::new();
     for byte in key {
         write!(text, "{byte:02x}").expect("text can always grow");
@@ -102,8 +102,8 @@ mod tests {
         let whole = with_key("relay.example:4600", KEY);
         assert_eq!(key(&whole), Some(KEY));
         assert_eq!(super::address(&whole, Fast), Some("relay.example:4600"));
-        assert_eq!(read_key(&write_key(KEY)), Some(KEY));
-        let digits = write_key(KEY);
+        assert_eq!(read_key(&write_key(&KEY)), Some(KEY));
+        let digits = write_key(&KEY);
         for damaged in [
             "relay.example:4600".to_owned(),
             whole[..whole.len() - 1].to_owned(),
