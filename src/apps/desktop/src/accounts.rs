@@ -3,9 +3,10 @@
 
 //! The chats of one account, for the screens.
 
-use crate::running::Hosted;
+use crate::errors::explain;
+use crate::running::{Hosted, Running};
 use alkanet_crypto_core::Identity;
-use alkanet_messaging_core::Contact;
+use alkanet_messaging_core::{CommandError, Contact};
 use alkanet_messaging_ui::{Account, Chat, ChatId, Checked};
 
 /// In milliseconds.
@@ -49,4 +50,14 @@ pub fn chats(device: &Hosted, account: Account, elsewhere: &[String]) -> Vec<Cha
         };
         contacts.map(chat).collect()
     })
+}
+
+impl Running {
+    pub(crate) fn of(&self, account: Account) -> Result<&Hosted, String> {
+        match account {
+            Account::Private => Some(&self.private),
+            Account::Public => self.public.as_ref(),
+        }
+        .ok_or_else(|| explain(CommandError::UnknownContact))
+    }
 }

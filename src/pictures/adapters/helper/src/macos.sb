@@ -1,0 +1,28 @@
+(version 1)
+(deny default)
+
+; The program itself, and nothing else of the person.
+(allow process-exec (literal (param "PROGRAM")))
+(allow file-read* (literal (param "PROGRAM")))
+
+; What dyld reads to start a program: public system libraries, never the person's files.
+(allow file-read*
+    (subpath "/usr/lib")
+    (subpath "/System/Library")
+    (subpath "/System/Cryptexes")
+    (subpath "/System/Volumes/Preboot/Cryptexes")
+    (subpath "/private/var/db/dyld"))
+
+; dyld and the C library ask these when a program starts (seen on macOS 15). Rust cannot start a thread without the
+; page size. CPU features (hw.optional.*) tell the decoders which fast instructions they may use.
+(allow file-read-data (literal "/"))
+(allow file-read-metadata (literal "/") (literal "/var"))
+(allow sysctl-read
+    (sysctl-name "kern.bootargs")
+    (sysctl-name "kern.iossupportversion")
+    (sysctl-name "kern.osproductversion")
+    (sysctl-name "kern.osvariant_status")
+    (sysctl-name "security.mac.lockdown_mode_state")
+    (sysctl-name "hw.ephemeral_storage")
+    (sysctl-name "hw.pagesize_compat")
+    (sysctl-name-prefix "hw.optional."))

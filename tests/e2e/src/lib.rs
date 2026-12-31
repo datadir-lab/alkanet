@@ -8,5 +8,7 @@ pub mod online;
 pub mod person;
 pub mod process;
 pub mod relay;
+pub mod sockets;
 pub mod tor;
+pub mod traffic;
 pub mod world;
