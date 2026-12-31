@@ -202,14 +202,10 @@ fn check(apk: &Path, release: bool) -> Result<(), String> {
     let apk = apk.to_string_lossy().into_owned();
     let native = output("unzip", &["-p", &apk, "lib/*/*.so"])?;
     if !release {
-        return if scan::can_inspect(&native) {
-            println!("android: {apk}: the debug build can open the inspection socket");
-            Ok(())
-        } else {
-            Err(format!(
-                "ADR-0018: {apk}: the debug build cannot open the inspection socket"
-            ))
-        };
+        return report(
+            &format!("{apk} debug build, which must be able to inspect"),
+            &scan::missing(&native),
+        );
     }
     let xmltree = output(
         &aapt2()?,

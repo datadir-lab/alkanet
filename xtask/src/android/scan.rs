@@ -14,9 +14,17 @@ pub const NETWORK_REFERENCES: [&str; 3] = [
     "Ljava/net/Socket;",
 ];
 
-/// Texts of the inspection socket and of the developer tools in the native library.
-pub const INSPECTION: [&str; 2] = ["rune-inspect", "INSPECT_SOCKET"];
-pub const DEVELOPER_TOOLS: [&str; 2] = ["rune_devtools", "rune-devtools/src"];
+/// Texts of the inspection socket's listener in the native library.
+pub const INSPECTION: [&str; 2] = ["rune-inspect", "inspect socket listening"];
+
+/// Texts of the code that runs developer tools: the module of the socket, and commands it accepts.
+///
+/// Rune always links a little of its developer tools crate, also with every feature off: a parser of
+/// command-line options, which names `RUNE_INSPECT_SOCKET` in its help, a budget for performance
+/// warnings, and empty stubs. These cannot listen or run tools, and an owner accepted them. So the check
+/// looks for code that can, and a debug build must contain every one of these texts, which shows that
+/// each is real (see `missing`).
+pub const DEVELOPER_TOOLS: [&str; 3] = ["14inspect_socket", "capture.save", "tree.diff"];
 
 /// Rune features that bring developer tools, a browser or media players.
 pub const EXTRAS: [&str; 6] = [
@@ -81,9 +89,15 @@ pub fn native(bytes: &[u8]) -> Vec<String> {
         .collect()
 }
 
-/// Whether the native libraries have the inspection socket, which only debug builds may have.
-pub fn can_inspect(bytes: &[u8]) -> bool {
-    INSPECTION.iter().all(|text| contains(bytes, text))
+/// The texts of the list that a debug build lacks. A text that no debug build has would prove nothing
+/// when a release build lacks it too.
+pub fn missing(bytes: &[u8]) -> Vec<String> {
+    INSPECTION
+        .iter()
+        .chain(DEVELOPER_TOOLS.iter())
+        .filter(|text| !contains(bytes, text))
+        .map(|text| format!("lacks `{text}`, so the check for it proves nothing"))
+        .collect()
 }
 
 /// Problems in `cargo tree -e features --prefix none`: Rune features that a phone must not get.

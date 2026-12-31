@@ -45,7 +45,7 @@ fn phone_builds_are_checked() {
         "HttpURLConnection",
         "java/net/Socket",
         "rune-inspect",
-        "INSPECT_SOCKET",
+        "14inspect_socket",
     ] {
         assert!(
             checks.contains(marker),

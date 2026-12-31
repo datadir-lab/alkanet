@@ -72,9 +72,8 @@ fn dex_with_only_the_screen_passes() {
 
 #[test]
 fn a_native_library_with_the_inspection_socket_fails() {
-    let bytes = b"\x7fELF...localabstract:rune-inspect...dev.rune.INSPECT_SOCKET...";
+    let bytes = b"\x7fELF...localabstract:rune-inspect...inspect socket listening on...";
     assert_eq!(native(bytes).len(), 2);
-    assert!(can_inspect(bytes));
 }
 
 #[test]
@@ -89,7 +88,6 @@ fn a_native_library_with_developer_tools_fails() {
 fn a_native_library_without_tools_passes() {
     let bytes = b"\x7fELF...rune_text...rune_a11y...";
     assert_eq!(native(bytes), Vec::<String>::new());
-    assert!(!can_inspect(bytes));
 }
 
 const TREE: &str = "\
@@ -131,4 +129,19 @@ fn the_context_of_a_match_is_the_readable_text_around_it() {
     let bytes = b"\0\x01RUNE_INSPECT_SOCKET\0more";
     assert_eq!(context(bytes, "INSPECT_SOCKET"), "RUNE_INSPECT_SOCKET");
     assert_eq!(context(bytes, "absent"), "");
+}
+
+#[test]
+fn the_parser_and_stubs_that_rune_always_links_pass() {
+    let bytes = b"\x7fELF...--cpu-boot-threadsRUNE_INSPECT_SOCKETRUNE_INSPECT_BACKGROUND...\
+        _RNvNtNtNtCs1_13rune_devtools7tooling9perf_warn6budget9start_raw...";
+    assert_eq!(native(bytes), Vec::<String>::new());
+}
+
+#[test]
+fn a_debug_build_must_have_every_text_of_the_list() {
+    let all = [&INSPECTION[..], &DEVELOPER_TOOLS[..]].concat().join("\0");
+    assert_eq!(missing(all.as_bytes()), Vec::<String>::new());
+    let without = all.replace("tree.diff", "");
+    assert_eq!(missing(without.as_bytes()).len(), 1);
 }
