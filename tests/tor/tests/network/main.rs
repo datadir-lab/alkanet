@@ -7,6 +7,7 @@
 
 mod chats;
 mod killed;
+mod measurements;
 mod own;
 mod safety;
 
@@ -31,6 +32,9 @@ const TOGETHER: &[Test] = &[
     test!(killed::tor_stops_when_its_owner_is_killed),
 ];
 
+/// Measurements, not checks. They run instead of the tests, and only with `--ignored`.
+const MEASUREMENTS: &[Test] = &[test!(measurements::looking_into_mailboxes_through_tor)];
+
 /// Looks at all connections, so it runs while the others are still open.
 const AFTERWARDS: &[Test] = &[test!(safety::nothing_left_this_computer)];
 
@@ -40,8 +44,13 @@ fn main() -> ExitCode {
     }
     let network = Network::start();
     println!("the network is ready");
-    let mut failed = run(TOGETHER, &network);
-    failed.extend(run(AFTERWARDS, &network));
+    let failed = if std::env::args().any(|word| word == "--ignored") {
+        run(MEASUREMENTS, &network)
+    } else {
+        let mut failed = run(TOGETHER, &network);
+        failed.extend(run(AFTERWARDS, &network));
+        failed
+    };
     network.stop();
     println!("the network is stopped, {} tests failed", failed.len());
     if failed.is_empty() {
