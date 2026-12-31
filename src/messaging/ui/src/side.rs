@@ -34,6 +34,7 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
         .gap(10.0)
         .fill(theme.card)
         .child(header(screen, theme))
+        .child(updates_button(theme))
         .child(list)
 }
 
@@ -64,6 +65,13 @@ fn archive(screen: &Screen, theme: &Theme) -> El {
         screen.finding.in_archive = !screen.finding.in_archive;
     });
     row().w_full().py(8.0).child(button)
+}
+
+/// Leads to the updates of the last day, which are not in any chat.
+fn updates_button(theme: &Theme) -> El {
+    let button = quiet_button("updates", tr!("side.updates"), theme);
+    let button = button.on_press(Screen::show_updates);
+    row().w_full().px(4.0).child(button)
 }
 
 fn header(screen: &Screen, theme: &Theme) -> El {

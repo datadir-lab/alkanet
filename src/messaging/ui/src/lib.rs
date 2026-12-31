@@ -25,8 +25,10 @@ mod new_chat;
 mod notes;
 mod noting;
 mod opening;
+mod panel;
 mod parts;
 mod pictures;
+mod posting;
 mod public;
 mod screen;
 mod searching;
@@ -37,6 +39,7 @@ mod sorting;
 mod sound;
 mod start;
 mod telling;
+mod updates;
 mod voice;
 pub mod words;
 
@@ -56,6 +59,7 @@ pub use screen::{Panel, Screen};
 pub use searching::Wanted;
 pub use sharing::Sharing;
 pub use sound::{DRAFT_LINES, Draft, LINES, Line, Playing, Sound, Speed, Voice};
+pub use updates::{Shown, Updating};
 
 use rune::{Cx, El, tok};
 

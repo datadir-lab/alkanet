@@ -23,6 +23,8 @@ pub fn explain(error: CommandError) -> String {
         CommandError::Blocked => tr!("error.blocked"),
         CommandError::TooLong => tr!("error.too-long"),
         CommandError::Encryption(_) => tr!("error.encryption"),
+        CommandError::NobodyChosen => tr!("error.nobody-chosen"),
+        CommandError::TooMany => tr!("error.too-many"),
     };
     sentence.to_owned()
 }

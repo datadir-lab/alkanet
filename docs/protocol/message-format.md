@@ -34,6 +34,7 @@ Seen only by members of a chat.
 | 16, disappearing message | How long it stays (1 byte, 1 to 3), its kind (1 byte, only 1, 9, 10, 11, 17 or 18), then the content of that kind |
 | 17, opens once | Kind (1 byte, only 9 or 10), then the content of that kind. It can be inside a disappearing message, and nothing else can be inside it |
 | 18, forwarded | Kind (1 byte, only 1, 9 or 10), then the content of that kind. The author did not write it, and does not say who did. It can be inside a disappearing message |
+| 19, update | Kind (1 byte, only 1 or 9), then the content of that kind. It stays one day, and each recipient gets a copy of their own with its own IDs (ADR-0056). The fallback text is empty, so older versions show nothing |
 
 A text is a place if it is `geo:`, the degrees north, a comma and the degrees east, both with exactly five decimals and
 "-" for south and west. One line with a name can be before it. Anything else is an ordinary text.

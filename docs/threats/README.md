@@ -173,3 +173,10 @@ From [first contact in practice](../research/13-first-contact.md).
 | T155 | Add a device or see the recovery phrase on an unlocked device | Both do not exist yet. They need the passphrase again | Planned: #103 |
 | T156 | Photograph the screen, or record it with another program | None on computers yet | Not solved: the app cannot stop a camera, or a program with the rights of the person |
 | T157 | Read parts of keys from freed or swapped memory | Keys are not overwritten everywhere | Not solved: the system can keep old copies, so a locked app protects less than a computer that is switched off |
+| T159 | Learn from an update who else got it | Each contact gets a copy of their own, with nothing about the others in it | Tested: `no_copy_says_who_else_got_it`, `an_update_reaches_the_chosen_and_nobody_else` |
+| T160 | Match the copies of one update by their IDs | Every copy, and every piece of its picture, has new IDs | Tested: `no_copy_says_who_else_got_it` |
+| T161 | Link the recipients of an update by when envelopes reach their mailboxes | Each copy leaves after its own random wait of 1 to 5 minutes | Not solved: a relay that watches for longer can still link mailboxes that often get envelopes in the same minutes. The wait (`copies_leave_at_their_own_random_times`) only makes it harder |
+| T162 | Keep an update longer with a false time of writing | It ends a day after it arrived at the latest | Tested: `it_ends_a_day_after_it_arrived_even_if_the_author_says_later` |
+| T163 | Send updates before being accepted | They are dropped, and such a contact cannot be chosen | Tested: `whoever_was_not_accepted_cannot_get_or_send_updates` |
+| T164 | Learn who looked at an update | Nothing is sent when it is shown. Only "delivered", if allowed, as for messages | Tested: `looking_at_an_update_sends_nothing`, `the_author_sees_how_many_got_it_and_never_who_looked` |
+| T165 | Keep an update by forwarding, answering or changing it | Each is refused, also when it arrives | Tested: `an_update_cannot_be_forwarded_answered_reacted_to_or_changed`, `a_forged_change_or_reaction_to_an_update_changes_nothing` |

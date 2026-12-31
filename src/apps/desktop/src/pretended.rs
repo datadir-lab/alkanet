@@ -21,6 +21,14 @@ const AGES: [u64; 7] = [3_000, 2_990, 185, 184, 183, 3, 0];
 /// A message without text is a picture, and one with only this sign is a recording.
 const VOICE: &str = "🎤";
 
+/// Updates from pretended people, and our own. An empty text is a picture.
+pub const UPDATES: [(u8, &str, &str); 3] = [
+    (1, "Ben", "Choir practice moved to Thursday"),
+    (5, "Omar", ""),
+    (2, "Chidi", "Back from the lake, sunburnt and happy"),
+];
+pub const OURS: &str = "The first tomatoes are red at last";
+
 const TALK: [(&str, State); 7] = [
     ("Are you coming to the garden on Sunday?", State::Received),
     ("Yes! I will bring the tomato plants 🍅", State::Delivered),
@@ -97,6 +105,7 @@ pub struct Pretended {
     pub chosen: Option<Look>,
     pub recording: Option<Draft>,
     pub playing: Option<Playing>,
+    pub stage: crate::pretended_updates::Stage,
 }
 
 impl Backend for Pretended {

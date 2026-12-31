@@ -8,7 +8,7 @@ use crate::screen::{Panel, Screen};
 use crate::signs::BACK;
 use crate::{
     about, chat, checking, forms, forwarding, introducing, invites, new_chat, opening, pictures,
-    public, sharing, telling, tr,
+    posting, public, sharing, telling, tr,
 };
 use alkanet_messaging_core::Standing;
 use rune::tok::Theme;
@@ -25,6 +25,7 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
             new_chat::view(body, screen, theme)
         }
         (Panel::Away, _) => body.child(note(tr!("sort.away"), theme).key("away")),
+        (Panel::Updates | Panel::Audience, _) => posting::page(body, screen, theme),
         (Panel::Invite, _) => invites::invite(body, screen, theme),
         (Panel::NewInvite(invite), _) => invites::new_invite(body, invite, theme),
         (Panel::Me, _) => telling::me(body, screen, theme),
@@ -109,6 +110,8 @@ impl Panel {
                 | Self::Public
                 | Self::Replace
                 | Self::GiveUp
+                | Self::Updates
+                | Self::Audience
         )
     }
 
@@ -121,6 +124,7 @@ impl Panel {
             Self::HowToCheck | Self::Introduce | Self::Delete | Self::Direct => Self::About,
             Self::Check(_) | Self::Different(_) => Self::HowToCheck,
             Self::IntroduceTo(_) => Self::Introduce,
+            Self::Audience => Self::Updates,
             _ => Self::Chat,
         }
     }

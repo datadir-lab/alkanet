@@ -21,8 +21,12 @@ fn of_people() -> Vec<String> {
         "relay.example:4600",
         "alkanet:pretended",
         "alkanet-public:pretended",
+        "Picked the first beans too",
+        crate::pretended::OURS,
     ];
     let mut texts = typed.map(str::to_owned).to_vec();
+    let updates = crate::pretended::UPDATES.iter();
+    texts.extend(updates.flat_map(|(_, name, text)| [(*name).to_owned(), (*text).to_owned()]));
     for chat in Pretended::default().chats() {
         let places = chat.messages.iter();
         let places = places.filter_map(|message| Place::read(&message.text));

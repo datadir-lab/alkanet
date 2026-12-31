@@ -80,8 +80,7 @@ impl<S: Sessions> Client<S> {
         } else {
             client.show_new_account(&mut moment)?;
         }
-        // Before anything is shown. What a device that was off still holds goes now (ADR-0045, ADR-0056).
-        client.erase_ended(moment.now);
+        client.erase_ended(moment.now); // Before anything is shown (ADR-0045, ADR-0056).
         Ok(Some(client))
     }
 
@@ -269,37 +268,5 @@ impl Message {
             attachment: Attachment::read(value)?,
             notes: Notes::default(),
         })
-    }
-}
-
-impl Outgoing {
-    pub(crate) fn write(&self, mode: Mode) -> Writer {
-        records::write()
-            .byte(records::mode_number(mode))
-            .fixed(&self.id.0)
-            .sized(&self.envelope)
-            .fixed(&self.of.0)
-            .number(self.after)
-    }
-
-    fn read(number: u64, value: &mut Reader<'_>) -> Result<(Self, Mode), FormatError> {
-        let mode = records::read_mode(value)?;
-        let id = EventId(value.fixed()?);
-        let envelope = value.sized()?.to_vec();
-        // Before there were pictures, every event stood for itself.
-        let of = if value.is_empty() {
-            id
-        } else {
-            EventId(value.fixed()?)
-        };
-        let after = if value.is_empty() { 0 } else { value.number()? };
-        let sealed = Self {
-            number,
-            id,
-            of,
-            envelope,
-            after,
-        };
-        Ok((sealed, mode))
     }
 }

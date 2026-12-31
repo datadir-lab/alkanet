@@ -20,6 +20,8 @@ mod pretended_album;
 #[cfg(any(test, feature = "tools"))]
 mod pretended_notes;
 #[cfg(any(test, feature = "tools"))]
+mod pretended_updates;
+#[cfg(any(test, feature = "tools"))]
 mod pretended_voice;
 mod route;
 mod running;
@@ -27,6 +29,7 @@ mod saved;
 #[cfg(any(test, feature = "tools"))]
 mod scenes;
 pub mod sound;
+mod updates;
 mod voice;
 mod voice_lines;
 #[cfg(test)]

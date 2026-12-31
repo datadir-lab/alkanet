@@ -10,9 +10,10 @@ use crate::introducing::{Promise, Suggestion};
 use crate::labels::Labels;
 use crate::noted::Notes;
 use crate::receipts::Receipts;
+use crate::records;
 use crate::who::{Standing, Who};
 use alkanet_crypto_core::{Identity, PublicKey};
-use alkanet_envelope_core::{Address, EventId};
+use alkanet_envelope_core::{Address, EventId, FormatError, Reader, Writer};
 use alkanet_routes_core::{Mode, Queue};
 use alloc::collections::BTreeSet;
 use alloc::string::String;
@@ -199,5 +200,40 @@ impl Contact {
     pub(crate) fn append(&mut self, message: Message) -> u64 {
         self.messages.push(message);
         self.messages.len() as u64 - 1
+    }
+}
+
+impl Outgoing {
+    pub(crate) fn write(&self, mode: Mode) -> Writer {
+        records::write()
+            .byte(records::mode_number(mode))
+            .fixed(&self.id.0)
+            .sized(&self.envelope)
+            .fixed(&self.of.0)
+            .number(self.after)
+    }
+
+    pub(crate) fn read(number: u64, value: &mut Reader<'_>) -> Result<(Self, Mode), FormatError> {
+        let mode = records::read_mode(value)?;
+        let id = EventId(value.fixed()?);
+        let envelope = value.sized()?.to_vec();
+        // Before there were pictures, every event stood for itself.
+        let of = if value.is_empty() {
+            id
+        } else {
+            EventId(value.fixed()?)
+        };
+        // Before updates, every event left at once.
+        let after = if value.is_empty() { 0 } else { value.number()? };
+        Ok((
+            Self {
+                number,
+                id,
+                of,
+                envelope,
+                after,
+            },
+            mode,
+        ))
     }
 }

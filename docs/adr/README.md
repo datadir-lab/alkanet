@@ -84,3 +84,4 @@ A test keeps this list complete.
 | [0053](0053-the-toolchain-is-pinned.md) | The toolchain is pinned | Accepted |
 | [0054](0054-pictures-are-read-when-needed.md) | Pictures are read when they are needed | Accepted |
 | [0055](0055-the-picture-decoder-is-locked-in-on-linux.md) | The picture decoder is locked in on Linux | Accepted |
+| [0056](0056-updates-go-to-each-contact-alone.md) | Updates go to each contact alone | Accepted |

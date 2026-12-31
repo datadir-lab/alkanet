@@ -4,6 +4,7 @@
 //! Screens with pretended people, for pictures: `--snap screen.png --scene chat`.
 
 use crate::pretended::{Pretended, chat_id, suggested};
+use crate::pretended_updates::Stage;
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::Way;
 use alkanet_messaging_ui::words::WORDS;
@@ -137,6 +138,26 @@ pub const SCENES: &[Scene] = &[
         chat(screen);
         screen.panel = Panel::Delete;
     }),
+    ("updates-nobody", |screen| {
+        updates(screen, Stage::Nobody, Panel::Updates);
+    }),
+    ("updates-choose", |screen| {
+        updates(screen, Stage::Choosing, Panel::Audience);
+    }),
+    ("updates-write", |screen| {
+        updates(screen, Stage::Writing, Panel::Updates);
+        screen.posting.text = rune::TextEdit::new("Picked the first beans too");
+        screen.posting.has_picture = true;
+    }),
+    ("updates-received", |screen| {
+        updates(screen, Stage::Received, Panel::Updates);
+    }),
+    ("updates-ours", |screen| {
+        updates(screen, Stage::Ours, Panel::Updates);
+    }),
+    ("updates-later", |screen| {
+        updates(screen, Stage::Later, Panel::Updates);
+    }),
     ("new", |screen| pretend(screen, false)),
     ("new-tip", |screen| {
         pretend(screen, false);
@@ -239,6 +260,21 @@ fn voice(screen: &mut Screen, is_recording: bool) {
     *screen = Screen::new(connect, true, 12);
     let _ = screen.enter();
     screen.open = Some(chat_id(1));
+    screen.refresh();
+}
+
+/// The Updates page, or the question who gets them.
+fn updates(screen: &mut Screen, stage: Stage, panel: Panel) {
+    let connect = Box::new(move |_: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
+        Ok(Box::new(Pretended {
+            stage,
+            ..Pretended::default()
+        }))
+    });
+    *screen = Screen::new(connect, true, 12);
+    let _ = screen.enter();
+    screen.open = Some(chat_id(1));
+    screen.panel = panel;
     screen.refresh();
 }
 
