@@ -50,8 +50,8 @@ one crate only.
   AppContainer, and an empty one fails with `ERROR_ENVVAR_NOT_FOUND`. Nothing else, such as `PATH`.
   Windows 10 1607 or newer is needed; older systems fail to create it.
 - **A desktop of its own.** Windows stops a program at start-up (`STATUS_DLL_INIT_FAILED`) if it may not use its
-  window station and desktop. The app creates one hidden window station and desktop for each of its runs, whose only
-  access entry is this AppContainer, and starts every decoder there. The person's desktop, screen and windows stay
+  window station and desktop. The app creates one hidden window station and desktop for each of its runs, which only
+  this AppContainer and the person who runs the app may use, and starts every decoder there. The person's desktop, screen and windows stay
   closed to it. Creating the desktop switches the app to the new window station for one call and back at once.
 - **Its program file.** The AppContainer must be able to read and run the program. If the file does not already allow
   it, the app adds one entry to that one file: read and run, for this AppContainer only. Never the folder, never all

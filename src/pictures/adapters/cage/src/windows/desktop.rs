@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! A hidden window station and desktop of their own for the decoders, which only the `AppContainer` may use. Windows
+//! A hidden window station and desktop of their own for the decoders, which only the `AppContainer` and the app may
+//! use. Windows
 //! stops a program at start-up if it may not use its desktop, and the person's desktop stays closed to the decoders.
 
 use super::container::{self, Sid};
@@ -29,14 +30,14 @@ const DESKTOP: &str = "decoder";
 /// `window station\desktop`, ending with a zero, for `STARTUPINFOW::lpDesktop`. Both are made once for each run of
 /// the app, and stay open until it ends, so that every decoder can open them.
 pub fn path(sid: &Sid) -> io::Result<Vec<u16>> {
-    static PATH: OnceLock<Option<Vec<u16>>> = OnceLock::new();
-    PATH.get_or_init(|| create(sid).ok())
-        .clone()
-        .ok_or_else(|| io::Error::other("no desktop for the decoders"))
+    static PATH: OnceLock<Result<Vec<u16>, String>> = OnceLock::new();
+    let made = PATH.get_or_init(|| create(sid).map_err(|error| error.to_string()));
+    made.clone()
+        .map_err(|error| io::Error::other(format!("no desktop for the decoders: {error}")))
 }
 
 fn create(sid: &Sid) -> io::Result<Vec<u16>> {
-    let acl = container::only(sid, GENERIC_ALL)?;
+    let acl = container::container_and_person(sid, GENERIC_ALL)?;
     let mut descriptor = SECURITY_DESCRIPTOR::default();
     let place = ptr::from_mut(&mut descriptor).cast();
     #[allow(unsafe_code, reason = "a system call")]

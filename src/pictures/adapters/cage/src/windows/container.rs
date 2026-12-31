@@ -11,7 +11,8 @@ use std::ptr;
 use windows_sys::Win32::Foundation::LocalFree;
 use windows_sys::Win32::Security::Authorization::{
     EXPLICIT_ACCESS_W, GRANT_ACCESS, GetNamedSecurityInfoW, SE_FILE_OBJECT, SetEntriesInAclW,
-    SetNamedSecurityInfoW, TRUSTEE_IS_SID, TRUSTEE_IS_WELL_KNOWN_GROUP, TRUSTEE_W,
+    SetNamedSecurityInfoW, TRUSTEE_IS_NAME, TRUSTEE_IS_SID, TRUSTEE_IS_USER,
+    TRUSTEE_IS_WELL_KNOWN_GROUP, TRUSTEE_W,
 };
 use windows_sys::Win32::Security::Isolation::{
     CreateAppContainerProfile, DeriveAppContainerSidFromAppContainerName,
@@ -153,13 +154,22 @@ pub fn grant(program: &Path, sid: &Sid) -> io::Result<()> {
     win32(error)
 }
 
-/// An access list that lets only this `AppContainer` in, with `rights`.
-pub fn only(sid: &Sid, rights: u32) -> io::Result<Local> {
-    let access = entry(sid, rights);
+/// An access list that lets this `AppContainer` and the person who runs the app in, with `rights`. Windows checks
+/// the creator of a window station or desktop against its new list, so the person must be on it.
+pub fn container_and_person(sid: &Sid, rights: u32) -> io::Result<Local> {
+    let person = text::wide(OsStr::new("CURRENT_USER"))?;
+    let mut entries = [entry(sid, rights), entry(sid, rights)];
+    entries[1].Trustee = TRUSTEE_W {
+        TrusteeForm: TRUSTEE_IS_NAME,
+        TrusteeType: TRUSTEE_IS_USER,
+        ptstrName: person.as_ptr().cast_mut(),
+        ..TRUSTEE_W::default()
+    };
     let mut new: *mut ACL = ptr::null_mut();
     #[allow(unsafe_code, reason = "a system call")]
-    // SAFETY: one valid entry whose SID lives in `sid`, no old list, and `new` is a place for the result.
-    let error = unsafe { SetEntriesInAclW(1, &raw const access, ptr::null(), &raw mut new) };
+    // SAFETY: two valid entries, whose SID lives in `sid` and whose name lives in `person`, no old list, and `new` is
+    // a place for the result.
+    let error = unsafe { SetEntriesInAclW(2, entries.as_ptr(), ptr::null(), &raw mut new) };
     let new = Local(new.cast());
     win32(error)?;
     Ok(new)
