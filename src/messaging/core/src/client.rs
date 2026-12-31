@@ -4,6 +4,7 @@
 //! What a person can do.
 
 use crate::attachments::Attachment;
+use crate::calling::Call;
 use crate::contact::{Contact, Message, State};
 use crate::habits::Habits;
 use crate::mailbox::Mailbox;
@@ -95,6 +96,8 @@ pub struct Client<S: Sessions> {
     pub(crate) is_public: bool,
     pub(crate) habits: Habits,
     pub(crate) running: BTreeMap<u64, Running>,
+    /// The one call that rings or runs. Only in memory.
+    pub(crate) call: Option<Call>,
     pub(crate) requests: u64,
     pub(crate) unsaved: Unsaved,
 }
@@ -123,6 +126,7 @@ impl<S: Sessions> Client<S> {
             is_public: false,
             habits: Habits::default(),
             running: BTreeMap::new(),
+            call: None,
             requests: 0,
             unsaved,
         }

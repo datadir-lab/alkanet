@@ -141,6 +141,7 @@ impl<S: Sessions> Client<S> {
             Body::Delivered(ids) => return self.confirmed(from, ids),
             Body::Timer(life) => return self.wished(from, life, event.at),
             Body::Name(name) => return self.renamed(from, &name, event.at),
+            Body::Call(signal) => return self.signalled(from, &signal, event.at, moment.now),
             Body::Suggest {
                 number,
                 name,
@@ -160,9 +161,7 @@ impl<S: Sessions> Client<S> {
             | Body::Piece { .. }
             | Body::Brief { .. }
             | Body::Once(_)
-            | Body::Forwarded(_)
-            // Calls do not ring yet: the per-contact switch comes first (ADR-0057).
-            | Body::Call(_) => {
+            | Body::Forwarded(_) => {
                 return;
             }
         };

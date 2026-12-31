@@ -9,6 +9,7 @@ extern crate alloc;
 
 mod answers;
 mod attachments;
+mod calling;
 mod checking;
 mod client;
 mod contact;
@@ -41,6 +42,7 @@ mod who;
 mod work;
 
 pub use attachments::{Attachment, MAX_ATTACHMENT};
+pub use calling::Phase;
 pub use checking::{Check, Compared, Way};
 pub use client::{Client, CommandError, Obstacle, Profile};
 pub use contact::{Contact, Message, State};

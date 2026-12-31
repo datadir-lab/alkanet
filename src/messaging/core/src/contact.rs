@@ -93,6 +93,8 @@ pub struct Contact {
     /// How many of the messages we have looked at.
     pub(crate) read: usize,
     pub labels: Labels,
+    /// Whether this contact may ring us, and we them. Off until the person allows it (ADR-0057).
+    pub calls: bool,
     /// How long messages stay.
     pub wishes: Wishes,
     pub(crate) receipts: Receipts,
@@ -121,6 +123,7 @@ impl Contact {
             asked: false,
             read: 0,
             labels: Labels::default(),
+            calls: false,
             wishes: Wishes::default(),
             receipts: Receipts::default(),
             who,

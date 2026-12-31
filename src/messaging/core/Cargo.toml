@@ -8,6 +8,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+alkanet-calls-core.workspace = true
 alkanet-crypto-core.workspace = true
 alkanet-envelope-core.workspace = true
 alkanet-identity-core.workspace = true

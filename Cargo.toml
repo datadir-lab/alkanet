@@ -37,6 +37,7 @@ repository = "https://github.com/datadir-lab/alkanet"
 publish = false
 
 [workspace.dependencies]
+alkanet-calls-core = { path = "src/calls/core", version = "0.0.0" }
 alkanet-crypto-core = { path = "src/crypto/core", version = "0.0.0" }
 alkanet-crypto-signal = { path = "src/crypto/adapters/signal", version = "0.0.0" }
 alkanet-crypto-vault = { path = "src/crypto/adapters/vault", version = "0.0.0" }

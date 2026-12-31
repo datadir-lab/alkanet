@@ -188,8 +188,8 @@ From [first contact in practice](../research/13-first-contact.md).
 
 | ID | Attack | Defence | State |
 |---|---|---|---|
-| T170 | Ring someone who never accepted us, or who did not allow calls | Offers from anyone else are dropped, and nothing is shown | Rules tested: `a_stranger_cannot_ring`, `calls_are_off_until_allowed` |
-| T171 | Ring to find out whether someone's device is there | Ringing and declining send nothing back | Rules tested: `ringing_tells_the_caller_nothing` |
+| T170 | Ring someone who never accepted us, or who did not allow calls | Offers from anyone else are dropped, and nothing is shown | Tested: `someone_who_is_not_a_contact_cannot_ring`, `calls_with_a_contact_are_off_until_allowed`, `a_stranger_cannot_ring`, `calls_are_off_until_allowed` |
+| T171 | Ring to find out whether someone's device is there | Ringing and declining send nothing back | Tested: `ringing_and_declining_send_nothing_back`, `an_old_offer_does_not_ring`, `ringing_tells_the_caller_nothing` |
 | T172 | Recognise words from the sizes and times of encrypted frames | Every frame has one size and leaves at one pace, also in silence | Rules tested: `silence_and_speech_look_the_same` |
 | T173 | Play an old frame again, or change one on the way | A sealed counter, played only if newer | Rules tested: `an_old_or_changed_frame_is_refused`, `a_changed_frame_or_counter_is_refused` |
 | T174 | Reflect our own frames back to us | One key for each direction | Rules tested: `each_direction_has_its_own_key` |

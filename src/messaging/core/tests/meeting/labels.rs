@@ -50,7 +50,7 @@ fn chats_from_before_there_were_labels_have_none() {
     ana.restart(|saved| {
         for (place, value) in saved {
             let is_contact = place.key[0] == 3;
-            value.truncate(value.len() - if is_contact { 1 + (1 + 1 + 8) } else { 0 });
+            value.truncate(value.len() - if is_contact { 1 + (1 + 1 + 8) + 1 } else { 0 });
         }
     });
     assert_eq!(ALL.map(|label| has(&ana, label)), [false; 4]);

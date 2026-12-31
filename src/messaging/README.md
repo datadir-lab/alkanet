@@ -24,6 +24,9 @@ One-to-one chats: contacts, messages, and the work needed to deliver them.
 - `Store`: where changes are saved. `adapters/disk`: `Disk`, a folder on the disk. `share` and `split` let the private
   and the public account use one, and each sees only its own records.
 - `Contact`, `Message` and `State`: what to show.
+- `Client::allow_calls`, `start_call`, `accept_call`, `hang_up`, `current_call` with its `Phase`, and `running_call`:
+  voice calls, whose offers and answers travel in the chat
+  ([ADR-0057](../../docs/adr/0057-calls-go-through-tor-with-a-constant-size.md)).
 - `ui`: the chat screens. `Screen` holds what is shown, and an app gives it a `Backend`.
 - `adapters/driver`: `Device` does that work in the background, with threads and a real clock.
 
@@ -47,6 +50,8 @@ One-to-one chats: contacts, messages, and the work needed to deliver them.
 - A contact is confirmed only after their account was checked. Nothing is sent to a blocked one
   ([ADR-0025](../../docs/adr/0025-people-sign-how-they-met.md)).
 - A damaged or forged envelope is counted and skipped. It never blocks the ones behind it.
+- Calls are off for each contact until the person allows them. Only a confirmed contact can ring, only with an offer
+  younger than a minute, and ringing or declining sends nothing back.
 
 ## Tests
 
