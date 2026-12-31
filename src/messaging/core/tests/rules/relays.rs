@@ -120,6 +120,7 @@ fn requests_for_different_mailboxes_have_different_lanes() {
             | RelayRequest::Next { address, .. }
             | RelayRequest::Show { address, .. }
             | RelayRequest::Look { address } => address,
+            RelayRequest::Meet { .. } => panic!("writing a text joins no call"),
         };
         assert_eq!(request.lane, used);
     }

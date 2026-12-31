@@ -2,13 +2,15 @@
 
 ## Purpose
 
-Holds envelopes until their reader comes online.
+Holds envelopes until their reader comes online, and joins the two sides of a call.
 
 ## Public interface
 
 - `Mailboxes`: the state of a relay. `answer` takes an encoded request and returns the response.
 - `Request` and `Response`: the protocol, for clients and other relay software.
 - `Secret`: opens a mailbox for reading.
+- `Meetings`: the calls of a relay. Two connections with the same one-time `Token` meet, and `frame` checks each
+  frame before it is copied ([ADR-0057](../../docs/adr/0057-calls-go-through-tor-with-a-constant-size.md)).
 
 ## Rules
 
@@ -18,6 +20,8 @@ Holds envelopes until their reader comes online.
 - A card is shown to everyone who knows the address. Clients check who signed it, not the relay.
 - An envelope stays until its reader confirms it or it expires.
 - Every relay has limits. Without them, one person could fill it.
+- A meeting token works once and waits at most a minute. Every frame of a call has one size, and the relay cannot
+  read it. Calls are kept only in memory.
 
 ## Tests
 

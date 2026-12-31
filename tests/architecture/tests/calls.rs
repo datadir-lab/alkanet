@@ -7,7 +7,7 @@ use architecture_tests::boundary::missing_tests;
 use architecture_tests::source::files;
 
 /// The rules of calls, and the attacks on their frames.
-const REQUIRED: [&str; 8] = [
+const REQUIRED: [&str; 13] = [
     "a_stranger_cannot_ring",
     "calls_are_off_until_allowed",
     "ringing_tells_the_caller_nothing",
@@ -16,6 +16,11 @@ const REQUIRED: [&str; 8] = [
     "a_changed_frame_or_counter_is_refused",
     "each_direction_has_its_own_key",
     "a_call_stops_ringing_after_a_minute",
+    "a_token_works_once",
+    "a_token_expires_after_a_minute_without_an_answer",
+    "the_relay_forwards_only_frames_of_one_size",
+    "a_call_cannot_go_faster_than_the_pace",
+    "the_relay_holds_a_limited_number_of_calls",
 ];
 
 #[test]
@@ -23,6 +28,7 @@ fn calls_carry_their_rules_as_tests() {
     let sources = [
         files("src/calls", ".rs"),
         files("src/crypto/adapters/calls", ".rs"),
+        files("src/relays/core", ".rs"),
     ];
     let missing = missing_tests(&sources.concat(), &REQUIRED);
     assert!(missing.is_empty(), "ADR-0057: {missing:?} are missing");

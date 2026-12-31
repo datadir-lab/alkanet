@@ -193,7 +193,7 @@ From [first contact in practice](../research/13-first-contact.md).
 | T172 | Recognise words from the sizes and times of encrypted frames | Every frame has one size and leaves at one pace, also in silence | Rules tested: `silence_and_speech_look_the_same` |
 | T173 | Play an old frame again, or change one on the way | A sealed counter, played only if newer | Rules tested: `an_old_or_changed_frame_is_refused`, `a_changed_frame_or_counter_is_refused` |
 | T174 | Reflect our own frames back to us | One key for each direction | Rules tested: `each_direction_has_its_own_key` |
-| T175 | Keep a meeting token to join a later call | Tokens work once, and calls stop ringing after a minute | Planned: #157 |
+| T175 | Keep a meeting token to join a later call | Tokens work once and expire after a minute; the relay limits size, pace, length and number of calls | Rules tested: `a_token_works_once`, `a_token_expires_after_a_minute_without_an_answer`, `a_call_cannot_go_faster_than_the_pace` |
 | T176 | Learn the IP address of the other side | Calls only through Tor to the onion relay, never a weaker route | Planned: #157 |
 | T177 | See that a call happens, when, and how long | None. The relay sees it, also through Tor | Not solved: the constant size hides words, not the length of a call |
 | T178 | Match the two sides of a call by watching the whole network | None. That needs a mixnet with more delay | Not solved: out of scope of ADR-0057 |
