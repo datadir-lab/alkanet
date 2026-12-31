@@ -39,9 +39,15 @@ fails if one of them runs `cargo` directly.
 
 ## Hooks
 
-1. `lefthook.yml` holds the hooks. They only call `cargo xtask`.
-2. Install lefthook once per clone, as `CONTRIBUTING.md` says, unless your machine already runs the
-   hooks of each repository.
+1. `xtask/hooks/` holds the hooks: `pre-commit`, `commit-msg` and `pre-push`. They only call
+   `cargo xtask`.
+2. Run `cargo xtask hooks` once per clone, as `CONTRIBUTING.md` says. It writes the hooks into
+   `<git common dir>/hooks` of this clone, and sets the local `core.hooksPath` only if a global or
+   system one would win. It never changes the global or system config of Git, and never overwrites a
+   hook it did not write, unless `--force` is given: then the old hook is kept as `<name>.old`.
+3. Global hooks no longer run in a clone set up this way. The command names them.
+4. Every gate warns, outside CI, when Git would not run the hooks of this clone: a hook missing, not
+   executable or not written by xtask, or a hooks path that points elsewhere. CI stays the authority.
 
 ## CI
 

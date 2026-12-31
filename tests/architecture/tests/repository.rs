@@ -15,19 +15,28 @@ const LICENCE_NOTICE: &str = "\
 
 #[test]
 fn hooks_and_ci_use_the_gate() {
-    let hooks = read("lefthook.yml");
+    let commit = read("xtask/hooks/pre-commit");
+    let message = read("xtask/hooks/commit-msg");
+    let push = read("xtask/hooks/pre-push");
     let ci = read(".github/workflows/ci.yml");
     for (file, command) in [
-        (&hooks, "cargo xtask commit-msg"),
-        (&hooks, "cargo xtask gate commit"),
-        (&hooks, "cargo xtask gate push"),
+        (&message, "cargo xtask commit-msg"),
+        (&commit, "cargo xtask gate commit"),
+        (&push, "cargo xtask gate push"),
         (&ci, "cargo xtask gate checks"),
         (&ci, "cargo xtask gate policy"),
     ] {
         assert!(file.contains(command), "ADR-0002: missing `{command}`");
     }
+    let installer = read("xtask/src/hooks/mod.rs");
+    for name in ["pre-commit", "commit-msg", "pre-push"] {
+        assert!(
+            installer.contains(&format!("include_str!(\"../../hooks/{name}\")")),
+            "ADR-0002: `cargo xtask hooks` does not install xtask/hooks/{name}"
+        );
+    }
     let mut sources = files(".github/workflows", ".yml");
-    sources.push(("lefthook.yml".to_owned(), hooks));
+    sources.extend(files("xtask/hooks", ""));
     for (path, source) in sources {
         let outside = commands_outside_the_gate(&source);
         assert!(outside.is_empty(), "ADR-0002: {path} runs {outside:?}");
