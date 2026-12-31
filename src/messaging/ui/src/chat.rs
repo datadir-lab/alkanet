@@ -5,7 +5,7 @@
 //! is one press on their name away.
 
 use crate::chats::{Chat, ago};
-use crate::parts::{avatar, note, pill, problem, warning};
+use crate::parts::{note, pill, problem, warning};
 use crate::screen::Screen;
 use crate::signs::{NEXT, SEND, sign};
 use crate::{bubble, checking, fading, introducing, invites, notes, pictures, sharing, voice};
@@ -20,7 +20,7 @@ const PAUSE: u64 = 60;
 
 pub fn view(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     let area = area
-        .child(header(chat, theme))
+        .child(header(chat, screen.face_of(chat, 38.0), theme))
         .child(hairline(theme.card_border));
     let area = notices(area, screen, chat, theme);
     let area = area.child(
@@ -45,7 +45,7 @@ pub fn view(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     }
 }
 
-fn header(chat: &Chat, theme: &Theme) -> El {
+fn header(chat: &Chat, face: El, theme: &Theme) -> El {
     let name = text(chat.name.clone())
         .key("open-name")
         .font(type_::TITLE.lh(18.0))
@@ -67,7 +67,7 @@ fn header(chat: &Chat, theme: &Theme) -> El {
         .gap(12.0)
         .center_y()
         .on_press(Screen::open_about)
-        .child(avatar(&chat.name, chat.color(), 38.0))
+        .child(face)
         .child(col().grow(1.0).min_w(0.0).gap(1.0).child(name).child(state))
         .child(sign(&NEXT, 16.0, theme.text_secondary))
 }

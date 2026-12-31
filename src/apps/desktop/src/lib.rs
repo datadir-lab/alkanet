@@ -6,6 +6,7 @@
 mod accounts;
 pub mod decoding;
 mod errors;
+mod faces;
 mod folder;
 mod habits;
 #[cfg(test)]

@@ -7,7 +7,7 @@ use crate::fields::wrong;
 use crate::signs::sign;
 use crate::{Chat, Screen, tr};
 use rune::tok::{TextStyle, Theme, radius, type_};
-use rune::{Color, El, Icon, col, row, text};
+use rune::{Color, El, Icon, Pixels, SurfaceFit, col, row, text};
 
 /// For the names of pages.
 const HEADING: TextStyle = TextStyle::new(17.0, 600.0);
@@ -152,6 +152,30 @@ pub fn avatar(name: &str, color: usize, size: f32) -> El {
         .radius(size / 2.0)
         .fill(Color::srgb(COLORS[color % COLORS.len()]))
         .child(text(first).font(letter).color(Color::WHITE))
+}
+
+/// A picture that someone gave us, inside a ring in the colour of their identity, so that a copy of another
+/// contact's picture does not look the same (ADR-0056). Their letter if there is no picture.
+pub fn face(name: &str, color: usize, size: f32, picture: Option<&Pixels>) -> El {
+    let Some(picture) = picture else {
+        return avatar(name, color, size);
+    };
+    let ring = (size * 0.08).max(2.0);
+    let inner = size - 2.0 * ring;
+    let shown = col()
+        .role("image")
+        .label(tr!("face.label"))
+        .w(inner)
+        .h(inner)
+        .radius(inner / 2.0)
+        .pixels_fit(picture, SurfaceFit::Fill);
+    row()
+        .w(size)
+        .h(size)
+        .center()
+        .radius(size / 2.0)
+        .fill(Color::srgb(COLORS[color % COLORS.len()]))
+        .child(shown)
 }
 
 impl Chat {

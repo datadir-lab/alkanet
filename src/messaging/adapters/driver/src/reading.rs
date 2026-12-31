@@ -31,6 +31,32 @@ impl<S: Sessions + Send + 'static> Reader<S> {
         let shared = self.0.upgrade()?;
         shared.act_with(|client, store, _| bytes(client, store, (with, of)))?
     }
+
+    /// The picture that a contact gave us (ADR-0056). `None` if there is none, or the device is gone or locked.
+    #[must_use]
+    pub fn read_picture_of(&self, with: Identity) -> Option<Vec<u8>> {
+        let shared = self.0.upgrade()?;
+        shared.act_with(|client, store, _| client.picture_of(with)?.join(store).ok()?)?
+    }
+
+    /// Our own picture, and its version.
+    #[must_use]
+    pub fn own_picture(&self) -> Option<(Vec<u8>, u64)> {
+        let shared = self.0.upgrade()?;
+        let own =
+            |client: &mut Client<S>| Some((client.picture()?.to_vec(), client.picture_version()));
+        shared.act_with(|client, _, _| own(client))?
+    }
+
+    /// Makes a picture that the decoding program cleaned our own. Nobody is told.
+    ///
+    /// # Errors
+    /// If it is not such a picture, or the device is gone.
+    pub fn set_picture(&self, picture: Vec<u8>) -> Result<(), CommandError> {
+        let shared = self.0.upgrade().ok_or(CommandError::NotPossible)?;
+        let done = shared.act_with(|client, _, _| client.set_picture(Some(picture)));
+        done.ok_or(CommandError::NotPossible)?
+    }
 }
 
 fn bytes<S: Sessions>(

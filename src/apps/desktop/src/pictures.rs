@@ -8,7 +8,7 @@ use crate::running::Running;
 use crate::{Changed, decoding};
 use alkanet_envelope_core::{EventId, Media};
 use alkanet_messaging_core::{Attachment, MAX_ATTACHMENT, Message};
-use alkanet_messaging_ui::{Album, ChatId, Look, Size, tr};
+use alkanet_messaging_ui::{Account, Album, ChatId, Look, Size, tr};
 use alkanet_pictures_core::{Pixels, Trouble};
 use alkanet_pictures_helper::Helper;
 use std::collections::VecDeque;
@@ -21,9 +21,9 @@ use std::time::Duration;
 /// Old computers need a while for a large photo.
 const PATIENCE: Duration = Duration::from_secs(30);
 /// The largest file that we open.
-const LARGEST_FILE: u64 = 60_000_000;
+pub(crate) const LARGEST_FILE: u64 = 60_000_000;
 /// Decoded pictures that stay in memory. More than a chat shows at once.
-const KEPT: usize = 48;
+pub(crate) const KEPT: usize = 48;
 /// Twice the size in a chat, for sharp screens.
 const IN_CHAT: u32 = 600;
 const LARGE: u32 = 1600;
@@ -34,17 +34,21 @@ pub fn helper() -> Option<Helper> {
     Helper::own(decoding::ARGUMENT, PATIENCE).ok()
 }
 
-type Key = (ChatId, [u8; 16], Size);
+pub(crate) type Key = (ChatId, [u8; 16], Size);
 
-enum Task {
+pub(crate) type Job = Box<dyn FnOnce(Option<&Helper>) -> Look + Send>;
+
+pub(crate) enum Task {
     /// Read in this thread, so that the screen does not wait for the disk (ADR-0054).
     Show(Key, Source),
     Prepare(u64, PathBuf),
+    /// Our own picture, from a file (ADR-0056). The answer is kept under the key.
+    Run(Key, Job),
 }
 
 #[derive(Default)]
-struct Shelf {
-    looks: VecDeque<(Key, Look)>,
+pub(crate) struct Shelf {
+    pub(crate) looks: VecDeque<(Key, Look)>,
     chosen: Option<Chosen>,
     /// Counts the pictures that were chosen, so that a slow one cannot replace a newer one.
     choices: u64,
@@ -59,12 +63,12 @@ struct Chosen {
 }
 
 pub struct Pictures {
-    shelf: Arc<Mutex<Shelf>>,
-    tasks: Sender<Task>,
+    pub(crate) shelf: Arc<Mutex<Shelf>>,
+    pub(crate) tasks: Sender<Task>,
     can_show: bool,
 }
 
-fn open(shelf: &Mutex<Shelf>) -> MutexGuard<'_, Shelf> {
+pub(crate) fn open(shelf: &Mutex<Shelf>) -> MutexGuard<'_, Shelf> {
     shelf.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -118,10 +122,19 @@ fn work(helper: Option<&Helper>, shelf: &Mutex<Shelf>, task: Task) {
             let longest = match key.2 {
                 Size::InChat => IN_CHAT,
                 Size::Large => LARGE,
+                Size::Face => alkanet_pictures_core::PORTRAIT_SIDE,
             };
             let picture = source().ok_or(Trouble::Missing);
             let look = picture.and_then(|picture| show(picture, longest));
             let look = look.map_or_else(Look::Never, Look::Ready);
+            let mut shelf = open(shelf);
+            if let Some(place) = shelf.looks.iter_mut().find(|(other, _)| *other == key) {
+                place.1 = look;
+            }
+            shelf.changes += 1;
+        }
+        Task::Run(key, job) => {
+            let look = job(helper);
             let mut shelf = open(shelf);
             if let Some(place) = shelf.looks.iter_mut().find(|(other, _)| *other == key) {
                 place.1 = look;
@@ -159,7 +172,7 @@ fn prepare(helper: Option<&Helper>, file: &Path) -> Result<Vec<u8>, Trouble> {
     helper.ok_or(Trouble::Missing)?.clean(content, most)
 }
 
-fn for_screen(pixels: &Pixels) -> rune::Pixels {
+pub(crate) fn for_screen(pixels: &Pixels) -> rune::Pixels {
     let colours = pixels.rgb().as_chunks::<3>().0.iter();
     let rgba = colours.flat_map(|[red, green, blue]| [*red, *green, *blue, 255]);
     rune::Pixels::from_rgba(pixels.width(), pixels.height(), rgba.collect())
@@ -221,6 +234,22 @@ impl Album for Running {
 
     fn put_back(&mut self) {
         open(&self.pictures.shelf).chosen = None;
+    }
+
+    fn face(&self, chat: ChatId, given_at: u64) -> Option<Look> {
+        self.face_of(chat, given_at)
+    }
+
+    fn own_face(&self, account: Account) -> Option<Look> {
+        self.own_face_in(account)
+    }
+
+    fn picture_version(&self, account: Account) -> u64 {
+        self.version_in(account)
+    }
+
+    fn choose_face(&mut self, account: Account, file: &Path) {
+        self.choose_face_in(account, file);
     }
 
     fn bytes(&self, chat: ChatId, message: &Message) -> Option<Vec<u8>> {

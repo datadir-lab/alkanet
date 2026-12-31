@@ -112,6 +112,12 @@ pub trait Backend: Album + Changing + Locking + Noting + Opening + Voice {
     /// If the contact is unknown, or not accepted.
     fn tell_name(&mut self, with: ChatId, name: &str) -> Result<(), String>;
 
+    /// Gives our picture in that account to one contact, or takes it back (ADR-0056).
+    ///
+    /// # Errors
+    /// If there is no picture, or the contact is unknown, not accepted or blocked.
+    fn give_picture(&mut self, with: ChatId, is_given: bool) -> Result<(), String>;
+
     /// Introduces two contacts, with what each is told about the other. The first one is asked first.
     ///
     /// # Errors

@@ -44,6 +44,8 @@ pub fn chats(device: &Hosted, account: Account, elsewhere: &[String]) -> Vec<Cha
             labels: contact.labels,
             wishes: contact.wishes,
             told: contact.told.clone(),
+            given_picture: contact.given_picture,
+            portrait: contact.portrait,
             introduced_by: contact.introduced_by.map(id),
             suggestions: contact.suggestions.clone(),
             obstacle: client.obstacle(*with),

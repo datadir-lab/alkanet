@@ -51,6 +51,18 @@ pub const SCENES: &[Scene] = &[
         screen.name = rune::TextEdit::new("Ana");
         screen.panel = Panel::Me;
     }),
+    ("me-no-picture", |screen| {
+        let connect = Box::new(move |_: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
+            Ok(Box::new(Pretended {
+                has_no_face: true,
+                ..Pretended::default()
+            }))
+        });
+        *screen = Screen::new(connect, true, 12);
+        let _ = screen.enter();
+        screen.name = rune::TextEdit::new("Ana");
+        screen.panel = Panel::Me;
+    }),
     ("about", |screen| {
         chat(screen);
         screen.own_name = rune::TextEdit::new("Ana");
