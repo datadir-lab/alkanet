@@ -67,7 +67,7 @@ impl Updating for Pretended {
         match self.stage {
             Stage::Nobody => Vec::new(),
             // The same three everywhere, so that the pictures agree.
-            _ => vec![chat_id(1), chat_id(2), chat_id(5)],
+            _ => vec![chat_id(1), chat_id(3), chat_id(5)],
         }
     }
 

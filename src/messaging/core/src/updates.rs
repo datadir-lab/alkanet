@@ -81,11 +81,18 @@ impl<S: Sessions> Client<S> {
         Ok(())
     }
 
-    /// Who gets our updates. Nobody at first.
+    /// Who gets our updates now. Nobody at first. A chosen contact whose account is blocked, or who has not accepted
+    /// us any more, gets nothing and is not counted; the choice comes back if that changes.
     #[must_use]
     pub fn chosen(&self) -> Vec<Identity> {
-        let chosen = self.contacts.iter().filter(|(_, contact)| contact.chosen);
-        chosen.map(|(with, _)| *with).collect()
+        let can_get = |(with, contact): &(&Identity, &crate::contact::Contact)| {
+            contact.chosen && contact.check_agreed().is_ok() && self.check_open(**with).is_ok()
+        };
+        self.contacts
+            .iter()
+            .filter(can_get)
+            .map(|(with, _)| *with)
+            .collect()
     }
 
     /// Chooses whether updates from a contact are shown and kept. They are not told.
@@ -131,11 +138,7 @@ impl<S: Sessions> Client<S> {
         what: Shared<'_>,
         mut moment: Moment<'_>,
     ) -> Result<EventId, CommandError> {
-        let chosen = self.chosen();
-        let open = chosen
-            .into_iter()
-            .filter(|with| self.check_open(*with).is_ok());
-        let open: Vec<Identity> = open.collect();
+        let open = self.chosen();
         if open.is_empty() {
             return Err(CommandError::NobodyChosen);
         }

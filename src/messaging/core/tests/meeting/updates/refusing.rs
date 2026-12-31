@@ -146,3 +146,17 @@ fn looking_at_an_update_sends_nothing() {
             .all(|one| matches!(body(one), Body::Delivered(_)))
     );
 }
+
+/// A chosen contact whose account turns out to be blocked gets nothing, and is not counted as getting updates.
+#[test]
+fn a_chosen_contact_who_is_blocked_later_is_not_counted() {
+    let (mut ana, mut ben) = crate::people::ana_and_ben();
+    assert_eq!(ben.client.choose(ANA, true), Ok(()));
+    assert_eq!(ben.client.chosen(), [ANA]);
+    let bad = crate::blocked::contradiction(&mut ana);
+    ben.exchange(vec![bad]);
+    assert_eq!(ben.client.chosen(), []);
+    let posted = ben.act(|client, moment| client.post("anyone?", moment));
+    assert_eq!(posted, Err(CommandError::NobodyChosen));
+    assert_eq!(ben.client.choose(ANA, false), Ok(()));
+}
