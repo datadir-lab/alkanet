@@ -5,12 +5,14 @@
 
 use crate::about::About;
 use crate::bytes::{FormatError, Reader, Writer, utf8};
+use crate::call;
 use crate::envelope::Address;
 use crate::forwarded;
 use crate::life::{self, Life};
 use crate::newer;
 use crate::once;
 use crate::padding;
+use crate::piece::{check_piece, read_piece};
 use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -122,6 +124,8 @@ pub enum Body {
     Once(Box<Self>),
     /// A text or piece that someone else wrote.
     Forwarded(Box<Self>),
+    /// An offer, answer or hang-up of a call. `src/calls` defines the bytes.
+    Call(Vec<u8>),
     /// From a newer version. The sender wrote the fallback text for this case.
     Unknown {
         fallback: String,
@@ -203,6 +207,7 @@ pub fn content(body: &Body) -> Result<(u8, Vec<u8>), FormatError> {
         Body::Brief { life, body } => life::write_brief(*life, body)?,
         Body::Once(body) => once::write(body)?,
         Body::Forwarded(body) => forwarded::write(body)?,
+        Body::Call(signal) => call::write(signal)?,
         Body::Unknown { .. } => return Err(FormatError::Invalid),
     })
 }
@@ -268,30 +273,6 @@ fn suggestion(number: &[u8; 16], name: &str, invite: &str) -> Result<Vec<u8>, Fo
     }
     let content = Writer::new().fixed(number).sized(name.as_bytes());
     Ok(content.sized(invite.as_bytes()).finish())
-}
-
-fn read_piece(media: Media, reader: &mut Reader<'_>, length: usize) -> Result<Body, FormatError> {
-    let of = EventId(reader.fixed()?);
-    let (part, parts) = (reader.byte()?, reader.byte()?);
-    let bytes = reader.take(length - 18)?.to_vec();
-    check_piece(part, parts, &bytes)?;
-    Ok(Body::Piece {
-        media,
-        of,
-        part,
-        parts,
-        bytes,
-    })
-}
-
-fn check_piece(part: u8, parts: u8, bytes: &[u8]) -> Result<(), FormatError> {
-    if parts > MAX_PARTS || bytes.len() > MAX_PIECE {
-        return Err(FormatError::TooLarge);
-    }
-    if part >= parts || bytes.is_empty() {
-        return Err(FormatError::Invalid);
-    }
-    Ok(())
 }
 
 #[cfg(test)]

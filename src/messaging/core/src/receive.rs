@@ -160,7 +160,9 @@ impl<S: Sessions> Client<S> {
             | Body::Piece { .. }
             | Body::Brief { .. }
             | Body::Once(_)
-            | Body::Forwarded(_) => {
+            | Body::Forwarded(_)
+            // Calls do not ring yet: the per-contact switch comes first (ADR-0057).
+            | Body::Call(_) => {
                 return;
             }
         };

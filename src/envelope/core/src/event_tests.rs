@@ -76,6 +76,7 @@ fn every_kind_survives_a_round_trip() {
         },
         picture(0, 1, 1),
         picture(MAX_PARTS - 1, MAX_PARTS, MAX_PIECE),
+        Body::Call([1; 81].to_vec()),
     ] {
         let event = event(body);
         assert_eq!(Event::decode(&event.encode().unwrap()), Ok(event));
@@ -152,4 +153,13 @@ fn what_is_said_about_a_message_has_limits() {
         body: long,
     };
     assert_eq!(event.encode(), Err(FormatError::TooLarge));
+}
+
+#[test]
+fn a_call_message_is_short_and_never_empty() {
+    assert!(event(Body::Call([1; 128].to_vec())).encode().is_ok());
+    let long = event(Body::Call([1; 129].to_vec())).encode();
+    assert_eq!(long, Err(FormatError::TooLarge));
+    let empty = event(Body::Call(alloc::vec::Vec::new())).encode();
+    assert_eq!(empty, Err(FormatError::Invalid));
 }

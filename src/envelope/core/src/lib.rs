@@ -11,6 +11,7 @@ extern crate std;
 
 mod about;
 mod bytes;
+mod call;
 mod envelope;
 mod event;
 mod forwarded;
@@ -18,6 +19,7 @@ mod life;
 mod newer;
 mod once;
 mod padding;
+mod piece;
 mod place;
 
 pub use about::{About, MAX_REACTION};
