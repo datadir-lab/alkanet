@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Enforces ADR-0057.
+//! Enforces ADR-0061.
 
 use architecture_tests::boundary::missing_tests;
 use architecture_tests::source::files;
@@ -41,7 +41,7 @@ fn calls_carry_their_rules_as_tests() {
         files("tests/e2e/tests", ".rs"),
     ];
     let missing = missing_tests(&sources.concat(), &REQUIRED);
-    assert!(missing.is_empty(), "ADR-0057: {missing:?} are missing");
+    assert!(missing.is_empty(), "ADR-0061: {missing:?} are missing");
 }
 
 #[test]
@@ -52,7 +52,7 @@ fn calls_use_no_other_route() {
             .find(|name| source.contains(*name));
         assert!(
             reaches_out.is_none(),
-            "ADR-0057: {path} must not reach the network ({reaches_out:?}); calls travel only through Tor"
+            "ADR-0061: {path} must not reach the network ({reaches_out:?}); calls travel only through Tor"
         );
     }
 }

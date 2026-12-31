@@ -26,7 +26,7 @@ One-to-one chats: contacts, messages, and the work needed to deliver them.
 - `Contact`, `Message` and `State`: what to show.
 - `Client::allow_calls`, `start_call`, `accept_call`, `hang_up`, `current_call` with its `Phase`, and `running_call`:
   voice calls, whose offers and answers travel in the chat
-  ([ADR-0057](../../docs/adr/0057-calls-go-through-tor-with-a-constant-size.md)).
+  ([ADR-0061](../../docs/adr/0061-calls-go-through-tor-with-a-constant-size.md)).
 - `ui`: the chat screens. `Screen` holds what is shown, and an app gives it a `Backend`.
 - `adapters/driver`: `Device` does that work in the background, with threads and a real clock.
 

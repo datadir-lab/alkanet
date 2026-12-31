@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Two sides of a call meet at the real relay, and frames cross (ADR-0057).
+//! Two sides of a call meet at the real relay, and frames cross (ADR-0061).
 
 use alkanet_crypto_core::{RelayKey, RequestSealer};
 use alkanet_crypto_signal::{Requests, SystemRandom};

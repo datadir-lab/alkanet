@@ -71,14 +71,22 @@ impl Kind {
 /// first byte of a picture is read.
 ///
 /// On Linux: a memory limit, no new rights, no files and no network (Landlock), and only the system calls
-/// that decoding uses (seccomp). Other systems are not locked in yet (#148).
+/// that decoding uses (seccomp). On macOS: the app started it inside a sandbox, and it checks that the sandbox
+/// is on; the app watches its memory, because macOS refuses a memory limit (ADR-0058). Windows is not locked
+/// in yet (#148).
 ///
 /// # Errors
-/// If the memory limit or the system calls cannot be limited. The program must then decode nothing.
+/// If the memory limit or the system calls cannot be limited, or the sandbox is off. The program must then
+/// decode nothing.
 pub fn lock(kind: Kind) -> std::io::Result<()> {
     #[cfg(target_os = "linux")]
     return crate::linux::lock(kind.limit());
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "macos")]
+    {
+        let _ = kind;
+        crate::macos::lock()
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     {
         let _ = kind;
         Ok(())

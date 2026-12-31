@@ -4,7 +4,7 @@
 
 Voice calls between two contacts, without telling more than the chat already tells: no IP address to the contact, no
 words through packet sizes, and no ringing from strangers
-([ADR-0057](../../docs/adr/0057-calls-go-through-tor-with-a-constant-size.md)).
+([ADR-0061](../../docs/adr/0061-calls-go-through-tor-with-a-constant-size.md)).
 
 ## Public interface
 

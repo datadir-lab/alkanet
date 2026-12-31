@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Calls in a chat, from the side of someone who should not get through (ADR-0057).
+//! Calls in a chat, from the side of someone who should not get through (ADR-0061).
 
 use crate::people::{ANA, BEN, EVE, Someone, ana_and_ben, body, from_ana, meet};
+use alkanet_crypto_core::Identity;
 use alkanet_envelope_core::{Body, Envelope};
 use alkanet_messaging_core::{Client, CommandError, Phase};
 
@@ -23,10 +24,19 @@ fn sync(one: &mut Someone, other: &mut Someone) {
     (one.now, other.now) = (now, now);
 }
 
-/// A few seconds pass, and these envelopes arrive.
+/// A few seconds pass, and these envelopes arrive. The mailbox must have had an envelope lately, so that it is
+/// looked into often (ADR-0057).
 fn hear(someone: &mut Someone, envelopes: Vec<Envelope>) -> Vec<Envelope> {
-    someone.now += 5_000;
-    someone.exchange_at_once(envelopes)
+    someone.exchange_every(envelopes, 2_000, 3)
+}
+
+/// A text from `from` arrives at `to`, however long the mailbox waited. Its mailbox is quick for a while then.
+fn wake(from: &mut Someone, to: &mut Someone, to_id: Identity) {
+    from.write(to_id, "are you there?")
+        .expect("they are a contact");
+    let sent = from.exchange_every(Vec::new(), 1_000, 3);
+    to.exchange_every(sent, 10_000, 40);
+    sync(from, to);
 }
 
 /// An offer from Ana in Ben's mailbox, which Ben gets at the time that Ana wrote it.
@@ -101,7 +111,7 @@ fn an_old_offer_does_not_ring() {
     ben.client.allow_calls(ANA, true).unwrap();
     let offer = offer_from(&mut ana);
     let envelope = offer_envelope(&mut ana, &mut ben, offer);
-    ben.now += 55_000;
+    ben.now += 58_500;
     hear(&mut ben, vec![envelope]);
     assert_eq!(phase(&mut ben), None);
 }
@@ -111,7 +121,8 @@ fn both_sides_hold_the_same_call_after_an_answer() {
     let (mut ana, mut ben) = ana_and_ben();
     ana.client.allow_calls(BEN, true).unwrap();
     ben.client.allow_calls(ANA, true).unwrap();
-    sync(&mut ana, &mut ben);
+    wake(&mut ana, &mut ben, BEN);
+    wake(&mut ben, &mut ana, ANA);
     ana.act(|client, moment| client.start_call(BEN, moment))
         .unwrap();
     let offer = hear(&mut ana, Vec::new());

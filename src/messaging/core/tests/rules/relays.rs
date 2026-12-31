@@ -139,7 +139,7 @@ fn looks_through_tor_are_not_regular() {
         ben.answer(id, &Response::Empty);
     }
     let mut pauses = std::collections::BTreeSet::new();
-    for _ in 0..20 {
+    for step in 0..20 {
         let start = ben.now;
         let looks = loop {
             let looks = ben.requests(&[Private]);
@@ -148,10 +148,13 @@ fn looks_through_tor_are_not_regular() {
             }
             ben.now += 100;
         };
-        pauses.insert((ben.now - start) / 100);
+        let pause = (ben.now - start) / 100;
+        // In tenths of a second: 8 s, doubled after each empty answer up to 120 s, and up to as much again.
+        let band = (80 << step.min(4)).min(1_200);
+        assert!((band..=2 * band + 1).contains(&pause), "{step}: {pause}");
+        pauses.insert(pause);
         ben.random.0 = ben.random.0.wrapping_mul(1_103).wrapping_add(4_409);
         ben.answer(looks[0].0, &Response::Empty);
     }
     assert!(pauses.len() > 5, "{pauses:?}");
-    assert!(pauses.iter().all(|pause| (80..=161).contains(pause)));
 }

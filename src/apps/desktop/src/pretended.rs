@@ -10,7 +10,7 @@ use alkanet_messaging_core::{
     Way,
 };
 use alkanet_messaging_ui::{
-    Account, Backend, Chat, ChatId, Draft, Look, Playing, Public, Unused, Visible, Wanted,
+    Account, Backend, Change, Chat, ChatId, Draft, Look, Playing, Public, Unused, Visible, Wanted,
 };
 use alkanet_routes_core::Mode;
 
@@ -97,6 +97,7 @@ pub struct Pretended {
     pub chosen: Option<Look>,
     pub recording: Option<Draft>,
     pub playing: Option<Playing>,
+    pub change: Option<Change>,
 }
 
 impl Backend for Pretended {

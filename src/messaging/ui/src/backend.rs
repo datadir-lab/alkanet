@@ -3,6 +3,7 @@
 
 //! What the screens need from an app.
 
+use crate::changing::Changing;
 use crate::chat_id::{Account, ChatId};
 use crate::chats::Chat;
 use crate::invites::Unused;
@@ -18,7 +19,7 @@ use alkanet_messaging_core::{Compared, Names, Suggestion, Way};
 use alkanet_routes_core::Mode;
 
 /// The running client. Errors are sentences for people.
-pub trait Backend: Album + Locking + Noting + Opening + Voice {
+pub trait Backend: Album + Changing + Locking + Noting + Opening + Voice {
     fn chats(&self) -> Vec<Chat>;
 
     /// Our own name in an account.

@@ -17,6 +17,10 @@ libc.workspace = true
 rustix.workspace = true
 seccompiler.workspace = true
 
+# The app starts it inside a sandbox and watches its memory on macOS, see ADR-0058.
+[target.'cfg(target_os = "macos")'.dependencies]
+libproc.workspace = true
+
 [lints]
 workspace = true
 

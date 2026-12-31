@@ -41,7 +41,7 @@ A text is a place if it is `geo:`, the degrees north, a comma and the degrees ea
 
 A call message starts with its kind and the call ID (16 random bytes). An offer (`1`) then has the caller's secret (32)
 and the meeting token for the relay (32); an answer (`2`) has the other side's secret (32); a hang-up (`3`) has nothing
-more. Only an accepted contact who is allowed to call can ring, and nothing is sent back for ringing (ADR-0057). The
+more. Only an accepted contact who is allowed to call can ring, and nothing is sent back for ringing (ADR-0061). The
 reference is `src/calls/core`.
 
 A picture is shown under its own ID, and one "delivered" with this ID confirms all of it. Pieces that contradict earlier

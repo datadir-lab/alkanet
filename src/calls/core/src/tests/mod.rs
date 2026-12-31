@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! The rules of ADR-0057 that need no real keys. The keys are tested in `src/crypto/adapters/calls`.
+//! The rules of ADR-0061 that need no real keys. The keys are tested in `src/crypto/adapters/calls`.
 
 mod frames;
 

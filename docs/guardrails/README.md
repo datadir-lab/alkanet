@@ -32,6 +32,7 @@ The rules themselves, by topic, are in the guides beside this file; `AGENTS.md` 
 | Texts of screens can be translated | ADR-0034 | `tests/architecture/tests/screens.rs`, a test in `src/apps/desktop` |
 | Forms use the one field that explains what is wrong | ADR-0035 | `tests/architecture/tests/screens.rs` |
 | Checks say how long they take, stay below five minutes, and test what a change can break | ADR-0033 | `cargo xtask gate`, `tests/architecture/tests/repository.rs`, tests in `xtask` |
+| A test program that hangs is stopped after six minutes and named; the test relay cannot block or stop | ADR-0060 | `tests/architecture/tests/repository.rs`, tests in `xtask` and `src/apps/desktop` |
 | An introduction needs both people, and is no check | ADR-0037 | `tests/architecture/tests/meeting.rs`, which requires tests in `src/messaging/core` |
 | A public address leads only to its owner, and lets nobody in | ADR-0038 | `tests/architecture/tests/meeting.rs`, which requires tests in `src` |
 | Nobody learns our name unless we choose it | ADR-0036 | `tests/architecture/tests/meeting.rs`, which requires tests in `src/messaging/core` |
@@ -40,6 +41,7 @@ The rules themselves, by topic, are in the guides beside this file; `AGENTS.md` 
 | Only what describes a picture is in memory; its pieces are read from the store when needed | ADR-0054 | `tests/architecture/tests/meeting.rs`, which requires tests in `src` |
 | Pictures are decoded in their own program, and hidden data is removed | ADR-0041 | `tests/architecture/tests/pictures.rs` |
 | On Linux, the program that decodes pictures has no files, no network and a memory limit | ADR-0055 | `tests/architecture/tests/pictures.rs`, which requires tests in `src/pictures/adapters/helper` and `src/apps/desktop` |
+| On macOS, the program that decodes pictures runs in a sandbox without files, network or programs, and the app watches its memory | ADR-0058 | `tests/architecture/tests/pictures.rs`, which requires tests in `src/pictures/adapters/helper` and `src/apps/desktop` |
 | The size of a voice message says only how long it is, and one place uses the microphone | ADR-0042 | `tests/architecture/tests/voice.rs` |
 | Only authors change or delete their messages, and a reaction is no text | ADR-0043 | `tests/architecture/tests/notes.rs` |
 | Nobody is told how we search and sort our chats | ADR-0044 | `tests/architecture/tests/order.rs` |
@@ -48,6 +50,7 @@ The rules themselves, by topic, are in the guides beside this file; `AGENTS.md` 
 | Forwarding does not say from whom | ADR-0047 | `tests/architecture/tests/forwarding.rs` |
 | No map is asked about a place, and contacts are asked before they are shared | ADR-0048 | `tests/architecture/tests/sharing.rs` |
 | A locked app has no keys and no chats in use | ADR-0049 | `tests/architecture/tests/locking.rs` |
+| A new passphrase gives every chat a new key | ADR-0059 | `tests/architecture/tests/passphrase.rs` |
 | Private mode uses only Tor, and only onion relays | ADR-0026 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/routes` and `tests/e2e` |
 | Requests to relays are encrypted to the key of the relay | ADR-0027 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/crypto/adapters/signal` and `tests/e2e` |
 | Private mode is tested with the official Tor program | ADR-0028 | `tests/architecture/tests/boundaries.rs`, which requires tests in `tests/tor` |
@@ -64,7 +67,8 @@ The rules themselves, by topic, are in the guides beside this file; `AGENTS.md` 
 | `AGENTS.md`, guides and scripts have size limits, with a baseline that only shrinks | ADR-0052 | `tests/architecture/tests/sizes.rs` |
 | The toolchain is pinned to an exact version | ADR-0053 | `tests/architecture/tests/toolchain.rs`, `cargo xtask toolchain` |
 | Groups have at most 20 members and send one copy to each; no group protocol before measurements | ADR-0056 | `tests/architecture/tests/groups.rs`, which requires tests in `src/groups` once it exists |
-| Only allowed contacts can ring, ringing says nothing, call frames have one size and pace, and calls use only Tor | ADR-0057 | `tests/architecture/tests/calls.rs` |
+| Looks slow down while a mailbox is empty; only an envelope in that mailbox speeds it up, and private pauses vary by chance | ADR-0057 | `tests/e2e/tests/looking.rs` |
+| Only allowed contacts can ring, ringing says nothing, call frames have one size and pace, and calls use only Tor | ADR-0061 | `tests/architecture/tests/calls.rs` |
 | Every ADR has a valid status on line 3 and is in the index; architecture tests are neither empty nor ignored | ADR-0001 | `tests/architecture/tests/decisions.rs` |
 | Dependency licences and sources | | `cargo-deny`, configured in `deny.toml` |
 | Workflows are valid and safe | | `actionlint`, `zizmor` |

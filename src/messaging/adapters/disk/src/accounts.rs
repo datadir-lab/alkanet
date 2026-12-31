@@ -81,6 +81,13 @@ impl<S> Clone for Account<S> {
     }
 }
 
+impl<S> Account<S> {
+    /// Uses the whole store alone, for example to change the passphrase. Saves of both accounts wait meanwhile.
+    pub fn with<R>(&self, work: impl FnOnce(&mut S) -> R) -> R {
+        work(&mut self.store.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+}
+
 impl<S: Store> Account<S> {
     fn name(&self, chat: Option<Identity>) -> Option<Identity> {
         match self.which {
