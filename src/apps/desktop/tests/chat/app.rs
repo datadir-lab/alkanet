@@ -45,7 +45,7 @@ pub struct App {
 }
 
 /// A folder that is deleted after the test.
-pub struct Folder(PathBuf);
+pub struct Folder(pub PathBuf);
 
 impl Folder {
     pub fn new() -> Arc<Self> {
@@ -69,12 +69,18 @@ impl App {
         let mut app = Self::open(Folder::new());
         app.runtime
             .update(|screen, _| screen.relay = TextEdit::default());
+        app.press("with-relay");
         app.fill("name", name);
         app.fill("relay", relay);
         app.fill("passphrase", PASSPHRASE);
         app.fill("repeated", PASSPHRASE);
         app.press("start");
         app
+    }
+
+    /// Where this app saves.
+    pub fn folder(&self) -> &std::path::Path {
+        &self.folder.0
     }
 
     /// Opens the window, and stays on the first screen.

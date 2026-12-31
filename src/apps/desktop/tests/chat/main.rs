@@ -9,6 +9,7 @@ mod checking;
 mod forms;
 mod forwarding;
 mod introducing;
+mod joining;
 mod keeping;
 mod list;
 mod locking;
@@ -100,6 +101,7 @@ fn chats_are_locked_after_closing_and_deleted_chats_stay_away() {
 #[test]
 fn a_new_passphrase_is_long_and_typed_twice() {
     let mut app = App::open(Folder::new());
+    app.press("with-relay");
     app.fill("name", "Ana");
     app.fill("relay", "127.0.0.1:1");
     app.press("start");

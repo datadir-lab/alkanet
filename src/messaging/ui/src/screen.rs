@@ -131,6 +131,8 @@ pub struct Screen {
     pub found: Option<EventId>,
     /// Whether there are saved chats to unlock.
     pub locked: bool,
+    /// Whether a new account starts from an invite, rather than from a relay that we know. See ADR-0057.
+    pub joining: bool,
     pub habits: Habits,
     /// When someone used the app the last time, in seconds since 1970.
     pub used_at: u64,
@@ -185,6 +187,7 @@ impl Screen {
             finding: Finding::default(),
             found: None,
             locked,
+            joining: true,
             habits: Habits::default(),
             used_at: 0,
             me: String::new(),

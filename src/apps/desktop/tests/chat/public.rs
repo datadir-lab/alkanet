@@ -7,7 +7,7 @@ use crate::app::{App, PASSPHRASE, become_contacts, start_relay};
 use alkanet_messaging_core::{Doubt, Standing, Trouble};
 use alkanet_messaging_ui::{Account, Chat, Panel, Screen};
 
-fn open_address(app: &mut App, name: &str) -> String {
+pub fn open_address(app: &mut App, name: &str) -> String {
     app.press("me");
     app.press("public");
     app.replace("public-name", name, |screen| &mut screen.public_name);

@@ -20,6 +20,7 @@ mod forwarding;
 mod inputs;
 mod introducing;
 mod invites;
+mod joining;
 mod locking;
 mod new_chat;
 mod notes;
@@ -40,7 +41,7 @@ mod telling;
 mod voice;
 pub mod words;
 
-pub use backend::{Backend, Connect, Refusal, Start};
+pub use backend::{Backend, Connect, Joining, Refusal, Start};
 pub use chat_id::{Account, ChatId};
 pub use chats::Chat;
 pub use checking::Checked;

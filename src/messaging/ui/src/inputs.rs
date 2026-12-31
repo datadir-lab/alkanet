@@ -126,6 +126,8 @@ impl Input {
             Self::Passphrase => tr!("passphrase.label"),
             Self::Repeated => tr!("repeated.label"),
             Self::Guest => tr!("guest.label"),
+            // On the first screen, the only person to name is whoever sent the invite.
+            Self::Contact if !screen.is_connected() => tr!("inviter.label"),
             Self::Contact => tr!("contact.label"),
             Self::Invite => tr!("invite-text.label"),
             Self::Own => tr!("own.label"),
