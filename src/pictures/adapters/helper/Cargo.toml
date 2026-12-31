@@ -10,5 +10,15 @@ publish.workspace = true
 [dependencies]
 alkanet-pictures-core.workspace = true
 
+# The program locks itself in on Linux, see ADR-0055.
+[target.'cfg(target_os = "linux")'.dependencies]
+landlock.workspace = true
+libc.workspace = true
+rustix.workspace = true
+seccompiler.workspace = true
+
 [lints]
 workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+rustix.workspace = true
