@@ -6,7 +6,6 @@
 use super::container::{self, Sid};
 use super::{done, job, text};
 use std::ffi::OsString;
-use std::fs::OpenOptions;
 use std::io::{self, PipeReader, PipeWriter};
 use std::marker::PhantomData;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
@@ -63,7 +62,7 @@ impl Drop for Caged {
 }
 
 /// Starts `program` with `arguments` and an empty environment, in a new job that lets it commit at most `memory`
-/// bytes, in the `AppContainer` with no capabilities. Its errors go nowhere.
+/// bytes, in the `AppContainer` with no capabilities. It gets no handle for errors, so what it writes there is lost.
 ///
 /// # Errors
 /// If any step fails. Then no program runs.
@@ -76,17 +75,11 @@ pub fn start(program: &Path, arguments: &[OsString], memory: u64) -> io::Result<
     let job = job::new(usize::try_from(memory).map_err(io::Error::other)?)?;
     let (child_input, input) = io::pipe()?;
     let (output, child_output) = io::pipe()?;
-    let errors = OpenOptions::new().write(true).open("NUL")?;
     inheritable(&child_input)?;
     inheritable(&child_output)?;
-    inheritable(&errors)?;
-    let inherited = [
-        child_input.as_raw_handle(),
-        child_output.as_raw_handle(),
-        errors.as_raw_handle(),
-    ];
+    let inherited = [child_input.as_raw_handle(), child_output.as_raw_handle()];
     let process = create(&program, arguments, &sid, &job, inherited)?;
-    drop((child_input, child_output, errors));
+    drop((child_input, child_output));
     Ok(Caged {
         process,
         job,
@@ -115,7 +108,7 @@ fn create(
     arguments: &[OsString],
     sid: &Sid,
     job: &OwnedHandle,
-    inherited: [HANDLE; 3],
+    inherited: [HANDLE; 2],
 ) -> io::Result<OwnedHandle> {
     let jobs = [job.as_raw_handle()];
     let capabilities = SECURITY_CAPABILITIES {
@@ -132,10 +125,11 @@ fn create(
     startup.StartupInfo.cb =
         u32::try_from(size_of::<STARTUPINFOEXW>()).map_err(io::Error::other)?;
     startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
-    let [stdin, stdout, stderr] = inherited;
-    startup.StartupInfo.hStdInput = stdin;
-    startup.StartupInfo.hStdOutput = stdout;
-    startup.StartupInfo.hStdError = stderr;
+    // No handle for errors: the standard library then drops what is written there.
+    [
+        startup.StartupInfo.hStdInput,
+        startup.StartupInfo.hStdOutput,
+    ] = inherited;
     startup.lpAttributeList = attributes.raw();
     let application = text::wide(program.as_os_str())?;
     let mut line = text::command_line(program, arguments)?;

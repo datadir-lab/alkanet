@@ -27,10 +27,10 @@ impl Sid {
     pub fn derive() -> io::Result<Self> {
         let name = text::wide(OsStr::new(NAME))?;
         let mut sid = ptr::null_mut();
+        let place = &raw mut sid;
         #[allow(unsafe_code, reason = "a system call")]
-        // SAFETY: `name` ends with a zero, and `sid` is a place for the result.
-        let result =
-            unsafe { DeriveAppContainerSidFromAppContainerName(name.as_ptr(), &raw mut sid) };
+        // SAFETY: `name` ends with a zero, and `place` is a place for the result.
+        let result = unsafe { DeriveAppContainerSidFromAppContainerName(name.as_ptr(), place) };
         if result < 0 || sid.is_null() {
             return Err(io::Error::other(format!(
                 "no AppContainer SID: {result:#x}"

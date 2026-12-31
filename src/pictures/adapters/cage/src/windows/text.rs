@@ -27,12 +27,9 @@ fn ended(wide: &mut Vec<u16>) -> io::Result<()> {
     Ok(())
 }
 
-/// The full path of the program, without the `\\?\` that `canonicalize` adds to a short path with a drive.
+/// The full path of the program, with `.` and `..` resolved, so that no search can pick another program.
 pub fn absolute(program: &Path) -> io::Result<PathBuf> {
-    let full = std::fs::canonicalize(program)?;
-    let short = full.to_str().and_then(|text| text.strip_prefix(r"\\?\"));
-    let drive = short.filter(|rest| rest.get(1..3) == Some(r":\") && rest.len() < 260);
-    Ok(drive.map_or(full.clone(), PathBuf::from))
+    std::path::absolute(program)
 }
 
 /// The program and its arguments, as `CreateProcessW` and the program read them, ending with a zero.

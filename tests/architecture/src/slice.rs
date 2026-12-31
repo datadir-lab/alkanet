@@ -51,6 +51,15 @@ pub fn may_depend(from: &Place, to: &Place) -> bool {
     to.slice != "apps" && (to.part == "core" || shared_components || composes)
 }
 
+/// The only dependencies between adapters: the helper starts the decoder through the cage on Windows (ADR-0057).
+const EXCEPTIONS: [(&str, &str); 1] = [("pictures/adapters/helper", "alkanet-pictures-cage")];
+
+/// Whether the crate in `folder` may depend on `dependency` although the slice rules forbid it.
+#[must_use]
+pub fn excepted(folder: &str, dependency: &str) -> bool {
+    EXCEPTIONS.contains(&(folder, dependency))
+}
+
 /// The `name` of a package.
 #[must_use]
 pub fn package_name(manifest: &str) -> Option<&str> {
@@ -86,7 +95,7 @@ pub fn dependencies(manifest: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{expected_name, internal_dependencies, may_depend, package_name, place};
+    use super::{excepted, expected_name, internal_dependencies, may_depend, package_name, place};
 
     #[test]
     fn knows_where_crates_belong() {
@@ -143,6 +152,16 @@ mod tests {
         ] {
             assert!(!allowed(from, to), "{from} -> {to}");
         }
+    }
+
+    #[test]
+    fn only_the_helper_may_use_the_cage() {
+        assert!(excepted(
+            "pictures/adapters/helper",
+            "alkanet-pictures-cage"
+        ));
+        assert!(!excepted("apps/desktop", "alkanet-pictures-cage"));
+        assert!(!excepted("pictures/adapters/helper", "alkanet-routes-tor"));
     }
 
     #[test]

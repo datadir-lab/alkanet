@@ -22,13 +22,15 @@
 
 ## Rules
 
-1. No `unsafe` code: the workspace forbids it.
+1. No `unsafe` code: the workspace forbids it. The one exception is `src/pictures/adapters/cage`, for the system
+   calls that lock in the picture decoder on Windows, with its own lints and a `// SAFETY:` comment on every block
+   (ADR-0057).
 2. Keep `core` free of I/O, clocks and randomness. Pass them in (ADR-0011).
 3. Never write your own cryptographic primitives. Use the Signal library in `src/crypto` (ADR-0016).
 4. Add an outside crate only with a reason in the pull request. `cargo-deny` checks licences and sources
    (`deny.toml`).
 5. Every crate inherits the workspace licence and lints: `license.workspace = true` and
-   `[lints] workspace = true` (ADR-0003, ADR-0007).
+   `[lints] workspace = true` (ADR-0003, ADR-0007). The cage copies the lints instead (ADR-0057).
 6. `xtask` uses only the standard library.
 7. No `unwrap` outside tests, no `dbg!`, no `todo!`.
 8. Put texts for people into `src/messaging/ui/locales` and name them with `tr!`. Use `field` for every
