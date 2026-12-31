@@ -69,7 +69,7 @@ mod tests {
     fn every_use_needs_a_reason_and_a_safety_comment() {
         let call = format!("let x = {KEYWORD} {{ f() }};");
         let good = format!("{ALLOW}a call\")]\n// SAFETY: f is fine.\n// More.\n{call}");
-        assert!(unexplained(&good).is_empty());
+        assert_eq!(unexplained(&good), [0_usize; 0]);
         let no_comment = format!("{ALLOW}a call\")]\n{call}");
         assert_eq!(unexplained(&no_comment), [2]);
         let no_allow = format!("fn g() {{}}\n// SAFETY: f is fine.\n{call}");
