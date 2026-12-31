@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Secret bytes that cannot be printed, copied or compared, and are erased when dropped. See ADR-0059.
+//! Secret bytes that cannot be printed, copied or compared, and are erased when dropped. See ADR-0063.
 //!
 //! Cloning does not compile:
 //!

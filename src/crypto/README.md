@@ -33,7 +33,7 @@ The only place with cryptographic code. Everything else uses the interface in `c
 - `Sessions::save` returns private keys. Only a `Vault` may keep them
   ([ADR-0021](../../docs/adr/0021-saved-data-is-sealed.md)).
 - Secrets are a `Secret` or another type that cannot be copied, compared or printed, and is erased when dropped
-  ([ADR-0059](../../docs/adr/0059-secrets-cannot-be-copied-or-printed.md)).
+  ([ADR-0063](../../docs/adr/0063-secrets-cannot-be-copied-or-printed.md)).
 - [LIBRARIES.md](LIBRARIES.md) names every primitive, its library, how far it was checked, and why we chose it.
 - Changes here need an owner's approval.
 

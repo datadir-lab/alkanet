@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Finds secret types that can be copied or printed, see ADR-0059.
+//! Finds secret types that can be copied or printed, see ADR-0063.
 
 /// Public types whose names sound secret, but that hold only public values.
 pub const PUBLIC_KEYS: [(&str, &str); 3] = [

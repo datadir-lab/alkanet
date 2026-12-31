@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Secrets show none of their bytes when printed for a log (ADR-0059).
+//! Secrets show none of their bytes when printed for a log (ADR-0063).
 
 use alkanet_crypto_core::{AnswerKey, Secret};
 

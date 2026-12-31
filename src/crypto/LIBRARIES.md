@@ -34,5 +34,5 @@ relying on them, and update this page with every version change in `Cargo.toml` 
 ## Secrets in memory
 
 Private keys and sessions leave this slice only as `Secret`, which cannot be copied or printed and is erased when
-dropped ([ADR-0059](../../docs/adr/0059-secrets-cannot-be-copied-or-printed.md)). Erasing uses `zeroize` 1.9.2
+dropped ([ADR-0063](../../docs/adr/0063-secrets-cannot-be-copied-or-printed.md)). Erasing uses `zeroize` 1.9.2
 (Apache-2.0 OR MIT), and is best effort.

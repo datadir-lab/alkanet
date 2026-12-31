@@ -3,7 +3,7 @@
 
 //! Protects requests to relays from everyone on the way, see ADR-0027.
 //!
-//! An [`AnswerKey`] cannot be cloned, compared or printed with `{}` (ADR-0059):
+//! An [`AnswerKey`] cannot be cloned, compared or printed with `{}` (ADR-0063):
 //!
 //! ```compile_fail
 //! let key = alkanet_crypto_core::AnswerKey::new([7; 32]);

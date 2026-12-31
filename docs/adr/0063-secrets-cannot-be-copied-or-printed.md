@@ -1,4 +1,4 @@
-# 0059. Secrets cannot be copied or printed
+# 0063. Secrets cannot be copied or printed
 
 - **Status:** Accepted
 - **Date:** 2026-12-31
