@@ -198,7 +198,8 @@ fn attacks() {
         _ => true,
     };
     if worked {
-        println!("{ESCAPED}");
+        // On a line of its own: with one test thread, the test runner has already printed the name on this line.
+        println!("\n{ESCAPED}");
     }
 }
 
