@@ -89,6 +89,7 @@ dependencies = [
  "rune",
  "rune-codecs",
  "rune-jpeg",
+ "zeroize",
 ]
 
 [[package]]
@@ -203,6 +204,7 @@ dependencies = [
  "alkanet-pictures-core",
  "landlock",
  "libc",
+ "libproc",
  "rustix",
  "seccompiler",
 ]
@@ -1188,6 +1190,17 @@ checksum = "d7c4b02199fee7c5d21a5ae7d8cfa79a6ef5bb2fc834d6e9058e89c825efdc55"
 dependencies = [
  "cfg-if",
  "windows-link 0.2.1",
+]
+
+[[package]]
+name = "libproc"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "564c269d134dc8276288e18bf00b30e7fe2136ff8f0974f9bf65477cd5ad82fe"
+dependencies = [
+ "bindgen",
+ "errno",
+ "libc",
 ]
 
 [[package]]
@@ -2656,6 +2669,9 @@ dependencies = [
  "alkanet-crypto-signal",
  "alkanet-messaging-core",
  "alkanet-messaging-disk",
+ "alkanet-relays-core",
+ "alkanet-routes-core",
+ "alkanet-routes-direct",
  "alkanet-routes-tor",
  "e2e-tests",
 ]

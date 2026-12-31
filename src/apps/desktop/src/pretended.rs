@@ -10,7 +10,7 @@ use alkanet_messaging_core::{
     Way,
 };
 use alkanet_messaging_ui::{
-    Account, Backend, Chat, ChatId, Draft, Look, Playing, Public, Unused, Visible, Wanted,
+    Account, Backend, Change, Chat, ChatId, Draft, Look, Playing, Public, Unused, Visible, Wanted,
 };
 use alkanet_routes_core::Mode;
 
@@ -48,6 +48,9 @@ const PLACES: [(&str, State); 3] = [
 ];
 
 const PUBLIC: &str = "alkanet-public:pretended";
+
+/// What someone types who got an invite from Ana: their name, the invite, Ana's name and a passphrase.
+pub const INVITED: [&str; 4] = ["Ben", "alkanet:pretended", "Ana", "seven quiet lanterns"];
 
 /// The seventh is from the public address.
 pub fn chat_id(number: u8) -> ChatId {
@@ -97,6 +100,7 @@ pub struct Pretended {
     pub chosen: Option<Look>,
     pub recording: Option<Draft>,
     pub playing: Option<Playing>,
+    pub change: Option<Change>,
 }
 
 impl Backend for Pretended {

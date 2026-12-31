@@ -12,6 +12,7 @@ mod habits;
 mod language_tests;
 mod notes;
 mod opening;
+mod passphrase;
 pub mod pictures;
 #[cfg(any(test, feature = "tools"))]
 mod pretended;
@@ -27,6 +28,8 @@ mod saved;
 #[cfg(any(test, feature = "tools"))]
 mod scenes;
 pub mod sound;
+#[cfg(any(test, feature = "tools"))]
+mod start_scenes;
 mod voice;
 mod voice_lines;
 #[cfg(test)]

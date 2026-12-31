@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! A new account that starts from an invite, at the relay of whoever made it. See ADR-0057.
+//! A new account that starts from an invite, at the relay of whoever made it. See ADR-0061.
 
 use crate::app::{App, Folder, PASSPHRASE, nowhere, start_relay};
 use crate::meeting::make_invite;

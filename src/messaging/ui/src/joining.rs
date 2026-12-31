@@ -2,7 +2,7 @@
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
 //! Starting from an invite: the new account uses the relay of whoever made it, so nobody has to find a relay
-//! first. See ADR-0057.
+//! first. See ADR-0061.
 
 use crate::parts::{accent, note};
 use crate::{Screen, tr};

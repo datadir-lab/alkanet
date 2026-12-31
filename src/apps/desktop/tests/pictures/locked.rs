@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! The locked-in program still does its work, and only the work it was started for. See ADR-0055.
+//! The locked-in program still does its work, and only the work it was started for. See ADR-0055 and ADR-0058.
 
 use super::photo::encode;
 use super::{MOST, helper};
 use alkanet_desktop::decoding;
 use alkanet_pictures_core::{Job, Trouble};
 #[cfg(target_os = "linux")]
-use alkanet_pictures_helper::{Kind, START};
+use alkanet_pictures_helper::START;
+use alkanet_pictures_helper::{Kind, command};
 use std::io::Write;
-use std::process::{Command, Stdio};
+#[cfg(target_os = "linux")]
+use std::process::Command;
+use std::process::Stdio;
 
 #[test]
 fn the_largest_phone_photo_is_cleaned_inside_the_lock() {
@@ -36,8 +39,10 @@ fn a_program_started_to_show_cleans_nothing() {
         &encode(8, 8, |_, _| [9; 3]),
     ]
     .concat();
-    let mut program = Command::new(env!("CARGO_BIN_EXE_alkanet"))
-        .args([decoding::ARGUMENT, "show"])
+    // Started as the app starts it, so that it is locked in on every system.
+    let app = std::path::Path::new(env!("CARGO_BIN_EXE_alkanet"));
+    let mut program = command(app, [decoding::ARGUMENT], Kind::Show)
+        .expect("the app can be locked in")
         .env_clear()
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

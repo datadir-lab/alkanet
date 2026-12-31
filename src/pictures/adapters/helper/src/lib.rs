@@ -4,19 +4,49 @@
 //! Decodes pictures in a separate program, so that a dangerous picture finds no keys and no chats. See ADR-0041.
 
 use alkanet_pictures_core::{Answer, Job, Pixels, Trouble};
+use std::ffi::OsStr;
 use std::ffi::OsString;
 use std::io::{Read, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::mpsc;
+use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 #[cfg(target_os = "linux")]
 mod linux;
 mod locked;
+#[cfg(target_os = "macos")]
+mod macos;
 
 pub use locked::{Kind, START, lock, locked_or_refused};
+
+/// How often the app looks at the memory of the program while it waits.
+const LOOK: Duration = Duration::from_millis(5);
+
+/// How the app starts the program for one kind of job. Tests use it too, so they prove the real way in.
+///
+/// On macOS the program starts inside a sandbox (ADR-0058): `sandbox-exec` starts it. Elsewhere it starts as it is.
+///
+/// # Errors
+/// If the program cannot be started inside its sandbox. Then it must not be started at all.
+pub fn command(
+    program: &Path,
+    arguments: impl IntoIterator<Item = impl AsRef<OsStr>>,
+    kind: Kind,
+) -> std::io::Result<Command> {
+    #[cfg(target_os = "macos")]
+    let mut command = {
+        let (sandbox, start) = macos::sandboxed(program)?;
+        let mut command = Command::new(sandbox);
+        command.args(start);
+        command
+    };
+    #[cfg(not(target_os = "macos"))]
+    let mut command = Command::new(program);
+    command.args(arguments).arg(kind.argument());
+    Ok(command)
+}
 
 /// The program that decodes. It is started once for each picture.
 #[derive(Clone, Debug)]
@@ -74,7 +104,8 @@ impl Helper {
     }
 
     fn ask(&self, job: Job, picture: Vec<u8>) -> Result<Answer, Trouble> {
-        let mut running = self.start(Kind::of(job)).ok_or(Trouble::Missing)?;
+        let kind = Kind::of(job);
+        let mut running = self.start(kind).ok_or(Trouble::Missing)?;
         let (mut input, output) = running.pipes().ok_or(Trouble::Missing)?;
         thread::spawn(move || {
             // The program may refuse before it has read everything.
@@ -90,17 +121,14 @@ impl Helper {
                 .read_to_end(&mut answer);
             let _ = tell.send(read.map(|_| answer));
         });
-        let answer = told.recv_timeout(self.patience);
-        let answer = answer.map_err(|_| Trouble::Slow)?;
+        let answer = running.wait(&told, self.patience, kind)?;
         job.check(&answer.map_err(|_| Trouble::Broken)?)
     }
 
     fn start(&self, kind: Kind) -> Option<Running> {
-        let mut command = Command::new(&self.program);
+        let mut command = command(&self.program, &self.arguments, kind).ok()?;
         // Settings of the system can hold secrets of other programs.
         command
-            .args(&self.arguments)
-            .arg(kind.argument())
             .env_clear()
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -114,6 +142,42 @@ impl Helper {
 struct Running(Child);
 
 impl Running {
+    /// Waits for the answer until patience runs out, or until the program takes more memory than its job may.
+    fn wait<T>(
+        &self,
+        told: &mpsc::Receiver<T>,
+        patience: Duration,
+        kind: Kind,
+    ) -> Result<T, Trouble> {
+        let end = Instant::now() + patience;
+        loop {
+            let left = end.saturating_duration_since(Instant::now());
+            match told.recv_timeout(left.min(LOOK)) {
+                Ok(answer) => return Ok(answer),
+                Err(RecvTimeoutError::Timeout) if self.too_big(kind) => {
+                    return Err(Trouble::TooLarge);
+                }
+                Err(RecvTimeoutError::Timeout) if !left.is_zero() => {}
+                Err(_) => return Err(Trouble::Slow),
+            }
+        }
+    }
+
+    /// macOS refuses a memory limit, so the app stops the program itself (ADR-0058). Elsewhere the system does.
+    #[cfg(target_os = "macos")]
+    fn too_big(&self, kind: Kind) -> bool {
+        macos::footprint(self.0.id()).is_some_and(|used| used > kind.limit())
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    #[allow(
+        clippy::unused_self,
+        reason = "the system limits the memory, see ADR-0055"
+    )]
+    const fn too_big(&self, _: Kind) -> bool {
+        false
+    }
+
     fn pipes(&mut self) -> Option<(impl Write + use<>, impl Read + use<>)> {
         Some((self.0.stdin.take()?, self.0.stdout.take()?))
     }

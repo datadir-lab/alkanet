@@ -273,11 +273,12 @@ impl App {
             .iter()
             .map(|chat| (&chat.name, chat.messages.len()));
         format!(
-            "{:?}, problem {:?}, open {}, chats {:?}",
+            "{:?}, problem {:?}, open {}, chats {:?}, refused by relays {}",
             screen.panel,
             screen.problem,
             screen.open.is_some(),
-            chats.collect::<Vec<_>>()
+            chats.collect::<Vec<_>>(),
+            crate::relay::refused()
         )
     }
 

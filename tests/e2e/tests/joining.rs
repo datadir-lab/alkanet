@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! A newcomer who starts from an invite, with the real relay and clients. See ADR-0057.
+//! A newcomer who starts from an invite, with the real relay and clients. See ADR-0061.
 
 use e2e_tests::process::Program;
 

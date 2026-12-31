@@ -7,8 +7,8 @@ use crate::parts::{note, problem, round_button};
 use crate::screen::{Panel, Screen};
 use crate::signs::BACK;
 use crate::{
-    about, chat, checking, forms, forwarding, introducing, invites, new_chat, opening, pictures,
-    public, sharing, telling, tr,
+    about, changing, chat, checking, forms, forwarding, introducing, invites, new_chat, opening,
+    pictures, public, sharing, telling, tr,
 };
 use alkanet_messaging_core::Standing;
 use rune::tok::Theme;
@@ -28,6 +28,7 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
         (Panel::Invite, _) => invites::invite(body, screen, theme),
         (Panel::NewInvite(invite), _) => invites::new_invite(body, invite, theme),
         (Panel::Me, _) => telling::me(body, screen, theme),
+        (Panel::NewPassphrase, _) => changing::view(body, screen, theme),
         (Panel::Public, _) => public::view(body, screen, theme),
         (Panel::Replace, _) => public::replace(body, theme),
         (Panel::GiveUp, _) => public::give_up(body, theme),
@@ -105,6 +106,7 @@ impl Panel {
                 | Self::Away
                 | Self::NewInvite(_)
                 | Self::Me
+                | Self::NewPassphrase
                 | Self::UseInvite
                 | Self::Public
                 | Self::Replace
@@ -116,7 +118,7 @@ impl Panel {
     const fn before(&self) -> Self {
         match self {
             Self::Invite | Self::UseInvite => Self::New,
-            Self::Public => Self::Me,
+            Self::Public | Self::NewPassphrase => Self::Me,
             Self::Replace | Self::GiveUp => Self::Public,
             Self::HowToCheck | Self::Introduce | Self::Delete | Self::Direct => Self::About,
             Self::Check(_) | Self::Different(_) => Self::HowToCheck,
