@@ -9,8 +9,6 @@ use alkanet_messaging_core::Way;
 use alkanet_messaging_ui::words::WORDS;
 use alkanet_messaging_ui::{Backend, Input, Panel, Purpose, Refusal, Screen, Start, Starting, tr};
 
-/// Looks like an invite, and is none.
-const INVITE: &str = "alkanet:AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 use std::path::Path;
 
 /// A name, and how to get from an empty screen to the scene.
@@ -248,7 +246,7 @@ fn pretended(locked: bool, is_alone: bool) -> Screen {
 /// What someone fills in who got an invite from Ana.
 fn fill_invite(screen: &mut Screen) {
     screen.name = rune::TextEdit::new("Ben");
-    screen.invite = rune::TextEdit::new(INVITE);
+    screen.invite = rune::TextEdit::new("alkanet:pretended");
     screen.contact_name = rune::TextEdit::new("Ana");
 }
 
