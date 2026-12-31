@@ -14,6 +14,8 @@ use std::time::Duration;
 #[cfg(target_os = "linux")]
 mod linux;
 mod locked;
+#[cfg(target_os = "macos")]
+mod macos;
 mod running;
 
 pub use locked::{Kind, START, lock, locked_or_refused};
@@ -75,7 +77,8 @@ impl Helper {
     }
 
     fn ask(&self, job: Job, picture: Vec<u8>) -> Result<Answer, Trouble> {
-        let mut running = self.start(Kind::of(job)).ok_or(Trouble::Missing)?;
+        let kind = Kind::of(job);
+        let mut running = self.start(kind).ok_or(Trouble::Missing)?;
         let (mut input, output) = running.pipes().ok_or(Trouble::Missing)?;
         thread::spawn(move || {
             // The program may refuse before it has read everything.
@@ -91,8 +94,7 @@ impl Helper {
                 .read_to_end(&mut answer);
             let _ = tell.send(read.map(|_| answer));
         });
-        let answer = told.recv_timeout(self.patience);
-        let answer = answer.map_err(|_| Trouble::Slow)?;
+        let answer = running.wait(&told, self.patience, kind)?;
         job.check(&answer.map_err(|_| Trouble::Broken)?)
     }
 

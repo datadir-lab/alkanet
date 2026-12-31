@@ -75,7 +75,7 @@ one crate only.
 - The entry on the program file and the profile (a registry entry and an empty folder) stay after the app ends. They
   name the app, never a person or a picture.
 - A machine with a manual loopback exemption for this AppContainer weakens only the network part.
-- Linux behaves as in ADR-0055. macOS is not locked in yet (#148).
+- Linux behaves as in ADR-0055, and macOS as in ADR-0058. The launch function `start` serves all three.
 
 ## Alternatives
 

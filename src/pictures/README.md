@@ -21,7 +21,9 @@ The program itself is part of the [desktop app](../apps/desktop/src/decoding.rs)
   ([ADR-0041](../../docs/adr/0041-pictures-are-decoded-in-their-own-program.md)).
 - The program is locked in before it reads a picture: on Linux by itself
   ([ADR-0055](../../docs/adr/0055-the-picture-decoder-is-locked-in-on-linux.md)), on Windows by the app that starts it
-  ([ADR-0057](../../docs/adr/0057-the-picture-decoder-is-locked-in-on-windows.md)). Only `adapters/cage` has `unsafe` code.
+  ([ADR-0057](../../docs/adr/0057-the-picture-decoder-is-locked-in-on-windows.md)), on macOS in a sandbox that the app
+  starts it in ([ADR-0058](../../docs/adr/0058-the-picture-decoder-is-locked-in-on-macos.md)). Only `adapters/cage` has
+  `unsafe` code.
 - Every answer is checked as if a dangerous picture had written it.
 - Only pixels go into a picture that we send.
 - Pictures travel inside the chat ([ADR-0040](../../docs/adr/0040-pictures-travel-inside-the-chat.md)).

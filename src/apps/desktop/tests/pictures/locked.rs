@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! The locked-in program still does its work, and only the work it was started for. See ADR-0055 and ADR-0057.
+//! The locked-in program still does its work, and only the work it was started for. See ADR-0055, ADR-0057
+//! and ADR-0058.
 
 use super::photo::encode;
 use super::{MOST, helper};

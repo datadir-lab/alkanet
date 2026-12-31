@@ -62,6 +62,7 @@ async-trait = "0.1.79"
 getrandom = "0.3.4"
 landlock = "0.4.8"
 libc = "0.2.192"
+libproc = "0.15.0"
 libcrux-ml-dsa = { version = "0.0.13", default-features = false, features = ["mldsa65"] }
 rand_core = "0.9.5"
 redb = "5.0.1"
@@ -295,5 +296,27 @@ opt-level = 3
 debug = false
 
 [profile.dev.package.zeroize]
+opt-level = 3
+debug = false
+
+# Pictures are decoded, made smaller and encoded pixel by pixel, about five times slower without optimisation. A test
+# cleans a 64-megapixel photo inside the lock with the patience of the app (ADR-0055), and a busy machine ran out of
+# it. The desktop app also puts a white sheet behind the photo and draws it in its tests. Our own crates keep their line
+# tables for panics.
+[profile.dev.package.alkanet-apps-desktop]
+opt-level = 1
+
+[profile.dev.package.alkanet-pictures-core]
+opt-level = 3
+
+[profile.dev.package.rune-codecs]
+opt-level = 3
+debug = false
+
+[profile.dev.package.rune-deflate]
+opt-level = 3
+debug = false
+
+[profile.dev.package.rune-jpeg]
 opt-level = 3
 debug = false
