@@ -6,6 +6,7 @@
 use crate::PATIENCE;
 use crate::authority;
 use crate::config::{AUTHORITY, EVERYONE, RELAY, client, service};
+use crate::control;
 use crate::program::{command, fetch, plain, run};
 use crate::service::Service;
 use e2e_tests::process::Program;
@@ -148,6 +149,17 @@ impl Network {
         let port = self.free_port();
         let settings = self.write(name, &client(port));
         Client { port, settings }
+    }
+
+    /// Like [`Network::client`], with a control port on `127.0.0.1` to read what it counted. Returns the port too.
+    ///
+    /// # Panics
+    /// If its settings cannot be written.
+    #[must_use]
+    pub fn counted_client(&self, name: &str) -> (Client, u16) {
+        let (port, control) = (self.free_port(), self.free_port());
+        let settings = self.write(name, &(client(port) + &control::settings(control)));
+        (Client { port, settings }, control)
     }
 
     #[must_use]
