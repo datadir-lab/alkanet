@@ -7,7 +7,6 @@ use alkanet_pictures_core::{Answer, Job, Pixels, Trouble};
 use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
@@ -15,8 +14,10 @@ use std::time::Duration;
 #[cfg(target_os = "linux")]
 mod linux;
 mod locked;
+mod running;
 
 pub use locked::{Kind, START, lock, locked_or_refused};
+pub use running::{Running, start};
 
 /// The program that decodes. It is started once for each picture.
 #[derive(Clone, Debug)]
@@ -96,42 +97,6 @@ impl Helper {
     }
 
     fn start(&self, kind: Kind) -> Option<Running> {
-        let mut command = Command::new(&self.program);
-        // Settings of the system can hold secrets of other programs.
-        command
-            .args(&self.arguments)
-            .arg(kind.argument())
-            .env_clear()
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null());
-        without_window(&mut command);
-        command.spawn().ok().map(Running)
+        start(&self.program, &self.arguments, kind).ok()
     }
 }
-
-/// Stops the program when we do not wait for it any more, whatever it is doing.
-struct Running(Child);
-
-impl Running {
-    fn pipes(&mut self) -> Option<(impl Write + use<>, impl Read + use<>)> {
-        Some((self.0.stdin.take()?, self.0.stdout.take()?))
-    }
-}
-
-impl Drop for Running {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
-
-#[cfg(windows)]
-fn without_window(command: &mut Command) {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    command.creation_flags(CREATE_NO_WINDOW);
-}
-
-#[cfg(not(windows))]
-const fn without_window(_: &mut Command) {}

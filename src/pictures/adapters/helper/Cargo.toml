@@ -17,6 +17,10 @@ libc.workspace = true
 rustix.workspace = true
 seccompiler.workspace = true
 
+# The program is started inside a job and an AppContainer on Windows, see ADR-0057.
+[target.'cfg(windows)'.dependencies]
+alkanet-pictures-cage.workspace = true
+
 [lints]
 workspace = true
 

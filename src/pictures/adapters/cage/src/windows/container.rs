@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Additional permissions: LICENSE-EXCEPTIONS.md
+
+//! The `AppContainer` of the program: its SID, derived from a name, and read access to the program file for it.
+
+use super::{text, win32};
+use std::ffi::{OsStr, c_void};
+use std::io;
+use std::path::Path;
+use std::ptr;
+use windows_sys::Win32::Foundation::LocalFree;
+use windows_sys::Win32::Security::Authorization::{
+    EXPLICIT_ACCESS_W, GRANT_ACCESS, GetNamedSecurityInfoW, SE_FILE_OBJECT, SetEntriesInAclW,
+    SetNamedSecurityInfoW, TRUSTEE_IS_SID, TRUSTEE_IS_WELL_KNOWN_GROUP, TRUSTEE_W,
+};
+use windows_sys::Win32::Security::Isolation::DeriveAppContainerSidFromAppContainerName;
+use windows_sys::Win32::Security::{ACL, DACL_SECURITY_INFORMATION, FreeSid, NO_INHERITANCE, PSID};
+use windows_sys::Win32::Storage::FileSystem::{FILE_GENERIC_EXECUTE, FILE_GENERIC_READ};
+
+/// The name of the `AppContainer`. It names the app, never a person or a picture.
+const NAME: &str = "alkanet.picture-decoder";
+
+/// The SID of the `AppContainer`. No profile is created, so nothing is left in the registry.
+pub struct Sid(PSID);
+
+impl Sid {
+    pub fn derive() -> io::Result<Self> {
+        let name = text::wide(OsStr::new(NAME))?;
+        let mut sid = ptr::null_mut();
+        #[allow(unsafe_code, reason = "a system call")]
+        // SAFETY: `name` ends with a zero, and `sid` is a place for the result.
+        let result =
+            unsafe { DeriveAppContainerSidFromAppContainerName(name.as_ptr(), &raw mut sid) };
+        if result < 0 || sid.is_null() {
+            return Err(io::Error::other(format!(
+                "no AppContainer SID: {result:#x}"
+            )));
+        }
+        Ok(Self(sid))
+    }
+
+    pub const fn raw(&self) -> PSID {
+        self.0
+    }
+}
+
+impl Drop for Sid {
+    fn drop(&mut self) {
+        #[allow(unsafe_code, reason = "a system call")]
+        // SAFETY: the SID came from `DeriveAppContainerSidFromAppContainerName`, which says to free it with
+        // `FreeSid`, and it is freed only here.
+        unsafe {
+            FreeSid(self.0);
+        }
+    }
+}
+
+/// Memory that the system allocated for us, freed with `LocalFree`.
+struct Local(*mut c_void);
+
+impl Drop for Local {
+    fn drop(&mut self) {
+        if !self.0.is_null() {
+            #[allow(unsafe_code, reason = "a system call")]
+            // SAFETY: the memory came from a system call that says to free it with `LocalFree`, and only here.
+            unsafe {
+                LocalFree(self.0);
+            }
+        }
+    }
+}
+
+/// Lets the `AppContainer` read and run this one file, and nothing else. A file that already has the entry is left as
+/// it is. Never the folder, and never all `AppContainers`.
+pub fn grant(program: &Path, sid: &Sid) -> io::Result<()> {
+    let path = text::wide(program.as_os_str())?;
+    let mut old: *mut ACL = ptr::null_mut();
+    let mut descriptor = ptr::null_mut();
+    #[allow(unsafe_code, reason = "a system call")]
+    // SAFETY: `path` ends with a zero, `old` and `descriptor` are places for the results, and the owner, the group
+    // and the SACL are not asked for.
+    let error = unsafe {
+        GetNamedSecurityInfoW(
+            path.as_ptr(),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION,
+            ptr::null_mut(),
+            ptr::null_mut(),
+            &raw mut old,
+            ptr::null_mut(),
+            &raw mut descriptor,
+        )
+    };
+    // `old` points into `descriptor`, which lives until the end.
+    let descriptor = Local(descriptor);
+    win32(error)?;
+    if old.is_null() {
+        // No list at all lets everyone in.
+        return Ok(());
+    }
+    let access = entry(sid);
+    let mut new: *mut ACL = ptr::null_mut();
+    #[allow(unsafe_code, reason = "a system call")]
+    // SAFETY: one valid entry whose SID lives in `sid`, `old` is a valid list inside `descriptor`, and `new` is a
+    // place for the result.
+    let error = unsafe { SetEntriesInAclW(1, &raw const access, old, &raw mut new) };
+    let new = Local(new.cast());
+    win32(error)?;
+    if same(old, new.0.cast()) {
+        return Ok(());
+    }
+    #[allow(unsafe_code, reason = "a system call")]
+    // SAFETY: `path` ends with a zero, `new.0` is a valid list, and only the DACL is set, so the others are null.
+    let error = unsafe {
+        SetNamedSecurityInfoW(
+            path.as_ptr(),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION,
+            ptr::null_mut(),
+            ptr::null_mut(),
+            new.0.cast(),
+            ptr::null(),
+        )
+    };
+    drop(descriptor);
+    win32(error)
+}
+
+/// Read and run, for this one SID, on this one file.
+fn entry(sid: &Sid) -> EXPLICIT_ACCESS_W {
+    EXPLICIT_ACCESS_W {
+        grfAccessPermissions: FILE_GENERIC_READ | FILE_GENERIC_EXECUTE,
+        grfAccessMode: GRANT_ACCESS,
+        grfInheritance: NO_INHERITANCE,
+        Trustee: TRUSTEE_W {
+            TrusteeForm: TRUSTEE_IS_SID,
+            TrusteeType: TRUSTEE_IS_WELL_KNOWN_GROUP,
+            ptstrName: sid.raw().cast(),
+            ..TRUSTEE_W::default()
+        },
+    }
+}
+
+/// Whether two access lists are the same, byte for byte.
+fn same(old: *const ACL, new: *const ACL) -> bool {
+    if new.is_null() {
+        return false;
+    }
+    #[allow(unsafe_code, reason = "reading two lists that the system wrote")]
+    // SAFETY: both point to valid lists, whose first `AclSize` bytes are readable while they live.
+    unsafe {
+        let bytes = |acl: *const ACL| {
+            std::slice::from_raw_parts(acl.cast::<u8>(), usize::from((*acl).AclSize))
+        };
+        bytes(old) == bytes(new)
+    }
+}
