@@ -98,6 +98,7 @@ impl Job {
             (_, REFUSED) => Err(match content {
                 [1] => Trouble::Unknown,
                 [2] => Trouble::TooLarge,
+                [4] => Trouble::Missing,
                 _ => Trouble::Broken,
             }),
             _ => Err(Trouble::Broken),
@@ -129,7 +130,9 @@ impl Answer {
                 let reason = match trouble {
                     Trouble::Unknown => 1,
                     Trouble::TooLarge => 2,
-                    Trouble::Broken | Trouble::Slow | Trouble::Missing => 3,
+                    Trouble::Broken | Trouble::Slow => 3,
+                    // The program could not lock itself in (ADR-0055).
+                    Trouble::Missing => 4,
                 };
                 [REFUSED, reason].to_vec()
             }
@@ -163,6 +166,8 @@ mod tests {
         assert_eq!(SHOW.check(&shown(2, 1).to_bytes()), Ok(shown(2, 1)));
         let refused = Answer::Refused(Trouble::TooLarge).to_bytes();
         assert_eq!(SHOW.check(&refused), Err(Trouble::TooLarge));
+        let missing = Answer::Refused(Trouble::Missing).to_bytes();
+        assert_eq!(CLEAN.check(&missing), Err(Trouble::Missing));
     }
 
     #[test]

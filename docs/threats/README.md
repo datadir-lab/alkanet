@@ -133,7 +133,8 @@ From [first contact in practice](../research/13-first-contact.md).
 | T116 | Change a picture after it was shown, or put one in the place of a message | What arrived first stays | Tested: `a_picture_cannot_be_exchanged_piece_by_piece`, `a_picture_cannot_take_the_place_of_a_message` |
 | T117 | See as a relay that a picture was sent, and how large it is | The content is encrypted like any message, but several large envelopes come in a row | Not solved: always sending the most pieces would make every picture slow |
 | T118 | Get at keys and chats with a dangerous picture | Pictures are decoded in a program of their own, which has neither. Only pictures like ours are decoded, and every answer is checked | Tested: `only_pictures_like_ours_are_decoded`, `a_picture_that_claims_to_be_huge_is_refused`, `damaged_pictures_do_not_stop_the_program`, `a_program_that_crashes_gives_no_picture`, `a_dishonest_answer_is_refused`, `the_program_learns_nothing_from_the_surroundings` |
-| T119 | Take over that program, and read files or use the network from there | None yet. It has the rights of the person who runs the app | Planned: #148 |
+| T119 | Take over that program on Linux, and read or create files, connect, start programs or take memory from there | Before it reads the picture, it gives up these rights: a memory limit, no files and no network (Landlock), and only the system calls that decoding uses (seccomp). If it cannot, it decodes nothing | Tested: `a_program_that_was_taken_over_cannot_get_out`, `a_program_that_cannot_lock_itself_in_decodes_nothing`, `a_locked_in_program_still_runs` |
+| T158 | Take over that program on macOS or Windows, and read files or use the network from there | None yet. It has the rights of the person who runs the app | Planned: #148 |
 | T120 | Block the app with a picture that takes forever, or fill its memory | The program is stopped, and only as much is read as an honest answer can have | Tested: `a_program_that_never_answers_is_stopped`, `a_program_cannot_fill_our_memory` |
 | T121 | Keep getting new pictures of someone | Profile pictures do not exist yet | Planned: #125 |
 | T122 | Guess from the size of a voice message what was said | One second always takes the same number of bytes, and only whole seconds are sent. The length stays visible | Tested: `the_size_depends_only_on_the_length` |
@@ -172,3 +173,13 @@ From [first contact in practice](../research/13-first-contact.md).
 | T155 | Add a device or see the recovery phrase on an unlocked device | Both do not exist yet. They need the passphrase again | Planned: #103 |
 | T156 | Photograph the screen, or record it with another program | None on computers yet | Not solved: the app cannot stop a camera, or a program with the rights of the person |
 | T157 | Read parts of keys from freed or swapped memory | Keys are not overwritten everywhere | Not solved: the system can keep old copies, so a locked app protects less than a computer that is switched off |
+
+## Groups
+
+| ID | Attack | Defence | State |
+|---|---|---|---|
+| T160 | Send different messages to different members | Each message names the last ones its author saw, and the others see a note | Planned: #35 |
+| T161 | Put someone into a group without asking | People are invited and agree first | Planned: #35 |
+| T162 | Remove a member and have them add others during a split | Removal wins, and additions by a removed member do not count | Planned: #36 |
+| T163 | Take over a group by removing the other owners | Removing an owner needs two other owners | Planned: #36 |
+| T164 | Learn who belongs to a group from the files they fetch | Separate IDs and keys for each member, unused IDs, another relay over Tor | Not solved: a relay still sees how often and when a file is fetched |
