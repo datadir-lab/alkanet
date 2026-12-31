@@ -1,4 +1,4 @@
-# 0056. We choose who sees our picture
+# 0062. We choose who sees our picture
 
 - **Status:** Accepted
 - **Date:** 2026-12-31

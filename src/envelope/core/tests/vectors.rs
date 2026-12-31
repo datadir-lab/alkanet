@@ -78,7 +78,7 @@ fn pieces_keep_their_bytes() {
     }
 }
 
-/// Kind 19, see ADR-0056. It always fills the largest size.
+/// Kind 19, see ADR-0062. It always fills the largest size.
 #[test]
 fn a_picture_of_the_author_keeps_its_bytes() {
     let id = EventId(std::array::from_fn(|index| u8::try_from(index).unwrap()));

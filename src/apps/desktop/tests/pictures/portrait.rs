@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Our picture for contacts, and theirs for us. See ADR-0056.
+//! Our picture for contacts, and theirs for us. See ADR-0062.
 
 use crate::photo::{SECRET, encode, holds, photo};
 use crate::{ask, helper};

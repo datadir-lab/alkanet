@@ -124,7 +124,7 @@ pub enum Body {
     Once(Box<Self>),
     /// A text or piece that someone else wrote.
     Forwarded(Box<Self>),
-    /// The picture of the author, a JPEG, for this contact only. Empty if they should forget it (ADR-0056).
+    /// The picture of the author, a JPEG, for this contact only. Empty if they should forget it (ADR-0062).
     Portrait(Vec<u8>),
     /// From a newer version. The sender wrote the fallback text for this case.
     Unknown {

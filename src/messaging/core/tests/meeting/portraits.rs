@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Who gets our picture, and what a picture from someone else can do. See ADR-0056.
+//! Who gets our picture, and what a picture from someone else can do. See ADR-0062.
 
 use crate::blocked::contradiction;
 use crate::board::{ask_for, opened};

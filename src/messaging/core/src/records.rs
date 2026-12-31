@@ -125,7 +125,7 @@ pub enum Part {
     Piece(Identity, u64, u8),
     /// What was said about a message, by its position.
     Notes(Identity, u64),
-    /// The picture of a contact. It is kept like a piece (ADR-0054, ADR-0056).
+    /// The picture of a contact. It is kept like a piece (ADR-0054, ADR-0062).
     Portrait(Identity),
 }
 

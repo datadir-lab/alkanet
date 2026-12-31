@@ -22,7 +22,7 @@ const TRIES: [(u32, u8); 5] = [
     (1024, 60),
     (640, 50),
 ];
-/// Our picture for contacts: smaller and coarser, until it fits (ADR-0056).
+/// Our picture for contacts: smaller and coarser, until it fits (ADR-0062).
 const PORTRAIT_TRIES: [(u32, u8); 6] = [
     (PORTRAIT_SIDE, 85),
     (PORTRAIT_SIDE, 70),

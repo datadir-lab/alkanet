@@ -75,7 +75,7 @@ pub struct Contact {
     /// The name that we told them, which is empty if we told none. `None` if they became a contact before we kept
     /// track of it.
     pub told: Option<String>,
-    /// Which of our pictures they have (ADR-0056).
+    /// Which of our pictures they have (ADR-0062).
     pub given_picture: Given,
     /// When they gave us the picture that we keep, by their clock. `None` if we keep none.
     pub portrait: Option<u64>,

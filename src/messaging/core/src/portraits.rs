@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Choosing who gets our picture, and keeping the pictures of others. See ADR-0056.
+//! Choosing who gets our picture, and keeping the pictures of others. See ADR-0062.
 
 use crate::client::{Client, CommandError};
 use crate::contact::Contact;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! The picture of the author, for the contacts whom they chose. See ADR-0056.
+//! The picture of the author, for the contacts whom they chose. See ADR-0062.
 
 use crate::bytes::FormatError;
 use crate::event::Body;

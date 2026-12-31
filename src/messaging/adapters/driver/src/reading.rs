@@ -32,7 +32,7 @@ impl<S: Sessions + Send + 'static> Reader<S> {
         shared.act_with(|client, store, _| bytes(client, store, (with, of)))?
     }
 
-    /// The picture that a contact gave us (ADR-0056). `None` if there is none, or the device is gone or locked.
+    /// The picture that a contact gave us (ADR-0062). `None` if there is none, or the device is gone or locked.
     #[must_use]
     pub fn read_picture_of(&self, with: Identity) -> Option<Vec<u8>> {
         let shared = self.0.upgrade()?;

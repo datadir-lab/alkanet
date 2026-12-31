@@ -2,7 +2,7 @@
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
 //! Pictures of people. Apps show them without a tap, so they are checked before anything decodes them. See
-//! ADR-0056.
+//! ADR-0062.
 
 /// The longest side of a picture of a person, in pixels.
 pub const PORTRAIT_SIDE: u32 = 512;

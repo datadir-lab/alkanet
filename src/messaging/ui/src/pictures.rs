@@ -20,7 +20,7 @@ use std::path::Path;
 pub enum Size {
     InChat,
     Large,
-    /// The picture of a person, in a small round place (ADR-0056).
+    /// The picture of a person, in a small round place (ADR-0062).
     Face,
 }
 
@@ -56,7 +56,7 @@ pub trait Album {
     /// If it is not ready, or the contact is unknown or blocked.
     fn send_chosen(&mut self, to: ChatId, is_once: bool) -> Result<(), String>;
 
-    /// The picture that a contact gave us, decoded for a small round place (ADR-0056). `None` if there is none
+    /// The picture that a contact gave us, decoded for a small round place (ADR-0062). `None` if there is none
     /// to show, so that the letter stays.
     fn face(&self, _chat: ChatId, _given_at: u64) -> Option<Look> {
         None

@@ -155,7 +155,7 @@ pub fn avatar(name: &str, color: usize, size: f32) -> El {
 }
 
 /// A picture that someone gave us, inside a ring in the colour of their identity, so that a copy of another
-/// contact's picture does not look the same (ADR-0056). Their letter if there is no picture.
+/// contact's picture does not look the same (ADR-0062). Their letter if there is no picture.
 pub fn face(name: &str, color: usize, size: f32, picture: Option<&Pixels>) -> El {
     let Some(picture) = picture else {
         return avatar(name, color, size);

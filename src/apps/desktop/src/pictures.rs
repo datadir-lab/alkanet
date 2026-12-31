@@ -42,7 +42,7 @@ pub(crate) enum Task {
     /// Read in this thread, so that the screen does not wait for the disk (ADR-0054).
     Show(Key, Source),
     Prepare(u64, PathBuf),
-    /// Our own picture, from a file (ADR-0056). The answer is kept under the key.
+    /// Our own picture, from a file (ADR-0062). The answer is kept under the key.
     Run(Key, Job),
 }
 

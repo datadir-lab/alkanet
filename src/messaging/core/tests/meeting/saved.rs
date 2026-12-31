@@ -115,7 +115,7 @@ fn contacts_from_before_people_had_to_agree_stay_contacts() {
     assert_eq!(ana.client.open_invites(), []);
 }
 
-/// Nobody can tell which of our pictures a contact from before has, see ADR-0056.
+/// Nobody can tell which of our pictures a contact from before has, see ADR-0062.
 #[test]
 fn contacts_and_profiles_from_before_pictures_have_none() {
     let (mut ana, _) = ana_and_ben();

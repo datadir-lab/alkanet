@@ -36,7 +36,7 @@ pub struct Chat {
     pub mode: Mode,
     /// The name that we told them, empty for none, or `None` if we do not know.
     pub told: Option<String>,
-    /// Which of our pictures they have (ADR-0056).
+    /// Which of our pictures they have (ADR-0062).
     pub given_picture: Given,
     /// When they gave us the picture that we keep, or `None`.
     pub portrait: Option<u64>,

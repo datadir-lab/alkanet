@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Enforces ADR-0036, ADR-0037, ADR-0038, ADR-0040, ADR-0054 and ADR-0056.
+//! Enforces ADR-0036, ADR-0037, ADR-0038, ADR-0040, ADR-0054 and ADR-0062.
 
 use architecture_tests::boundary::missing_tests;
 use architecture_tests::source::files;
@@ -101,5 +101,5 @@ fn attacks_with_pictures_of_people_are_tested() {
         "nothing_hidden_in_a_profile_picture_is_sent",
     ];
     let missing = missing_tests(&files("src", ".rs"), &required);
-    assert!(missing.is_empty(), "ADR-0056: src lacks {missing:?}");
+    assert!(missing.is_empty(), "ADR-0062: src lacks {missing:?}");
 }

@@ -2,7 +2,7 @@
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
 //! Pictures of people: ours, and those that contacts gave us. Both are decoded in the program that decodes
-//! pictures, never here. See ADR-0056.
+//! pictures, never here. See ADR-0062.
 
 use crate::errors::explain;
 use crate::pictures::{Job, KEPT, Key, LARGEST_FILE, Task, for_screen, open};

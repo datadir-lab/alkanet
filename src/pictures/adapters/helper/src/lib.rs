@@ -65,7 +65,7 @@ impl Helper {
         }
     }
 
-    /// Encodes a file of our own again as our picture for contacts (ADR-0056).
+    /// Encodes a file of our own again as our picture for contacts (ADR-0062).
     ///
     /// # Errors
     /// If it is no picture, or cannot be used.

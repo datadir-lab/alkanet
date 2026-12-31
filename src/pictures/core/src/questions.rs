@@ -15,7 +15,7 @@ pub enum Job {
     /// Decode a picture from a chat. The longer side has at most this many pixels.
     Show { longest: u32 },
     /// Encode a file of our own again as our picture for contacts: upright, a square from the middle, at most
-    /// 512 pixels and this many bytes (ADR-0056).
+    /// 512 pixels and this many bytes (ADR-0062).
     Portrait { most: u32 },
 }
 
