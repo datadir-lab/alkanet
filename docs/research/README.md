@@ -24,6 +24,7 @@ and LoRa use is designed into the format from the start. No browser client for n
 | [12-account-takeover.md](12-account-takeover.md) | How attackers get into messenger accounts |
 | [13-first-contact.md](13-first-contact.md) | How people meet, false names, and what others learn |
 | [14-familiar-features.md](14-familiar-features.md) | What people know from WhatsApp, and what of it costs protection |
+| [15-curve-exposure.md](15-curve-exposure.md) | Where the elliptic-curve announcement of December 2026 would hit us, Tor and our dependencies |
 
 Each report labels facts, inferences and unverified claims. Read those labels before relying on a
 claim, especially ones that rest only on search excerpts.
@@ -66,7 +67,7 @@ claim, especially ones that rest only on search excerpts.
 
 - **Elliptic curves.** Weaknesses in unnamed deployed cryptography were announced on 5 December
   2026. Use hybrid post-quantum encryption, plan post-quantum identities, and keep algorithms
-  replaceable. Exposure of Tor and other dependencies still needs checking.
+  replaceable. Exposure of our code, Tor and other dependencies: [15-curve-exposure.md](15-curve-exposure.md).
 - **LoRa can reveal location.** Keep transmission off by default. No measured evidence of delivery
   during a shutdown was found.
 - **Developer liability** is unsettled.

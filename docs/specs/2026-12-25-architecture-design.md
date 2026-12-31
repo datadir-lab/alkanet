@@ -287,4 +287,6 @@ Each step gets its own detailed spec, and is a
 - Group encryption, after the partition test
 - Legal identity for app signing
 - Rune on real Android devices: keyboards, screen reader, battery
-- How exposed Tor and other dependencies are to the recent elliptic-curve concerns
+- How exposed Tor and other dependencies are to the recent elliptic-curve concerns: assessed in
+  [research 15](../research/15-curve-exposure.md), with the gaps in [#202](https://github.com/datadir-lab/alkanet/issues/202) to
+  [#205](https://github.com/datadir-lab/alkanet/issues/205)

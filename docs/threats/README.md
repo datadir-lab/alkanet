@@ -89,6 +89,8 @@ side: it holds everything the attacker would have. Passing tests are not a secur
 | T79 | Record requests and send them again, to delete messages | Each envelope has its own number, also after a restart of the relay | Tested: `repeated_requests_do_not_delete_new_messages`, `numbers_do_not_repeat_after_a_restart` |
 | T80 | Exchange the Tor program that comes with the app, or put a library next to it | The folder must hold exactly the pinned files before each start | Tested: `a_program_that_is_not_the_pinned_one_is_never_started`, `a_changed_missing_or_additional_file_is_noticed` |
 | T81 | Publish a false Tor program under our pinned version | Our hashes are compared with the signed list of the Tor Project, and new versions are noticed daily | Tested: `the_pinned_tor_is_compared_with_the_signed_list` |
+| T159 | Record requests to relays now, and read the secrets of mailboxes after Curve25519 falls, classically or with a quantum computer | None yet. Requests are encrypted to a Curve25519 key only, see `docs/research/15-curve-exposure.md` | Planned: #202 |
+| T160 | Pretend to be a relay or an onion service after Curve25519 falls | None yet. Relay keys, Tor circuits and onion addresses rest on Curve25519 and Ed25519, see `docs/research/15-curve-exposure.md` | Planned: #202, #205 |
 
 ## Strangers, false names and what others learn about us
 
