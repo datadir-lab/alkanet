@@ -3,6 +3,7 @@
 
 //! Locking the app, by hand or after a pause, and what the list of chats shows. See ADR-0049.
 
+use crate::changing::open_button;
 use crate::parts::{accent, note, quiet_button, round_button, section};
 use crate::screen::Screen;
 use crate::signs::LOCK;
@@ -28,6 +29,11 @@ impl Screen {
         let Some(backend) = &self.backend else {
             return;
         };
+        // The change of the passphrase would go on without anybody to see how it ends.
+        if matches!(self.change, Some(crate::Change::Running(..))) {
+            self.problem = Some(tr!("change.wait").to_owned());
+            return;
+        }
         // They would be lost.
         if let Some(reason) = backend.problem() {
             self.problem = Some(tr!("lock.unsaved", reason = reason));
@@ -121,4 +127,6 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
         .child(pauses)
         .child(note(tr!("lock.list"), theme))
         .child(row().child(hiding))
+        .child(note(tr!("change.short"), theme))
+        .child(row().child(open_button(theme)))
 }

@@ -89,6 +89,7 @@ dependencies = [
  "rune",
  "rune-codecs",
  "rune-jpeg",
+ "zeroize",
 ]
 
 [[package]]
