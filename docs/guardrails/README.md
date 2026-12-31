@@ -32,6 +32,7 @@ The rules themselves, by topic, are in the guides beside this file; `AGENTS.md` 
 | Texts of screens can be translated | ADR-0034 | `tests/architecture/tests/screens.rs`, a test in `src/apps/desktop` |
 | Forms use the one field that explains what is wrong | ADR-0035 | `tests/architecture/tests/screens.rs` |
 | Checks say how long they take, stay below five minutes, and test what a change can break | ADR-0033 | `cargo xtask gate`, `tests/architecture/tests/repository.rs`, tests in `xtask` |
+| A test program that hangs is stopped after six minutes and named; the test relay cannot block or stop | ADR-0060 | `tests/architecture/tests/repository.rs`, tests in `xtask` and `src/apps/desktop` |
 | An introduction needs both people, and is no check | ADR-0037 | `tests/architecture/tests/meeting.rs`, which requires tests in `src/messaging/core` |
 | A public address leads only to its owner, and lets nobody in | ADR-0038 | `tests/architecture/tests/meeting.rs`, which requires tests in `src` |
 | Nobody learns our name unless we choose it | ADR-0036 | `tests/architecture/tests/meeting.rs`, which requires tests in `src/messaging/core` |

@@ -88,3 +88,4 @@ A test keeps this list complete.
 | [0057](0057-looks-slow-down-while-a-mailbox-is-empty.md) | Looks slow down while a mailbox is empty | Accepted |
 | [0058](0058-the-picture-decoder-is-locked-in-on-macos.md) | The picture decoder is locked in on macOS | Accepted |
 | [0059](0059-the-picture-decoder-is-locked-in-on-windows.md) | The picture decoder is locked in on Windows | Accepted |
+| [0060](0060-a-hung-test-program-is-stopped-and-named.md) | A hung test program is stopped and named | Accepted |
