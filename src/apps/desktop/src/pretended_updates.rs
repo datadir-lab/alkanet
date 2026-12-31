@@ -3,8 +3,9 @@
 
 //! Pretended updates, for pictures of the Updates page. See ADR-0056.
 
-use crate::pretended::{OURS, Pretended, UPDATES, chat_id};
+use crate::pretended::{OURS, Pretended, UPDATES, chat_id, message};
 use alkanet_envelope_core::EventId;
+use alkanet_messaging_core::State;
 use alkanet_messaging_ui::{ChatId, Shown, Updating};
 
 /// How far the pretended person got.
@@ -13,7 +14,7 @@ pub enum Stage {
     /// Nobody is chosen yet.
     #[default]
     Nobody,
-    /// Two are chosen.
+    /// Three are chosen, and more could be.
     Choosing,
     /// Three are chosen, and two updates are written.
     Writing,
@@ -33,7 +34,13 @@ fn update(number: u8, from: Option<(u8, &str)>, text: &str) -> Shown {
         age: u64::from(number) * 37,
         left: 24 * 60 - u64::from(number) * 37,
         text: text.to_owned(),
-        is_picture: text.is_empty(),
+        picture: text.is_empty().then(|| {
+            let chat = from.map_or(1, |(chat, _)| chat);
+            (
+                chat_id(chat),
+                message((chat, number), 0, &("", State::Received)),
+            )
+        }),
         delivered: 0,
         sent_to: if from.is_none() { 3 } else { 0 },
     }
@@ -59,7 +66,7 @@ impl Updating for Pretended {
     fn audience(&self) -> Vec<ChatId> {
         match self.stage {
             Stage::Nobody => Vec::new(),
-            Stage::Choosing => vec![chat_id(1), chat_id(5)],
+            // The same three everywhere, so that the pictures agree.
             _ => vec![chat_id(1), chat_id(2), chat_id(5)],
         }
     }

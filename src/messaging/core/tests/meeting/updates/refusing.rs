@@ -6,7 +6,7 @@
 use super::{deliver, four, posted, shown};
 use crate::people::{ANA, Someone, body, from_ana, meet};
 use alkanet_crypto_core::Identity;
-use alkanet_envelope_core::{About, Body};
+use alkanet_envelope_core::{About, Body, Envelope};
 use alkanet_messaging_core::{CommandError, MAX_CHOSEN};
 
 /// Nobody can keep an update by passing it on, answering, reacting or changing it.
@@ -102,28 +102,47 @@ fn more_than_the_most_chosen_is_refused() {
 /// Hiding is local: none of their updates is shown, and nothing goes back to them.
 #[test]
 fn hiding_a_contact_shows_none_of_theirs_and_tells_them_nothing() {
-    let [mut ana, mut ben, mut eve, mut dan] = four();
+    let [mut ana, mut ben, mut eve, _] = four();
     assert_eq!(ben.client.hide_updates(ANA, true), Ok(()));
     posted(&mut ana);
-    deliver(&mut ana, &mut [&mut ben, &mut eve, &mut dan]);
+    let sent = ana.exchange(Vec::new());
+    let from_ben = everything_sent(&mut ben, sent.clone());
+    let from_eve = everything_sent(&mut eve, sent);
     assert_eq!(shown(&ben), []);
-    assert_eq!(ben.exchange(Vec::new()), []);
+    assert_eq!(from_ben, [], "nothing goes back to them");
     assert_eq!(shown(&eve).len(), 1);
+    assert!(
+        from_eve
+            .iter()
+            .any(|one| matches!(body(one), Body::Delivered(_)))
+    );
+}
+
+/// What someone sends while they receive these envelopes, and for a while after.
+fn everything_sent(who: &mut Someone, incoming: Vec<Envelope>) -> Vec<Envelope> {
+    let mut sent = who.exchange(incoming);
+    let _ = shown(who);
+    sent.extend(who.exchange(Vec::new()));
+    sent
 }
 
 /// Looking at an update sends nothing. Only "delivered" goes back, as for messages, if that is allowed.
 #[test]
 fn looking_at_an_update_sends_nothing() {
-    let [mut ana, mut ben, mut eve, mut dan] = four();
+    let [mut ana, mut ben, mut eve, _] = four();
     assert_eq!(ben.client.set_receipts(ANA, false), Ok(()));
     posted(&mut ana);
-    deliver(&mut ana, &mut [&mut ben, &mut eve, &mut dan]);
+    let sent = ana.exchange(Vec::new());
+    let mut from_ben = ben.exchange(sent.clone());
     assert_eq!(shown(&ben).len(), 1);
     assert_eq!(ben.client.mark_read(ANA), Ok(()));
-    assert_eq!(ben.exchange(Vec::new()), []);
-    let back = eve.exchange(Vec::new());
+    from_ben.extend(ben.exchange(Vec::new()));
+    assert_eq!(from_ben, [], "neither seen nor delivered");
+    let from_eve = everything_sent(&mut eve, sent);
+    assert_ne!(from_eve, []);
     assert!(
-        back.iter()
+        from_eve
+            .iter()
             .all(|one| matches!(body(one), Body::Delivered(_)))
     );
 }

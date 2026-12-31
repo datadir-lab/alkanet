@@ -380,7 +380,6 @@
   "updates.limits": "Updates disappear on every device after one day. Each person gets their own copy and does not learn who else got it. Nobody is told who looked. Someone can still photograph the screen.",
   "updates.you": "You",
   "updates.left": "gone in {{hours}} h",
-  "updates.a-picture": "Picture",
   "updates.got": "Got it: {{got}} of {{of}}",
   "updates.take-back": "Take back",
   "updates.hide": "Hide their updates",

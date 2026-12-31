@@ -117,4 +117,36 @@ mod tests {
         queue.remove(|message| *message == 1);
         assert_eq!(queue.next_allowed(&[Fast]), Some((&2, Fast)));
     }
+
+    /// A message that is not ready yet, such as an update that waits by chance, does not hold back later ones.
+    #[test]
+    fn a_message_that_is_not_ready_does_not_hold_back_later_ones() {
+        let queue = queue(&[(1, Fast), (2, Fast), (3, Fast)]);
+        let ready = |message: &u8| *message != 1;
+        assert_eq!(queue.next_ready(&[Fast], ready), Some((&2, Fast)));
+        assert_eq!(queue.next_ready(&[Fast], |_: &u8| false), None);
+    }
+
+    #[test]
+    fn when_all_are_ready_the_order_stays() {
+        let mut queue = queue(&[(1, Fast), (2, Fast)]);
+        assert_eq!(queue.next_ready(&[Fast], |_: &u8| true), Some((&1, Fast)));
+        queue.remove(|message| *message == 1);
+        assert_eq!(queue.next_ready(&[Fast], |_: &u8| true), Some((&2, Fast)));
+    }
+
+    #[test]
+    fn a_ready_message_still_waits_for_an_allowed_route() {
+        let queue = queue(&[(1, Private), (2, Fast)]);
+        assert_eq!(
+            queue.next_ready(&[Fast], |_: &u8| true),
+            None,
+            "nothing overtakes it"
+        );
+        assert_eq!(queue.next_ready(&[], |_: &u8| true), None);
+        assert_eq!(
+            queue.next_ready(&[Private], |_: &u8| true),
+            Some((&1, Private))
+        );
+    }
 }

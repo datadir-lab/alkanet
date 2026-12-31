@@ -86,7 +86,7 @@ fn attached(text: &str) -> Option<Attachment> {
     Attachment::whole(media, b"pretended")
 }
 
-fn message((chat, index): (u8, u8), age: u64, (text, state): &(&str, State)) -> Message {
+pub fn message((chat, index): (u8, u8), age: u64, (text, state): &(&str, State)) -> Message {
     Message {
         id: EventId([index; 16]),
         at: (NOW - age) * 60_000,

@@ -8,6 +8,7 @@ use crate::chat_id::ChatId;
 use crate::screen::{Panel, Screen};
 use crate::tr;
 use alkanet_envelope_core::EventId;
+use alkanet_messaging_core::Message;
 use rune::{FileDialogOptions, TextEdit, Tx};
 use std::path::Path;
 
@@ -24,7 +25,8 @@ pub struct Shown {
     pub left: u64,
     /// Empty if it is a picture.
     pub text: String,
-    pub is_picture: bool,
+    /// The chat and the message there that holds the picture, if it is one.
+    pub picture: Option<(ChatId, Message)>,
     /// Of ours: how many of the chosen contacts got it, and how many were chosen.
     pub delivered: usize,
     pub sent_to: usize,

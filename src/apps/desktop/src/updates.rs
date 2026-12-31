@@ -6,7 +6,7 @@
 use crate::errors::explain;
 use crate::running::Running;
 use alkanet_envelope_core::EventId;
-use alkanet_messaging_core::{CommandError, Update};
+use alkanet_messaging_core::{CommandError, Message, Update};
 use alkanet_messaging_ui::{Account, ChatId, Shown, Updating, tr};
 
 /// Updates belong to the private account. A public address has no contacts to choose.
@@ -18,7 +18,14 @@ fn private(with: ChatId) -> Result<ChatId, String> {
     }
 }
 
-fn shown(update: Update, name: String, now: u64) -> Shown {
+fn private_chat(with: alkanet_crypto_core::Identity) -> ChatId {
+    ChatId {
+        account: Account::Private,
+        with,
+    }
+}
+
+fn shown(update: Update, name: String, now: u64, picture: Option<(ChatId, Message)>) -> Shown {
     Shown {
         id: update.id,
         from: update.from.map(|with| ChatId {
@@ -28,7 +35,7 @@ fn shown(update: Update, name: String, now: u64) -> Shown {
         name,
         age: now.saturating_sub(update.at) / 60_000,
         left: update.ends_at.saturating_sub(now) / 60_000,
-        is_picture: update.attachment.is_some(),
+        picture,
         text: update.text,
         delivered: update.delivered,
         sent_to: update.sent_to,
@@ -42,7 +49,13 @@ impl Updating for Running {
             let named = updates.map(|update| {
                 let contact = update.from.and_then(|from| client.contacts().get(&from));
                 let name = contact.map_or_else(String::new, |contact| contact.name.clone());
-                shown(update, name, moment.now)
+                let (with, copy) = update.place;
+                let chat = client.contacts().get(&with);
+                let message = chat.and_then(|chat| chat.messages.iter().find(|one| one.id == copy));
+                let picture = message
+                    .filter(|message| message.attachment.is_some())
+                    .map(|message| (private_chat(with), message.clone()));
+                shown(update, name, moment.now, picture)
             });
             named.collect()
         })

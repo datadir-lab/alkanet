@@ -6,7 +6,7 @@
 use crate::chats::ago;
 use crate::fields::field;
 use crate::inputs::Input;
-use crate::parts::{button, heading, note, pill, quiet_button, section};
+use crate::parts::{button, heading, note, quiet_button, section};
 use crate::screen::{Panel, Screen};
 use crate::updates::{Shown, choose_picture};
 use crate::{tr, tr_count};
@@ -56,7 +56,7 @@ fn view(body: El, screen: &Screen, theme: &Theme) -> El {
     };
     let mut list = col().key("updates").w_full().gap(10.0);
     for (index, update) in screen.posting.updates.iter().enumerate() {
-        list = list.child(card(index, update, theme));
+        list = list.child(card(screen, index, update, theme));
     }
     if screen.posting.updates.is_empty() {
         list = list.child(note(tr!("updates.none"), theme).key("updates-none"));
@@ -64,7 +64,7 @@ fn view(body: El, screen: &Screen, theme: &Theme) -> El {
     body.child(list).child(note(tr!("updates.limits"), theme))
 }
 
-fn card(index: usize, update: &Shown, theme: &Theme) -> El {
+fn card(screen: &Screen, index: usize, update: &Shown, theme: &Theme) -> El {
     let author = match update.from {
         Some(_) => update.name.clone(),
         None => tr!("updates.you").to_owned(),
@@ -85,8 +85,8 @@ fn card(index: usize, update: &Shown, theme: &Theme) -> El {
                 .min_w(0.0),
         )
         .child(text(when).font(type_::BODY).color(theme.text_secondary));
-    let content = if update.is_picture {
-        pill(tr!("updates.a-picture").to_owned(), theme)
+    let content = if let Some(picture) = &update.picture {
+        crate::pictures::of_update(screen, picture, theme)
     } else {
         text(update.text.clone())
             .font(type_::BODY.lh(20.0))
