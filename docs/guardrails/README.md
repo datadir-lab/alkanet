@@ -64,6 +64,7 @@ The rules themselves, by topic, are in the guides beside this file; `AGENTS.md` 
 | `AGENTS.md`, guides and scripts have size limits, with a baseline that only shrinks | ADR-0052 | `tests/architecture/tests/sizes.rs` |
 | The toolchain is pinned to an exact version | ADR-0053 | `tests/architecture/tests/toolchain.rs`, `cargo xtask toolchain` |
 | Groups have at most 20 members and send one copy to each; no group protocol before measurements | ADR-0056 | `tests/architecture/tests/groups.rs`, which requires tests in `src/groups` once it exists |
+| A new account can start from an invite, at its relay, and a bad invite leaves no account | ADR-0057 | `tests/architecture/tests/joining.rs`, which requires tests in `src/apps/desktop` and `tests/e2e` |
 | Every ADR has a valid status on line 3 and is in the index; architecture tests are neither empty nor ignored | ADR-0001 | `tests/architecture/tests/decisions.rs` |
 | Dependency licences and sources | | `cargo-deny`, configured in `deny.toml` |
 | Workflows are valid and safe | | `actionlint`, `zizmor` |

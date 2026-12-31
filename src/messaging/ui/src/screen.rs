@@ -10,6 +10,7 @@ use crate::checks::Refused;
 use crate::finding::Finding;
 use crate::inputs::Input;
 use crate::invites::Unused;
+use crate::joining::Starting;
 use crate::noting::Purpose;
 use crate::opening::Once;
 use crate::public::Public;
@@ -131,8 +132,8 @@ pub struct Screen {
     pub found: Option<EventId>,
     /// Whether there are saved chats to unlock.
     pub locked: bool,
-    /// Whether a new account starts from an invite, rather than from a relay that we know. See ADR-0057.
-    pub joining: bool,
+    /// How a new account starts. See ADR-0057.
+    pub starting: Starting,
     pub habits: Habits,
     /// When someone used the app the last time, in seconds since 1970.
     pub used_at: u64,
@@ -187,7 +188,7 @@ impl Screen {
             finding: Finding::default(),
             found: None,
             locked,
-            joining: true,
+            starting: Starting::Invite,
             habits: Habits::default(),
             used_at: 0,
             me: String::new(),

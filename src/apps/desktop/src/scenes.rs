@@ -7,7 +7,10 @@ use crate::pretended::{Pretended, chat_id, suggested};
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::Way;
 use alkanet_messaging_ui::words::WORDS;
-use alkanet_messaging_ui::{Backend, Input, Panel, Purpose, Refusal, Screen, Start};
+use alkanet_messaging_ui::{Backend, Input, Panel, Purpose, Refusal, Screen, Start, Starting, tr};
+
+/// Looks like an invite, and is none.
+const INVITE: &str = "alkanet:AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 use std::path::Path;
 
 /// A name, and how to get from an empty screen to the scene.
@@ -154,6 +157,24 @@ pub const SCENES: &[Scene] = &[
         let longer = WORDS.find_locale("en-XA");
         WORDS.set_locale(longer.unwrap_or_default());
     }),
+    ("new-relay", |screen| {
+        pretend(screen, false);
+        screen.starting = Starting::Relay;
+    }),
+    ("new-invite", |screen| {
+        pretend(screen, false);
+        fill_invite(screen);
+    }),
+    ("new-expired", |screen| {
+        let connect = Box::new(|_: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
+            Err(Refusal::Invite(tr!("error.expired").to_owned()))
+        });
+        *screen = Screen::new(connect, false, 12);
+        fill_invite(screen);
+        screen.passphrase.insert("seven quiet lanterns");
+        screen.repeated.insert("seven quiet lanterns");
+        screen.start(&mut rune::Tx::default());
+    }),
     ("locked", |screen| pretend(screen, true)),
     ("request", |screen| {
         chat(screen);
@@ -222,6 +243,13 @@ fn pretended(locked: bool, is_alone: bool) -> Screen {
         }))
     });
     Screen::new(connect, locked, 12)
+}
+
+/// What someone fills in who got an invite from Ana.
+fn fill_invite(screen: &mut Screen) {
+    screen.name = rune::TextEdit::new("Ben");
+    screen.invite = rune::TextEdit::new(INVITE);
+    screen.contact_name = rune::TextEdit::new("Ana");
 }
 
 fn chat(screen: &mut Screen) {

@@ -9,10 +9,19 @@ use crate::{Screen, tr};
 use rune::tok::{Theme, radius, type_};
 use rune::{Align, Color, El, row, text};
 
+/// How a new account starts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Starting {
+    /// From an invite or a public address, at its relay. Most people start like this.
+    Invite,
+    /// At a relay that the person knows.
+    Relay,
+}
+
 impl Screen {
     /// Problems of the other form would only confuse.
-    fn choose_start(&mut self, joining: bool) {
-        self.joining = joining;
+    fn choose_start(&mut self, starting: Starting) {
+        self.starting = starting;
         self.tried = false;
         self.refused = None;
         self.problem = None;
@@ -21,31 +30,24 @@ impl Screen {
 
 /// Whether someone got an invite, which is the usual way, or knows a relay.
 pub fn choice(screen: &Screen, theme: &Theme) -> El {
+    let join = ("join", tr!("start.join"));
+    let with_relay = ("with-relay", tr!("start.with-relay"));
     row()
         .key("start-choice")
         .role("radiogroup")
         .w_full()
         .gap(8.0)
-        .child(option(
-            ("join", tr!("start.join")),
-            screen.joining,
-            true,
-            theme,
-        ))
-        .child(option(
-            ("with-relay", tr!("start.with-relay")),
-            !screen.joining,
-            false,
-            theme,
-        ))
+        .child(option(join, Starting::Invite, screen, theme))
+        .child(option(with_relay, Starting::Relay, screen, theme))
 }
 
 fn option(
     (key, label): (&'static str, &'static str),
-    on: bool,
-    joining: bool,
+    starting: Starting,
+    screen: &Screen,
     theme: &Theme,
 ) -> El {
+    let on = screen.starting == starting;
     let (fill, color) = if on {
         (accent(), Color::WHITE)
     } else {
@@ -73,7 +75,7 @@ fn option(
         .radius(radius::MD)
         .fill(fill)
         .press_scale(0.97)
-        .on_press(move |screen: &mut Screen| screen.choose_start(joining))
+        .on_press(move |screen: &mut Screen| screen.choose_start(starting))
         .child(words)
 }
 

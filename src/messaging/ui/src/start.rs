@@ -7,7 +7,7 @@ use crate::Screen;
 use crate::backend::{Joining, Refusal, Start};
 use crate::fields::field;
 use crate::inputs::Input;
-use crate::joining::{choice, relay_note};
+use crate::joining::{Starting, choice, relay_note};
 use crate::parts::{button, note, problem};
 use crate::screen::Panel;
 use crate::tr;
@@ -44,12 +44,10 @@ const JOINING: [Input; 5] = [
 
 impl Screen {
     const fn asked(&self) -> &'static [Input] {
-        if self.locked {
-            &[Input::Passphrase]
-        } else if self.joining {
-            &JOINING
-        } else {
-            &NEW
+        match (self.locked, self.starting) {
+            (true, _) => &[Input::Passphrase],
+            (false, Starting::Invite) => &JOINING,
+            (false, Starting::Relay) => &NEW,
         }
     }
 
@@ -69,7 +67,7 @@ impl Screen {
     /// # Errors
     /// If the chats cannot be opened.
     pub fn enter(&mut self) -> Result<(), Refusal> {
-        let is_joining = self.joining && !self.locked;
+        let is_joining = self.starting == Starting::Invite && !self.locked;
         let (name, relay) = (self.name.text.trim(), self.relay.text.trim());
         let invite = is_joining.then(|| Joining {
             invite: self.invite.text.trim(),
