@@ -125,7 +125,7 @@ impl Contact {
     }
 
     pub(crate) fn write_lists(&self, writer: Writer) -> Writer {
-        let shown_at = self.following.shown_at.map_or(u64::MAX, |at| at);
+        let shown_at = self.following.shown_at.unwrap_or(u64::MAX);
         let writer = writer
             .number(self.following.theirs.term)
             .number(self.following.theirs.number)
@@ -220,7 +220,7 @@ impl<S: Sessions> Client<S> {
     ///
     /// # Errors
     /// If there is no such contact, or its account is not blocked by a conflict.
-    pub fn unblock(&mut self, with: Identity, moment: Moment<'_>) -> Result<(), CommandError> {
+    pub fn unblock(&mut self, with: Identity, now: u64) -> Result<(), CommandError> {
         let contact = self
             .contacts
             .get_mut(&with)
@@ -232,7 +232,7 @@ impl<S: Sessions> Client<S> {
             return Err(CommandError::NotPossible);
         }
         account.unblock();
-        contact.add_line(moment.now, Change::Unblocked);
+        contact.add_line(now, Change::Unblocked);
         self.unsaved.mark(Part::Contact(with));
         Ok(())
     }

@@ -10,7 +10,7 @@ use alkanet_messaging_core::{
     Suggestion, Trouble, Way,
 };
 use alkanet_messaging_ui::{
-    Account, Backend, Chat, ChatId, Draft, Look, Playing, Public, Unused, Visible, Wanted,
+    Account, Backend, Chat, ChatId, Devices, Draft, Look, Playing, Public, Unused, Visible, Wanted,
 };
 use alkanet_routes_core::Mode;
 
@@ -99,6 +99,18 @@ pub struct Pretended {
     pub playing: Option<Playing>,
 }
 
+/// One contact added a device.
+fn news(number: u8) -> Vec<Line> {
+    let line = Line {
+        at: (NOW - AGES[1] - 5) * 60_000,
+        change: Change::Devices {
+            added: 1,
+            removed: 0,
+        },
+    };
+    Vec::from_iter((number == 5).then_some(line))
+}
+
 impl Backend for Pretended {
     fn chats(&self) -> Vec<Chat> {
         let chat = |(number, name): (u8, &str), talk: &[(&str, State)]| Chat {
@@ -125,15 +137,8 @@ impl Backend for Pretended {
             checked: None,
             mode: [Mode::Private, Mode::Fast][usize::from(number == 2)],
             obstacle: (number == 3).then_some(Obstacle::TheirRelay),
-            lines: Vec::from_iter((number == 5).then_some(Line {
-                at: (NOW - AGES[1] - 5) * 60_000,
-                change: Change::Devices {
-                    added: 1,
-                    removed: 0,
-                },
-            })),
-            awaits_list: false,
-            list_is_old: false,
+            lines: news(number),
+            devices: Devices::Known,
             standing: match number {
                 1 | 5 => Standing::Confirmed,
                 2 => Standing::Blocked,

@@ -25,7 +25,7 @@ pub type Hosted = Device<SignalSessions>;
 
 pub struct Running {
     pub(crate) private: Hosted,
-    public: Option<Hosted>,
+    pub(crate) public: Option<Hosted>,
     /// Starts a client in the background.
     host: Box<dyn Fn(Client<SignalSessions>, Store) -> Hosted>,
     /// Where the public account is saved.
@@ -65,14 +65,6 @@ impl Running {
             voices,
             opened: None,
         }
-    }
-
-    pub(crate) fn of(&self, account: Account) -> Result<&Hosted, String> {
-        match account {
-            Account::Private => Some(&self.private),
-            Account::Public => self.public.as_ref(),
-        }
-        .ok_or_else(|| explain(CommandError::UnknownContact))
     }
 }
 
@@ -283,7 +275,7 @@ impl Backend for Running {
 
     fn unblock(&mut self, contact: ChatId) -> Result<(), String> {
         let device = self.of(contact.account)?;
-        let unblocked = device.act(|client, moment| client.unblock(contact.with, moment));
+        let unblocked = device.act(|client, moment| client.unblock(contact.with, moment.now));
         unblocked.map_err(explain)
     }
 

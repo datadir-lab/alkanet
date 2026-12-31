@@ -15,6 +15,7 @@ mod envelope;
 mod event;
 mod forwarded;
 mod life;
+mod lists;
 mod newer;
 mod once;
 mod padding;
@@ -24,7 +25,8 @@ pub use about::{About, MAX_REACTION};
 pub use bytes::{FormatError, Reader, Writer};
 pub use envelope::{Address, Envelope, MAX_ENVELOPE};
 pub use event::{
-    Body, Event, EventId, Known, Lists, MAX_INVITE, MAX_NAME, MAX_PARTS, MAX_PIECE, MAX_TEXT, Media,
+    Body, Event, EventId, MAX_INVITE, MAX_NAME, MAX_PARTS, MAX_PIECE, MAX_TEXT, Media,
 };
 pub use life::Life;
+pub use lists::{Known, Lists};
 pub use place::{Place, Position};

@@ -4,7 +4,7 @@
 //! A conversation. What needs an answer or an action is above the messages, and everything else about the contact
 //! is one press on their name away.
 
-use crate::chats::{Chat, ago};
+use crate::chats::{Chat, Devices, ago};
 use crate::parts::{avatar, note, pill, problem, quiet_button, warning};
 use crate::screen::{Panel, Screen};
 use crate::signs::{NEXT, SEND, sign};
@@ -115,12 +115,12 @@ fn notices(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
 fn lists(chat: &Chat) -> Option<String> {
     if chat.standing == Standing::Blocked {
         None
-    } else if chat.list_is_old {
-        Some(tr!("chat.list.old", name = chat.name))
-    } else if chat.awaits_list {
-        Some(tr!("chat.list.waiting", name = chat.name))
     } else {
-        None
+        match chat.devices {
+            Devices::Old => Some(tr!("chat.list.old", name = chat.name)),
+            Devices::Awaited => Some(tr!("chat.list.waiting", name = chat.name)),
+            Devices::Known => None,
+        }
     }
 }
 
@@ -172,9 +172,9 @@ fn messages(screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     let mut older = pictures.count().saturating_sub(pictures::NEWEST);
     let mut lines = chat.lines.iter().peekable();
     for (index, message) in chat.messages.iter().enumerate() {
-        while let Some(news) = lines.next_if(|news| news.at <= message.at) {
-            messages = messages.child(pill(line(chat, news.change), theme).key("news"));
-        }
+        let earlier = std::iter::from_fn(|| lines.next_if(|news| news.at <= message.at));
+        let earlier = earlier.map(|news| pill(line(chat, news.change), theme).key("news"));
+        messages = earlier.fold(messages, El::child);
         let age = chat.age(message);
         if before.is_none_or(|before: u64| before.saturating_sub(age) >= PAUSE) {
             messages = messages.child(pill(ago(age), theme));
@@ -196,9 +196,12 @@ fn messages(screen: &Screen, chat: &Chat, theme: &Theme) -> El {
             messages = messages.child(notes::menu(chat, message, theme));
         }
     }
-    for news in lines {
-        messages = messages.child(pill(line(chat, news.change), theme).key("news"));
-    }
+    let later = lines.map(|news| pill(line(chat, news.change), theme).key("news"));
+    ending(later.fold(messages, El::child), chat, theme)
+}
+
+/// What comes after the last message.
+fn ending(mut messages: El, chat: &Chat, theme: &Theme) -> El {
     if chat.standing == Standing::Unconfirmed {
         let waiting = if chat.asked {
             tr!("public.waiting", name = chat.name)

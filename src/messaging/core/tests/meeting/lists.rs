@@ -160,7 +160,7 @@ fn an_invalid_list_is_counted_and_is_no_news() {
     ben.exchange(vec![bad]);
     let contact = &ben.client.contacts()[&ANA];
     assert_eq!(contact.unreadable, 1);
-    assert!(contact.lines.is_empty());
+    assert_eq!(contact.lines, []);
     assert_eq!(ben.standing(ANA), Some(Standing::Confirmed));
 }
 
@@ -177,7 +177,7 @@ fn a_conflict_blocks_until_the_person_has_asked_and_again_when_it_comes_back() {
 
     ben.restart(|_| {});
     assert_eq!(ben.standing(ANA), Some(Standing::Blocked), "it lasts");
-    ben.act(|client, moment| client.unblock(ANA, moment))
+    ben.act(|client, moment| client.unblock(ANA, moment.now))
         .unwrap();
     assert_eq!(ben.standing(ANA), Some(Standing::Confirmed));
     assert_eq!(
@@ -188,14 +188,14 @@ fn a_conflict_blocks_until_the_person_has_asked_and_again_when_it_comes_back() {
 
     ben.exchange(vec![crate::blocked::contradiction(&mut ana)]);
     assert_eq!(ben.standing(ANA), Some(Standing::Blocked));
-    let unblocked = ben.act(|client, moment| client.unblock(BEN, moment));
+    let unblocked = ben.act(|client, moment| client.unblock(BEN, moment.now));
     assert_eq!(unblocked, Err(CommandError::UnknownContact));
 }
 
 #[test]
 fn only_a_contradiction_can_be_unblocked() {
     let (_, mut ben) = ana_and_ben();
-    let unblocked = ben.act(|client, moment| client.unblock(ANA, moment));
+    let unblocked = ben.act(|client, moment| client.unblock(ANA, moment.now));
     assert_eq!(unblocked, Err(CommandError::NotPossible));
 }
 

@@ -48,10 +48,18 @@ pub struct Chat {
     pub obstacle: Option<Obstacle>,
     /// News about their account, shown between the messages.
     pub lines: Vec<Line>,
-    /// Whether they named a newer device list than we have, and we wait for it.
-    pub awaits_list: bool,
-    /// Whether their device list is so old that only their main device is written to.
-    pub list_is_old: bool,
+    pub devices: Devices,
+}
+
+/// What we know is missing about a contact's list of devices.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Devices {
+    #[default]
+    Known,
+    /// They named a newer list than we have, and we wait for it.
+    Awaited,
+    /// Their list is so old that only their main device is written to.
+    Old,
 }
 
 impl Chat {
