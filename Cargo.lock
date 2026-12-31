@@ -102,6 +102,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "alkanet-calls-core"
+version = "0.0.0"
+dependencies = [
+ "alkanet-crypto-core",
+ "alkanet-voice-core",
+ "zeroize",
+]
+
+[[package]]
+name = "alkanet-crypto-calls"
+version = "0.0.0"
+dependencies = [
+ "aes-gcm-siv",
+ "alkanet-crypto-core",
+ "hkdf",
+ "sha2",
+ "zeroize",
+]
+
+[[package]]
 name = "alkanet-crypto-core"
 version = "0.0.0"
 

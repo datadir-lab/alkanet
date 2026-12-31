@@ -7,10 +7,12 @@
 
 extern crate alloc;
 
+mod calls;
 mod requests;
 mod signatures;
 mod vault;
 
+pub use calls::{CALL_SECRET, FRAME_TAG, FrameOpener, FrameSealer, Side};
 pub use requests::{AnswerKey, RelayKey, RequestSealer};
 pub use signatures::{AccountKey, IdentitySigner, PublicKey, Signer, Verifier};
 pub use vault::{Drawer, Vault};
