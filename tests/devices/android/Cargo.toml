@@ -1,0 +1,28 @@
+[package]
+name = "alkanet-devices-android"
+description = "A test app for Android phones: the real chat screens with pretended people, and text samples."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+name = "alkanet_devices_android"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# The inspection socket of Rune, only in debug builds. Release builds never have it (ADR-0018).
+inspect = ["rune/json"]
+
+[dependencies]
+alkanet-crypto-core.workspace = true
+alkanet-envelope-core.workspace = true
+alkanet-messaging-core.workspace = true
+alkanet-messaging-ui.workspace = true
+alkanet-pictures-core.workspace = true
+alkanet-routes-core.workspace = true
+rune.workspace = true
+
+[lints]
+workspace = true

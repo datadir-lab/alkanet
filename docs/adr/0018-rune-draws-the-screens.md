@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-26
-- **Enforced by:** `rune_stays_in_screens`, `rune_is_built_without_extras`
+- **Enforced by:** `rune_stays_in_screens`, `rune_is_built_without_extras`, `phone_builds_are_checked`
 
 ## Context
 
@@ -13,8 +13,12 @@ We want one app in Rust for desktop and phones, without a browser engine. The re
 
 - Screens use [Rune](https://github.com/anomalyco/rune), pinned to one commit.
 - Only `ui` parts and `src/apps` may depend on it.
-- Default features are off, because they include developer tools, a browser view, media players and more. We
-  name each feature that we use, once, in the root `Cargo.toml`.
+- Default features are off, because they include developer tools, a browser view, media players and more. The
+  root `Cargo.toml` names the features that every screen needs. A program names the few that only it needs,
+  such as the desktop window and sound.
+- Builds for phones get none of Rune's developer tools, browser or media players. A release APK has no
+  permission, is not debuggable, has no class that opens connections, and no inspection socket. The Kotlin host
+  and the build tool come from the pinned commit. `cargo xtask android` checks this in CI.
 - Developer tools are behind the feature `tools` of the desktop app, which is off by default.
 - A `ui` part gets its data through an interface, such as `Backend` in `src/messaging/ui`. It opens no
   connections and holds no keys.

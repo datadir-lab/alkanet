@@ -192,6 +192,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "alkanet-devices-android"
+version = "0.0.0"
+dependencies = [
+ "alkanet-crypto-core",
+ "alkanet-envelope-core",
+ "alkanet-messaging-core",
+ "alkanet-messaging-ui",
+ "alkanet-pictures-core",
+ "alkanet-routes-core",
+ "rune",
+]
+
+[[package]]
 name = "alkanet-envelope-core"
 version = "0.0.0"
 

@@ -39,10 +39,23 @@ alkanet-routes-core.workspace = true
 alkanet-routes-direct.workspace = true
 alkanet-routes-tor.workspace = true
 alkanet-voice-core.workspace = true
-rune.workspace = true
 rune-codecs.workspace = true
 rune-jpeg.workspace = true
 zeroize.workspace = true
+
+# The features of the desktop window, sound and pictures, see ADR-0018.
+[dependencies.rune]
+workspace = true
+features = [
+    "cpu-boot",
+    "headless",
+    "jpeg-encode",
+    "macos-media",
+    "metal-backend",
+    "native-file-dialog",
+    "windows-media",
+    "x11",
+]
 
 [lints]
 workspace = true

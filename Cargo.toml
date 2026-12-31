@@ -26,6 +26,7 @@ members = [
     "src/routes/core",
     "src/voice/core",
     "tests/architecture",
+    "tests/devices/android",
     "tests/e2e",
     "tests/fuzz/checks",
     "tests/support",
@@ -118,7 +119,9 @@ git = "https://github.com/signalapp/libsignal"
 rev = "8e12b1526f34313ca1d5a59dcea355e47caecde8"
 version = "0.1.0"
 
-# The UI, see ADR-0018. Default features include developer tools and an HTTP client.
+# The UI, see ADR-0018. Default features include developer tools and an HTTP client. These are the
+# features that every screen needs, on every system. What only one program needs, such as the desktop
+# window, sound and pictures, is named by that program, and checked by the same test.
 [workspace.dependencies.rune]
 git = "https://github.com/anomalyco/rune"
 rev = "ae786f0708d751a2661feaac485dbd256d47ff4d"
@@ -126,18 +129,10 @@ version = "0.0.1"
 default-features = false
 features = [
     "accessibility",
-    "cpu-boot",
     "embedded-sans",
-    "headless",
     "icons",
-    "jpeg-encode",
-    "macos-media",
-    "metal-backend",
-    "native-file-dialog",
     "text-edit",
     "text-full",
-    "windows-media",
-    "x11",
 ]
 
 # Language files, see ADR-0034. From the same commit as Rune.

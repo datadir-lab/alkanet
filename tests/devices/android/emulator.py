@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Additional permissions: LICENSE-EXCEPTIONS.md
+"""Checks the test app on a running emulator: start, TalkBack labels, typing, the inspection socket.
+
+Usage: python3 emulator.py <debug.apk> <release.apk> <folder for screenshots or ->
+"""
+
+import re
+import socket
+import subprocess
+import sys
+import time
+
+PACKAGE = "alkanet.devices"
+ACTIVITY = PACKAGE + "/dev.rune.RuneActivity"
+PEOPLE = ["Ben", "Chidi", "Dana", "Omar"]
+COMPOSER = "Message"
+TYPED = "hello%sAlkanet"
+INSPECT = ["--es", "dev.rune.INSPECT_SOCKET", "localabstract:rune-inspect"]
+PORT = 9222
+
+
+def adb(*args, check=True):
+    done = subprocess.run(["adb", *args], capture_output=True, check=False)
+    if check and done.returncode != 0:
+        sys.exit(f"adb {' '.join(args)} failed: {done.stderr.decode(errors='replace')}")
+    return done.stdout
+
+
+def wait_for(what, condition, patience=60):
+    """Asks again until the condition holds, then returns its answer."""
+    deadline = time.monotonic() + patience
+    while time.monotonic() < deadline:
+        found = condition()
+        if found:
+            return found
+        time.sleep(0.5)
+    sys.exit(f"gave up waiting: {what}")
+
+
+def dump():
+    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False)
+    return adb("shell", "cat", "/sdcard/ui.xml", check=False).decode(errors="replace")
+
+
+def nodes(tree):
+    return re.findall(r"<node [^>]*>", tree)
+
+
+def attribute(node, name):
+    found = re.search(name + r'="([^"]*)"', node)
+    return found.group(1) if found else ""
+
+
+def labelled(tree, label):
+    """The middle of the first element whose TalkBack label contains `label`."""
+    for node in nodes(tree):
+        if label in attribute(node, "content-desc"):
+            x1, y1, x2, y2 = map(int, re.findall(r"\d+", attribute(node, "bounds")))
+            return ((x1 + x2) // 2, (y1 + y2) // 2)
+    return None
+
+
+def start(apk, inspect):
+    adb("install", "-r", apk)
+    adb("shell", "am", "force-stop", PACKAGE)
+    adb("shell", "am", "start", "-W", "-n", ACTIVITY, *(INSPECT if inspect else []))
+
+
+def chat_list_has_labels():
+    tree = wait_for("the chat list", lambda: (t := dump()) if labelled(t, PEOPLE[0]) else None)
+    missing = [person for person in PEOPLE if not labelled(tree, person)]
+    if missing:
+        sys.exit(f"the chat list has no TalkBack label for {missing}")
+    print(f"ok: TalkBack labels for {PEOPLE}")
+    return tree
+
+
+def typing_reaches_the_composer(tree):
+    adb("shell", "input", "tap", *map(str, labelled(tree, PEOPLE[0])))
+    tree = wait_for("the composer", lambda: (t := dump()) if labelled(t, COMPOSER) else None)
+    adb("shell", "input", "tap", *map(str, labelled(tree, COMPOSER)))
+    time.sleep(1)
+    adb("shell", "input", "text", TYPED)
+    expected = TYPED.replace("%s", " ")
+    wait_for("the typed text in the composer", lambda: expected in dump())
+    print(f"ok: typed text arrived in the composer: {expected}")
+
+
+def answers_inspection():
+    adb("forward", f"tcp:{PORT}", "localabstract:rune-inspect")
+    try:
+        with socket.create_connection(("127.0.0.1", PORT), timeout=10) as connection:
+            connection.sendall(b'{"jsonrpc":"2.0","id":1,"method":"hello"}\n')
+            answer = connection.makefile().readline()
+    except OSError:
+        answer = ""
+    adb("forward", "--remove", f"tcp:{PORT}", check=False)
+    return '"result"' in answer
+
+
+def screenshot(folder, name):
+    if folder != "-":
+        with open(f"{folder}/{name}.png", "wb") as file:
+            file.write(adb("exec-out", "screencap", "-p"))
+
+
+def back_to_samples():
+    """Back closes the conversation first, then the chats."""
+    if labelled(dump(), "Type the English sample"):
+        return True
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    return False
+
+
+def screenshots(folder):
+    for mode in ["no", "yes"]:
+        adb("shell", "cmd", "uimode", "night", mode, check=False)
+        theme = "dark" if mode == "yes" else "light"
+        start(sys.argv[2], inspect=False)
+        tree = chat_list_has_labels()
+        screenshot(folder, f"chats-{theme}")
+        adb("shell", "input", "tap", *map(str, labelled(tree, PEOPLE[0])))
+        wait_for("the conversation", lambda: labelled(dump(), COMPOSER))
+        screenshot(folder, f"conversation-{theme}")
+        wait_for("the samples", back_to_samples, patience=30)
+        screenshot(folder, f"samples-{theme}")
+
+
+def main():
+    debug, release, folder = sys.argv[1:4]
+    start(debug, inspect=True)
+    tree = chat_list_has_labels()
+    if not wait_for("the inspection socket of the debug build", answers_inspection, patience=30):
+        sys.exit("the debug build does not answer on the inspection socket")
+    print("ok: the debug build answers on the inspection socket")
+    typing_reaches_the_composer(tree)
+    start(release, inspect=True)
+    chat_list_has_labels()
+    if answers_inspection():
+        sys.exit("the release build answers on the inspection socket")
+    print("ok: the release build does not open the inspection socket")
+    screenshots(folder)
+
+
+if __name__ == "__main__":
+    main()

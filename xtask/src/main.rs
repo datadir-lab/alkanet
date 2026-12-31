@@ -3,6 +3,7 @@
 
 //! Repository automation: `cargo xtask <command>`.
 
+mod android;
 mod fuzz;
 mod gate;
 mod hooks;
@@ -16,6 +17,7 @@ use std::process::ExitCode;
 const USAGE: &str = "\
 Usage: cargo xtask <command>
 
+  android ...         build and check the Android test app (see tests/devices/android)
   gate commit         format and staged secret scan (pre-commit hook)
   gate checks         format, lint, build and tests
   gate policy         dependencies, SBOM, vulnerabilities, workflows and secrets
@@ -42,6 +44,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let (result, failure) = match args.as_slice() {
+        ["android", rest @ ..] => (android::run(rest), 1),
         ["gate", tier] => (gate::run(tier), 1),
         ["hooks"] => (hooks::install(false), 1),
         ["hooks", "--force"] => (hooks::install(true), 1),

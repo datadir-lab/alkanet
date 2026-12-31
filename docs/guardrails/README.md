@@ -20,6 +20,7 @@ The rules themselves, by topic, are in the guides beside this file; `AGENTS.md` 
 | Cryptographic crates are used only in `src/crypto` | ADR-0016 | `tests/architecture/tests/boundaries.rs` |
 | Tests wait for conditions, never a fixed time | ADR-0017 | `tests/architecture/tests/quality.rs` |
 | Rune is used only in `ui` parts and apps, without developer tools | ADR-0018 | `tests/architecture/tests/boundaries.rs` |
+| Android builds have no network code, developer tools or inspection socket | ADR-0018 | `tests/architecture/tests/phones.rs`, `cargo xtask android` |
 | Plugins use only the plugin SDK, and the app uses no plugin | ADR-0019 | `tests/architecture/tests/plugins.rs` |
 | Only the plugin SDK, test kit and template have a permissive licence | ADR-0020 | `tests/architecture/tests/plugins.rs` |
 | Only the disk adapter touches files, and what it writes is sealed | ADR-0021 | `tests/architecture/tests/boundaries.rs`, tests in `src/messaging/adapters/disk` |
