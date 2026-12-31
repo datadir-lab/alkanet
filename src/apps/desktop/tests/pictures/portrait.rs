@@ -65,7 +65,7 @@ fn a_dishonest_answer_for_a_profile_picture_is_refused() {
     let job = Job::Portrait {
         most: PORTRAIT_BYTES,
     };
-    let large = encode(600, 600, |x, y| [x as u8, y as u8, 0]);
+    let large = encode(600, 600, |x, y| [x.to_be_bytes()[3], y.to_be_bytes()[3], 0]);
     let answer = Answer::Cleaned(large).to_bytes();
     assert_eq!(job.check(&answer), Err(Trouble::Broken), "too large a side");
 }
