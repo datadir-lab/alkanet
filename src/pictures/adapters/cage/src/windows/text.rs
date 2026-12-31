@@ -62,6 +62,16 @@ pub fn environment() -> io::Result<Vec<u16>> {
     Ok(block)
 }
 
+/// The folder that the program starts in: the system folder, which every `AppContainer` may read. The folder of the
+/// app may be closed to it. `None` if the system does not say where it is.
+pub fn system_folder() -> io::Result<Option<Vec<u16>>> {
+    let Some(root) = std::env::var_os("SystemRoot") else {
+        return Ok(None);
+    };
+    let folder = Path::new(&root).join("System32");
+    Ok(Some(wide(folder.as_os_str())?))
+}
+
 /// The program and its arguments, as `CreateProcessW` and the program read them, ending with a zero.
 pub fn command_line(program: &Path, arguments: &[OsString]) -> io::Result<Vec<u16>> {
     let mut line = Vec::new();

@@ -15,7 +15,7 @@ use windows_sys::Win32::Foundation::{HANDLE, HANDLE_FLAG_INHERIT, SetHandleInfor
 use windows_sys::Win32::Security::SECURITY_CAPABILITIES;
 use windows_sys::Win32::System::Threading::{
     CREATE_NO_WINDOW, CREATE_UNICODE_ENVIRONMENT, CreateProcessW, DeleteProcThreadAttributeList,
-    EXTENDED_STARTUPINFO_PRESENT, INFINITE, InitializeProcThreadAttributeList,
+    EXTENDED_STARTUPINFO_PRESENT, GetExitCodeProcess, INFINITE, InitializeProcThreadAttributeList,
     LPPROC_THREAD_ATTRIBUTE_LIST, PROC_THREAD_ATTRIBUTE_CHILD_PROCESS_POLICY,
     PROC_THREAD_ATTRIBUTE_HANDLE_LIST, PROC_THREAD_ATTRIBUTE_JOB_LIST,
     PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES, PROCESS_INFORMATION, STARTF_USESTDHANDLES,
@@ -37,6 +37,23 @@ impl Caged {
     /// What the program reads, and what it answers. Only once.
     pub fn pipes(&mut self) -> Option<(PipeWriter, PipeReader)> {
         Some((self.input.take()?, self.output.take()?))
+    }
+
+    /// Waits until the program ends, and says how: its exit code, or the status that stopped it.
+    ///
+    /// # Errors
+    /// If the system does not tell.
+    pub fn wait(&mut self) -> io::Result<u32> {
+        let process = self.process.as_raw_handle();
+        #[allow(unsafe_code, reason = "a system call")]
+        // SAFETY: `process` is a valid handle to the program for the whole call.
+        let _ = unsafe { WaitForSingleObject(process, INFINITE) };
+        let mut code = 0;
+        let place = &raw mut code;
+        #[allow(unsafe_code, reason = "a system call")]
+        // SAFETY: `process` is valid, and `place` is a place for the result.
+        done(unsafe { GetExitCodeProcess(process, place) })?;
+        Ok(code)
     }
 
     /// The most memory that the program has committed so far, as its job counts it.
@@ -121,24 +138,17 @@ fn create(
     attributes.set(PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES, &capabilities)?;
     attributes.set(PROC_THREAD_ATTRIBUTE_HANDLE_LIST, &inherited)?;
     attributes.set(PROC_THREAD_ATTRIBUTE_CHILD_PROCESS_POLICY, &policy)?;
-    let mut startup = STARTUPINFOEXW::default();
-    startup.StartupInfo.cb =
-        u32::try_from(size_of::<STARTUPINFOEXW>()).map_err(io::Error::other)?;
-    startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
-    // No handle for errors: the standard library then drops what is written there.
-    [
-        startup.StartupInfo.hStdInput,
-        startup.StartupInfo.hStdOutput,
-    ] = inherited;
-    startup.lpAttributeList = attributes.raw();
+    let startup = startup(&mut attributes, inherited)?;
     let application = text::wide(program.as_os_str())?;
     let mut line = text::command_line(program, arguments)?;
     let environment = text::environment()?;
+    let folder = text::system_folder()?;
+    let folder = folder.as_ref().map_or(ptr::null(), Vec::as_ptr);
     let flags = EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT;
     let mut created = PROCESS_INFORMATION::default();
     #[allow(unsafe_code, reason = "a system call")]
     // SAFETY: `application` ends with a zero; `line` ends with a zero and is writable, as the call may change it;
-    // `environment` is a block of settings that ends with two zeros; `startup` and its attribute list are valid, and what the list points to
+    // `environment` is a block of settings that ends with two zeros; `folder` is null or ends with a zero; `startup` and its attribute list are valid, and what the list points to
     // (`jobs`, `capabilities`, `inherited`, `policy`) lives until after the call; `created` is a place for the result.
     let result = unsafe {
         CreateProcessW(
@@ -149,7 +159,7 @@ fn create(
             1,
             flags,
             environment.as_ptr().cast(),
-            ptr::null(),
+            folder,
             ptr::from_ref(&startup).cast(),
             &raw mut created,
         )
@@ -165,6 +175,21 @@ fn create(
     };
     drop(thread);
     Ok(process)
+}
+
+/// Where the program reads and writes, and its attributes.
+fn startup(attributes: &mut Attributes, inherited: [HANDLE; 2]) -> io::Result<STARTUPINFOEXW> {
+    let mut startup = STARTUPINFOEXW::default();
+    startup.StartupInfo.cb =
+        u32::try_from(size_of::<STARTUPINFOEXW>()).map_err(io::Error::other)?;
+    startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+    // No handle for errors: the standard library then drops what is written there.
+    [
+        startup.StartupInfo.hStdInput,
+        startup.StartupInfo.hStdOutput,
+    ] = inherited;
+    startup.lpAttributeList = attributes.raw();
+    Ok(startup)
 }
 
 /// A list of process attributes. Each value must outlive the list, which the lifetime `'a` makes sure of.
