@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Enforces ADR-0002, ADR-0003, ADR-0005, ADR-0010 and ADR-0033.
+//! Enforces ADR-0002, ADR-0003, ADR-0005, ADR-0010, ADR-0033 and ADR-0060.
 
 use architecture_tests::boundary::missing_tests;
 use architecture_tests::plugin::is_permissive;
@@ -61,6 +61,22 @@ fn slow_checks_are_stopped_and_pointed_out() {
     ];
     let missing = missing_tests(&files("xtask/src", ".rs"), &required);
     assert!(missing.is_empty(), "ADR-0033: xtask lacks {missing:?}");
+}
+
+#[test]
+fn hung_test_programs_are_stopped_and_named() {
+    let gate = [
+        "a_hung_program_is_stopped_and_named",
+        "what_a_hung_program_printed_is_kept",
+    ];
+    let missing = missing_tests(&files("xtask/src", ".rs"), &gate);
+    assert!(missing.is_empty(), "ADR-0060: xtask lacks {missing:?}");
+    let relay = ["a_silent_client_does_not_block_the_relay"];
+    let missing = missing_tests(&files("src/apps/desktop/tests", ".rs"), &relay);
+    assert!(
+        missing.is_empty(),
+        "ADR-0060: the desktop tests lack {missing:?}"
+    );
 }
 
 #[test]
