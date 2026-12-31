@@ -149,23 +149,30 @@ impl<S: Sessions> Client<S> {
     fn due_mailboxes(&self, now: u64, routes: &[Mode]) -> Vec<Due> {
         let mut due = Vec::new();
         let relay = &self.profile.relay;
+        // Most of the time nothing is due. Then neither the relay's address is read nor a request written.
+        if self.mailboxes.iter().all(|mailbox| mailbox.next_look > now) {
+            return due;
+        }
         let routes = leading_to(relay, routes);
         for mailbox in &self.mailboxes {
+            if mailbox.next_look > now {
+                continue;
+            }
             let contact = mailbox.owner.and_then(|owner| self.contacts.get(&owner));
             // Whoever we have not agreed to cannot send us more, nor see from the relay whether we are there.
             if mailbox.is_spoiled() || contact.is_some_and(|contact| contact.request.is_some()) {
                 continue;
             }
             let needed = contact.map_or(self.mode, |contact| contact.mode);
+            let Some(mode) = needed.choose(&routes) else {
+                continue;
+            };
             let is_running = [Job::Mailbox, Job::Card].map(|job| job(mailbox.address));
             let is_running = is_running.into_iter().any(|job| self.is_running(job));
             let Some((job, bytes)) = self.next_step(mailbox).filter(|_| !is_running) else {
                 continue;
             };
-            if mailbox.next_look <= now
-                && let Some(mode) = needed.choose(&routes)
-                && let (Some(host), Some(key)) = (address(relay, mode), key(relay))
-            {
+            if let (Some(host), Some(key)) = (address(relay, mode), key(relay)) {
                 due.push(Due {
                     job,
                     mode,
@@ -220,7 +227,9 @@ impl<S: Sessions> Client<S> {
     fn due_messages(&self, now: u64, routes: &[Mode]) -> Vec<Due> {
         let mut due = Vec::new();
         for (identity, contact) in &self.contacts {
-            if contact.standing(*identity) == Standing::Blocked {
+            // Checked first: most of the time there is nothing to send, and the relay's address need not be read.
+            let is_waiting = contact.next_try > now || contact.outbox.iter().next().is_none();
+            if is_waiting || contact.standing(*identity) == Standing::Blocked {
                 continue;
             }
             let relay = &contact.destination.relay;

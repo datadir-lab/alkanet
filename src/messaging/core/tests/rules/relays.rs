@@ -4,10 +4,13 @@
 //! What we ask relays, and what their answers mean.
 
 use crate::{ANA, Ben, from, plain, text};
-use alkanet_envelope_core::Envelope;
-use alkanet_messaging_core::{Obstacle, State};
+use alkanet_crypto_core::Moment;
+use alkanet_envelope_core::{Address, Envelope};
+use alkanet_messaging_core::{Client, Obstacle, State};
 use alkanet_relays_core::{Refusal, Request as RelayRequest, Response};
 use alkanet_routes_core::Mode::{Fast, Private};
+use plain::Plain;
+use std::collections::BTreeMap;
 
 #[test]
 fn a_message_is_tried_again_until_the_relay_takes_it() {
@@ -153,4 +156,133 @@ fn looks_through_tor_are_not_regular() {
     }
     assert!(pauses.len() > 5, "{pauses:?}");
     assert!(pauses.iter().all(|pause| (80..=161).contains(pause)));
+}
+
+/// Lets `duration` milliseconds pass in steps of 100 ms. Opening a mailbox and dropping a message off work,
+/// and each look into a mailbox gets the answer from `respond`, which learns the mailbox and the time since
+/// the start. Returns the pauses between the looks into each mailbox, in milliseconds.
+fn pauses(
+    ben: &mut Ben,
+    duration: u64,
+    mut respond: impl FnMut(&mut Ben, Address, u64) -> Response,
+) -> BTreeMap<Address, Vec<u64>> {
+    let start = ben.now;
+    let mut looks: BTreeMap<Address, Vec<u64>> = BTreeMap::new();
+    while ben.now < start + duration {
+        for (id, request) in ben.requests(&[Fast]) {
+            let response = match request {
+                RelayRequest::Next { address, .. } => {
+                    looks.entry(address).or_default().push(ben.now);
+                    respond(ben, address, ben.now - start)
+                }
+                _ => Response::Done,
+            };
+            ben.answer(id, &response);
+        }
+        ben.now += 100;
+    }
+    let between = |times: Vec<u64>| times.windows(2).map(|pair| pair[1] - pair[0]).collect();
+    looks
+        .into_iter()
+        .map(|(address, times)| (address, between(times)))
+        .collect()
+}
+
+fn empty(_: &mut Ben, _: Address, _: u64) -> Response {
+    Response::Empty
+}
+
+/// The pauses of a mailbox that only ever gets empty answers, in milliseconds.
+fn backing_off(count: usize) -> Vec<u64> {
+    let doubling = [2_000, 4_000, 8_000, 16_000].into_iter();
+    doubling
+        .chain(std::iter::repeat(30_000))
+        .take(count)
+        .collect()
+}
+
+/// Looking every 2 s for ever costs battery, data and relays 43,200 requests a day per contact.
+#[test]
+fn an_idle_mailbox_is_looked_into_less_and_less_often() {
+    let mut ben = Ben::new();
+    let pauses = pauses(&mut ben, 200_000, empty);
+    assert_eq!(pauses[&ben.address], backing_off(9));
+}
+
+/// Only an envelope from the same mailbox makes us look quickly again. The relay saw the envelope anyway.
+/// Anything else would show relays that work together when we are active, and with whom.
+#[test]
+fn a_message_makes_only_its_own_mailbox_look_quickly_again() {
+    let mut ben = Ben::new();
+    let moment = Moment {
+        now: ben.now,
+        random: &mut ben.random,
+    };
+    ben.client.invite("Cy", moment).expect("keys are made");
+    let ana = ben.address;
+    let mut sent = false;
+    let pauses = pauses(&mut ben, 200_000, |_, address, since| {
+        if address != ana || since < 100_000 || sent {
+            return Response::Empty;
+        }
+        sent = true;
+        let envelope = Envelope {
+            to: ana,
+            expires_at: u64::MAX,
+            sealed: from(ANA, text()),
+        };
+        let envelope = envelope.encode().expect("small enough");
+        Response::Envelope {
+            number: 1,
+            envelope,
+        }
+    });
+    assert!(sent);
+    let after = [100].into_iter().chain(backing_off(5));
+    let expected: Vec<_> = backing_off(7).into_iter().chain(after).collect();
+    assert_eq!(pauses[&ana], expected);
+    let cy = pauses
+        .keys()
+        .find(|address| **address != ana)
+        .expect("Cy's mailbox");
+    assert_eq!(
+        pauses[cy],
+        backing_off(pauses[cy].len()),
+        "Cy's mailbox is not affected"
+    );
+}
+
+#[test]
+fn writing_does_not_make_us_look_more_often() {
+    let mut ben = Ben::new();
+    let mut written = false;
+    let pauses = pauses(&mut ben, 200_000, |ben, _, since| {
+        if since >= 100_000 && !written {
+            written = true;
+            ben.write("hello");
+        }
+        Response::Empty
+    });
+    assert!(written);
+    assert_eq!(pauses[&ben.address], backing_off(9));
+    assert_eq!(ben.states(), [State::Sent]);
+}
+
+/// How long we wait is not saved. After a restart, we look quickly again, and the saved data stays the same.
+#[test]
+fn a_restart_looks_quickly_again_and_saves_nothing_new() {
+    let mut ben = Ben::new();
+    pauses(&mut ben, 1_000, empty);
+    let before = ben.client.everything().expect("keys can be written");
+    pauses(&mut ben, 100_000, empty);
+    let saved = ben.client.everything().expect("keys can be written");
+    assert_eq!(saved, before, "backing off changes nothing that is saved");
+    let moment = Moment {
+        now: ben.now,
+        random: &mut ben.random,
+    };
+    let restored = Client::<Plain>::restore(&saved, moment);
+    ben.client = restored.expect("not damaged").expect("saved before");
+    let pauses = pauses(&mut ben, 100_000, empty);
+    assert_eq!(pauses[&ben.address], backing_off(6));
 }

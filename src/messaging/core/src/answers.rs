@@ -15,7 +15,12 @@ use alkanet_routes_core::Mode;
 const RETRY_AFTER: u64 = 5_000;
 /// If the relay does not know what we want.
 const ASK_AGAIN_AFTER: u64 = 600_000;
+/// After each empty answer on a fast route, a mailbox waits twice as long, up to `LOOK_AGAIN_AT_MOST`. An idle
+/// chat then costs a request every 30 s instead of every 2 s. Only an envelope from the same mailbox makes it
+/// look quickly again: the relay saw that envelope anyway. Anything else, such as writing, would let relays
+/// that work together match when we drop a message off with when we look more often.
 const LOOK_AGAIN_AFTER: u64 = 2_000;
+const LOOK_AGAIN_AT_MOST: u64 = 30_000;
 /// Up to twice as long, by chance. Looking everywhere at the same moments would show the relay which
 /// mailboxes belong together.
 const LOOK_AGAIN_AFTER_TOR: u64 = 8_000;
@@ -45,7 +50,13 @@ impl<S: Sessions> Client<S> {
                 let is_public = mailbox.listing.is_some();
                 mailbox.next_look = now
                     + match mode {
-                        Mode::Fast => LOOK_AGAIN_AFTER,
+                        Mode::Fast => {
+                            let wait = mailbox
+                                .idle_wait
+                                .clamp(LOOK_AGAIN_AFTER, LOOK_AGAIN_AT_MOST);
+                            mailbox.idle_wait = (wait * 2).min(LOOK_AGAIN_AT_MOST);
+                            wait
+                        }
                         Mode::Private => {
                             let luck = u64::from(u16::from_be_bytes(moment.bytes()));
                             LOOK_AGAIN_AFTER_TOR + luck * LOOK_AGAIN_AFTER_TOR / u64::from(u16::MAX)
@@ -57,6 +68,7 @@ impl<S: Sessions> Client<S> {
             }
             Some(Response::Envelope { number, envelope }) => {
                 mailbox.done = Some(number);
+                mailbox.idle_wait = 0;
                 self.receive(address, &envelope, moment);
             }
             Some(Response::Refused(Refusal::NoAccess)) => {
