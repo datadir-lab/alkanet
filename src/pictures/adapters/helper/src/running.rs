@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Starts the program that decodes, in the same way on every system. See ADR-0041, ADR-0055, ADR-0059 and
+//! Starts the program that decodes, in the same way on every system. See ADR-0041, ADR-0055, ADR-0061 and
 //! ADR-0058.
 
 use crate::Kind;
@@ -70,7 +70,7 @@ impl Running {
     #[cfg(not(target_os = "macos"))]
     #[allow(
         clippy::unused_self,
-        reason = "the system limits the memory, see ADR-0055 and ADR-0059"
+        reason = "the system limits the memory, see ADR-0055 and ADR-0061"
     )]
     const fn too_big(&self, _: Kind) -> bool {
         false

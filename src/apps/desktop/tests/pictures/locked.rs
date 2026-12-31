@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! The locked-in program still does its work, and only the work it was started for. See ADR-0055, ADR-0059
+//! The locked-in program still does its work, and only the work it was started for. See ADR-0055, ADR-0061
 //! and ADR-0058.
 
 use super::photo::encode;
@@ -116,10 +116,10 @@ fn the_program_starts_with_little_memory() {
     output.read_to_end(&mut answer).expect("it ends");
     let committed = program
         .peak_memory()
-        .expect("ADR-0059: the job counts the memory");
+        .expect("ADR-0061: the job counts the memory");
     println!("committed before the first picture: {committed} bytes");
     assert!(
         committed < START,
-        "ADR-0059: {committed} bytes before the first picture, more than {START}"
+        "ADR-0061: {committed} bytes before the first picture, more than {START}"
     );
 }

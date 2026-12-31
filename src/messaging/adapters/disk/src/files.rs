@@ -3,11 +3,14 @@
 
 //! The folder with saved chats.
 
+use redb::{Database, DatabaseError};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 
 const DATABASE: &str = "chats.redb";
+/// The copy that a passphrase change writes. See ADR-0059.
+const NEXT_DATABASE: &str = "chats.redb.next";
 const KEYS: &str = "keys";
 const NEW_KEYS: &str = "keys.new";
 
@@ -49,10 +52,6 @@ pub fn read_chosen(path: &Path, most: u64) -> io::Result<Option<Vec<u8>>> {
     Ok(fits.then_some(content))
 }
 
-pub fn database(folder: &Path) -> PathBuf {
-    folder.join(DATABASE)
-}
-
 /// Creates the folder. On Unix, no other user can look inside.
 pub fn create_folder(folder: &Path) -> io::Result<()> {
     let mut builder = fs::DirBuilder::new();
@@ -60,11 +59,6 @@ pub fn create_folder(folder: &Path) -> io::Result<()> {
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
     builder.create(folder)
-}
-
-/// Empties a file.
-pub fn clear(path: &Path) -> io::Result<()> {
-    File::create(path)?.sync_all()
 }
 
 /// The file with the locked keys.
@@ -76,11 +70,79 @@ pub trait KeyFile: Send {
     fn replace(&mut self, keys: &[u8]) -> io::Result<()>;
 }
 
+/// The key file and the database, and the next database while the passphrase changes.
+pub trait Folder: KeyFile {
+    /// Opens the database, or the next one, and creates it if it is missing.
+    fn database(&self, next: bool) -> Result<Database, DatabaseError>;
+
+    /// Empties the database.
+    fn clear(&self) -> io::Result<()>;
+
+    fn has_next(&self) -> io::Result<bool>;
+
+    /// Deletes the next database, if there is one, and returns once that would survive a power failure.
+    fn remove_next(&mut self) -> io::Result<()>;
+
+    /// Replaces the database with the next one, and returns once that would survive a power failure. Neither may be
+    /// open.
+    fn promote(&mut self) -> io::Result<()>;
+}
+
 pub struct KeyFolder(PathBuf);
 
 impl KeyFolder {
     pub fn new(folder: &Path) -> Self {
         Self(folder.to_owned())
+    }
+
+    /// Makes renames and deletions in the folder last. Windows writes them with the file, Unix with the folder.
+    #[cfg_attr(
+        not(unix),
+        expect(
+            clippy::unused_self,
+            clippy::unnecessary_wraps,
+            reason = "only Unix needs the folder synced"
+        )
+    )]
+    fn sync(&self) -> io::Result<()> {
+        #[cfg(unix)]
+        File::open(&self.0)?.sync_all()?;
+        Ok(())
+    }
+}
+
+impl Folder for KeyFolder {
+    fn database(&self, next: bool) -> Result<Database, DatabaseError> {
+        let path = self.0.join(if next { NEXT_DATABASE } else { DATABASE });
+        if next && !path.exists() {
+            // Otherwise a power failure could keep its rows, and lose its name.
+            File::create(&path)?.sync_all()?;
+            self.sync()?;
+        }
+        crate::builder().create(path)
+    }
+
+    fn clear(&self) -> io::Result<()> {
+        File::create(self.0.join(DATABASE))?.sync_all()
+    }
+
+    fn has_next(&self) -> io::Result<bool> {
+        self.0.join(NEXT_DATABASE).try_exists()
+    }
+
+    fn remove_next(&mut self) -> io::Result<()> {
+        match fs::remove_file(self.0.join(NEXT_DATABASE)) {
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(error),
+            Ok(()) => self.sync(),
+        }
+    }
+
+    fn promote(&mut self) -> io::Result<()> {
+        let current = self.0.join(DATABASE);
+        fs::rename(self.0.join(NEXT_DATABASE), &current)?;
+        OpenOptions::new().write(true).open(&current)?.sync_all()?;
+        self.sync()
     }
 }
 
@@ -100,11 +162,9 @@ impl KeyFile for KeyFolder {
         file.sync_all()?;
         drop(file);
         fs::rename(&new, &current)?;
-        // The rename has to reach the disk too. Windows writes it with the file, Unix with the folder.
+        // The rename has to reach the disk too.
         OpenOptions::new().write(true).open(&current)?.sync_all()?;
-        #[cfg(unix)]
-        File::open(&self.0)?.sync_all()?;
-        Ok(())
+        self.sync()
     }
 }
 

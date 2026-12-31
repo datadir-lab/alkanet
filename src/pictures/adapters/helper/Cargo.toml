@@ -21,7 +21,7 @@ seccompiler.workspace = true
 [target.'cfg(target_os = "macos")'.dependencies]
 libproc.workspace = true
 
-# The program is started inside a job and an AppContainer on Windows, see ADR-0059.
+# The program is started inside a job and an AppContainer on Windows, see ADR-0061.
 [target.'cfg(windows)'.dependencies]
 alkanet-pictures-cage.workspace = true
 

@@ -4,6 +4,7 @@
 //! Keeps chats on the disk. Nothing is written that a vault has not sealed. See ADR-0021.
 
 mod accounts;
+mod changing;
 mod creating;
 mod files;
 mod row;
@@ -12,10 +13,11 @@ mod row;
 mod tests;
 
 pub use accounts::{Account, share, split};
+pub use changing::ChangeError;
 pub use files::{exists, holds_exactly, read_chosen};
 
-use crate::creating::create;
-use crate::files::{KeyFile, KeyFolder};
+use crate::creating::{create, explain};
+use crate::files::{Folder, KeyFolder};
 use alkanet_crypto_core::{CryptoError, Drawer, Identity, Random, Vault};
 use alkanet_messaging_core::{Changes, NotSaved, Place, Records, Store};
 use redb::{Database, ReadableDatabase, ReadableTable, TableDefinition, TableError};
@@ -27,6 +29,13 @@ const ROWS: TableDefinition<'_, u64, &[u8]> = TableDefinition::new("rows");
 /// What the database keeps of its file in memory. Its default would keep the sealed pictures that are read when the
 /// app opens (ADR-0054).
 const CACHE: usize = 4 * 1024 * 1024;
+
+/// How every database file is opened.
+fn builder() -> redb::Builder {
+    let mut builder = Database::builder();
+    builder.set_cache_size(CACHE);
+    builder
+}
 
 /// Why saved chats cannot be opened.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -51,8 +60,9 @@ fn not_saved(error: impl Display) -> NotSaved {
 
 /// An open folder with saved chats.
 pub struct Disk<V> {
-    database: Database,
-    key_file: Box<dyn KeyFile>,
+    /// `None` once a passphrase change could not be finished. Then nothing is saved until the next unlock.
+    database: Option<Database>,
+    folder: Box<dyn Folder>,
     vault: V,
     /// Whether the vault has changes that are not in the key file.
     new_keys: bool,
@@ -77,48 +87,35 @@ impl<V: Vault> Disk<V> {
         unlock: impl FnOnce(Option<&[u8]>) -> Result<V, CryptoError>,
     ) -> Result<(Self, Records), OpenError> {
         files::create_folder(folder).map_err(failed)?;
-        let path = files::database(folder);
-        let key_file = Box::new(KeyFolder::new(folder));
-        let database = create(
-            &*key_file,
-            || Database::builder().set_cache_size(CACHE).create(&path),
-            || files::clear(&path),
-        )?;
-        Self::start(database, key_file, random, unlock)
+        Self::open_in(Box::new(KeyFolder::new(folder)), random, unlock)
     }
 
-    /// For tests that interrupt writes.
-    #[cfg(test)]
-    fn open_with(
-        backend: &(impl redb::StorageBackend + Clone),
-        key_file: Box<dyn KeyFile>,
+    /// Also for tests that interrupt writes.
+    fn open_in(
+        mut folder: Box<dyn Folder>,
         random: Box<dyn Random + Send>,
         unlock: impl FnOnce(Option<&[u8]>) -> Result<V, CryptoError>,
     ) -> Result<(Self, Records), OpenError> {
-        let open = || {
-            let mut builder = Database::builder();
-            builder
-                .set_cache_size(CACHE)
-                .create_with_backend(backend.clone())
-        };
-        let clear = || backend.set_len(0).map_err(std::io::Error::other);
-        let database = create(&*key_file, open, clear)?;
-        Self::start(database, key_file, random, unlock)
-    }
-
-    fn start(
-        database: Database,
-        key_file: Box<dyn KeyFile>,
-        random: Box<dyn Random + Send>,
-        unlock: impl FnOnce(Option<&[u8]>) -> Result<V, CryptoError>,
-    ) -> Result<(Self, Records), OpenError> {
-        let locked = key_file.read().map_err(failed)?;
-        let vault = unlock(locked.as_deref()).map_err(OpenError::Locked)?;
+        // Opened first, so that a second program stops here.
+        let mut database = create(&*folder)?;
+        let locked = folder.read().map_err(failed)?;
+        let mut vault = unlock(locked.as_deref()).map_err(OpenError::Locked)?;
+        let changing = vault.is_changing();
+        if changing && folder.has_next().map_err(failed)? {
+            drop(database);
+            folder.promote().map_err(failed)?;
+            database = folder.database(false).map_err(explain)?;
+        } else if !changing {
+            // A change that stopped before its keys were saved. Nothing can open it.
+            folder.remove_next().map_err(failed)?;
+        }
+        // Without the old keys, the rows show whether the new database is in place. Nothing was written yet.
+        vault.finish_change();
         let mut disk = Self {
-            database,
-            key_file,
+            database: Some(database),
+            folder,
             vault,
-            new_keys: locked.is_none(),
+            new_keys: locked.is_none() || changing,
             random,
             rows: BTreeMap::new(),
             drawers: BTreeMap::new(),
@@ -137,9 +134,17 @@ impl<V: Vault> Disk<V> {
         Ok((disk, records))
     }
 
+    fn database(&self) -> Result<&Database, NotSaved> {
+        (self.database.as_ref())
+            .ok_or_else(|| not_saved("The chats are closed. Unlock them again."))
+    }
+
     fn load(&mut self) -> Result<Records, OpenError> {
         let mut records = Records::new();
-        let reading = self.database.begin_read().map_err(failed)?;
+        let database = self
+            .database()
+            .map_err(|NotSaved(reason)| OpenError::Failed(reason))?;
+        let reading = database.begin_read().map_err(failed)?;
         let table = match reading.open_table(ROWS) {
             Ok(table) => table,
             Err(TableError::TableDoesNotExist(_)) => return Ok(records),
@@ -223,8 +228,12 @@ impl<V: Vault> Disk<V> {
         Ok(sealed)
     }
 
-    fn write(&self, sealed: &[(u64, Vec<u8>)]) -> Result<(), redb::Error> {
-        let writing = self.database.begin_write()?;
+    fn write(&self, sealed: &[(u64, Vec<u8>)]) -> Result<(), NotSaved> {
+        self.write_to(self.database()?, sealed).map_err(not_saved)
+    }
+
+    fn write_to(&self, database: &Database, sealed: &[(u64, Vec<u8>)]) -> Result<(), redb::Error> {
+        let writing = database.begin_write()?;
         {
             let mut table = writing.open_table(ROWS)?;
             for row in &self.dead {
@@ -243,16 +252,17 @@ impl<V: Vault> Store for Disk<V> {
         for chat in &changes.forgotten {
             self.forget(*chat);
         }
+        self.database()?;
         let sealed = self.seal(changes)?;
         // Deleted keys are gone before their rows, and new keys are there before theirs.
         if self.new_keys {
             let locked = self.vault.lock(&mut *self.random);
             let locked = locked.map_err(|_| not_saved("The keys could not be encrypted."))?;
-            self.key_file.replace(&locked).map_err(not_saved)?;
+            self.folder.replace(&locked).map_err(not_saved)?;
             self.new_keys = false;
         }
         if !sealed.is_empty() || !self.dead.is_empty() {
-            self.write(&sealed).map_err(not_saved)?;
+            self.write(&sealed)?;
             self.dead.clear();
         }
         Ok(())
@@ -262,7 +272,7 @@ impl<V: Vault> Store for Disk<V> {
         let Some(row) = self.rows.get(place).copied() else {
             return Ok(None);
         };
-        let reading = self.database.begin_read().map_err(not_saved)?;
+        let reading = self.database()?.begin_read().map_err(not_saved)?;
         let table = match reading.open_table(ROWS) {
             Ok(table) => table,
             Err(TableError::TableDoesNotExist(_)) => return Ok(None),

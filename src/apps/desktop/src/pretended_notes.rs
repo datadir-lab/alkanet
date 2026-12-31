@@ -6,7 +6,7 @@
 use crate::pretended::Pretended;
 use alkanet_envelope_core::{EventId, Life};
 use alkanet_messaging_core::{Habits, Label, Labels, Message, Notes, Origin, Pause, Wishes};
-use alkanet_messaging_ui::{Chat, ChatId, Locking, Noting, Opening};
+use alkanet_messaging_ui::{Change, Changing, Chat, ChatId, Locking, Noting, Opening};
 
 /// The chat with Omar has things that open once.
 pub fn notes(chat: u8, index: u8) -> Notes {
@@ -118,4 +118,16 @@ impl Opening for Pretended {
     }
 
     fn close_once(&mut self) {}
+}
+
+impl Changing for Pretended {
+    fn change_passphrase(&mut self, _: &str, _: &str) {}
+
+    fn change(&self) -> Option<Change> {
+        self.change.clone()
+    }
+
+    fn forget_change(&mut self) {
+        self.change = None;
+    }
 }

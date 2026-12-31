@@ -15,6 +15,7 @@ mod locking;
 mod meeting;
 mod notes;
 mod once;
+mod passphrase;
 #[path = "../shared/photo.rs"]
 mod photo;
 mod pictures;

@@ -74,7 +74,7 @@ impl Kind {
 /// that decoding uses (seccomp). On macOS: the app started it inside a sandbox, and it checks that the sandbox
 /// is on; the app watches its memory, because macOS refuses a memory limit (ADR-0058). On Windows, the app has
 /// already started it locked in (`start`): it checks that it is in an `AppContainer` and in a job at least as
-/// strict as `kind` needs (ADR-0059).
+/// strict as `kind` needs (ADR-0061).
 ///
 /// # Errors
 /// If the memory limit or the system calls cannot be limited, or the sandbox is off, or on Windows, if the

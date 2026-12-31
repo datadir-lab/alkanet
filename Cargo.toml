@@ -69,7 +69,7 @@ redb = "5.0.1"
 rustix = { version = "1.1.7", features = ["param", "process", "thread"] }
 seccompiler = "0.5.0"
 sha2 = { version = "0.11.3", default-features = false }
-# Only for the system calls that lock in the picture decoder on Windows, see ADR-0059.
+# Only for the system calls that lock in the picture decoder on Windows, see ADR-0061.
 windows-sys = { version = "0.61.2", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",

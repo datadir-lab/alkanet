@@ -51,7 +51,7 @@ pub fn may_depend(from: &Place, to: &Place) -> bool {
     to.slice != "apps" && (to.part == "core" || shared_components || composes)
 }
 
-/// The only dependencies between adapters: the helper starts the decoder through the cage on Windows (ADR-0059).
+/// The only dependencies between adapters: the helper starts the decoder through the cage on Windows (ADR-0061).
 const EXCEPTIONS: [(&str, &str); 1] = [("pictures/adapters/helper", "alkanet-pictures-cage")];
 
 /// Whether the crate in `folder` may depend on `dependency` although the slice rules forbid it.

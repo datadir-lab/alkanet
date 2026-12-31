@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! What a program that a picture took over can still do once it is locked in. See ADR-0055, ADR-0059 and
+//! What a program that a picture took over can still do once it is locked in. See ADR-0055, ADR-0061 and
 //! ADR-0058. This file is also that program.
 
 #![cfg(any(target_os = "linux", target_os = "macos", windows))]
@@ -65,7 +65,7 @@ fn escapes(question: &Question) -> bool {
     let answer = if question.locked {
         let arguments: Vec<OsString> = only("attacks").map(Into::into).to_vec();
         let mut running =
-            start(&program, &arguments, Kind::Show).expect("ADR-0059: the lock starts");
+            start(&program, &arguments, Kind::Show).expect("ADR-0061: the lock starts");
         let (input, output) = running.pipes().expect("it has pipes");
         talk(input, output, &text)
     } else {
@@ -148,7 +148,7 @@ fn a_program_that_was_taken_over_cannot_get_out() {
         question.locked = true;
         assert!(
             !escapes(&question),
-            "ADR-0055, ADR-0059, ADR-0058: a locked-in program could {attack}"
+            "ADR-0055, ADR-0061, ADR-0058: a locked-in program could {attack}"
         );
     }
     let _ = std::fs::remove_file(&secret);
@@ -170,7 +170,7 @@ fn simple(attack: &str, locked: bool) -> bool {
 fn a_locked_in_program_still_runs() {
     assert!(
         simple("nothing", true),
-        "ADR-0055, ADR-0059, ADR-0058: the lock stops the program even when it does nothing wrong\n{}",
+        "ADR-0055, ADR-0061, ADR-0058: the lock stops the program even when it does nothing wrong\n{}",
         refused()
     );
 }
@@ -179,7 +179,7 @@ fn a_locked_in_program_still_runs() {
 fn a_program_that_cannot_lock_itself_in_decodes_nothing() {
     assert!(
         simple("lock_without_memory", false),
-        "ADR-0055, ADR-0059, ADR-0058: a program that is not locked in must refuse every picture"
+        "ADR-0055, ADR-0061, ADR-0058: a program that is not locked in must refuse every picture"
     );
 }
 
@@ -199,7 +199,7 @@ fn a_program_that_takes_too_much_memory_is_stopped() {
     assert_eq!(
         shown.err(),
         Some(expected),
-        "ADR-0055, ADR-0059, ADR-0058: a program could keep more memory than its job may have\n{}",
+        "ADR-0055, ADR-0061, ADR-0058: a program could keep more memory than its job may have\n{}",
         refused()
     );
     assert!(

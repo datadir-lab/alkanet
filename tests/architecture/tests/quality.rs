@@ -38,7 +38,7 @@ fn complexity_limits_are_enabled() {
     }
     for (path, manifest) in files(".", "Cargo.toml") {
         let inherits = manifest.contains("[lints]\nworkspace = true");
-        // The cage copies the lints instead, see `the_cage_keeps_every_lint` (ADR-0059).
+        // The cage copies the lints instead, see `the_cage_keeps_every_lint` (ADR-0061).
         let cage = path == "src/pictures/adapters/cage/Cargo.toml";
         assert!(
             inherits || cage || manifest.contains("[workspace.lints.clippy]"),

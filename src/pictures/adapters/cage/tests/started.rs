@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! A program in the cage runs, reads its input and answers. This file is also that program. See ADR-0059.
+//! A program in the cage runs, reads its input and answers. This file is also that program. See ADR-0061.
 
 #![cfg(windows)]
 
@@ -17,7 +17,7 @@ fn a_caged_program_runs_and_answers() {
     let arguments: Vec<OsString> = ["--exact", "answers", "--ignored", "--nocapture"]
         .map(Into::into)
         .to_vec();
-    let mut caged = start(&program, &arguments, MEMORY).expect("ADR-0059: the cage starts");
+    let mut caged = start(&program, &arguments, MEMORY).expect("ADR-0061: the cage starts");
     let (mut input, mut output) = caged.pipes().expect("it has pipes");
     let _ = input.write_all(b"question");
     drop(input);
@@ -27,7 +27,7 @@ fn a_caged_program_runs_and_answers() {
     println!("ended with {code:#x}, said: {answer}");
     assert!(
         answer.lines().any(|line| line == "inside: question"),
-        "ADR-0059: the caged program ended with {code:#x} and said {answer:?}"
+        "ADR-0061: the caged program ended with {code:#x} and said {answer:?}"
     );
 }
 

@@ -7,12 +7,12 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
-# The only crate with `unsafe` code, and only for the system calls of the Windows lock (ADR-0059).
+# The only crate with `unsafe` code, and only for the system calls of the Windows lock (ADR-0061).
 [target.'cfg(windows)'.dependencies]
 windows-sys.workspace = true
 
 # The lints of the workspace, with `unsafe_code` denied instead of forbidden, so that each block can allow it
-# with a reason. Every block also needs a `SAFETY` comment (ADR-0059).
+# with a reason. Every block also needs a `SAFETY` comment (ADR-0061).
 [lints.rust]
 unsafe_code = "deny"
 
