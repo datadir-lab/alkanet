@@ -30,7 +30,7 @@ const ATTACKS: [&str; 5] = [
 /// Only the function that attacks, from this program.
 const ARGUMENTS: [&str; 4] = ["--exact", "attacks", "--ignored", "--nocapture"];
 
-/// What the attack is told through its input, because the lock gives it no environment: one line each.
+/// What the attack is told through its input, because the lock passes it no settings of ours: one line each.
 struct Question<'a> {
     attack: &'a str,
     locked: bool,

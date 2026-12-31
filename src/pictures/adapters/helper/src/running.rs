@@ -42,8 +42,8 @@ impl Drop for Running {
     }
 }
 
-/// Starts `program` with `arguments` and the argument of `kind`, with an empty environment and its errors going
-/// nowhere. The app and the tests use only this.
+/// Starts `program` with `arguments` and the argument of `kind`, without the settings of the app (on Windows only
+/// where the system folders are), and its errors going nowhere. The app and the tests use only this.
 ///
 /// On Windows, the program starts inside a job that limits its memory to what `kind` needs, and in an
 /// `AppContainer` with no capabilities. On Linux, it locks itself in (`lock`).

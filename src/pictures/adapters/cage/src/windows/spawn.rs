@@ -61,7 +61,7 @@ impl Drop for Caged {
     }
 }
 
-/// Starts `program` with `arguments` and an empty environment, in a new job that lets it commit at most `memory`
+/// Starts `program` with `arguments` and only the settings of `text::environment`, in a new job that lets it commit at most `memory`
 /// bytes, in the `AppContainer` with no capabilities. It gets no handle for errors, so what it writes there is lost.
 ///
 /// # Errors
@@ -133,12 +133,12 @@ fn create(
     startup.lpAttributeList = attributes.raw();
     let application = text::wide(program.as_os_str())?;
     let mut line = text::command_line(program, arguments)?;
-    let environment = [0_u16; 2];
+    let environment = text::environment()?;
     let flags = EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT;
     let mut created = PROCESS_INFORMATION::default();
     #[allow(unsafe_code, reason = "a system call")]
     // SAFETY: `application` ends with a zero; `line` ends with a zero and is writable, as the call may change it;
-    // two zeros are an empty environment; `startup` and its attribute list are valid, and what the list points to
+    // `environment` is a block of settings that ends with two zeros; `startup` and its attribute list are valid, and what the list points to
     // (`jobs`, `capabilities`, `inherited`, `policy`) lives until after the call; `created` is a place for the result.
     let result = unsafe {
         CreateProcessW(

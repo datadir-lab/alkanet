@@ -44,8 +44,11 @@ one crate only.
   less privileged AppContainer would need extra rights on system files.
 - **Created inside, never moved in.** `CreateProcessW` gets `PROC_THREAD_ATTRIBUTE_JOB_LIST`, `SECURITY_CAPABILITIES`,
   `HANDLE_LIST` (only its input and output pipes are inherited) and `CHILD_PROCESS_POLICY` (no child processes, not
-  even through a broker), an empty environment, no window, and arguments quoted by the Windows rules. No code of the
-  program runs outside the lock. Windows 10 1607 or newer is needed; older systems fail to create it.
+  even through a broker), no window, and arguments quoted by the Windows rules. No code of the
+  program runs outside the lock. Its environment holds only where the system and the person's folders are
+  (`SystemRoot`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `TEMP`, `TMP`): Windows needs them to set up the
+  AppContainer, and an empty one fails with `ERROR_ENVVAR_NOT_FOUND`. Nothing else, such as `PATH`.
+  Windows 10 1607 or newer is needed; older systems fail to create it.
 - **Its program file.** The AppContainer must be able to read and run the program. If the file does not already allow
   it, the app adds one entry to that one file: read and run, for this AppContainer only. Never the folder, never all
   AppContainers. If the entry cannot be added and the file is not readable, the system refuses to create the program.

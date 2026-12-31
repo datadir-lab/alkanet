@@ -32,6 +32,36 @@ pub fn absolute(program: &Path) -> io::Result<PathBuf> {
     std::path::absolute(program)
 }
 
+/// The only settings that the program gets: where the system and the person's folders are. Windows needs them to set up
+/// the `AppContainer` (without them `CreateProcessW` fails with `ERROR_ENVVAR_NOT_FOUND`), and points the folders of
+/// the person to folders of the `AppContainer`. Nothing else, such as `PATH`, reaches the program.
+const SETTINGS: [&str; 6] = [
+    "APPDATA",
+    "LOCALAPPDATA",
+    "SystemRoot",
+    "TEMP",
+    "TMP",
+    "USERPROFILE",
+];
+
+/// An environment block with only the `SETTINGS` that this program has, sorted, ending with two zeros.
+pub fn environment() -> io::Result<Vec<u16>> {
+    let mut block = Vec::new();
+    for name in SETTINGS {
+        if let Some(value) = std::env::var_os(name) {
+            let mut setting = OsString::from(name);
+            setting.push("=");
+            setting.push(value);
+            block.extend(wide(&setting)?);
+        }
+    }
+    if block.is_empty() {
+        block.push(0);
+    }
+    block.push(0);
+    Ok(block)
+}
+
 /// The program and its arguments, as `CreateProcessW` and the program read them, ending with a zero.
 pub fn command_line(program: &Path, arguments: &[OsString]) -> io::Result<Vec<u16>> {
     let mut line = Vec::new();
@@ -89,6 +119,17 @@ mod tests {
         assert_eq!(line(&[r"end\ ", r"x\"]), r#""C:\a b\x.exe" "end\ " x\"#);
         assert_eq!(line(&[r"a b\"]), r#""C:\a b\x.exe" "a b\\""#);
         assert_eq!(line(&[r#"a\"b"#]), r#""C:\a b\x.exe" "a\\\"b""#);
+    }
+
+    #[test]
+    fn the_environment_holds_only_folders() {
+        let block = environment().expect("no zero");
+        assert!(block.ends_with(&[0, 0]));
+        let text = String::from_utf16_lossy(&block);
+        for setting in text.split('\0').filter(|setting| !setting.is_empty()) {
+            let name = setting.split('=').next().unwrap_or_default();
+            assert!(SETTINGS.contains(&name), "{name} reaches the program");
+        }
     }
 
     #[test]
