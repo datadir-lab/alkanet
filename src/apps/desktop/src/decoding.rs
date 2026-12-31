@@ -3,7 +3,7 @@
 
 //! Decodes pictures. Runs as a program of its own, which never sees keys or chats. See ADR-0041.
 
-use alkanet_pictures_core::{Answer, Job, Pixels, Trouble, turn_of};
+use alkanet_pictures_core::{Answer, Job, PORTRAIT_BYTES, PORTRAIT_SIDE, Pixels, Trouble, turn_of};
 use alkanet_pictures_helper::Kind;
 use rune_codecs::{AlphaMode, CodecError, png};
 use rune_jpeg::JpegError;
@@ -21,6 +21,15 @@ const TRIES: [(u32, u8); 5] = [
     (1280, 70),
     (1024, 60),
     (640, 50),
+];
+/// Our picture for contacts: smaller and coarser, until it fits (ADR-0056).
+const PORTRAIT_TRIES: [(u32, u8); 6] = [
+    (PORTRAIT_SIDE, 85),
+    (PORTRAIT_SIDE, 70),
+    (PORTRAIT_SIDE, 55),
+    (PORTRAIT_SIDE, 40),
+    (384, 40),
+    (256, 35),
 ];
 /// The most pixels of a file that we choose ourselves. Large phone cameras make 50 million.
 const OWN_PIXELS: u64 = 64_000_000;
@@ -61,6 +70,7 @@ fn answer(question: &[u8], allowed: impl Fn(Job) -> bool) -> Answer {
         Some((job, _)) if !allowed(job) => Err(Trouble::Unknown),
         Some((Job::Clean { most }, file)) => clean(file, most).map(Answer::Cleaned),
         Some((Job::Show { longest }, picture)) => show(picture, longest).map(Answer::Shown),
+        Some((Job::Portrait { most }, file)) => portrait(file, most).map(Answer::Cleaned),
         None => Err(Trouble::Unknown),
     };
     done.unwrap_or_else(Answer::Refused)
@@ -68,8 +78,32 @@ fn answer(question: &[u8], allowed: impl Fn(Job) -> bool) -> Answer {
 
 /// Only the visible pixels go into the new file, so the place, the camera and small previews are gone.
 fn clean(file: &[u8], most: u32) -> Result<Vec<u8>, Trouble> {
-    let mut pixels = open(file)?;
-    for (longest, quality) in TRIES {
+    shrink_until_fits(open(file)?, &TRIES, most)
+}
+
+/// The same, as a square from the middle.
+fn portrait(file: &[u8], most: u32) -> Result<Vec<u8>, Trouble> {
+    let square = middle_square(&open(file)?)?;
+    shrink_until_fits(square, &PORTRAIT_TRIES, most.min(PORTRAIT_BYTES))
+}
+
+fn middle_square(pixels: &Pixels) -> Result<Pixels, Trouble> {
+    let width = usize::try_from(pixels.width()).map_err(|_| Trouble::TooLarge)?;
+    let height = usize::try_from(pixels.height()).map_err(|_| Trouble::TooLarge)?;
+    let side = width.min(height);
+    let (left, top) = ((width - side) / 2, (height - side) / 2);
+    let rows = pixels.rgb().chunks_exact(width * 3).skip(top).take(side);
+    let rgb = rows.flat_map(|row| &row[left * 3..(left + side) * 3]);
+    let side = u32::try_from(side).map_err(|_| Trouble::TooLarge)?;
+    Pixels::new(side, side, rgb.copied().collect()).ok_or(Trouble::Broken)
+}
+
+fn shrink_until_fits(
+    mut pixels: Pixels,
+    tries: &[(u32, u8)],
+    most: u32,
+) -> Result<Vec<u8>, Trouble> {
+    for &(longest, quality) in tries {
         pixels = pixels.shrink(longest);
         let (width, height) = (pixels.width(), pixels.height());
         let encoded = rune::encode_jpeg_rgb8(width, height, pixels.rgb(), quality);

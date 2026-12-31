@@ -17,6 +17,7 @@ mod once;
 mod people;
 #[path = "../plain/mod.rs"]
 mod plain;
+mod portraits;
 mod pretending;
 mod public;
 mod reading;

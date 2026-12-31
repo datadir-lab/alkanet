@@ -65,6 +65,17 @@ impl Helper {
         }
     }
 
+    /// Encodes a file of our own again as our picture for contacts (ADR-0056).
+    ///
+    /// # Errors
+    /// If it is no picture, or cannot be used.
+    pub fn portrait(&self, file: Vec<u8>, most: u32) -> Result<Vec<u8>, Trouble> {
+        match self.ask(Job::Portrait { most }, file)? {
+            Answer::Cleaned(picture) => Ok(picture),
+            Answer::Shown(_) | Answer::Refused(_) => Err(Trouble::Broken),
+        }
+    }
+
     /// Decodes a picture from a chat.
     ///
     /// # Errors

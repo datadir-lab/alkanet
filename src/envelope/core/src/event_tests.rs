@@ -36,7 +36,7 @@ fn with_fallback(version: u8, kind: u8, fallback: &str, content: &[u8]) -> Vec<u
         .fixed(&[1; 16])
         .number(5)
         .byte(kind);
-    padding::pad(&event.sized(fallback.as_bytes()).sized(content).finish()).unwrap()
+    padding::pad(&event.sized(fallback.as_bytes()).sized(content).finish(), 0).unwrap()
 }
 
 fn raw(version: u8, kind: u8, content: &[u8]) -> Vec<u8> {

@@ -4,6 +4,7 @@
 //! What the app asks the program that decodes, and what it answers. The app trusts no answer.
 
 use crate::pixels::Pixels;
+use crate::portrait::{PORTRAIT_BYTES, is_portrait};
 use alloc::vec::Vec;
 
 /// What to do with a picture.
@@ -13,6 +14,9 @@ pub enum Job {
     Clean { most: u32 },
     /// Decode a picture from a chat. The longer side has at most this many pixels.
     Show { longest: u32 },
+    /// Encode a file of our own again as our picture for contacts: upright, a square from the middle, at most
+    /// 512 pixels and this many bytes (ADR-0056).
+    Portrait { most: u32 },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -39,6 +43,7 @@ pub enum Trouble {
 const CLEAN: u8 = 1;
 const SHOW: u8 = 2;
 const REFUSED: u8 = 3;
+const PORTRAIT: u8 = 4;
 /// The kind and one number.
 const HEAD: usize = 5;
 
@@ -49,6 +54,7 @@ impl Job {
         let (kind, number) = match self {
             Self::Clean { most } => (CLEAN, most),
             Self::Show { longest } => (SHOW, longest),
+            Self::Portrait { most } => (PORTRAIT, most),
         };
         let [a, b, c, d] = number.to_be_bytes();
         [kind, a, b, c, d]
@@ -63,6 +69,7 @@ impl Job {
         let job = match kind {
             CLEAN => Self::Clean { most: number },
             SHOW => Self::Show { longest: number },
+            PORTRAIT => Self::Portrait { most: number },
             _ => return None,
         };
         Some((job, picture))
@@ -73,6 +80,7 @@ impl Job {
     pub fn longest_answer(self) -> u64 {
         match self {
             Self::Clean { most } => 1 + u64::from(most),
+            Self::Portrait { most } => 1 + u64::from(most.min(PORTRAIT_BYTES)),
             Self::Show { longest } => 9 + 3 * u64::from(longest) * u64::from(longest),
         }
     }
@@ -86,6 +94,9 @@ impl Job {
         let (kind, content) = answer.split_first().ok_or(Trouble::Broken)?;
         match (self, *kind) {
             (Self::Clean { .. }, CLEAN) if fits && content.starts_with(&JPEG) => {
+                Ok(Answer::Cleaned(content.to_vec()))
+            }
+            (Self::Portrait { .. }, CLEAN) if fits && is_portrait(content) => {
                 Ok(Answer::Cleaned(content.to_vec()))
             }
             (Self::Show { longest }, SHOW) if fits => {
