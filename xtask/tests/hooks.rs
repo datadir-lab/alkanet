@@ -29,9 +29,18 @@ impl Scratch {
             fs::create_dir_all(root.join("global-hooks")).expect("the scratch clone works");
             fs::write(
                 root.join("global-hooks/pre-commit"),
-                "#!/bin/sh\necho global\n",
+                "#!/bin/sh\necho global-ran >> \"$(dirname \"$0\")/../ran.log\"\n[ -f \"$(dirname \"$0\")/../fail\" ] && exit 7\nexit 0\n",
             )
             .expect("the scratch clone works");
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                fs::set_permissions(
+                    root.join("global-hooks/pre-commit"),
+                    fs::Permissions::from_mode(0o755),
+                )
+                .expect("the scratch clone works");
+            }
             let path = slashed(&root.join("global-hooks"));
             config = format!("[core]\n\thooksPath = {path}\n");
         }
@@ -179,4 +188,32 @@ fn a_hook_that_xtask_did_not_write_is_kept() {
     assert!(forced.status.success(), "{}", stderr(&forced));
     assert_eq!(read(&hook.with_extension("old")), b"#!/bin/sh\necho mine\n");
     assert!(String::from_utf8_lossy(&read(&hook)).contains("cargo xtask gate push"));
+}
+
+/// Git runs the hooks of the clone with `git hook run`; the global hook must run first.
+#[cfg(unix)]
+#[test]
+fn the_global_hook_runs_first_and_can_stop_the_commit() {
+    let scratch = Scratch::new(true);
+    assert!(scratch.hooks(&[]).status.success());
+    let log = scratch.root.join("ran.log");
+    // The global hook ran and passed; the project check then fails here only because the
+    // scratch clone has no `cargo xtask` to run. What counts: the global hook ran first.
+    let _ = scratch.git(&["hook", "run", "pre-commit"]);
+    assert_eq!(
+        String::from_utf8_lossy(&read(&log)),
+        "global-ran\n",
+        "the global hook did not run"
+    );
+    fs::write(scratch.root.join("fail"), "").expect("the scratch clone works");
+    let blocked = scratch.git(&["hook", "run", "pre-commit"]);
+    assert_eq!(blocked.status.code(), Some(7), "{}", stderr(&blocked));
+    assert_eq!(
+        String::from_utf8_lossy(&read(&log)),
+        "global-ran\nglobal-ran\n"
+    );
+    assert!(
+        !stderr(&blocked).contains("xtask"),
+        "the project check ran after a failing global hook"
+    );
 }

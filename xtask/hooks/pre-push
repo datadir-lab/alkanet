@@ -1,5 +1,15 @@
 #!/bin/sh
 # Written by `cargo xtask hooks`. It only calls `cargo xtask`. See docs/guardrails/gates.md.
+# Chain: run the global hook of the same name first (core.hooksPath of the global or system
+# config), with the same arguments and input. If it fails, stop. Git itself would not run it here.
+for level in --global --system; do
+    global=$(git config "$level" --type=path --get core.hooksPath 2>/dev/null) || continue
+    [ -n "$global" ] || continue
+    if [ -x "$global/pre-push" ] && ! [ "$global/pre-push" -ef "$0" ]; then
+        "$global/pre-push" "$@" || exit $?
+    fi
+    break
+done
 if ! command -v cargo >/dev/null 2>&1; then
     echo "The pre-push hook needs cargo on PATH. Start Git from a shell that has it." >&2
     exit 1

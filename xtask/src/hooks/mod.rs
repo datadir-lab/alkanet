@@ -2,7 +2,8 @@
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
 //! `cargo xtask hooks`: writes the Git hooks into this clone, and nowhere else. It never changes the
-//! global or system config of Git. The hooks only call `cargo xtask` (ADR-0002).
+//! global or system config of Git. The hooks run the global hook of the same name first, then only
+//! call `cargo xtask` (ADR-0002).
 
 pub mod check;
 
@@ -45,7 +46,7 @@ pub fn install(force: bool) -> Result<(), String> {
         write_hook(&folder.join(name), text)?;
     }
     eprintln!("The hooks are in {}.", folder.display());
-    say_which_global_hooks_stop(&folder);
+    say_which_global_hooks_are_chained(&folder);
     Ok(())
 }
 
@@ -113,8 +114,9 @@ fn make_executable(_path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// The person's own hooks no longer run in this clone. That is the price of not touching them.
-fn say_which_global_hooks_stop(folder: &Path) {
+/// The person's own hooks still run in this clone: each hook of this clone runs the global hook of the
+/// same name first (see `xtask/hooks/`), and then the project check.
+fn say_which_global_hooks_are_chained(folder: &Path) {
     for level in ["--system", "--global"] {
         let Ok(path) = git(&["config", level, "--type=path", "--get", "core.hooksPath"]) else {
             continue;
@@ -122,8 +124,8 @@ fn say_which_global_hooks_stop(folder: &Path) {
         let path = Path::new(&path);
         if path.is_dir() && !same_folder(path, folder) {
             eprintln!(
-                "The hooks in {} (core.hooksPath of {}) no longer run in this clone. They are \
-                 unchanged and still run in your other repositories.",
+                "The hooks in {} (core.hooksPath of {}) are unchanged. In this clone they run \
+                 first, then the checks of this project.",
                 path.display(),
                 level.trim_start_matches('-')
             );

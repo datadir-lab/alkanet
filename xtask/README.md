@@ -9,7 +9,7 @@ Repository automation. Git hooks, CI and people all run the same checks through 
 | Command | Does |
 |---|---|
 | `cargo xtask gate <commit, checks, policy, push or all>` | Runs a set of checks at the same time |
-| `cargo xtask hooks [--force]` | Writes the Git hooks into this clone only, and says which global hooks stop running here |
+| `cargo xtask hooks [--force]` | Writes the Git hooks into this clone only, and says which global hooks run first here |
 | `cargo xtask tor` | Gets the pinned Tor program for the tests, and prints its folder |
 | `cargo xtask plugins <folder>` | Puts the plugins next to the app in a folder |
 | `cargo xtask tor-release` | Checks the pinned Tor against the signature of the Tor Project, and looks for a newer version |
