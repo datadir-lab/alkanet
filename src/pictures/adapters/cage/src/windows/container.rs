@@ -8,6 +8,7 @@ use std::ffi::{OsStr, c_void};
 use std::io;
 use std::path::Path;
 use std::ptr;
+use std::sync::{Mutex, PoisonError};
 use windows_sys::Win32::Foundation::LocalFree;
 use windows_sys::Win32::Security::Authorization::{
     EXPLICIT_ACCESS_W, GRANT_ACCESS, GetNamedSecurityInfoW, SE_FILE_OBJECT, SetEntriesInAclW,
@@ -36,6 +37,10 @@ pub struct Sid(PSID);
 
 impl Sid {
     pub fn new() -> io::Result<Self> {
+        // Decoders start side by side. A second caller must wait until the first has finished the profile, or its
+        // SID names a profile that does not work yet (`ERROR_FILE_NOT_FOUND`, `ERROR_BAD_ENVIRONMENT` on CI in 2026).
+        static MAKING: Mutex<()> = Mutex::new(());
+        let _one_at_a_time = MAKING.lock().unwrap_or_else(PoisonError::into_inner);
         let name = text::wide(OsStr::new(NAME))?;
         let mut sid = ptr::null_mut();
         let place = &raw mut sid;
