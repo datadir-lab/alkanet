@@ -50,7 +50,9 @@ A picture is shown under its own ID, and one "delivered" with this ID confirms a
 ones are ignored.
 
 Before encryption, the event gets a 4-byte length in front and zeros behind, up to 256, 1,024, 4,096,
-16,384, 32,768 or 65,536 bytes.
+16,384, 32,768 or 65,536 bytes, always the smallest that holds it (a picture of the author
+always 65,536). An event of any other size, or with padding that is not zero, is rejected, so
+that every event has one form.
 
 ## Envelope
 
@@ -83,5 +85,5 @@ An event must also encode to a size class. Only an event from a newer version ma
   compiler, and runs on Linux for now.
 - The seeds in `tests/fuzz/corpus/<target>` are the bytes of the vectors. New inputs stay in
   `tests/fuzz/target`.
-- An input that fails is saved in `tests/fuzz/artifacts/<target>`. Turn it into a named regression test
-  with its bytes, then fix the decoder.
+- An input that fails is saved in `tests/fuzz/artifacts/<target>`. Copy it to
+  `tests/fuzz/regressions/<target>`, add a named test that reads it, then fix the decoder.

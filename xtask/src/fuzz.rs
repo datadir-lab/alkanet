@@ -13,6 +13,9 @@ const FOLDER: &str = "tests/fuzz";
 const SECONDS: u64 = 60;
 /// A decoder that allocates far more than its input fails the run.
 const MEMORY_MB: u32 = 256;
+/// Above the largest event (65,536 bytes) and envelope (80,000 bytes), so that size limits are tried too.
+/// libFuzzer tries at most 4,096 bytes by default.
+const MAX_LENGTH: u32 = 81_920;
 
 pub fn run(args: &[&str]) -> Result<(), String> {
     let (target, seconds) = parse(args)?;
@@ -111,6 +114,7 @@ fn arguments(nightly: &str, target: &str, found: &str, seconds: u64) -> Vec<Stri
     arguments.push("--".to_owned());
     arguments.push(format!("-max_total_time={seconds}"));
     arguments.push(format!("-rss_limit_mb={MEMORY_MB}"));
+    arguments.push(format!("-max_len={MAX_LENGTH}"));
     arguments
 }
 
@@ -155,6 +159,8 @@ mod tests {
             .position(|one| one == "target/corpus/event");
         let seeds = arguments.iter().position(|one| one == "corpus/event");
         assert!(found < seeds, "{arguments:?}");
-        assert!(arguments.contains(&"-max_total_time=5".to_owned()));
+        for limit in ["-max_total_time=5", "-rss_limit_mb=256", "-max_len=81920"] {
+            assert!(arguments.contains(&limit.to_owned()), "{limit}");
+        }
     }
 }

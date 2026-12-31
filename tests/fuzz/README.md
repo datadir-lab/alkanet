@@ -12,6 +12,7 @@ messages with two encodings before someone else does (ADR-0064).
 - `fuzz_targets`: one libFuzzer target per check, in a workspace of its own with the nightly pinned in
   `rust-toolchain.toml`.
 - `corpus/<target>`: the seeds, which are the bytes of the committed vectors.
+- `regressions/<target>`: inputs that the fuzzer found, each read by a named test.
 - `cargo xtask fuzz <target> [--seconds N]` runs a target.
 
 ## Rules

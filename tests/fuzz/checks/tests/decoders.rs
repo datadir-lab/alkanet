@@ -19,7 +19,7 @@ const ENVELOPE_CORPUS: [(&str, &[u8]); 1] = [(
     include_bytes!("../../corpus/envelope/vector-envelope"),
 )];
 
-const EVENT_CORPUS: [(&str, &[u8]); 9] = [
+const EVENT_CORPUS: [(&str, &[u8]); 10] = [
     (
         "vector-text",
         include_bytes!("../../corpus/event/vector-text"),
@@ -56,7 +56,14 @@ const EVENT_CORPUS: [(&str, &[u8]); 9] = [
         "vector-taken-back",
         include_bytes!("../../corpus/event/vector-taken-back"),
     ),
+    (
+        "vector-portrait",
+        include_bytes!("../../corpus/event/vector-portrait"),
+    ),
 ];
+
+/// Longer vectors get every value in their first bytes and their last byte, so that the test stays fast.
+const CHANGED_BYTES: usize = 512;
 
 fn counting() -> EventId {
     EventId(std::array::from_fn(|index| u8::try_from(index).unwrap()))
@@ -102,6 +109,7 @@ fn vector_events() -> Vec<Vec<u8>> {
         event(one, about(About::Reaction("!".to_owned()))),
         event(one, about(About::Change("hi".to_owned()))),
         event(one, about(About::TakenBack)),
+        event(counting(), Body::Portrait(vec![0xFF, 0xD8, 0xFF])),
     ]
 }
 
@@ -114,19 +122,32 @@ fn vector_envelope() -> Vec<u8> {
     envelope.encode().unwrap()
 }
 
-/// Every prefix, and every byte replaced by every other value.
+/// Every prefix, and every byte replaced by every other value (see [`CHANGED_BYTES`] for long ones).
 fn damaged(bytes: &[u8], check: fn(&[u8])) {
     for end in 0..bytes.len() {
         check(&bytes[..end]);
     }
     let mut changed = bytes.to_vec();
-    for position in 0..bytes.len() {
+    let last = bytes.len() - 1;
+    let positions = (0..bytes.len().min(CHANGED_BYTES)).chain([last]);
+    for position in positions {
         for value in 0..=u8::MAX {
             changed[position] = value;
             check(&changed);
         }
         changed[position] = bytes[position];
     }
+}
+
+/// Found by `cargo xtask fuzz event`: the taken-back vector, padded to 1,024 bytes instead of 256, decoded
+/// to the same event as the vector. Now it is rejected, so the event has one form.
+#[test]
+fn an_event_in_a_larger_class_than_needed_is_rejected() {
+    let bytes = include_bytes!("../../regressions/event/larger-class-than-needed");
+    assert_eq!(bytes.len(), 1_024);
+    assert_eq!(bytes[..256], EVENT_CORPUS[8].1[..]);
+    assert!(Event::decode(bytes).is_err());
+    fuzz_checks::event(bytes);
 }
 
 #[test]
