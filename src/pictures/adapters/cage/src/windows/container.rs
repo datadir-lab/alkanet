@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! The `AppContainer` of the program: its SID, derived from a name, and read access to the program file for it.
+//! The `AppContainer` of the program: its profile and SID, and read access to the program file for it.
 
 use super::{text, win32};
 use std::ffi::{OsStr, c_void};
@@ -13,27 +13,54 @@ use windows_sys::Win32::Security::Authorization::{
     EXPLICIT_ACCESS_W, GRANT_ACCESS, GetNamedSecurityInfoW, SE_FILE_OBJECT, SetEntriesInAclW,
     SetNamedSecurityInfoW, TRUSTEE_IS_SID, TRUSTEE_IS_WELL_KNOWN_GROUP, TRUSTEE_W,
 };
-use windows_sys::Win32::Security::Isolation::DeriveAppContainerSidFromAppContainerName;
+use windows_sys::Win32::Security::Isolation::{
+    CreateAppContainerProfile, DeriveAppContainerSidFromAppContainerName,
+};
 use windows_sys::Win32::Security::{ACL, DACL_SECURITY_INFORMATION, FreeSid, NO_INHERITANCE, PSID};
 use windows_sys::Win32::Storage::FileSystem::{FILE_GENERIC_EXECUTE, FILE_GENERIC_READ};
 
 /// The name of the `AppContainer`. It names the app, never a person or a picture.
 const NAME: &str = "alkanet.picture-decoder";
 
-/// The SID of the `AppContainer`. No profile is created, so nothing is left in the registry.
+/// `HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS)`: the profile was made by an earlier picture.
+#[allow(
+    clippy::cast_possible_wrap,
+    reason = "an HRESULT is the same 32 bits as a signed number"
+)]
+const ALREADY_EXISTS: i32 = 0x8007_00B7_u32 as i32;
+
+/// The SID of the `AppContainer`. Windows starts a program in an `AppContainer` only if its profile exists (the
+/// derived SID alone gave `ERROR_FILE_NOT_FOUND` in 2026), so the profile is made once and then reused.
 pub struct Sid(PSID);
 
 impl Sid {
-    pub fn derive() -> io::Result<Self> {
+    pub fn new() -> io::Result<Self> {
         let name = text::wide(OsStr::new(NAME))?;
+        let mut sid = ptr::null_mut();
+        let place = &raw mut sid;
+        let n = name.as_ptr();
+        #[allow(unsafe_code, reason = "a system call")]
+        // SAFETY: the three strings end with a zero, no capabilities are passed, and `place` is a place for the result.
+        let result = unsafe { CreateAppContainerProfile(n, n, n, ptr::null(), 0, place) };
+        if result == ALREADY_EXISTS {
+            return Self::derive(&name);
+        }
+        Self::checked(result, sid)
+    }
+
+    fn derive(name: &[u16]) -> io::Result<Self> {
         let mut sid = ptr::null_mut();
         let place = &raw mut sid;
         #[allow(unsafe_code, reason = "a system call")]
         // SAFETY: `name` ends with a zero, and `place` is a place for the result.
         let result = unsafe { DeriveAppContainerSidFromAppContainerName(name.as_ptr(), place) };
+        Self::checked(result, sid)
+    }
+
+    fn checked(result: i32, sid: PSID) -> io::Result<Self> {
         if result < 0 || sid.is_null() {
             return Err(io::Error::other(format!(
-                "no AppContainer SID: {result:#x}"
+                "no `AppContainer` SID: {result:#x}"
             )));
         }
         Ok(Self(sid))
@@ -47,8 +74,8 @@ impl Sid {
 impl Drop for Sid {
     fn drop(&mut self) {
         #[allow(unsafe_code, reason = "a system call")]
-        // SAFETY: the SID came from `DeriveAppContainerSidFromAppContainerName`, which says to free it with
-        // `FreeSid`, and it is freed only here.
+        // SAFETY: the SID came from `CreateAppContainerProfile` or `DeriveAppContainerSidFromAppContainerName`, which
+        // both say to free it with `FreeSid`, and it is freed only here.
         unsafe {
             FreeSid(self.0);
         }

@@ -68,7 +68,7 @@ impl Drop for Caged {
 /// If any step fails. Then no program runs.
 pub fn start(program: &Path, arguments: &[OsString], memory: u64) -> io::Result<Caged> {
     let program = text::absolute(program)?;
-    let sid = Sid::derive()?;
+    let sid = Sid::new()?;
     // If the entry cannot be added, the program may still be readable, as under Program Files. If it is not, the
     // system refuses to create the process below, and nothing is decoded.
     let _ = container::grant(&program, &sid);

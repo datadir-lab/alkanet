@@ -39,8 +39,8 @@ one crate only.
   - no access to the desktop, display settings, the clipboard, global atoms, other programs' handles, system
     parameters, or logging off.
   - Breaking away is never allowed.
-- **The AppContainer** `alkanet.picture-decoder`, with no capabilities. Its SID is derived from the name, and no profile
-  is created, so nothing is left in the registry. A low-integrity token alone would still read the person's files; a
+- **The AppContainer** `alkanet.picture-decoder`, with no capabilities. Its profile is created once and then reused,
+  because Windows does not start a program in an AppContainer without one (the SID alone failed with "file not found"). A low-integrity token alone would still read the person's files; a
   less privileged AppContainer would need extra rights on system files.
 - **Created inside, never moved in.** `CreateProcessW` gets `PROC_THREAD_ATTRIBUTE_JOB_LIST`, `SECURITY_CAPABILITIES`,
   `HANDLE_LIST` (only its input and output pipes are inherited) and `CHILD_PROCESS_POLICY` (no child processes, not
@@ -65,7 +65,8 @@ one crate only.
   more memory than its job allows.
 - A bug in the cage is a memory bug in the app that holds the keys. The cage stays small, and every block says why it
   is sound.
-- The entry on the program file stays after the app ends. It names the app, never a person or a picture.
+- The entry on the program file and the profile (a registry entry and an empty folder) stay after the app ends. They
+  name the app, never a person or a picture.
 - A machine with a manual loopback exemption for this AppContainer weakens only the network part.
 - Linux behaves as in ADR-0055. macOS is not locked in yet (#148).
 
