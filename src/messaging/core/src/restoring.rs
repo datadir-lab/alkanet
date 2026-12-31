@@ -80,6 +80,8 @@ impl<S: Sessions> Client<S> {
         } else {
             client.show_new_account(&mut moment)?;
         }
+        // Before anything is shown. What a device that was off still holds goes now (ADR-0045, ADR-0056).
+        client.erase_ended(moment.now);
         Ok(Some(client))
     }
 
@@ -277,6 +279,7 @@ impl Outgoing {
             .fixed(&self.id.0)
             .sized(&self.envelope)
             .fixed(&self.of.0)
+            .number(self.after)
     }
 
     fn read(number: u64, value: &mut Reader<'_>) -> Result<(Self, Mode), FormatError> {
@@ -289,11 +292,13 @@ impl Outgoing {
         } else {
             EventId(value.fixed()?)
         };
+        let after = if value.is_empty() { 0 } else { value.number()? };
         let sealed = Self {
             number,
             id,
             of,
             envelope,
+            after,
         };
         Ok((sealed, mode))
     }

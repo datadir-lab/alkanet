@@ -61,6 +61,8 @@ pub struct Outgoing {
     /// The message that this is a part of. Its own ID if it is all of it.
     pub of: EventId,
     pub envelope: Vec<u8>,
+    /// Not sent before this time, by our clock. 0 if at once.
+    pub after: u64,
 }
 
 #[derive(Debug)]
@@ -101,6 +103,10 @@ pub struct Contact {
     pub(crate) outbox: Queue<Outgoing>,
     pub(crate) seen: BTreeSet<EventId>,
     pub(crate) next_try: u64,
+    /// Whether they get our updates. Nobody is told.
+    pub chosen: bool,
+    /// Whether we do not want their updates. Nobody is told.
+    pub hides_updates: bool,
 }
 
 impl Contact {
@@ -128,6 +134,8 @@ impl Contact {
             outbox: Queue::default(),
             seen: BTreeSet::new(),
             next_try: 0,
+            chosen: false,
+            hides_updates: false,
         }
     }
 
@@ -159,7 +167,17 @@ impl Contact {
     }
 
     /// Queues a sealed event, and returns its number.
-    pub(crate) fn queue(&mut self, [id, of]: [EventId; 2], envelope: Vec<u8>) -> u64 {
+    pub(crate) fn queue(&mut self, ids: [EventId; 2], envelope: Vec<u8>) -> u64 {
+        self.queue_after(ids, envelope, 0)
+    }
+
+    /// The same, but it waits until `after`.
+    pub(crate) fn queue_after(
+        &mut self,
+        [id, of]: [EventId; 2],
+        envelope: Vec<u8>,
+        after: u64,
+    ) -> u64 {
         let last = self.outbox.iter().last();
         let number = last.map_or(0, |(sealed, _)| sealed.number + 1);
         let sealed = Outgoing {
@@ -167,6 +185,7 @@ impl Contact {
             id,
             of,
             envelope,
+            after,
         };
         self.outbox.push(sealed, self.mode);
         number

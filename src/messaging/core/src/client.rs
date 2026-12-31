@@ -14,15 +14,12 @@ use crate::searching::Search;
 use crate::who::Standing;
 use crate::work::Running;
 use alkanet_crypto_core::{CryptoError, Identity, Moment, Sessions};
-use alkanet_envelope_core::{Body, Envelope, Event, EventId, FormatError};
+use alkanet_envelope_core::{Body, EventId, FormatError};
 use alkanet_identity_core::Own;
 use alkanet_routes_core::{Mode, address};
 use alloc::collections::BTreeMap;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
-
-/// How long relays may keep our messages, in milliseconds.
-const EXPIRES_AFTER: u64 = 14 * 24 * 3_600_000;
 
 /// Who we are on this device.
 #[derive(Clone, Debug)]
@@ -67,6 +64,10 @@ pub enum CommandError {
     NotPossible,
     /// Something is wrong with the account of this contact, see [`Standing::Blocked`].
     Blocked,
+    /// Nobody is chosen to get updates, see [`Client::choose`].
+    NobodyChosen,
+    /// More than [`crate::MAX_CHOSEN`] people.
+    TooMany,
     Encryption(CryptoError),
 }
 
@@ -251,45 +252,5 @@ impl<S: Sessions> Client<S> {
             self.unsaved.mark(Part::Outgoing(with, sealed.number));
         }
         Ok(())
-    }
-
-    pub(crate) fn send(
-        &mut self,
-        to: Identity,
-        body: Body,
-        moment: &mut Moment<'_>,
-    ) -> Result<EventId, CommandError> {
-        self.send_part(to, None, body, moment)
-    }
-
-    /// Sends an event that belongs to the message `of`, or stands for itself.
-    pub(crate) fn send_part(
-        &mut self,
-        to: Identity,
-        of: Option<EventId>,
-        body: Body,
-        moment: &mut Moment<'_>,
-    ) -> Result<EventId, CommandError> {
-        let contact = self
-            .contacts
-            .get_mut(&to)
-            .ok_or(CommandError::UnknownContact)?;
-        contact.check_agreed()?;
-        let id = EventId(moment.bytes());
-        let event = Event {
-            id,
-            at: moment.now,
-            body,
-        }
-        .encode()?;
-        self.unsaved.mark(Part::Session(to));
-        let envelope = Envelope {
-            to: contact.destination.address,
-            expires_at: moment.now + EXPIRES_AFTER,
-            sealed: self.sessions.seal(to, &event, moment.again())?,
-        };
-        let number = contact.queue([id, of.unwrap_or(id)], envelope.encode()?);
-        self.unsaved.mark(Part::Outgoing(to, number));
-        Ok(id)
     }
 }

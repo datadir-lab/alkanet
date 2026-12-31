@@ -19,6 +19,7 @@ mod newer;
 mod once;
 mod padding;
 mod place;
+mod update;
 
 pub use about::{About, MAX_REACTION};
 pub use bytes::{FormatError, Reader, Writer};

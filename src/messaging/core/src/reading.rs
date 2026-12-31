@@ -15,6 +15,7 @@ impl Contact {
     pub fn unread(&self) -> usize {
         let new = self.messages.iter().skip(self.read);
         new.filter(|message| message.state == State::Received && message.notes.ends_at != 1)
+            .filter(|message| message.notes.update.is_none())
             .count()
     }
 }

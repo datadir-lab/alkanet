@@ -79,7 +79,8 @@ impl Contact {
     /// What there is to show. Nothing says that a message disappeared.
     pub fn visible(&self, now: u64) -> impl Iterator<Item = &Message> {
         let messages = self.messages.iter();
-        messages.filter(move |message| !message.has_ended(now))
+        // Updates have their own place, see ADR-0056.
+        messages.filter(move |message| !message.has_ended(now) && message.notes.update.is_none())
     }
 
     /// When a message ends that we write now, or 0.

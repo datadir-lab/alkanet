@@ -160,7 +160,8 @@ impl<S: Sessions> Client<S> {
             | Body::Piece { .. }
             | Body::Brief { .. }
             | Body::Once(_)
-            | Body::Forwarded(_) => {
+            | Body::Forwarded(_)
+            | Body::Update(_) => {
                 return;
             }
         };

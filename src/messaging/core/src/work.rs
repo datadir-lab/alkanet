@@ -4,6 +4,7 @@
 //! Requests to relays: which are due. See `answers.rs` for what comes back.
 
 use crate::client::Client;
+use crate::contact::Outgoing;
 use crate::listing::show_card;
 use crate::mailbox::Mailbox;
 use crate::who::Standing;
@@ -225,7 +226,8 @@ impl<S: Sessions> Client<S> {
             }
             let relay = &contact.destination.relay;
             let routes = leading_to(relay, routes);
-            if let Some((message, mode)) = contact.outbox.next_allowed(&routes)
+            let ready = |sealed: &Outgoing| sealed.after <= now;
+            if let Some((message, mode)) = contact.outbox.next_ready(&routes, ready)
                 && let (Some(host), Some(key)) = (address(relay, mode), key(relay))
             {
                 let job = Job::Message(*identity, message.id);

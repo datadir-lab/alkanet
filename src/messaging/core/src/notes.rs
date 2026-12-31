@@ -40,6 +40,7 @@ impl Message {
         self.notes = Notes {
             is_gone: true,
             ends_at: self.notes.ends_at,
+            update: self.notes.update,
             ..Notes::default()
         };
         pieces
@@ -175,6 +176,9 @@ impl<S: Sessions> Client<S> {
             return;
         };
         let is_theirs = message.state == State::Received;
+        if message.notes.update.is_some() && what != About::TakenBack {
+            return self.unreadable(Some(from));
+        }
         match what {
             About::Reaction(sign) if is_sign(&sign) => {
                 // A late one does not replace a newer one.
@@ -217,7 +221,11 @@ impl<S: Sessions> Client<S> {
         self.check_open(with)?;
         let contact = self.contacts.get_mut(&with);
         let contact = contact.ok_or(CommandError::UnknownContact)?;
-        contact.find(of).ok_or(CommandError::NotPossible)
+        let found = contact
+            .find(of)
+            .filter(|(_, message)| message.notes.update.is_none());
+        // Updates cannot be answered, reacted to, changed or taken back one by one (ADR-0056).
+        found.ok_or(CommandError::NotPossible)
     }
 
     fn tell(

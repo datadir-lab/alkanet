@@ -31,6 +31,9 @@ pub struct Notes {
     pub origin: Origin,
     /// Whether it can be opened once. If it is also gone, it was.
     pub is_once: bool,
+    /// The update that this is a copy of, see ADR-0056. Our own copies share one; one from a contact has its
+    /// own ID. It is never sent.
+    pub update: Option<EventId>,
 }
 
 impl Notes {
@@ -45,8 +48,9 @@ impl Notes {
             0 => writer,
             ends_at => writer.number(ends_at),
         };
-        match self.answers {
-            Some(answers) => writer.fixed(&answers.0),
+        // An update answers nothing.
+        match self.update.or(self.answers) {
+            Some(id) => writer.fixed(&id.0),
             None => writer,
         }
     }
@@ -59,15 +63,24 @@ impl Notes {
             ends,
             self.is_once,
             self.origin == Origin::Forwarded,
+            self.update.is_some(),
         ]
         .map(u8::from);
-        signs[0] | signs[1] << 1 | signs[2] << 2 | signs[3] << 3 | signs[4] << 4
+        let signs = signs.into_iter().enumerate();
+        signs.fold(0, |all, (bit, sign)| all | sign << bit)
     }
 
     pub(crate) fn read(value: &mut Reader<'_>) -> Result<Self, FormatError> {
         let (ours, theirs) = (value.text()?, value.text()?);
         let (theirs_at, changed_at) = (value.number()?, value.number()?);
         let is = value.byte()?;
+        let ends_at = if is & 4 == 0 { 0 } else { value.number()? };
+        let id = if value.is_empty() {
+            None
+        } else {
+            Some(EventId(value.fixed()?))
+        };
+        let is_update = is & 32 != 0;
         Ok(Self {
             ours,
             theirs,
@@ -81,12 +94,9 @@ impl Notes {
             } else {
                 Origin::Forwarded
             },
-            ends_at: if is & 4 == 0 { 0 } else { value.number()? },
-            answers: if value.is_empty() {
-                None
-            } else {
-                Some(EventId(value.fixed()?))
-            },
+            ends_at,
+            answers: id.filter(|_| !is_update),
+            update: id.filter(|_| is_update),
         })
     }
 }

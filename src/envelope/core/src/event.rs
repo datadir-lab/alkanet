@@ -6,11 +6,8 @@
 use crate::about::About;
 use crate::bytes::{FormatError, Reader, Writer, utf8};
 use crate::envelope::Address;
-use crate::forwarded;
 use crate::life::{self, Life};
-use crate::newer;
-use crate::once;
-use crate::padding;
+use crate::{forwarded, newer, once, padding, update};
 use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -122,6 +119,8 @@ pub enum Body {
     Once(Box<Self>),
     /// A text or piece that someone else wrote.
     Forwarded(Box<Self>),
+    /// A text or a piece of a picture for chosen contacts, which stays one day.
+    Update(Box<Self>),
     /// From a newer version. The sender wrote the fallback text for this case.
     Unknown {
         fallback: String,
@@ -203,6 +202,7 @@ pub fn content(body: &Body) -> Result<(u8, Vec<u8>), FormatError> {
         Body::Brief { life, body } => life::write_brief(*life, body)?,
         Body::Once(body) => once::write(body)?,
         Body::Forwarded(body) => forwarded::write(body)?,
+        Body::Update(body) => update::write(body)?,
         Body::Unknown { .. } => return Err(FormatError::Invalid),
     })
 }

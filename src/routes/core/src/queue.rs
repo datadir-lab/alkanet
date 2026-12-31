@@ -44,6 +44,14 @@ impl<T> Queue<T> {
         Some((message, needed.choose(routes)?))
     }
 
+    /// The first message that is `ready`, if one of the `routes` may carry it. Messages that are not ready yet
+    /// do not hold back later ones.
+    #[must_use]
+    pub fn next_ready(&self, routes: &[Mode], ready: impl Fn(&T) -> bool) -> Option<(&T, Mode)> {
+        let (message, needed) = self.waiting.iter().find(|(message, _)| ready(message))?;
+        Some((message, needed.choose(routes)?))
+    }
+
     /// Removes messages, for example because their author withdrew them.
     pub fn remove(&mut self, unwanted: impl Fn(&T) -> bool) {
         self.waiting.retain(|(message, _)| !unwanted(message));
