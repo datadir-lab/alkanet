@@ -223,6 +223,12 @@ fn check(apk: &Path, release: bool) -> Result<(), String> {
         &format!("{apk} DEX"),
         &scan::dex(&output("unzip", &["-p", &apk, "classes*.dex"])?),
     )?;
+    for text in scan::INSPECTION.iter().chain(scan::DEVELOPER_TOOLS.iter()) {
+        let found = scan::context(&native, text);
+        if !found.is_empty() {
+            println!("android: {apk}: `{text}` appears in: {found}");
+        }
+    }
     report(&format!("{apk} native library"), &scan::native(&native))?;
     let download = fs::metadata(&apk)
         .map_err(|error| format!("{apk}: {error}"))?

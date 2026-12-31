@@ -117,6 +117,29 @@ pub fn size(download: u64) -> Vec<String> {
     }
 }
 
+/// The readable text around the first `text` in `bytes`, so that a person sees where it comes from.
+pub fn context(bytes: &[u8], text: &str) -> String {
+    let needle = text.as_bytes();
+    let Some(at) = bytes
+        .windows(needle.len())
+        .position(|window| window == needle)
+    else {
+        return String::new();
+    };
+    let readable = |byte: &u8| byte.is_ascii_graphic() || *byte == b' ';
+    let start = bytes[..at]
+        .iter()
+        .rposition(|byte| !readable(byte))
+        .map_or(0, |i| i + 1);
+    let start = start.max(at.saturating_sub(80));
+    let end = bytes[at..]
+        .iter()
+        .position(|byte| !readable(byte))
+        .map_or(bytes.len(), |i| at + i);
+    let end = end.min(at + needle.len() + 80);
+    String::from_utf8_lossy(&bytes[start..end]).into_owned()
+}
+
 fn contains(bytes: &[u8], text: &str) -> bool {
     let needle = text.as_bytes();
     bytes.windows(needle.len()).any(|window| window == needle)

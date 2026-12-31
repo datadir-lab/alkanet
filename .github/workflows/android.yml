@@ -77,11 +77,13 @@ jobs:
         env:
           ABI: ${{ matrix.abi }}
           PROFILE: ${{ matrix.profile }}
+      # Also when the check failed, so that people can look at what it found.
       - uses: actions/upload-artifact@v7.0.2
+        if: always()
         with:
           name: apk-${{ matrix.profile }}-${{ matrix.abi }}
           path: target/android/alkanet-devices-${{ matrix.profile }}-${{ matrix.abi }}.apk
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
 
   emulator:

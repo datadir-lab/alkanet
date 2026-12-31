@@ -125,3 +125,10 @@ fn an_apk_over_the_limit_fails() {
     assert_eq!(size(MAX_APK), Vec::<String>::new());
     assert_eq!(size(MAX_APK + 1).len(), 1);
 }
+
+#[test]
+fn the_context_of_a_match_is_the_readable_text_around_it() {
+    let bytes = b"\0\x01RUNE_INSPECT_SOCKET\0more";
+    assert_eq!(context(bytes, "INSPECT_SOCKET"), "RUNE_INSPECT_SOCKET");
+    assert_eq!(context(bytes, "absent"), "");
+}
