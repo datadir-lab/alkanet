@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! A relay. It keeps messages in memory and logs nothing about its users.
+//! A relay. It keeps messages in memory, joins the two sides of calls, and logs nothing about its users.
 
+mod calls;
+
+use crate::calls::{Calls, now};
 use alkanet_crypto_signal::{RelayIdentity, SystemRandom};
-use alkanet_relays_core::{Limits, MAX_MESSAGE, Mailboxes};
+use alkanet_relays_core::{Limits, MAX_MESSAGE, Mailboxes, Request};
 use alkanet_routes_core::{read_key, with_key, write_key};
 use alkanet_routes_direct::{PATIENCE, read, write};
 use std::env;
@@ -14,7 +17,6 @@ use std::process::ExitCode;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
-use std::time::SystemTime;
 
 const USAGE: &str = "\
 usage: alkanet-relay [host:port]    (default 127.0.0.1:4600)
@@ -69,6 +71,7 @@ fn serve(listener: &TcpListener, identity: RelayIdentity) -> io::Result<()> {
     println!("people enter: {}", with_key(&address, identity.public().0));
     println!("mailboxes are kept in memory and are lost when this stops");
     let mailboxes = Arc::new(Mutex::new(Mailboxes::new(Limits::default())));
+    let calls = Arc::new(Calls::default());
     let open = Arc::new(AtomicUsize::new(0));
     let identity = Arc::new(identity);
     for connection in listener.incoming() {
@@ -78,10 +81,10 @@ fn serve(listener: &TcpListener, identity: RelayIdentity) -> io::Result<()> {
             continue;
         }
         let (mailboxes, open) = (Arc::clone(&mailboxes), Arc::clone(&open));
-        let identity = Arc::clone(&identity);
+        let (identity, calls) = (Arc::clone(&identity), Arc::clone(&calls));
         thread::spawn(move || {
             // The other side hung up or sent nonsense. That is its problem, and not worth a log.
-            let _ = answer(connection, &identity, &mailboxes);
+            let _ = answer(connection, &identity, (&mailboxes, &calls));
             open.fetch_sub(1, Ordering::Relaxed);
         });
     }
@@ -91,17 +94,26 @@ fn serve(listener: &TcpListener, identity: RelayIdentity) -> io::Result<()> {
 fn answer(
     mut connection: TcpStream,
     identity: &RelayIdentity,
-    mailboxes: &Mutex<Mailboxes>,
+    (mailboxes, calls): (&Mutex<Mailboxes>, &Calls),
 ) -> io::Result<()> {
     connection.set_read_timeout(Some(PATIENCE))?;
     connection.set_write_timeout(Some(PATIENCE))?;
     let request = read(&mut connection, MAX_MESSAGE)?;
-    let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
-    let now = now.map_or(0, |now| u64::try_from(now.as_millis()).unwrap_or(u64::MAX));
+    let now = now();
+    let mut pairing = None;
     let answer = identity.answer(&request, &mut SystemRandom, |request| {
+        if let Ok(Request::Meet { token }) = Request::decode(request) {
+            let (response, paired) = calls.meet(token, &connection);
+            pairing = paired;
+            return response.encode();
+        }
         let mut mailboxes = mailboxes.lock().unwrap_or_else(PoisonError::into_inner);
         mailboxes.answer(request, now)
     });
     let answer = answer.map_err(|_| io::ErrorKind::InvalidData)?;
-    write(&mut connection, &answer)
+    write(&mut connection, &answer)?;
+    if let Some(pairing) = pairing {
+        calls.carry(pairing, connection);
+    }
+    Ok(())
 }
