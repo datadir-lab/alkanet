@@ -60,6 +60,7 @@ async-trait = "0.1.79"
 getrandom = "0.3.4"
 landlock = "0.4.8"
 libc = "0.2.192"
+libproc = "0.15.0"
 libcrux-ml-dsa = { version = "0.0.13", default-features = false, features = ["mldsa65"] }
 rand_core = "0.9.5"
 redb = "5.0.1"

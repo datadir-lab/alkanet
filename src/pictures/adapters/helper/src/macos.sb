@@ -1,0 +1,14 @@
+(version 1)
+(deny default)
+
+; The program itself, and nothing else of the person.
+(allow process-exec (literal (param "PROGRAM")))
+(allow file-read* (literal (param "PROGRAM")))
+
+; What dyld reads to start a program: public system libraries, never the person's files.
+(allow file-read*
+    (subpath "/usr/lib")
+    (subpath "/System/Library")
+    (subpath "/System/Cryptexes")
+    (subpath "/System/Volumes/Preboot/Cryptexes")
+    (subpath "/private/var/db/dyld"))
