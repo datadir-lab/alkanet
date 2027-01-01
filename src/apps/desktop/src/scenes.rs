@@ -4,7 +4,6 @@
 //! Screens with pretended people, for pictures: `--snap screen.png --scene chat`.
 
 use crate::pretended::{Pretended, chat_id, suggested};
-use crate::pretended_updates as updates;
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::Way;
 use alkanet_messaging_ui::words::WORDS;
@@ -152,12 +151,6 @@ pub const SCENES: &[Scene] = &[
         chat(screen);
         screen.panel = Panel::Delete;
     }),
-    ("updates-nobody", updates::nobody),
-    ("updates-choose", updates::choose),
-    ("updates-write", updates::write),
-    ("updates-received", updates::received),
-    ("updates-ours", updates::ours),
-    ("updates-later", updates::later),
     ("new", |screen| pretend(screen, false)),
     ("new-tip", |screen| {
         pretend(screen, false);

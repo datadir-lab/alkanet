@@ -4,9 +4,20 @@
 //! Pretended updates, for pictures of the Updates page. See ADR-0066.
 
 use crate::pretended::{DRAFT, OURS, Pretended, UPDATES, chat_id, message};
+use crate::scenes::Scene;
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::State;
 use alkanet_messaging_ui::{Backend, ChatId, Panel, Refusal, Screen, Shown, Start, Updating};
+
+/// Added to [`crate::scenes::SCENES`] when the window is made.
+pub const SCENES: &[Scene] = &[
+    ("updates-nobody", nobody),
+    ("updates-choose", choose),
+    ("updates-write", write),
+    ("updates-received", received),
+    ("updates-ours", ours),
+    ("updates-later", later),
+];
 
 /// How far the pretended person got.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
