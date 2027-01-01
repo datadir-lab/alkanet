@@ -4,12 +4,18 @@
 //! Runs the fuzz checks on every pull request, without a nightly (ADR-0064): the committed vectors, every
 //! truncation and one-byte change of them, and seeded random inputs.
 
-use alkanet_envelope_core::{About, Address, Body, Envelope, Event, EventId, Media};
+use alkanet_envelope_core::{About, Address, Body, Envelope, Event, EventId, Known, Lists, Media};
 use test_support::random::Random;
 use test_support::seeds::for_each_seed;
 
 /// The time in `src/envelope/core/tests/vectors.rs`.
 const AT: u64 = 0x0000_019B_5A2C_8D00;
+
+/// The lists in the version 2 vector: 1/2 of the reader, 3/4 of its author.
+const LISTS: Lists = Lists {
+    yours: Known { term: 1, number: 2 },
+    mine: Known { term: 3, number: 4 },
+};
 
 /// Where the kind of an event is in its padded bytes: length, version, id, time.
 const KIND: usize = 4 + 1 + 16 + 8;
@@ -19,7 +25,7 @@ const ENVELOPE_CORPUS: [(&str, &[u8]); 1] = [(
     include_bytes!("../../corpus/envelope/vector-envelope"),
 )];
 
-const EVENT_CORPUS: [(&str, &[u8]); 10] = [
+const EVENT_CORPUS: [(&str, &[u8]); 11] = [
     (
         "vector-text",
         include_bytes!("../../corpus/event/vector-text"),
@@ -60,6 +66,10 @@ const EVENT_CORPUS: [(&str, &[u8]); 10] = [
         "vector-portrait",
         include_bytes!("../../corpus/event/vector-portrait"),
     ),
+    (
+        "vector-text-with-lists",
+        include_bytes!("../../corpus/event/vector-text-with-lists"),
+    ),
 ];
 
 /// Longer vectors get every value in their first bytes and their last byte, so that the test stays fast.
@@ -70,7 +80,17 @@ fn counting() -> EventId {
 }
 
 fn event(id: EventId, body: Body) -> Vec<u8> {
-    Event { id, at: AT, body }.encode().unwrap()
+    with_lists(id, None, body)
+}
+
+fn with_lists(id: EventId, lists: Option<Lists>, body: Body) -> Vec<u8> {
+    let event = Event {
+        id,
+        at: AT,
+        lists,
+        body,
+    };
+    event.encode().unwrap()
 }
 
 fn piece(media: Media) -> Body {
@@ -110,6 +130,7 @@ fn vector_events() -> Vec<Vec<u8>> {
         event(one, about(About::Change("hi".to_owned()))),
         event(one, about(About::TakenBack)),
         event(counting(), Body::Portrait(vec![0xFF, 0xD8, 0xFF])),
+        with_lists(counting(), Some(LISTS), Body::Text("hi".to_owned())),
     ]
 }
 
