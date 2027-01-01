@@ -6,7 +6,7 @@
 use crate::Action;
 use crate::candidate::Candidate;
 use crate::exam::{group, outside, reads};
-use crate::people::{ANA, BEN, CAI, DAN, EVE, FAY, Role};
+use crate::people::{ANA, BEN, CAI, DAN, EVE, FAY, GUS, Role};
 use crate::world::{Outcome, ensure};
 use std::time::Duration;
 use test_support::network::Conditions;
@@ -89,7 +89,39 @@ pub fn s6<C: Candidate>(seed: u64, conditions: Conditions) -> Outcome {
     ensure(
         roles.get(&CAI) == Some(&Role::Owner) && roles.get(&DAN) == Some(&Role::Owner),
         || format!("the owners who were not removed lost their role: {roles:?}"),
-    )
+    )?;
+    void_removals_cancel_nothing::<C>(seed, conditions)
+}
+
+/// Dan, removed during a split, lets Eve in as an admin, and Eve removes Fay. Fay removes Gus at the same
+/// time. Eve's removal is void, so it cannot cancel Fay's: Gus is removed and Fay stays.
+fn void_removals_cancel_nothing<C: Candidate>(seed: u64, conditions: Conditions) -> Outcome {
+    let roles = [
+        (ANA, Role::Owner),
+        (BEN, Role::Owner),
+        (CAI, Role::Owner),
+        (DAN, Role::Owner),
+        (FAY, Role::Moderator),
+        (GUS, Role::Member),
+    ];
+    let mut world = group::<C>(seed, conditions, &roles, &[EVE])?;
+    let everyone = [ANA, BEN, CAI, DAN, EVE, FAY, GUS];
+    world.split(&[&[ANA, BEN, CAI, FAY, GUS], &[DAN, EVE]]);
+    world.change(&[DAN], &Action::Add(EVE));
+    world.settle()?;
+    world.change(&[DAN], &Action::Promote(EVE, Role::Admin));
+    world.settle()?;
+    world.change(&[EVE], &Action::Remove(FAY));
+    world.change(&[FAY], &Action::Remove(GUS));
+    world.change(&[ANA, BEN], &Action::Remove(DAN));
+    world.settle()?;
+    world.heal();
+    world.settle()?;
+    outside(&world, &[DAN, EVE, GUS], &everyone)?;
+    let roles = world.agree(&[ANA, BEN, CAI, FAY])?;
+    ensure(roles.get(&FAY) == Some(&Role::Moderator), || {
+        format!("a void removal counted: {roles:?}")
+    })
 }
 
 /// S7. One person removes Ben while another promotes him. Ben is removed.

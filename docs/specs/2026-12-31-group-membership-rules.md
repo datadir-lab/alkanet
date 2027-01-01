@@ -61,12 +61,14 @@ Details that the rules above leave open, as the model in `tests/groups` decides 
 
 - A text names the changes and the texts its author had seen. A removal "has seen" a text when the text is
   among those its authors or the changes before it had seen.
-- A removal is void when a removal of one of its signers had not seen it, unless that removal removes one of
-  its own signers in return (rule 4). Three or more people who remove each other in a circle all keep their
-  place. This is rare, and every device decides it the same way.
+- A removal is void when a removal of one of its signers that counts had not seen it, unless that removal
+  removes one of its own signers in return (rule 4). A void removal voids nothing.
 - A change counts only if its signers hold the role it needs in the state made of the earlier changes
-  that count. This is checked again until no more removals drop out, and every device reaches the same
-  result.
+  that count.
+- Both checks are made again, starting from every removal, until the removals that count stay the same.
+  If they ever come back to an earlier state, only the removals in every state of that cycle count. So
+  three or more people who remove each other in a circle all keep their place. This is rare, and every
+  device decides it the same way.
 - Texts are not part of the graph of changes, so a member who does not get a text can still check every
   later change.
 

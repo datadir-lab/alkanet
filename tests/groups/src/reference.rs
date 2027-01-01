@@ -42,18 +42,19 @@ impl Rules for Strong {
             .into_iter()
             .filter_map(|id| Removal::of(id, &graph.get(id).change))
             .collect();
-        let mut removals: Vec<Removal> = all
-            .iter()
-            .filter(|removal| !all.iter().any(|other| voids_removal(graph, other, removal)))
-            .cloned()
-            .collect();
-        // A removal by someone whose role came only from void changes is void too, and that can make
-        // more changes count again. Removals only ever drop out, so this ends.
+        // Start from every removal, and work out again which count, until nothing changes. A removal can
+        // drop out (its signer's role came only from void changes) and come back (the removal that voided
+        // it dropped out). If the removals ever repeat, only those in every state of the cycle count.
+        let mut removals = all;
+        let mut seen: Vec<BTreeSet<Id>> = Vec::new();
         loop {
-            let valid = counting(graph, set, &removals);
-            let before = removals.len();
-            removals.retain(|removal| valid.contains(&removal.id));
-            if removals.len() == before {
+            let ids: BTreeSet<Id> = removals.iter().map(|removal| removal.id).collect();
+            if let Some(start) = seen.iter().position(|earlier| *earlier == ids) {
+                let steady = seen[start..].iter().fold(ids, |kept, state| {
+                    kept.intersection(state).copied().collect()
+                });
+                removals.retain(|removal| steady.contains(&removal.id));
+                let valid = counting(graph, set, &removals);
                 let roles = fold(graph, &valid, &removals);
                 return Resolved {
                     roles,
@@ -61,6 +62,13 @@ impl Rules for Strong {
                     valid,
                 };
             }
+            seen.push(ids);
+            let valid = counting(graph, set, &removals);
+            removals = graph
+                .order(&valid)
+                .into_iter()
+                .filter_map(|id| Removal::of(id, &graph.get(id).change))
+                .collect();
         }
     }
 
@@ -83,7 +91,7 @@ impl Rules for Strong {
     }
 }
 
-/// The changes in `set` that count, given the removals that count (rules 3 to 6 and 10).
+/// The changes in `set` that count, given the removals that count so far (rules 3 to 6 and 10).
 ///
 /// A change counts if no removal voids it, and if its signers hold the role it needs in the state made of
 /// the changes before it that count. So a change by someone a removed person let in is void as well.
@@ -91,8 +99,10 @@ fn counting(graph: &Graph, set: &BTreeSet<Id>, removals: &[Removal]) -> BTreeSet
     let mut valid = BTreeSet::new();
     for id in graph.order(set) {
         let node = graph.get(id);
-        let voided = if Removal::of(id, &node.change).is_some() {
-            !removals.iter().any(|removal| removal.id == id)
+        let voided = if let Some(own) = Removal::of(id, &node.change) {
+            removals
+                .iter()
+                .any(|other| voids_removal(graph, other, &own))
         } else {
             removals
                 .iter()
