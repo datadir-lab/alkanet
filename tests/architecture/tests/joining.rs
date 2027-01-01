@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Enforces ADR-0061.
+//! Enforces ADR-0062.
 
 use architecture_tests::boundary::missing_tests;
 use architecture_tests::source::files;
@@ -21,5 +21,5 @@ fn starting_from_an_invite_is_tested() {
         "a_newcomer_starts_from_an_invite_and_talks_over_one_relay",
     ];
     let missing = missing_tests(&sources.concat(), &required);
-    assert!(missing.is_empty(), "ADR-0061: {missing:?} are missing");
+    assert!(missing.is_empty(), "ADR-0062: {missing:?} are missing");
 }

@@ -138,7 +138,7 @@ pub struct Screen {
     pub found: Option<EventId>,
     /// Whether there are saved chats to unlock.
     pub locked: bool,
-    /// How a new account starts. See ADR-0061.
+    /// How a new account starts. See ADR-0062.
     pub starting: Starting,
     pub habits: Habits,
     /// When someone used the app the last time, in seconds since 1970.

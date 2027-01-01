@@ -89,4 +89,5 @@ A test keeps this list complete.
 | [0058](0058-the-picture-decoder-is-locked-in-on-macos.md) | The picture decoder is locked in on macOS | Accepted |
 | [0059](0059-a-new-passphrase-gives-every-chat-a-new-key.md) | A new passphrase gives every chat a new key | Accepted |
 | [0060](0060-a-hung-test-program-is-stopped-and-named.md) | A hung test program is stopped and named | Accepted |
-| [0061](0061-a-new-account-can-use-the-relay-of-its-invite.md) | A new account can use the relay of its invite | Accepted |
+| [0061](0061-the-picture-decoder-is-locked-in-on-windows.md) | The picture decoder is locked in on Windows | Accepted |
+| [0062](0062-a-new-account-can-use-the-relay-of-its-invite.md) | A new account can use the relay of its invite | Accepted |

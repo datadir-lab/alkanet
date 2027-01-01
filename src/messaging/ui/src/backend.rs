@@ -154,7 +154,7 @@ pub struct Start<'a> {
     pub relay: &'a str,
     pub passphrase: &'a str,
     /// An invite or a public address. The new account then uses its relay and asks its author at once. See
-    /// ADR-0061.
+    /// ADR-0062.
     pub invite: Option<Joining<'a>>,
 }
 

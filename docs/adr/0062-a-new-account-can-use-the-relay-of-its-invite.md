@@ -1,4 +1,4 @@
-# 0061. A new account can use the relay of its invite
+# 0062. A new account can use the relay of its invite
 
 - **Status:** Accepted
 - **Date:** 2026-12-31

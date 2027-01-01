@@ -11,4 +11,5 @@ pub mod slice;
 pub mod source;
 pub mod text;
 pub mod threat;
+pub mod unchecked;
 pub mod workflow;
