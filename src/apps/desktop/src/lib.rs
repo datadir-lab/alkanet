@@ -9,6 +9,8 @@ mod capture;
 mod capture_tests;
 pub mod decoding;
 mod errors;
+#[cfg(test)]
+mod face_tests;
 mod faces;
 mod folder;
 mod habits;

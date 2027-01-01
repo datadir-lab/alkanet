@@ -9,8 +9,8 @@ use alkanet_messaging_core::{
     Attachment, Compared, Doubt, Given, Message, Names, Obstacle, State, Suggestion, Trouble, Way,
 };
 use alkanet_messaging_ui::{
-    Account, Backend, Change, Chat, ChatId, Devices, Draft, Look, Playing, Public, Unused, Visible,
-    Wanted,
+    Account, Backend, Change, Chat, ChatId, Devices, Draft, FaceChoice, Look, Playing, Public,
+    Unused, Visible, Wanted,
 };
 use alkanet_routes_core::Mode;
 
@@ -20,14 +20,6 @@ pub const AGES: [u64; 7] = [3_000, 2_990, 185, 184, 183, 3, 0];
 
 /// A message without text is a picture, and one with only this sign is a recording.
 const VOICE: &str = "🎤";
-
-/// Updates from pretended people, and our own. An empty text is a picture.
-pub const UPDATES: [(u8, &str, &str); 3] = [
-    (1, "Ben", "Choir practice moved to Thursday"),
-    (5, "Omar", ""),
-    (2, "Chidi", "Back from the lake, sunburnt and happy"),
-];
-pub const OURS: &str = "The first tomatoes are red at last";
 
 const TALK: [(&str, State); 7] = [
     ("Are you coming to the garden on Sunday?", State::Received),
@@ -105,6 +97,7 @@ pub struct Pretended {
     pub chosen: Option<Look>,
     /// Whether we chose no picture of our own yet.
     pub has_no_face: bool,
+    pub face_choice: Option<FaceChoice>,
     pub recording: Option<Draft>,
     pub playing: Option<Playing>,
     pub stage: crate::pretended_updates::Stage,

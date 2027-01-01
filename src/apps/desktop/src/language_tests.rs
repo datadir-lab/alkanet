@@ -22,10 +22,10 @@ fn of_people() -> Vec<String> {
         "alkanet:pretended",
         "alkanet-public:pretended",
         "Picked the first beans too",
-        crate::pretended::OURS,
+        crate::pretended_updates::OURS,
     ];
     let mut texts = typed.map(str::to_owned).to_vec();
-    let updates = crate::pretended::UPDATES.iter();
+    let updates = crate::pretended_updates::UPDATES.iter();
     texts.extend(updates.flat_map(|(_, name, text)| [(*name).to_owned(), (*text).to_owned()]));
     for chat in Pretended::default().chats() {
         let places = chat.messages.iter();

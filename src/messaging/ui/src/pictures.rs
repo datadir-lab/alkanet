@@ -4,6 +4,7 @@
 //! Pictures in chats: choosing one, looking at it before it is sent, and showing what arrived. See ADR-0041.
 
 use crate::chat_id::{Account, ChatId};
+use crate::faces::FaceChoice;
 use crate::opening::{self, Once};
 use crate::parts::{button, heading, note, quiet_button, warning};
 use crate::screen::{Panel, Screen};
@@ -74,6 +75,11 @@ pub trait Album {
 
     /// Makes a file of our own the picture of an account. Nobody is told.
     fn choose_face(&mut self, _account: Account, _file: &Path) {}
+
+    /// What became of the last file chosen as the picture of an account. `None` once it is the picture.
+    fn face_choice(&self, _account: Account) -> Option<FaceChoice> {
+        None
+    }
 
     /// What a picture or a recording holds, read now from where it is kept (ADR-0054). Screens do not call this,
     /// because it may wait for the disk.

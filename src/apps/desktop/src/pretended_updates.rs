@@ -3,11 +3,21 @@
 
 //! Pretended updates, for pictures of the Updates page. See ADR-0066.
 
-use crate::pretended::{OURS, Pretended, UPDATES, chat_id, message};
-use crate::scenes::{DRAFT, Scene};
+use crate::pretended::{Pretended, chat_id, message};
+use crate::scenes::Scene;
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::State;
 use alkanet_messaging_ui::{Backend, ChatId, Panel, Refusal, Screen, Shown, Start, Updating};
+
+/// Updates from pretended people, and our own. An empty text is a picture.
+pub const UPDATES: [(u8, &str, &str); 3] = [
+    (1, "Ben", "Choir practice moved to Thursday"),
+    (5, "Omar", ""),
+    (2, "Chidi", "Back from the lake, sunburnt and happy"),
+];
+pub const OURS: &str = "The first tomatoes are red at last";
+/// What the pretended person is writing as an update.
+pub const DRAFT: &str = "Picked the first beans too";
 
 /// Added to [`crate::scenes::SCENES`] when the window is made.
 pub const SCENES: &[Scene] = &[
