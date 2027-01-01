@@ -85,19 +85,16 @@ impl<S: Sessions> Client<S> {
             (Standing::Blocked, _) => return Err(CommandError::Blocked),
             _ => return Err(CommandError::Unconfirmed),
         };
-        let expected = digits(&self.sessions.safety_code(theirs)?);
-        let (entered, own) = (digits(entered), digits(&self.code()?));
-        if entered == own {
-            return Ok(Compared::Own);
+        let expected = self.sessions.safety_code(theirs)?;
+        let judged = judge(entered, &self.code()?, &expected);
+        if matches!(judged, Compared::Own | Compared::Incomplete) {
+            return Ok(judged);
         }
-        if entered.len() != expected.len() {
-            return Ok(Compared::Incomplete);
-        }
-        if self.is_written_somewhere(&entered) {
+        if self.is_written_somewhere(&digits(entered)) {
             return Ok(Compared::FromChat);
         }
-        if entered != expected {
-            return Ok(Compared::Different);
+        if judged != Compared::Same {
+            return Ok(judged);
         }
         if let Some(contact) = self.contacts.get_mut(&with) {
             let better = contact.check.filter(|earlier| earlier.way > check.way);
@@ -146,6 +143,22 @@ impl<S: Sessions> Client<S> {
     }
 }
 
+/// The rules of a comparison that need nothing but the codes: our own code, too few or too many digits, the same
+/// code or another one. Spaces and groups do not count. A practice uses them too, so that it works like a check.
+#[must_use]
+pub fn judge(entered: &str, own: &str, expected: &str) -> Compared {
+    let (entered, own, expected) = (digits(entered), digits(own), digits(expected));
+    if entered == own {
+        Compared::Own
+    } else if entered.len() != expected.len() {
+        Compared::Incomplete
+    } else if entered == expected {
+        Compared::Same
+    } else {
+        Compared::Different
+    }
+}
+
 fn digits(text: &str) -> String {
     text.chars().filter(char::is_ascii_digit).collect()
 }
@@ -167,5 +180,51 @@ impl Check {
         };
         let at = value.number()?;
         Ok(Some(Self { way, at }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Compared, judge};
+    use alloc::format;
+    use alloc::string::String;
+
+    const OWN: &str = "11111 22222 33333 44444 55555 66666";
+    const THEIRS: &str = "98765 43210 98765 43210 98765 43210";
+
+    #[test]
+    fn the_same_code_in_any_grouping_is_the_same() {
+        assert_eq!(judge(THEIRS, OWN, THEIRS), Compared::Same);
+        let squeezed: String = THEIRS.split_whitespace().collect();
+        assert_eq!(judge(&squeezed, OWN, THEIRS), Compared::Same);
+        assert_eq!(
+            judge(" 987-654 321 0987654321098765 4321 0 ", OWN, THEIRS),
+            Compared::Same
+        );
+    }
+
+    #[test]
+    fn one_wrong_digit_makes_it_different() {
+        let wrong = THEIRS.replacen('9', "8", 1);
+        assert_eq!(judge(&wrong, OWN, THEIRS), Compared::Different);
+    }
+
+    #[test]
+    fn our_own_code_is_recognised_before_anything_else() {
+        assert_eq!(judge(OWN, OWN, THEIRS), Compared::Own);
+        assert_eq!(
+            judge("111112222233333444445555566666", OWN, THEIRS),
+            Compared::Own
+        );
+    }
+
+    #[test]
+    fn too_few_or_too_many_digits_are_incomplete() {
+        assert_eq!(judge("", OWN, THEIRS), Compared::Incomplete);
+        assert_eq!(judge(&THEIRS[..20], OWN, THEIRS), Compared::Incomplete);
+        assert_eq!(
+            judge(&format!("{THEIRS}1"), OWN, THEIRS),
+            Compared::Incomplete
+        );
     }
 }

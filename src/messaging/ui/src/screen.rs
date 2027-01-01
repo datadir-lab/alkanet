@@ -43,6 +43,7 @@ pub enum Panel {
     Check(Way),
     /// The codes were different.
     Different(Way),
+    Practice(crate::practising::Practice),
     /// Our own name, and who knows it.
     Me,
     /// The question to whom we introduce the open contact.
@@ -116,6 +117,7 @@ pub struct Screen {
     pub invites: Vec<Unused>,
     /// The code that the open contact told us.
     pub code: TextEdit,
+    pub practice_code: TextEdit,
     pub own_code: String,
     /// The picture of `own_code` that the other person scans.
     pub own_scan: Pixels,
@@ -163,6 +165,7 @@ pub struct Screen {
 impl Screen {
     /// `locked` says whether there are saved chats that need their passphrase. `shortest` is the fewest characters of a new one.
     #[must_use]
+    #[expect(clippy::too_many_lines, reason = "a line for each field")]
     pub fn new(connect: Connect, locked: bool, shortest: usize) -> Self {
         Self {
             name: TextEdit::default(),
@@ -184,6 +187,7 @@ impl Screen {
             invite: TextEdit::default(),
             invites: Vec::new(),
             code: TextEdit::default(),
+            practice_code: TextEdit::default(),
             own_code: String::new(),
             own_scan: Pixels::new(),
             revealed: None,
