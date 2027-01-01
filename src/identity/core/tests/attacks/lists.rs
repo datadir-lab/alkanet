@@ -5,7 +5,7 @@
 
 use crate::people::*;
 use alkanet_crypto_core::Signer;
-use alkanet_identity_core::{Account, LIST_COUNTS_FOR, Proof, Refused};
+use alkanet_identity_core::{Account, Known, LIST_COUNTS_FOR, News, Proof, RENEW_AFTER, Refused};
 
 const KEY_FOR_BOTH: Key = Key(6);
 
@@ -245,4 +245,36 @@ fn a_statement_about_one_account_does_not_count_for_another() {
     first.terms.push(second.terms[2].clone());
     let foreign_term = first.list(LAPTOP, 1, NOW, &[LAPTOP]);
     refuses(&mut ben.clone(), foreign_term, Refused::Invalid);
+}
+
+#[test]
+fn a_weekly_list_with_the_same_devices_is_no_news_and_never_blocks() {
+    let (owner, mut ben) = owner_and_ben();
+    let later = NOW + RENEW_AFTER;
+    let renewed = owner.list(PHONE, 2, later, &[PHONE, LAPTOP]);
+    let news = ben.learn(renewed.clone(), later, &Checker);
+    assert_eq!(news, Ok(News::default()));
+    assert!(!ben.is_blocked());
+    assert_eq!(ben.known(), Known { term: 1, number: 2 });
+    refuses(&mut ben, renewed, Refused::Old);
+    assert!(!ben.is_blocked());
+}
+
+#[test]
+fn only_a_signed_list_changes_what_is_known() {
+    let (owner, mut ben) = owner_and_ben();
+    assert_eq!(ben.known(), Known { term: 1, number: 1 });
+    let mut forged = owner.list(PHONE, 9, NOW, &[PHONE, LAPTOP]);
+    forged.list.issue.number = u64::MAX;
+    refuses(&mut ben, forged, Refused::Invalid);
+    assert_eq!(ben.known(), Known { term: 1, number: 1 });
+    assert_eq!(ben.proof().known(), ben.known());
+}
+
+#[test]
+fn a_list_that_is_not_renewed_says_so() {
+    let (_, ben) = owner_and_ben();
+    assert!(!ben.is_stale(NOW + LIST_COUNTS_FOR - 1));
+    assert!(ben.is_stale(NOW + LIST_COUNTS_FOR));
+    assert_eq!(ben.devices(NOW + LIST_COUNTS_FOR), identities(&[PHONE]));
 }

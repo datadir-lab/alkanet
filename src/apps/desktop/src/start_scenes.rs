@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! The first screen of a new account, for pictures. See ADR-0062.
+//! The first screen of a new account, for pictures. See ADR-0067.
 
 use crate::pretended::{INVITED, Pretended};
 use alkanet_messaging_ui::{Backend, Refusal, Screen, Start, Starting, tr};

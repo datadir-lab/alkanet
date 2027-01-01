@@ -33,7 +33,7 @@ const NEW: [Input; 4] = [
     Input::Repeated,
 ];
 
-/// Without a relay field: the relay comes from the invite. See ADR-0062.
+/// Without a relay field: the relay comes from the invite. See ADR-0067.
 const JOINING: [Input; 5] = [
     Input::Name,
     Input::Invite,

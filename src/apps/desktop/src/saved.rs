@@ -28,7 +28,7 @@ pub struct Opened {
 
 /// Unlocks the chats in a folder. If there are none, it creates a new identity there.
 pub fn open(folder: &Path, start: &Start<'_>) -> Result<Opened, Refusal> {
-    // A bad invite must leave no account behind, so it is tried before anything is saved. See ADR-0062.
+    // A bad invite must leave no account behind, so it is tried before anything is saved. See ADR-0067.
     let joined = start.invite.map(|joining| join(start.name, joining));
     let joined = joined.transpose()?;
     let (disk, saved) = Disk::open(folder, Box::new(SystemRandom), |locked| match locked {

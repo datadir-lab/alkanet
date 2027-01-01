@@ -7,10 +7,10 @@ use crate::attachments::Attachment;
 use crate::checking::Check;
 use crate::client::{Client, Profile};
 use crate::contact::{Contact, Destination, Message, Outgoing, State};
-use crate::habits::Habits;
 use crate::listing::Listing;
 use crate::mailbox::{Mailbox, Offer};
 use crate::noted::Notes;
+use crate::profile::Device;
 use crate::receipts::Receipts;
 use crate::records::{self, Part, Records};
 use crate::searching::Search;
@@ -49,8 +49,7 @@ impl<S: Sessions> Client<S> {
             return Ok(None);
         }
         let get = |part: Part| saved.get(&part.place()).ok_or(Damaged);
-        let (profile, mode, account, (is_public, habits)) =
-            Profile::read(records::read(get(Part::Profile)?)?)?;
+        let (profile, mode, account, device) = Profile::read(records::read(get(Part::Profile)?)?)?;
         let mut keys = records::read(get(Part::Keys)?)?;
         let sessions = S::restore(keys.sized()?)?;
         keys.end()?;
@@ -63,23 +62,23 @@ impl<S: Sessions> Client<S> {
             None => Own::create(&sessions, moment.again()),
         };
         let mut client = Self::with(sessions, own, profile, mode);
-        client.is_public = is_public;
-        client.habits = habits;
+        Device::put(device, &mut client);
         for (place, value) in saved {
             match Part::at(place)? {
                 // The store keeps its bytes (ADR-0054). Many stores do not even return them.
                 Part::Piece(chat, position, number) => client.add_piece(chat, position, number)?,
+                Part::Portrait(chat) => client.known(chat).map(|_| ())?,
                 part => client.add(part, records::read(value)?)?,
             }
         }
         for contact in client.contacts.values_mut() {
             contact.read = contact.read.min(contact.messages.len());
         }
-        if account.is_some() {
-            client.saved();
-        } else {
-            client.show_new_account(&mut moment)?;
+        match account {
+            Some(_) => client.saved(),
+            None => client.show_new_account(&mut moment)?,
         }
+        client.renew(&mut moment);
         Ok(Some(client))
     }
 
@@ -95,7 +94,12 @@ impl<S: Sessions> Client<S> {
 
     fn add(&mut self, part: Part, mut value: Reader<'_>) -> Result<(), Damaged> {
         match part {
-            Part::Profile | Part::Keys | Part::Account | Part::Recovery | Part::Piece(..) => {
+            Part::Profile
+            | Part::Keys
+            | Part::Account
+            | Part::Recovery
+            | Part::Piece(..)
+            | Part::Portrait(_) => {
                 return Ok(());
             }
             Part::Contact(chat) => {
@@ -160,38 +164,6 @@ fn own<S: Sessions>(
     }
 }
 
-/// The profile, and what is saved with it.
-type Saved = (Profile, Mode, Option<PublicKey>, (bool, Habits));
-
-impl Profile {
-    pub(crate) fn write(&self, mode: Mode, account: &PublicKey) -> Writer {
-        records::write()
-            .byte(records::mode_number(mode))
-            .sized(self.name.as_bytes())
-            .sized(self.relay.as_bytes())
-            .sized(&account.0)
-    }
-
-    /// The account is missing if this was saved before there were any. The last part tells whether it is for a
-    /// public address.
-    fn read(mut value: Reader<'_>) -> Result<Saved, FormatError> {
-        let mode = records::read_mode(&mut value)?;
-        let profile = Self {
-            name: value.text()?,
-            relay: value.text()?,
-        };
-        if value.is_empty() {
-            return Ok((profile, mode, None, (false, Habits::default())));
-        }
-        let account = PublicKey(value.sized()?.to_vec());
-        let is_public = !value.is_empty() && value.byte()? == 1;
-        let habits = if value.is_empty() { 0 } else { value.byte()? };
-        value.end()?;
-        let device = (is_public, Habits::from_number(habits)?);
-        Ok((profile, mode, Some(account), device))
-    }
-}
-
 impl Contact {
     pub(crate) fn write(&self) -> Writer {
         let writer = records::write()
@@ -204,7 +176,7 @@ impl Contact {
         let writer = writer.sized(self.request.as_deref().unwrap_or_default());
         let writer = self.receipts.write(Check::write(self.check, writer));
         let writer = self.write_introductions(self.write_told(writer));
-        self.write_ours(writer)
+        self.write_lists(self.write_portraits(self.write_ours(writer)))
     }
 
     fn read(value: &mut Reader<'_>) -> Result<Self, FormatError> {
@@ -232,6 +204,8 @@ impl Contact {
         contact.read_told(value)?;
         contact.read_introductions(value)?;
         contact.read_ours(value)?;
+        contact.read_portraits(value)?;
+        contact.read_lists(value)?;
         Ok(contact)
     }
 

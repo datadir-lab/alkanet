@@ -8,14 +8,16 @@ use crate::bytes::{FormatError, Reader, Writer, utf8};
 use crate::envelope::Address;
 use crate::forwarded;
 use crate::life::{self, Life};
+use crate::lists::{self, Lists};
 use crate::newer;
 use crate::once;
 use crate::padding;
+use crate::pieces::{check_piece, read_piece};
+use crate::portrait;
 use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-const VERSION: u8 = 1;
 pub const TEXT: u8 = 1;
 const DELIVERED: u8 = 2;
 /// 3 was a first message without an account.
@@ -67,6 +69,8 @@ pub struct Event {
     pub id: EventId,
     /// Milliseconds since 1970, according to the sender.
     pub at: u64,
+    /// `None` until both sides know each other's account, and in events from older versions.
+    pub lists: Option<Lists>,
     pub body: Body,
 }
 
@@ -122,6 +126,8 @@ pub enum Body {
     Once(Box<Self>),
     /// A text or piece that someone else wrote.
     Forwarded(Box<Self>),
+    /// The picture of the author, a JPEG, for this contact only. Empty if they should forget it (ADR-0062).
+    Portrait(Vec<u8>),
     /// From a newer version. The sender wrote the fallback text for this case.
     Unknown {
         fallback: String,
@@ -135,29 +141,32 @@ impl Event {
     /// If the text is too long, or the event is of a kind that only newer versions can write.
     pub fn encode(&self) -> Result<Vec<u8>, FormatError> {
         let (kind, content) = content(&self.body)?;
-        let event = Writer::new()
-            .byte(VERSION)
-            .fixed(&self.id.0)
-            .number(self.at)
-            .byte(kind)
-            .sized(b"")
-            .sized(&content);
-        padding::pad(&event.finish())
+        let event = Writer::new().byte(lists::version(self.lists));
+        let event = lists::write(event.fixed(&self.id.0).number(self.at), self.lists);
+        let event = event.byte(kind).sized(b"").sized(&content);
+        padding::pad(&event.finish(), portrait::smallest_class(kind))
     }
 
     /// # Errors
     /// If the bytes are not exactly one padded event.
     pub fn decode(padded: &[u8]) -> Result<Self, FormatError> {
         let mut reader = Reader::new(padding::unpad(padded)?);
-        reader.version(VERSION)?;
-        let id = EventId(reader.fixed()?);
-        let at = reader.number()?;
+        let (id, at, lists) = lists::read_start(&mut reader)?;
         let kind = reader.byte()?;
+        if padded.len() < portrait::smallest_class(kind) {
+            // Every event has one form.
+            return Err(FormatError::Invalid);
+        }
         let fallback = reader.text()?;
         let content = reader.sized()?;
         reader.end()?;
         let body = decode_body(kind, fallback, content)?;
-        Ok(Self { id, at, body })
+        Ok(Self {
+            id,
+            at,
+            lists,
+            body,
+        })
     }
 }
 
@@ -203,6 +212,7 @@ pub fn content(body: &Body) -> Result<(u8, Vec<u8>), FormatError> {
         Body::Brief { life, body } => life::write_brief(*life, body)?,
         Body::Once(body) => once::write(body)?,
         Body::Forwarded(body) => forwarded::write(body)?,
+        Body::Portrait(picture) => portrait::write(picture)?,
         Body::Unknown { .. } => return Err(FormatError::Invalid),
     })
 }
@@ -268,30 +278,6 @@ fn suggestion(number: &[u8; 16], name: &str, invite: &str) -> Result<Vec<u8>, Fo
     }
     let content = Writer::new().fixed(number).sized(name.as_bytes());
     Ok(content.sized(invite.as_bytes()).finish())
-}
-
-fn read_piece(media: Media, reader: &mut Reader<'_>, length: usize) -> Result<Body, FormatError> {
-    let of = EventId(reader.fixed()?);
-    let (part, parts) = (reader.byte()?, reader.byte()?);
-    let bytes = reader.take(length - 18)?.to_vec();
-    check_piece(part, parts, &bytes)?;
-    Ok(Body::Piece {
-        media,
-        of,
-        part,
-        parts,
-        bytes,
-    })
-}
-
-fn check_piece(part: u8, parts: u8, bytes: &[u8]) -> Result<(), FormatError> {
-    if parts > MAX_PARTS || bytes.len() > MAX_PIECE {
-        return Err(FormatError::TooLarge);
-    }
-    if part >= parts || bytes.is_empty() {
-        return Err(FormatError::Invalid);
-    }
-    Ok(())
 }
 
 #[cfg(test)]

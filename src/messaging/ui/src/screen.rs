@@ -14,6 +14,7 @@ use crate::invites::Unused;
 use crate::noting::Purpose;
 use crate::opening::Once;
 use crate::public::Public;
+use crate::renew;
 use crate::searching::Wanted;
 use crate::sharing::Sharing;
 use crate::sound::{Draft, Playing};
@@ -60,6 +61,8 @@ pub enum Panel {
     About,
     /// The question whether to delete the open chat.
     Delete,
+    /// The question whether the person asked a blocked contact in another way, and unblocks the chat.
+    Unblock,
     /// The question whether the open chat may go around Tor.
     Direct,
     /// A picture from the open chat.
@@ -103,6 +106,8 @@ pub struct Screen {
     /// Our name for people who ask at the public address.
     pub public_name: TextEdit,
     pub public: Option<Public>,
+    /// How many given-up public addresses the relay may still show. No view shows it.
+    pub taking_down: usize,
     /// People whom we look for at their public addresses.
     pub wanted: Vec<Wanted>,
     pub invite: TextEdit,
@@ -155,61 +160,6 @@ pub struct Screen {
 }
 
 impl Screen {
-    /// `locked` says whether there are saved chats that need their passphrase. `shortest` is the fewest characters of a new one.
-    #[must_use]
-    pub fn new(connect: Connect, locked: bool, shortest: usize) -> Self {
-        Self {
-            name: TextEdit::default(),
-            relay: TextEdit::default(),
-            passphrase: SecretInput::empty().single_line(),
-            repeated: SecretInput::empty().single_line(),
-            current: SecretInput::empty().single_line(),
-            change: None,
-            draft: TextEdit::default(),
-            guest_name: TextEdit::default(),
-            contact_name: TextEdit::default(),
-            own_name: TextEdit::default(),
-            first_name: TextEdit::default(),
-            second_name: TextEdit::default(),
-            public_name: TextEdit::default(),
-            public: None,
-            wanted: Vec::new(),
-            invite: TextEdit::default(),
-            invites: Vec::new(),
-            code: TextEdit::default(),
-            own_code: String::new(),
-            own_scan: Pixels::new(),
-            revealed: None,
-            panel: Panel::Chat,
-            problem: None,
-            tried: false,
-            refused: None,
-            tip: None,
-            unsaved: None,
-            tor_missing: false,
-            looks: 0,
-            recording: None,
-            playing: None,
-            marked: None,
-            purpose: None,
-            once: Once::default(),
-            sharing: Sharing::default(),
-            finding: Finding::default(),
-            found: None,
-            locked,
-            starting: crate::joining::Starting::Invite,
-            habits: Habits::default(),
-            used_at: 0,
-            me: String::new(),
-            attention: Attention::Here,
-            chats: Vec::new(),
-            open: None,
-            shortest,
-            connect,
-            backend: None,
-        }
-    }
-
     #[must_use]
     pub fn is_connected(&self) -> bool {
         self.backend.is_some()
@@ -238,6 +188,7 @@ impl Screen {
             renew(&mut self.chats, chats),
             renew(&mut self.invites, backend.invites()),
             renew(&mut self.public, backend.public()),
+            renew(&mut self.taking_down, backend.taking_down()),
             renew(&mut self.wanted, backend.wanted()),
             renew(&mut self.me, backend.name(Account::Private)),
             renew(&mut self.habits, backend.habits()),
@@ -290,11 +241,4 @@ impl Screen {
         self.hush();
         self.look();
     }
-}
-
-/// Puts in the new value, and returns whether it is another one.
-fn renew<T: PartialEq>(shown: &mut T, now: T) -> bool {
-    let is_other = *shown != now;
-    *shown = now;
-    is_other
 }

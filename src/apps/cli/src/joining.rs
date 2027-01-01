@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! A new identity that starts from an invite or a public address, at its relay. See ADR-0062.
+//! A new identity that starts from an invite or a public address, at its relay. See ADR-0067.
 
 use crate::saved;
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};

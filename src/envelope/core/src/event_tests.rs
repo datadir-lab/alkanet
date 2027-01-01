@@ -10,6 +10,7 @@ fn event(body: Body) -> Event {
     Event {
         id: EventId([1; 16]),
         at: 1_766_700_000_000,
+        lists: None,
         body,
     }
 }
@@ -36,7 +37,7 @@ fn with_fallback(version: u8, kind: u8, fallback: &str, content: &[u8]) -> Vec<u
         .fixed(&[1; 16])
         .number(5)
         .byte(kind);
-    padding::pad(&event.sized(fallback.as_bytes()).sized(content).finish()).unwrap()
+    padding::pad(&event.sized(fallback.as_bytes()).sized(content).finish(), 0).unwrap()
 }
 
 fn raw(version: u8, kind: u8, content: &[u8]) -> Vec<u8> {
@@ -104,7 +105,7 @@ fn rejects_what_it_should() {
     let hidden_fallback = with_fallback(1, 1, "hidden", b"hi");
     let named = [&[0; 19][..], &[1, b'a', 0, 0, 0, 0]].concat();
     for (bytes, error) in [
-        (raw(2, 1, b"hi"), FormatError::UnknownVersion(2)),
+        (raw(3, 1, b"hi"), FormatError::UnknownVersion(3)),
         (raw(1, 1, &[0xFF]), FormatError::Invalid),
         (hidden_fallback, FormatError::Invalid),
         (raw(1, 2, &[0; 15]), FormatError::WrongLength),
@@ -149,6 +150,7 @@ fn what_is_said_about_a_message_has_limits() {
     let event = Event {
         id: EventId([1; 16]),
         at: 5,
+        lists: None,
         body: long,
     };
     assert_eq!(event.encode(), Err(FormatError::TooLarge));
