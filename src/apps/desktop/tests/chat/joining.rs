@@ -97,7 +97,7 @@ fn a_damaged_or_expired_invite_creates_no_account() {
         assert!(said.contains(problem), "{pasted}: {said}");
         assert!(ben.runtime.find("problem-invite-field").is_some());
         assert!(
-            !alkanet_messaging_disk::exists(ben.folder()),
+            !alkanet_messaging_disk::exists(&ben.folder.0),
             "{pasted}: an account was saved"
         );
     }

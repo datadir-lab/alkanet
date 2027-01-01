@@ -74,6 +74,7 @@ The rules themselves, by topic, are in the guides beside this file; `AGENTS.md` 
 | Groups have at most 20 members and send one copy to each; no group protocol before measurements | ADR-0056 | `tests/architecture/tests/groups.rs`, which requires tests in `src/groups` once it exists |
 | Looks slow down while a mailbox is empty; only an envelope in that mailbox speeds it up, and private pauses vary by chance | ADR-0057 | `tests/e2e/tests/looking.rs` |
 | A new account can start from an invite, at its relay, and a bad invite leaves no account | ADR-0067 | `tests/architecture/tests/joining.rs`, which requires tests in `src/apps/desktop` and `tests/e2e` |
+| The driver sleeps until the client next has work, between 50 ms and 30 s; a command, an answer or the drop wakes it at once | ADR-0071 | `tests/e2e/tests/sleeping.rs` |
 | Every ADR has a valid status on line 3 and is in the index; architecture tests are neither empty nor ignored | ADR-0001 | `tests/architecture/tests/decisions.rs` |
 | Dependency licences and sources | | `cargo-deny`, configured in `deny.toml` |
 | Workflows are valid and safe | | `actionlint`, `zizmor` |

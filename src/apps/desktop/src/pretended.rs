@@ -9,8 +9,8 @@ use alkanet_messaging_core::{
     Attachment, Compared, Doubt, Given, Message, Names, Obstacle, State, Suggestion, Trouble, Way,
 };
 use alkanet_messaging_ui::{
-    Account, Backend, Change, Chat, ChatId, Devices, Draft, Look, Playing, Public, Unused, Visible,
-    Wanted,
+    Account, Backend, Change, Chat, ChatId, Devices, Draft, FaceChoice, Look, Playing, Public,
+    Unused, Visible, Wanted,
 };
 use alkanet_routes_core::Mode;
 
@@ -100,6 +100,7 @@ pub struct Pretended {
     pub chosen: Option<Look>,
     /// Whether we chose no picture of our own yet.
     pub has_no_face: bool,
+    pub face_choice: Option<FaceChoice>,
     pub recording: Option<Draft>,
     pub playing: Option<Playing>,
     pub change: Option<Change>,

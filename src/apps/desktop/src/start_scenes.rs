@@ -4,7 +4,7 @@
 //! The first screen of a new account, for pictures. See ADR-0067.
 
 use crate::pretended::{INVITED, Pretended};
-use alkanet_messaging_ui::{Backend, Refusal, Screen, Start, Starting, tr};
+use alkanet_messaging_ui::{Backend, Input, Refusal, Screen, Start, Starting, tr};
 
 fn new(screen: &mut Screen) {
     let connect = Box::new(|_: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
@@ -19,6 +19,11 @@ fn fill_invite(screen: &mut Screen) {
     screen.name = rune::TextEdit::new(name);
     screen.invite = rune::TextEdit::new(invite);
     screen.contact_name = rune::TextEdit::new(inviter);
+}
+
+pub fn tip(screen: &mut Screen) {
+    new(screen);
+    screen.tip = Some(Input::Relay);
 }
 
 pub fn with_relay(screen: &mut Screen) {

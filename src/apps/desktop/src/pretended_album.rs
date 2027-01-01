@@ -5,7 +5,7 @@
 
 use crate::pretended::Pretended;
 use alkanet_messaging_core::Message;
-use alkanet_messaging_ui::{Account, Album, ChatId, Look, Size};
+use alkanet_messaging_ui::{Account, Album, ChatId, FaceChoice, Look, Size};
 use alkanet_pictures_core::Trouble;
 use std::path::Path;
 
@@ -76,6 +76,16 @@ fn person(wall: [i32; 3], hair: [i32; 3]) -> Look {
     Look::Ready(rune::Pixels::from_rgba(side, side, rgba.collect()))
 }
 
+impl Pretended {
+    /// A file that was no picture was chosen as ours.
+    pub fn with_face_trouble() -> Self {
+        Self {
+            face_choice: Some(FaceChoice::Failed(Trouble::Unknown)),
+            ..Self::default()
+        }
+    }
+}
+
 impl Album for Pretended {
     fn face(&self, chat: ChatId, _: u64) -> Option<Look> {
         (chat == crate::pretended::chat_id(1))
@@ -92,6 +102,10 @@ impl Album for Pretended {
 
     fn picture_version(&self, _: Account) -> u64 {
         2
+    }
+
+    fn face_choice(&self, _: Account) -> Option<FaceChoice> {
+        self.face_choice
     }
 
     fn look(&self, _: ChatId, _: &Message, _: Size) -> Look {
@@ -121,5 +135,23 @@ impl Album for Pretended {
 
     fn send_chosen(&mut self, _: ChatId, _: bool) -> Result<(), String> {
         Ok(())
+    }
+}
+
+/// Our own page, for pictures of how choosing our picture goes.
+pub mod own_face {
+    use crate::pretended::Pretended;
+    use crate::scenes::me_with;
+    use alkanet_messaging_ui::Screen;
+
+    pub fn none(screen: &mut Screen) {
+        me_with(screen, || Pretended {
+            has_no_face: true,
+            ..Pretended::default()
+        });
+    }
+
+    pub fn trouble(screen: &mut Screen) {
+        me_with(screen, Pretended::with_face_trouble);
     }
 }

@@ -5,13 +5,26 @@
 
 use crate::chat_id::Account;
 use crate::chats::Chat;
-use crate::parts::{face, note, quiet_button, section};
+use crate::parts::{face, note, quiet_button, section, warning};
 use crate::pictures::Look;
 use crate::screen::Screen;
 use crate::tr;
 use alkanet_messaging_core::Given;
+use alkanet_pictures_core::Trouble;
 use rune::tok::Theme;
 use rune::{El, FileDialogOptions, Tx, col, row};
+use std::path::Path;
+
+/// What became of the file that was chosen last as our picture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FaceChoice {
+    /// It is being cleaned.
+    Cleaning,
+    /// It cannot be our picture.
+    Failed(Trouble),
+    /// It was cleaned, but could not be kept.
+    NotSaved,
+}
 
 impl Screen {
     /// A contact's picture in the ring of their colour, or their letter. A locked app has no backend, so it shows
@@ -49,10 +62,17 @@ impl Screen {
             ..FileDialogOptions::default()
         };
         tx.open_file(options, |screen: &mut Self, file, _| {
-            if let (Ok(Some(file)), Some(backend)) = (file, &mut screen.backend) {
-                backend.choose_face(Account::Private, &file);
+            if let Ok(Some(file)) = file {
+                screen.choose_own_face(&file);
             }
         });
+    }
+
+    /// Makes a file our picture, once it is cleaned.
+    pub fn choose_own_face(&mut self, file: &Path) {
+        if let Some(backend) = &mut self.backend {
+            backend.choose_face(Account::Private, file);
+        }
     }
 
     fn give_picture(&mut self, is_given: bool) {
@@ -69,13 +89,33 @@ impl Screen {
     }
 }
 
-/// The button to choose our picture. Nobody gets it before we say so.
-pub fn choose(theme: &Theme) -> El {
+/// The button to choose our picture, and why the last file did not become it. Nobody gets it before we say so.
+pub fn choose(screen: &Screen, theme: &Theme) -> El {
     let choose = quiet_button("choose-face", tr!("face.choose"), theme);
-    col()
+    let area = col()
         .gap(8.0)
         .child(note(tr!("face.text"), theme))
-        .child(row().child(choose.on_press(Screen::choose_face)))
+        .child(row().child(choose.on_press(Screen::choose_face)));
+    let choice = screen
+        .backend
+        .as_ref()
+        .and_then(|backend| backend.face_choice(Account::Private));
+    match choice.and_then(why_not) {
+        Some(why) => area.child(warning(why.to_owned()).key("face-trouble")),
+        None => area,
+    }
+}
+
+/// Never the name of the file, because people share pictures of the screen.
+fn why_not(choice: FaceChoice) -> Option<&'static str> {
+    match choice {
+        FaceChoice::Cleaning => None,
+        FaceChoice::Failed(Trouble::Unknown) => Some(tr!("face.cannot-use")),
+        FaceChoice::Failed(Trouble::TooLarge | Trouble::Slow) => Some(tr!("face.too-large")),
+        FaceChoice::Failed(Trouble::Broken) => Some(tr!("picture.broken")),
+        FaceChoice::Failed(Trouble::Missing) => Some(tr!("picture.no-helper")),
+        FaceChoice::NotSaved => Some(tr!("face.not-saved")),
+    }
 }
 
 /// Which of our pictures a contact has.

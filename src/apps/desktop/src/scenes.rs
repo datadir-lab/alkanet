@@ -4,11 +4,12 @@
 //! Screens with pretended people, for pictures: `--snap screen.png --scene chat`.
 
 use crate::pretended::{Pretended, chat_id, suggested};
+use crate::pretended_album::own_face;
 use crate::pretended_notes::keychain;
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::Way;
 use alkanet_messaging_ui::words::WORDS;
-use alkanet_messaging_ui::{Backend, Change, Input, Panel, Purpose, Refusal, Screen, Start};
+use alkanet_messaging_ui::{Backend, Change, Panel, Purpose, Refusal, Screen, Start};
 use rune::SecretInput;
 use std::path::Path;
 
@@ -52,14 +53,8 @@ pub const SCENES: &[Scene] = &[
         screen.name = rune::TextEdit::new("Ana");
         screen.panel = Panel::Me;
     }),
-    ("me-no-picture", |screen| {
-        entered(screen, || Pretended {
-            has_no_face: true,
-            ..Pretended::default()
-        });
-        screen.name = rune::TextEdit::new("Ana");
-        screen.panel = Panel::Me;
-    }),
+    ("me-no-picture", own_face::none),
+    ("me-picture-trouble", own_face::trouble),
     ("about", |screen| {
         chat(screen);
         screen.own_name = rune::TextEdit::new("Ana");
@@ -144,10 +139,7 @@ pub const SCENES: &[Scene] = &[
         screen.panel = Panel::Delete;
     }),
     ("new", |screen| pretend(screen, false)),
-    ("new-tip", |screen| {
-        pretend(screen, false);
-        screen.tip = Some(Input::Relay);
-    }),
+    ("new-tip", crate::start_scenes::tip),
     ("new-problems", |screen| {
         pretend(screen, false);
         screen.relay = rune::TextEdit::new("relay.example:4600");
@@ -254,6 +246,13 @@ fn entered(screen: &mut Screen, make: impl Fn() -> Pretended + 'static) {
     });
     *screen = Screen::new(connect, true, 12);
     let _ = screen.enter();
+}
+
+/// Our own page, with what this backend pretends.
+pub fn me_with(screen: &mut Screen, make: impl Fn() -> Pretended + 'static) {
+    entered(screen, make);
+    screen.name = rune::TextEdit::new("Ana");
+    screen.panel = Panel::Me;
 }
 
 /// The chats, with this one open.

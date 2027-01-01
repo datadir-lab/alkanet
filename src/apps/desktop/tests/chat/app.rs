@@ -83,11 +83,6 @@ impl App {
         app
     }
 
-    /// Where this app saves.
-    pub fn folder(&self) -> &std::path::Path {
-        &self.folder.0
-    }
-
     /// Opens the window, and stays on the first screen.
     pub fn open(folder: Arc<Folder>) -> Self {
         Self::open_with(folder, WINDOW)
@@ -244,10 +239,15 @@ impl App {
 
     /// Waits until something is on the screen.
     pub fn wait_for(&mut self, key: &str) {
+        self.wait_to_see(key, |screen| screen.find(key).is_some());
+    }
+
+    /// Waits until the screen shows what is wanted.
+    pub fn wait_to_see(&mut self, what: &str, reached: impl Fn(&Runtime<Screen>) -> bool) {
         let deadline = Instant::now() + PATIENCE;
         self.draw();
-        while self.runtime.find(key).is_none() {
-            self.hear(key, deadline);
+        while !reached(&self.runtime) {
+            self.hear(what, deadline);
             self.draw();
         }
     }
