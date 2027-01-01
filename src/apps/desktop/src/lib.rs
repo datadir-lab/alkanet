@@ -20,6 +20,8 @@ mod opening;
 mod passphrase;
 pub mod pictures;
 #[cfg(any(test, feature = "tools"))]
+mod practice_scenes;
+#[cfg(any(test, feature = "tools"))]
 mod pretended;
 #[cfg(any(test, feature = "tools"))]
 mod pretended_album;

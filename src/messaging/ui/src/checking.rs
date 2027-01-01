@@ -128,8 +128,10 @@ pub fn how(area: El, chat: &Chat, theme: &Theme) -> El {
                 .child(done(tr!("check.how.later"), theme)),
         )
         .child(
-            quiet_button("practise", tr!("check.how.practise"), theme)
-                .on_press(|screen: &mut Screen| screen.practise(true)),
+            row().child(
+                quiet_button("practise", tr!("check.how.practise"), theme)
+                    .on_press(|screen: &mut Screen| screen.practise(true)),
+            ),
         )
 }
 

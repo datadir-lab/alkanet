@@ -214,7 +214,10 @@ fn banner() -> El {
 }
 
 fn choices<const N: usize>(buttons: [El; N]) -> El {
-    col().gap(8.0).children(buttons)
+    // Each in a row of its own, so that it keeps its size.
+    col()
+        .gap(8.0)
+        .children(buttons.map(|button| row().child(button)))
 }
 
 fn try_normal(practice: Practice, is_main: bool, theme: &Theme) -> El {

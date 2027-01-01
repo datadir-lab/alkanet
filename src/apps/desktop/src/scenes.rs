@@ -3,6 +3,7 @@
 
 //! Screens with pretended people, for pictures: `--snap screen.png --scene chat`.
 
+use crate::practice_scenes as practice;
 use crate::pretended::{Pretended, chat_id, suggested};
 use crate::pretended_notes::keychain;
 use alkanet_envelope_core::EventId;
@@ -29,6 +30,10 @@ pub const SCENES: &[Scene] = &[
         chat(screen);
         screen.panel = Panel::HowToCheck;
     }),
+    ("practice-start", practice::start),
+    ("practice-check", practice::check),
+    ("practice-same", practice::same),
+    ("practice-different", practice::different),
     ("check", |screen| {
         chat(screen);
         screen.set_own_code("0123456789".repeat(3));
@@ -259,7 +264,7 @@ fn open(screen: &mut Screen, number: u8) {
     screen.open = Some(chat_id(number));
 }
 
-fn chat(screen: &mut Screen) {
+pub fn chat(screen: &mut Screen) {
     entered(screen, Pretended::default);
     screen.open = Some(chat_id(1));
     screen.refresh();
