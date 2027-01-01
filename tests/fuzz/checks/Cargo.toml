@@ -1,0 +1,17 @@
+[package]
+name = "fuzz-checks"
+description = "What must hold for any bytes given to a decoder. Fuzz targets and a stable test both run it."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+alkanet-envelope-core.workspace = true
+
+[dev-dependencies]
+test-support.workspace = true
+
+[lints]
+workspace = true

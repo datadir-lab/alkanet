@@ -3,6 +3,7 @@
 
 //! Repository automation: `cargo xtask <command>`.
 
+mod fuzz;
 mod gate;
 mod hooks;
 mod measure;
@@ -21,6 +22,8 @@ Usage: cargo xtask <command>
   gate push           everything in `checks` and `policy` (pre-push hook)
   gate all            the same, and also the tests of parts that did not change
   hooks [--force]     write the Git hooks into this clone, and only there
+  fuzz <target> [--seconds N]
+                      fuzz one decoder with the nightly of tests/fuzz (60 seconds)
   measure             run the measurements that tests skip, one at a time
   tor                 get the pinned Tor program for the tests, and print its folder
   plugins <folder>    put the plugins next to the app in this folder
@@ -42,6 +45,7 @@ fn main() -> ExitCode {
         ["gate", tier] => (gate::run(tier), 1),
         ["hooks"] => (hooks::install(false), 1),
         ["hooks", "--force"] => (hooks::install(true), 1),
+        ["fuzz", rest @ ..] => (fuzz::run(rest), 1),
         ["measure"] => (measure::run(), 1),
         ["tor"] => (tor::fetch(), 1),
         ["plugins", folder] => (tor::install(folder), 1),

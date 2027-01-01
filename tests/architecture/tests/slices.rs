@@ -40,7 +40,7 @@ fn slices_follow_the_dependency_rules() {
 
 #[test]
 fn every_slice_has_a_uniform_readme() {
-    let mut slices = ["xtask", "tests/architecture", "tests/support"]
+    let mut slices = ["xtask", "tests/architecture", "tests/fuzz", "tests/support"]
         .map(str::to_owned)
         .to_vec();
     for (folder, _) in crates() {
