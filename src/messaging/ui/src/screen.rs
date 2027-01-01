@@ -14,6 +14,7 @@ use crate::invites::Unused;
 use crate::noting::Purpose;
 use crate::opening::Once;
 use crate::public::Public;
+use crate::renew;
 use crate::searching::Wanted;
 use crate::sharing::Sharing;
 use crate::sound::{Draft, Playing};
@@ -103,6 +104,8 @@ pub struct Screen {
     /// Our name for people who ask at the public address.
     pub public_name: TextEdit,
     pub public: Option<Public>,
+    /// How many given-up public addresses the relay may still show. No view shows it.
+    pub taking_down: usize,
     /// People whom we look for at their public addresses.
     pub wanted: Vec<Wanted>,
     pub invite: TextEdit,
@@ -172,6 +175,7 @@ impl Screen {
             second_name: TextEdit::default(),
             public_name: TextEdit::default(),
             public: None,
+            taking_down: 0,
             wanted: Vec::new(),
             invite: TextEdit::default(),
             invites: Vec::new(),
@@ -236,6 +240,7 @@ impl Screen {
             renew(&mut self.chats, chats),
             renew(&mut self.invites, backend.invites()),
             renew(&mut self.public, backend.public()),
+            renew(&mut self.taking_down, backend.taking_down()),
             renew(&mut self.wanted, backend.wanted()),
             renew(&mut self.me, backend.name(Account::Private)),
             renew(&mut self.habits, backend.habits()),
@@ -288,11 +293,4 @@ impl Screen {
         self.hush();
         self.look();
     }
-}
-
-/// Puts in the new value, and returns whether it is another one.
-fn renew<T: PartialEq>(shown: &mut T, now: T) -> bool {
-    let is_other = *shown != now;
-    *shown = now;
-    is_other
 }
