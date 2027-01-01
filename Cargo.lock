@@ -155,6 +155,7 @@ dependencies = [
  "alkanet-crypto-core",
  "alkanet-envelope-core",
  "alkanet-identity-core",
+ "alkanet-messaging-core",
  "alkanet-pictures-core",
  "alkanet-relays-core",
  "alkanet-routes-core",

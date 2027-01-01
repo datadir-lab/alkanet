@@ -135,13 +135,16 @@ impl<S: Sessions> Client<S> {
         response: Option<&Response>,
         now: u64,
     ) {
-        let Some(chat) = self.chat_of(to) else {
+        let me = self.me();
+        let own = self.own_devices.contains_key(&to);
+        let Some(chat) = (if own { Some(me) } else { self.chat_of(to) }) else {
             return;
         };
-        let Some(contact) = self.contacts.get_mut(&chat) else {
-            return;
+        let lane = match self.own_devices.get_mut(&to) {
+            Some(peer) => Some((&mut peer.outbox, &mut peer.next_try)),
+            None => (self.contacts.get_mut(&chat)).and_then(|it| it.lane_mut(chat, to)),
         };
-        let Some((outbox, next_try)) = contact.lane_mut(chat, to) else {
+        let Some((outbox, next_try)) = lane else {
             return;
         };
         let state = match response {
@@ -167,7 +170,8 @@ impl<S: Sessions> Client<S> {
         if outbox.iter().any(|(sealed, _)| sealed.of == of) {
             return;
         }
-        if let Some(position) = contact.advance(of, state) {
+        let contact = self.contacts.get_mut(&chat).filter(|_| !own);
+        if let Some(position) = contact.and_then(|contact| contact.advance(of, state)) {
             self.unsaved.mark(Part::Message(chat, position));
         }
     }

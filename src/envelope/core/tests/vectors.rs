@@ -208,23 +208,23 @@ fn damaged_bytes_never_panic_and_have_one_form() {
 #[test]
 fn events_between_devices_keep_their_bytes() {
     let bodies = [
-        Body::Between(Between::Invite {
+        Body::Between(Box::new(Between::Invite {
             to: [3; 33],
             hops: 1,
             account: vec![4, 5],
             relay: "r".to_owned(),
             address: Address([11; 32]),
             keys: vec![6, 7, 8],
-        }),
-        Body::Between(Between::OwnCopy {
+        })),
+        Body::Between(Box::new(Between::OwnCopy {
             chat: [9; 33],
             body: Box::new(Body::Text("hi".to_owned())),
-        }),
-        Body::Between(Between::ContactAdded {
+        })),
+        Body::Between(Box::new(Between::ContactAdded {
             chat: [9; 33],
             name: "Ben".to_owned(),
             account: vec![10],
-        }),
+        })),
     ];
     let mut found = Vec::new();
     for body in bodies {
@@ -246,31 +246,31 @@ fn a_copy_for_own_devices_holds_only_what_is_written_in_chats() {
     for inner in [
         Body::Account(vec![1]),
         Body::Portrait(vec![1]),
-        Body::Between(Between::ContactAdded {
+        Body::Between(Box::new(Between::ContactAdded {
             chat: [9; 33],
             name: String::new(),
             account: Vec::new(),
-        }),
+        })),
     ] {
         let event = Event {
             id: EventId([1; 16]),
             at: AT,
             lists: None,
-            body: Body::Between(Between::OwnCopy {
+            body: Body::Between(Box::new(Between::OwnCopy {
                 chat: [9; 33],
                 body: Box::new(inner),
-            }),
+            })),
         };
         assert!(event.encode().is_err());
     }
-    let too_far = Body::Between(Between::Invite {
+    let too_far = Body::Between(Box::new(Between::Invite {
         to: [3; 33],
         hops: alkanet_envelope_core::MAX_HOPS + 1,
         account: Vec::new(),
         relay: String::new(),
         address: Address([0; 32]),
         keys: Vec::new(),
-    });
+    }));
     let event = Event {
         id: EventId([1; 16]),
         at: AT,

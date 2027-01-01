@@ -130,7 +130,7 @@ pub enum Body {
     /// The picture of the author, a JPEG, for this contact only. Empty if they should forget it (ADR-0062).
     Portrait(Vec<u8>),
     /// Between the devices of accounts with more than one device.
-    Between(Between),
+    Between(Box<Between>),
     /// From a newer version. The sender wrote the fallback text for this case.
     Unknown {
         fallback: String,

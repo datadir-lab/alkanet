@@ -5,7 +5,7 @@
 
 use crate::attachments::Attachment;
 use crate::contact::{Contact, Message, State};
-use crate::devices::outgoing_part;
+use crate::devices::{Peer, outgoing_part};
 use crate::habits::Habits;
 use crate::mailbox::Mailbox;
 use crate::noted::Notes;
@@ -19,7 +19,7 @@ use alkanet_crypto_core::{CryptoError, Identity, Moment, Sessions};
 use alkanet_envelope_core::{Body, EventId, FormatError};
 use alkanet_identity_core::Own;
 use alkanet_routes_core::{Mode, address};
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
@@ -100,6 +100,12 @@ pub struct Client<S: Sessions> {
     pub(crate) running: BTreeMap<u64, Running>,
     pub(crate) requests: u64,
     pub(crate) unsaved: Unsaved,
+    /// Our own other devices, see `between.rs`.
+    pub(crate) own_devices: BTreeMap<Identity, Peer>,
+    /// Devices to which we offered a session since the start.
+    pub(crate) offered: BTreeSet<Identity>,
+    /// Which own device we told about which chat since the start.
+    pub(crate) told: BTreeSet<(Identity, Identity)>,
 }
 
 impl<S: Sessions> Client<S> {
@@ -129,6 +135,9 @@ impl<S: Sessions> Client<S> {
             running: BTreeMap::new(),
             requests: 0,
             unsaved,
+            own_devices: BTreeMap::new(),
+            offered: BTreeSet::new(),
+            told: BTreeSet::new(),
         }
     }
 

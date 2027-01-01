@@ -130,5 +130,5 @@ pub fn read(kind: u8, content: &[u8]) -> Result<Option<Body>, FormatError> {
     if write(&between)?.1 != content {
         return Err(FormatError::Invalid);
     }
-    Ok(Some(Body::Between(between)))
+    Ok(Some(Body::Between(Box::new(between))))
 }

@@ -4,6 +4,7 @@
 //! Requests to relays: which are due. See `answers.rs` for what comes back.
 
 use crate::client::Client;
+use crate::devices::Lane;
 use crate::listing::show_card;
 use crate::mailbox::Mailbox;
 use crate::who::Standing;
@@ -81,6 +82,7 @@ impl<S: Sessions> Client<S> {
         self.erase_ended(moment.now);
         self.send_due_receipts(&mut moment);
         self.renew_keys(&mut moment);
+        self.meet_devices(&mut moment);
         let Moment { now, random } = moment;
         self.running.retain(|_, running| running.until > now);
         let mut found = self.due_mailboxes(now, routes);
@@ -230,11 +232,17 @@ impl<S: Sessions> Client<S> {
 
     fn due_messages(&self, now: u64, routes: &[Mode]) -> Vec<Due> {
         let mut due = Vec::new();
-        for (identity, contact) in &self.contacts {
-            if contact.standing(*identity) == Standing::Blocked {
-                continue;
-            }
-            for lane in contact.lanes(*identity) {
+        let own = self.own_devices.iter().map(|(device, peer)| Lane {
+            device: *device,
+            destination: peer.destination.as_ref(),
+            outbox: &peer.outbox,
+            next_try: peer.next_try,
+        });
+        let open = self.contacts.iter();
+        let open = open.filter(|(chat, contact)| contact.standing(**chat) != Standing::Blocked);
+        let lanes = open.flat_map(|(chat, contact)| contact.lanes(*chat));
+        {
+            for lane in own.chain(lanes) {
                 let Some(destination) = lane.destination else {
                     continue;
                 };

@@ -152,6 +152,12 @@ impl<S: Sessions> Client<S> {
         parts.extend(mailboxes.map(Mailbox::part));
         let searches = self.searches.iter();
         parts.extend(searches.map(|search| Part::Search(search.public.address)));
+        let me = self.me();
+        for (device, peer) in &self.own_devices {
+            parts.extend([Part::Peer(me, *device), Part::Session(*device)]);
+            let waiting = peer.outbox.iter();
+            parts.extend(waiting.map(|(sealed, _)| Part::PeerOutgoing(me, *device, sealed.number)));
+        }
         for (chat, contact) in &self.contacts {
             parts.extend([Part::Contact(*chat), Part::Session(*chat)]);
             for (at, message) in (0..).zip(&contact.messages) {
@@ -228,7 +234,7 @@ impl<S: Sessions> Client<S> {
             Part::Piece(..) | Part::Portrait(_) => self
                 .kept_bytes(part)
                 .map(|piece| records::write().sized(piece)),
-            Part::Peer(..) | Part::PeerOutgoing(..) => contact.and_then(|it| it.peer_value(part)),
+            Part::Peer(..) | Part::PeerOutgoing(..) => self.peer_value(part),
             Part::Outgoing(_, number) => contact.and_then(|contact| {
                 let mut waiting = contact.outbox.iter();
                 let wanted = waiting.find(|(sealed, _)| sealed.number == number);

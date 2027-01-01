@@ -5,12 +5,13 @@
 //! removing one changes no other (spec about several devices, section 5). The chat keeps the identity of the
 //! device we met first as its name, and that device keeps the fields of [`Contact`].
 
-use crate::client::Client;
+use crate::client::{Client, CommandError, EXPIRES_AFTER};
 use crate::contact::{Contact, Destination, Outgoing};
 use crate::records::{self, Part};
 use crate::restoring::Damaged;
-use alkanet_crypto_core::{Identity, Sessions};
-use alkanet_envelope_core::{Address, EventId, FormatError, Reader, Writer};
+use crate::who::Who;
+use alkanet_crypto_core::{Identity, Moment, Sessions};
+use alkanet_envelope_core::{Address, Envelope, EventId, FormatError, Reader, Writer};
 use alkanet_routes_core::{Mode, Queue};
 use alloc::vec::Vec;
 use core::iter;
@@ -25,6 +26,18 @@ pub struct Peer {
 }
 
 impl Peer {
+    fn value(&self, part: Part) -> Option<Writer> {
+        match part {
+            Part::Peer(..) => Some(self.write()),
+            Part::PeerOutgoing(_, _, number) => {
+                let mut waiting = self.outbox.iter();
+                let wanted = waiting.find(|(sealed, _)| sealed.number == number);
+                wanted.map(|(sealed, mode)| sealed.write(*mode))
+            }
+            _ => None,
+        }
+    }
+
     pub(crate) fn write(&self) -> Writer {
         let writer = records::write();
         match &self.destination {
@@ -65,7 +78,7 @@ impl Contact {
     pub(crate) fn lanes(&self, chat: Identity) -> impl Iterator<Item = Lane<'_>> {
         let first = Lane {
             device: chat,
-            destination: Some(&self.destination),
+            destination: Some(&self.destination).filter(|it| !it.relay.is_empty()),
             outbox: &self.outbox,
             next_try: self.next_try,
         };
@@ -110,17 +123,27 @@ impl Contact {
     ) -> Option<u64> {
         let mode: Mode = self.mode;
         let (outbox, _) = self.lane_mut(chat, device)?;
-        let last = outbox.iter().last();
-        let number = last.map_or(0, |(sealed, _)| sealed.number + 1);
-        let sealed = Outgoing {
-            number,
-            id,
-            of,
-            envelope,
-        };
-        outbox.push(sealed, mode);
-        Some(number)
+        Some(push(outbox, mode, [id, of], envelope))
     }
+}
+
+/// Queues a sealed event, and returns its number.
+fn push(
+    outbox: &mut Queue<Outgoing>,
+    mode: Mode,
+    [id, of]: [EventId; 2],
+    envelope: Vec<u8>,
+) -> u64 {
+    let last = outbox.iter().last();
+    let number = last.map_or(0, |(sealed, _)| sealed.number + 1);
+    let sealed = Outgoing {
+        number,
+        id,
+        of,
+        envelope,
+    };
+    outbox.push(sealed, mode);
+    number
 }
 
 /// Where a sealed event for this device of the chat is saved.
@@ -135,15 +158,10 @@ pub fn outgoing_part((chat, device): (Identity, Identity), number: u64) -> Part 
 impl Contact {
     /// What is saved for another device of this contact, or `None` if it is gone.
     pub(crate) fn peer_value(&self, part: Part) -> Option<Writer> {
-        match part {
-            Part::Peer(_, device) => self.peers.get(&device).map(Peer::write),
-            Part::PeerOutgoing(_, device, number) => {
-                let mut waiting = self.peers.get(&device)?.outbox.iter();
-                let wanted = waiting.find(|(sealed, _)| sealed.number == number);
-                wanted.map(|(sealed, mode)| sealed.write(*mode))
-            }
-            _ => None,
-        }
+        let (Part::Peer(_, device) | Part::PeerOutgoing(_, device, _)) = part else {
+            return None;
+        };
+        self.peers.get(&device)?.value(part)
     }
 }
 
@@ -151,14 +169,21 @@ impl<S: Sessions> Client<S> {
     /// Reads what [`Contact::peer_value`] wrote. The contact comes first, because its part sorts before.
     pub(crate) fn add_peer(&mut self, part: Part, value: &mut Reader<'_>) -> Result<(), Damaged> {
         match part {
+            Part::Peer(chat, device) if chat == self.me() => {
+                self.own_devices.insert(device, Peer::read(value)?);
+            }
             Part::Peer(chat, device) => {
                 let peer = Peer::read(value)?;
                 self.known(chat)?.peers.insert(device, peer);
             }
             Part::PeerOutgoing(chat, device, number) => {
                 let (sealed, mode) = Outgoing::read(number, value)?;
-                let peer = self.known(chat)?.peers.get_mut(&device).ok_or(Damaged)?;
-                peer.outbox.push(sealed, mode);
+                let peer = if chat == self.me() {
+                    self.own_devices.get_mut(&device)
+                } else {
+                    self.known(chat)?.peers.get_mut(&device)
+                };
+                peer.ok_or(Damaged)?.outbox.push(sealed, mode);
             }
             _ => {}
         }
@@ -172,6 +197,59 @@ impl<S: Sessions> Client<S> {
         }
         let mut contacts = self.contacts.iter();
         let found = contacts.find(|(_, contact)| contact.peers.contains_key(&device));
-        found.map(|(chat, _)| *chat)
+        if let Some((chat, _)) = found {
+            return Some(*chat);
+        }
+        // A listed device that has no session with us yet.
+        let mut contacts = self.contacts.iter();
+        let listed = contacts.find(|(_, contact)| match &contact.who {
+            Who::Known(account) => account.key_of(device).is_some(),
+            _ => false,
+        });
+        listed.map(|(chat, _)| *chat)
+    }
+
+    /// Seals an event for one device of a contact, or of our own, and queues it.
+    pub(crate) fn seal_for(
+        &mut self,
+        device: Identity,
+        event: &[u8],
+        ids: [EventId; 2],
+        moment: &mut Moment<'_>,
+    ) -> Result<(), CommandError> {
+        let destination = self.destination_of(device);
+        let destination = destination.ok_or(CommandError::UnknownContact)?;
+        self.unsaved.mark(Part::Session(device));
+        let envelope = Envelope {
+            to: destination.address,
+            expires_at: moment.now + EXPIRES_AFTER,
+            sealed: self.sessions.seal(device, event, moment.again())?,
+        };
+        let envelope = envelope.encode()?;
+        let me = self.me();
+        let part = if let Some(peer) = self.own_devices.get_mut(&device) {
+            let number = push(&mut peer.outbox, self.mode, ids, envelope);
+            Part::PeerOutgoing(me, device, number)
+        } else {
+            let chat = self.chat_of(device).ok_or(CommandError::UnknownContact)?;
+            let contact = self.contacts.get_mut(&chat);
+            let contact = contact.ok_or(CommandError::UnknownContact)?;
+            let number = contact.queue_for((chat, device), ids, envelope);
+            outgoing_part((chat, device), number.ok_or(CommandError::UnknownContact)?)
+        };
+        self.unsaved.mark(part);
+        Ok(())
+    }
+
+    /// What is saved for another device of a contact or of our own account, or `None` if it is gone.
+    pub(crate) fn peer_value(&self, part: Part) -> Option<Writer> {
+        let chat = part.chat()?;
+        if chat == self.me() {
+            let (Part::Peer(_, device) | Part::PeerOutgoing(_, device, _)) = part else {
+                return None;
+            };
+            return self.own_devices.get(&device)?.value(part);
+        }
+        self.contacts.get(&chat)?.peer_value(part)
     }
 }
