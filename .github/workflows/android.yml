@@ -115,6 +115,8 @@ jobs:
           api-level: ${{ matrix.api }}
           arch: x86_64
           target: default
+          # A phone-sized screen (411 dp wide). The default screen is 320 dp, smaller than phones.
+          profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: python3 tests/devices/android/emulator.py apk/alkanet-devices-debug-x86_64.apk apk/alkanet-devices-release-x86_64.apk screenshots
