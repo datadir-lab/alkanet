@@ -8,7 +8,9 @@ use crate::checking::Check;
 use crate::fading::Wishes;
 use crate::introducing::{Promise, Suggestion};
 use crate::labels::Labels;
+use crate::lists::{Following, Line};
 use crate::noted::Notes;
+use crate::portraits::Given;
 use crate::receipts::Receipts;
 use crate::who::{Standing, Who};
 use alkanet_crypto_core::{Identity, PublicKey};
@@ -74,6 +76,12 @@ pub struct Contact {
     /// The name that we told them, which is empty if we told none. `None` if they became a contact before we kept
     /// track of it.
     pub told: Option<String>,
+    /// Which of our pictures they have (ADR-0062).
+    pub given_picture: Given,
+    /// When they gave us the picture that we keep, by their clock. `None` if we keep none.
+    pub portrait: Option<u64>,
+    /// When they last gave or took back a picture, by their clock.
+    pub(crate) portrait_at: u64,
     pub mode: Mode,
     pub messages: Vec<Message>,
     /// How many messages arrived that could not be opened.
@@ -96,6 +104,9 @@ pub struct Contact {
     /// How long messages stay.
     pub wishes: Wishes,
     pub(crate) receipts: Receipts,
+    /// News about their account, shown between the messages.
+    pub lines: Vec<Line>,
+    pub(crate) following: Following,
     pub(crate) who: Who,
     pub(crate) destination: Destination,
     pub(crate) outbox: Queue<Outgoing>,
@@ -110,6 +121,9 @@ impl Contact {
             claimed: String::new(),
             claimed_at: 0,
             told: Some(String::new()),
+            given_picture: Given::Nothing,
+            portrait: None,
+            portrait_at: 0,
             mode,
             messages: Vec::new(),
             unreadable: 0,
@@ -123,6 +137,8 @@ impl Contact {
             labels: Labels::default(),
             wishes: Wishes::default(),
             receipts: Receipts::default(),
+            lines: Vec::new(),
+            following: Following::default(),
             who,
             destination,
             outbox: Queue::default(),

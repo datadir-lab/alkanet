@@ -4,6 +4,7 @@
 //! Runs the private account, and a second one if there is a public address. See ADR-0038.
 
 use crate::errors::explain;
+use crate::passphrase::Passphrase;
 use crate::pictures::Pictures;
 use crate::saved::{self, Opened, Store};
 use crate::voice::Voices;
@@ -16,7 +17,7 @@ use alkanet_messaging_core::{
     Suggestion, Way,
 };
 use alkanet_messaging_driver::{Device, Surroundings};
-use alkanet_messaging_ui::{Account, Backend, Chat, ChatId, Public, Unused, Visible, Wanted, tr};
+use alkanet_messaging_ui::{Account, Backend, Chat, ChatId, Public, Unused, Wanted, tr};
 use alkanet_routes_core::Mode;
 use alkanet_routes_tor::Tor;
 use std::sync::Arc;
@@ -25,14 +26,15 @@ pub type Hosted = Device<SignalSessions>;
 
 pub struct Running {
     pub(crate) private: Hosted,
-    public: Option<Hosted>,
+    pub(crate) public: Option<Hosted>,
     /// Starts a client in the background.
     host: Box<dyn Fn(Client<SignalSessions>, Store) -> Hosted>,
-    /// Where the public account is saved.
-    store: Store,
+    /// Where the public account is saved. The passphrase changes there, for both accounts.
+    pub(crate) store: Store,
     tor: Arc<Tor>,
     pub(crate) pictures: Pictures,
     pub(crate) voices: Voices,
+    pub(crate) passphrase: Passphrase,
     /// What was erased, and is still looked at, with its bytes.
     pub(crate) opened: Option<(ChatId, Message, Arc<[u8]>)>,
 }
@@ -41,6 +43,7 @@ impl Running {
     pub fn start(opened: Opened, tor: Arc<Tor>, equipment: Equipment, changed: &Changed) -> Self {
         let pictures = Pictures::start(equipment.helper, Arc::clone(changed));
         let voices = Voices::new(equipment.sounds, Arc::clone(changed));
+        let passphrase = Passphrase::new(Arc::clone(changed));
         let changed = Arc::clone(changed);
         let used = Arc::clone(&tor);
         let host = move |client, store| {
@@ -63,16 +66,9 @@ impl Running {
             tor,
             pictures,
             voices,
+            passphrase,
             opened: None,
         }
-    }
-
-    pub(crate) fn of(&self, account: Account) -> Result<&Hosted, String> {
-        match account {
-            Account::Private => Some(&self.private),
-            Account::Public => self.public.as_ref(),
-        }
-        .ok_or_else(|| explain(CommandError::UnknownContact))
     }
 }
 
@@ -98,16 +94,7 @@ impl Backend for Running {
     }
 
     fn public(&self) -> Option<Public> {
-        let device = self.public.as_ref()?;
-        let open = device.act(|client, _| client.public_address())?;
-        Some(Public {
-            address: open.public.to_text(),
-            visible: match open {
-                _ if open.refused => Visible::Never,
-                _ if open.shown => Visible::Now,
-                _ => Visible::Soon,
-            },
-        })
+        self.public.as_ref().and_then(accounts::public)
     }
 
     fn open_public(&mut self, name: &str, relay: &str) -> Result<(), String> {
@@ -127,6 +114,11 @@ impl Backend for Running {
         if let Some(device) = &self.public {
             device.act(|client, _| client.close_address());
         }
+    }
+
+    fn taking_down(&self) -> usize {
+        let taking_down = |device: &Hosted| device.act(|client, _| client.taking_down());
+        self.public.as_ref().map_or(0, taking_down)
     }
 
     fn wanted(&self) -> Vec<Wanted> {
@@ -241,6 +233,10 @@ impl Backend for Running {
         told.map_err(explain)
     }
 
+    fn give_picture(&mut self, with: ChatId, is_given: bool) -> Result<(), String> {
+        self.give_face(with, is_given)
+    }
+
     fn introduce(&mut self, pair: [(ChatId, &str); 2]) -> Result<(), String> {
         let account = pair[0].0.account;
         if pair[1].0.account != account {
@@ -273,12 +269,17 @@ impl Backend for Running {
 
     fn set_receipts(&mut self, with: ChatId, allowed: bool) -> Result<(), String> {
         let device = self.of(with.account)?;
-        let changed = device.act(|client, _| client.set_receipts(with.with, allowed));
-        changed.map_err(explain)
+        (device.act(|client, _| client.set_receipts(with.with, allowed))).map_err(explain)
     }
 
     fn is_tor_missing(&self) -> bool {
         !self.tor.is_running()
+    }
+
+    fn unblock(&mut self, contact: ChatId) -> Result<(), String> {
+        let device = self.of(contact.account)?;
+        let unblocked = device.act(|client, moment| client.unblock(contact.with, moment.now));
+        unblocked.map_err(explain)
     }
 
     fn forget(&mut self, contact: ChatId) -> Result<(), String> {
@@ -286,8 +287,7 @@ impl Backend for Running {
         self.voices.forget(contact);
         self.opened.take_if(|(chat, _, _)| *chat == contact);
         let device = self.of(contact.account)?;
-        let forgotten = device.act(|client, _| client.forget(contact.with));
-        forgotten.map_err(explain)
+        (device.act(|client, _| client.forget(contact.with))).map_err(explain)
     }
 
     fn problem(&self) -> Option<String> {

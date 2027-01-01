@@ -3,6 +3,7 @@
 
 //! Locking the app, by hand or after a pause, and what the list of chats shows. See ADR-0049.
 
+use crate::changing::open_button;
 use crate::parts::{accent, note, quiet_button, round_button, section};
 use crate::screen::Screen;
 use crate::signs::LOCK;
@@ -10,7 +11,39 @@ use crate::{Refusal, tr};
 use alkanet_messaging_core::{Habits, Pause};
 use rune::tok::Theme;
 use rune::{El, row};
+use std::cell::Cell;
 use std::mem;
+
+/// Whether the system can keep the window out of screenshots. Only Windows and macOS can (ADR-0065).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hiding {
+    Possible,
+    Impossible,
+}
+
+impl Hiding {
+    #[must_use]
+    pub const fn of_this_system() -> Self {
+        if cfg!(any(target_os = "windows", target_os = "macos")) {
+            Self::Possible
+        } else {
+            Self::Impossible
+        }
+    }
+
+    /// What the screens on this thread show. Tests and pictures pretend to be on another system.
+    pub fn pretend(self) {
+        SYSTEM.set(self);
+    }
+
+    fn here() -> Self {
+        SYSTEM.get()
+    }
+}
+
+thread_local! {
+    static SYSTEM: Cell<Hiding> = const { Cell::new(Hiding::of_this_system()) };
+}
 
 /// What the screens need to lock themselves.
 pub trait Locking {
@@ -28,6 +61,11 @@ impl Screen {
         let Some(backend) = &self.backend else {
             return;
         };
+        // The change of the passphrase would go on without anybody to see how it ends.
+        if matches!(self.change, Some(crate::Change::Running(..))) {
+            self.problem = Some(tr!("change.wait").to_owned());
+            return;
+        }
         // They would be lost.
         if let Some(reason) = backend.problem() {
             self.problem = Some(tr!("lock.unsaved", reason = reason));
@@ -116,9 +154,34 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
                 ..habits
             });
         });
-    section(tr!("lock.title"), theme)
+    let section = section(tr!("lock.title"), theme)
         .child(note(tr!("lock.about"), theme))
         .child(pauses)
         .child(note(tr!("lock.list"), theme))
-        .child(row().child(hiding))
+        .child(row().child(hiding));
+    capture(section, screen, theme)
+        .child(note(tr!("change.short"), theme))
+        .child(row().child(open_button(theme)))
+}
+
+/// Whether screenshots and screen sharing may show the window. See ADR-0065.
+fn capture(section: El, screen: &Screen, theme: &Theme) -> El {
+    if Hiding::here() == Hiding::Impossible {
+        return section.child(note(tr!("lock.capture-impossible"), theme));
+    }
+    let habits = screen.habits;
+    let label = if habits.allows_capture {
+        tr!("lock.hide-window")
+    } else {
+        tr!("lock.show-window")
+    };
+    let switch = quiet_button("hide-window", label, theme).on_press(move |screen: &mut Screen| {
+        screen.set_habits(Habits {
+            allows_capture: !habits.allows_capture,
+            ..habits
+        });
+    });
+    section
+        .child(note(tr!("lock.capture"), theme))
+        .child(row().child(switch))
 }

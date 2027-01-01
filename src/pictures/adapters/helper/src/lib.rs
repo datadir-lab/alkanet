@@ -7,7 +7,6 @@ use alkanet_pictures_core::{Answer, Job, Pixels, Trouble};
 use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
@@ -15,8 +14,12 @@ use std::time::Duration;
 #[cfg(target_os = "linux")]
 mod linux;
 mod locked;
+#[cfg(target_os = "macos")]
+mod macos;
+mod running;
 
 pub use locked::{Kind, START, lock, locked_or_refused};
+pub use running::{Running, start};
 
 /// The program that decodes. It is started once for each picture.
 #[derive(Clone, Debug)]
@@ -62,6 +65,17 @@ impl Helper {
         }
     }
 
+    /// Encodes a file of our own again as our picture for contacts (ADR-0062).
+    ///
+    /// # Errors
+    /// If it is no picture, or cannot be used.
+    pub fn portrait(&self, file: Vec<u8>, most: u32) -> Result<Vec<u8>, Trouble> {
+        match self.ask(Job::Portrait { most }, file)? {
+            Answer::Cleaned(picture) => Ok(picture),
+            Answer::Shown(_) | Answer::Refused(_) => Err(Trouble::Broken),
+        }
+    }
+
     /// Decodes a picture from a chat.
     ///
     /// # Errors
@@ -74,7 +88,8 @@ impl Helper {
     }
 
     fn ask(&self, job: Job, picture: Vec<u8>) -> Result<Answer, Trouble> {
-        let mut running = self.start(Kind::of(job)).ok_or(Trouble::Missing)?;
+        let kind = Kind::of(job);
+        let mut running = self.start(kind).ok_or(Trouble::Missing)?;
         let (mut input, output) = running.pipes().ok_or(Trouble::Missing)?;
         thread::spawn(move || {
             // The program may refuse before it has read everything.
@@ -90,48 +105,11 @@ impl Helper {
                 .read_to_end(&mut answer);
             let _ = tell.send(read.map(|_| answer));
         });
-        let answer = told.recv_timeout(self.patience);
-        let answer = answer.map_err(|_| Trouble::Slow)?;
+        let answer = running.wait(&told, self.patience, kind)?;
         job.check(&answer.map_err(|_| Trouble::Broken)?)
     }
 
     fn start(&self, kind: Kind) -> Option<Running> {
-        let mut command = Command::new(&self.program);
-        // Settings of the system can hold secrets of other programs.
-        command
-            .args(&self.arguments)
-            .arg(kind.argument())
-            .env_clear()
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null());
-        without_window(&mut command);
-        command.spawn().ok().map(Running)
+        start(&self.program, &self.arguments, kind).ok()
     }
 }
-
-/// Stops the program when we do not wait for it any more, whatever it is doing.
-struct Running(Child);
-
-impl Running {
-    fn pipes(&mut self) -> Option<(impl Write + use<>, impl Read + use<>)> {
-        Some((self.0.stdin.take()?, self.0.stdout.take()?))
-    }
-}
-
-impl Drop for Running {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
-
-#[cfg(windows)]
-fn without_window(command: &mut Command) {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    command.creation_flags(CREATE_NO_WINDOW);
-}
-
-#[cfg(not(windows))]
-const fn without_window(_: &mut Command) {}

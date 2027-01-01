@@ -39,8 +39,10 @@ pub struct Request {
 pub enum Job {
     /// Create the mailbox, or fetch from it.
     Mailbox(Address),
-    /// Show who we are at our public address, or stop it.
+    /// Show who we are at our public address.
     Card(Address),
+    /// Stop showing it, because the address was given up.
+    TakeDown(Address),
     /// Find out who is at the public address of someone else.
     Search(Address),
     /// Drop off a message for a contact.
@@ -137,6 +139,9 @@ impl<S: Sessions> Client<S> {
                 self.mailbox_answered((address, running.mode), response, moment);
             }
             Job::Card(address) => self.card_answered(address, response.as_ref(), moment.now),
+            Job::TakeDown(address) => {
+                self.take_down_answered(address, response.as_ref(), moment.now);
+            }
             Job::Search(address) => self.search_answered(address, response, moment),
             Job::Message(to, id) => self.message_answered(to, id, response.as_ref(), moment.now),
         }
@@ -157,7 +162,8 @@ impl<S: Sessions> Client<S> {
                 continue;
             }
             let needed = contact.map_or(self.mode, |contact| contact.mode);
-            let is_running = [Job::Mailbox, Job::Card].map(|job| job(mailbox.address));
+            let is_running =
+                [Job::Mailbox, Job::Card, Job::TakeDown].map(|job| job(mailbox.address));
             let is_running = is_running.into_iter().any(|job| self.is_running(job));
             let Some((job, bytes)) = self.next_step(mailbox).filter(|_| !is_running) else {
                 continue;
@@ -189,7 +195,12 @@ impl<S: Sessions> Client<S> {
             return Some(look);
         }
         if let Some(card) = listing.next_card() {
-            return Some((Job::Card(mailbox.address), show_card(mailbox, card)));
+            let job = if card.is_empty() {
+                Job::TakeDown
+            } else {
+                Job::Card
+            };
+            return Some((job(mailbox.address), show_card(mailbox, card)));
         }
         (!self.has_enough_requests()).then_some(look)
     }

@@ -3,6 +3,7 @@
 
 //! What the screens need from an app.
 
+use crate::changing::Changing;
 use crate::chat_id::{Account, ChatId};
 use crate::chats::Chat;
 use crate::invites::Unused;
@@ -18,7 +19,7 @@ use alkanet_messaging_core::{Compared, Names, Suggestion, Way};
 use alkanet_routes_core::Mode;
 
 /// The running client. Errors are sentences for people.
-pub trait Backend: Album + Locking + Noting + Opening + Voice {
+pub trait Backend: Album + Changing + Locking + Noting + Opening + Voice {
     fn chats(&self) -> Vec<Chat>;
 
     /// Our own name in an account.
@@ -39,6 +40,11 @@ pub trait Backend: Album + Locking + Noting + Opening + Voice {
 
     /// Gives up the public address. Contacts stay.
     fn close_public(&mut self);
+
+    /// How many given-up public addresses the relay may still show. Without a public account, none.
+    fn taking_down(&self) -> usize {
+        0
+    }
 
     /// People whom we look for at their public addresses.
     fn wanted(&self) -> Vec<Wanted>;
@@ -106,6 +112,12 @@ pub trait Backend: Album + Locking + Noting + Opening + Voice {
     /// If the contact is unknown, or not accepted.
     fn tell_name(&mut self, with: ChatId, name: &str) -> Result<(), String>;
 
+    /// Gives our picture in that account to one contact, or takes it back (ADR-0062).
+    ///
+    /// # Errors
+    /// If there is no picture, or the contact is unknown, not accepted or blocked.
+    fn give_picture(&mut self, with: ChatId, is_given: bool) -> Result<(), String>;
+
     /// Introduces two contacts, with what each is told about the other. The first one is asked first.
     ///
     /// # Errors
@@ -134,6 +146,12 @@ pub trait Backend: Album + Locking + Noting + Opening + Voice {
 
     /// Whether Tor was needed, and did not answer.
     fn is_tor_missing(&self) -> bool;
+
+    /// Unblocks a chat whose account contradicted itself, after the person asked the contact in another way.
+    ///
+    /// # Errors
+    /// If the contact is unknown, or not blocked by a contradiction.
+    fn unblock(&mut self, contact: ChatId) -> Result<(), String>;
 
     /// Deletes the contact and the chat for good.
     ///
