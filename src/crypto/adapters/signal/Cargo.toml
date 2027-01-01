@@ -12,6 +12,7 @@ alkanet-crypto-core.workspace = true
 alkanet-envelope-core.workspace = true
 async-trait.workspace = true
 getrandom.workspace = true
+hkdf.workspace = true
 libcrux-ml-dsa.workspace = true
 libsignal-protocol.workspace = true
 rand_core.workspace = true

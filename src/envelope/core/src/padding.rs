@@ -10,11 +10,17 @@ use alloc::vec::Vec;
 const CLASSES: [usize; 6] = [256, 1_024, 4_096, 16_384, 32_768, 65_536];
 const LENGTH: usize = 4;
 
+/// The smallest class that holds an event of this length, but at least `smallest`. It is the only size
+/// an event may have, so that every event has one form.
+pub fn class(event: usize, smallest: usize) -> Result<usize, FormatError> {
+    let needed = (event + LENGTH).max(smallest);
+    let class = CLASSES.into_iter().find(|class| *class >= needed);
+    class.ok_or(FormatError::TooLarge)
+}
+
 /// Pads to the smallest class that fits, but at least to `smallest`.
 pub fn pad(event: &[u8], smallest: usize) -> Result<Vec<u8>, FormatError> {
-    let needed = (event.len() + LENGTH).max(smallest);
-    let class = CLASSES.into_iter().find(|class| *class >= needed);
-    let class = class.ok_or(FormatError::TooLarge)?;
+    let class = class(event.len(), smallest)?;
     let mut padded = Writer::new().sized(event).finish();
     padded.resize(class, 0);
     Ok(padded)
@@ -35,7 +41,7 @@ pub fn unpad(padded: &[u8]) -> Result<&[u8], FormatError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{CLASSES, pad, unpad};
+    use super::{CLASSES, class, pad, unpad};
     use crate::FormatError;
     use alloc::vec;
 
@@ -59,5 +65,13 @@ mod tests {
         assert_eq!(unpad(&padded), Err(FormatError::Invalid));
         assert_eq!(unpad(&[0; 255]), Err(FormatError::WrongLength));
         assert_eq!(unpad(&[0xFF; 256]), Err(FormatError::WrongLength));
+    }
+
+    #[test]
+    fn each_length_has_one_class() {
+        assert_eq!(class(5, 0), Ok(CLASSES[0]));
+        assert_eq!(class(253, 0), Ok(CLASSES[1]));
+        assert_eq!(class(5, CLASSES[5]), Ok(CLASSES[5]));
+        assert_eq!(class(LARGEST + 1, 0), Err(FormatError::TooLarge));
     }
 }

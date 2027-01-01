@@ -36,6 +36,7 @@ pub struct Running {
     pub(crate) pictures: Pictures,
     pub(crate) voices: Voices,
     pub(crate) passphrase: Passphrase,
+    pub(crate) system: crate::keychain::System,
     /// What was erased, and is still looked at, with its bytes.
     pub(crate) opened: Option<(ChatId, Message, Arc<[u8]>)>,
     pub(crate) call: CallSound,
@@ -70,6 +71,7 @@ impl Running {
             pictures,
             voices,
             passphrase,
+            system: opened.system.refreshed(),
             opened: None,
             call,
         }

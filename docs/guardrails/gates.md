@@ -39,9 +39,17 @@ fails if one of them runs `cargo` directly.
 
 ## Hooks
 
-1. `lefthook.yml` holds the hooks. They only call `cargo xtask`.
-2. Install lefthook once per clone, as `CONTRIBUTING.md` says, unless your machine already runs the
-   hooks of each repository.
+1. `xtask/hooks/` holds the hooks: `pre-commit`, `commit-msg` and `pre-push`. Besides chaining the
+   global hook (point 3), they only call `cargo xtask`.
+2. Run `cargo xtask hooks` once per clone, as `CONTRIBUTING.md` says. It writes the hooks into
+   `<git common dir>/hooks` of this clone, and sets the local `core.hooksPath` only if a global or
+   system one would win. It never changes the global or system config of Git, and never overwrites a
+   hook it did not write, unless `--force` is given: then the old hook is kept as `<name>.old`.
+3. Global hooks keep running in a clone set up this way. Each hook runs the global hook of the same
+   name (`core.hooksPath` of the global, else the system config) first, with the same arguments and
+   input, and stops if it fails; then it runs the project check. The command names the global hooks.
+4. Every gate warns, outside CI, when Git would not run the hooks of this clone: a hook missing, not
+   executable or not written by xtask, or a hooks path that points elsewhere. CI stays the authority.
 
 ## CI
 
@@ -49,4 +57,5 @@ fails if one of them runs `cargo` directly.
    vulnerabilities, `cargo xtask check-main` on a push to `main`, and `measurements`, started by hand.
 2. `.github/workflows/pull-request.yml`: `cargo xtask check-pr`, and `cargo xtask sync-issues` for the
    state of linked issues.
-3. Changes to `main` need a pull request with passing checks (GitHub ruleset `main`).
+3. Changes to `main` need a pull request with passing checks (GitHub ruleset `main`). They merge
+   through the merge queue, so both workflows also run on `merge_group`.

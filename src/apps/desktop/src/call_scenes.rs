@@ -5,7 +5,7 @@
 
 use crate::pretended::{Pretended, chat_id};
 use crate::pretended_calls::Calls;
-use crate::scenes::{chat, entered};
+use crate::scene_start::{chat, entered};
 use alkanet_messaging_core::Phase;
 use alkanet_messaging_ui::{Panel, Screen};
 

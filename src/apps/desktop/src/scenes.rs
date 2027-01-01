@@ -5,6 +5,8 @@
 
 use crate::call_scenes;
 use crate::pretended::{Pretended, chat_id, suggested};
+use crate::pretended_notes::keychain;
+use crate::scene_start::{chat, entered};
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::Way;
 use alkanet_messaging_ui::words::WORDS;
@@ -161,6 +163,11 @@ pub const SCENES: &[Scene] = &[
         WORDS.set_locale(longer.unwrap_or_default());
     }),
     ("locked", |screen| pretend(screen, true)),
+    ("keychain-off", keychain::off),
+    ("keychain-on", keychain::on),
+    ("keychain-missing", keychain::missing),
+    ("keychain-ask", keychain::ask),
+    ("keychain-failed", keychain::failed),
     ("request", |screen| {
         chat(screen);
         screen.open = Some(chat_id(4));
@@ -230,7 +237,7 @@ pub const SCENES: &[Scene] = &[
     }),
 ];
 
-fn pretend(screen: &mut Screen, locked: bool) {
+pub fn pretend(screen: &mut Screen, locked: bool) {
     *screen = pretended(locked, false);
 }
 
@@ -244,25 +251,10 @@ fn pretended(locked: bool, is_alone: bool) -> Screen {
     Screen::new(connect, locked, 12)
 }
 
-/// A locked app with this pretended backend, opened with the passphrase.
-pub(crate) fn entered(screen: &mut Screen, make: impl Fn() -> Pretended + 'static) {
-    let connect = Box::new(move |_: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
-        Ok(Box::new(make()))
-    });
-    *screen = Screen::new(connect, true, 12);
-    let _ = screen.enter();
-}
-
 /// The chats, with this one open.
 fn open(screen: &mut Screen, number: u8) {
     chat(screen);
     screen.open = Some(chat_id(number));
-}
-
-pub(crate) fn chat(screen: &mut Screen) {
-    entered(screen, Pretended::default);
-    screen.open = Some(chat_id(1));
-    screen.refresh();
 }
 
 /// A recording for the first chat, which is still made or is being heard.

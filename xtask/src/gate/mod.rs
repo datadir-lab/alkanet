@@ -31,6 +31,9 @@ pub fn run(gate: &str) -> Result<(), String> {
     let steps = steps::for_gate(gate)
         .ok_or_else(|| format!("Unknown gate \"{gate}\". Use commit, checks, policy or push."))?;
     let in_ci = std::env::var_os("CI").is_some();
+    if !in_ci {
+        crate::hooks::check::warn();
+    }
     std::fs::create_dir_all("target/sbom").map_err(|error| format!("target/sbom: {error}"))?;
     let start = Instant::now();
     let affected = Affected::find(gate, in_ci);

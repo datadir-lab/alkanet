@@ -44,6 +44,7 @@ The rules themselves, by topic, are in the guides beside this file; `AGENTS.md` 
 | On Windows, the program that decodes pictures starts in a job and an AppContainer; only its cage crate has `unsafe` code | ADR-0061 | `tests/architecture/tests/pictures.rs`, which requires tests in `src/pictures/adapters/helper` and `src/apps/desktop` |
 | On macOS, the program that decodes pictures runs in a sandbox without files, network or programs, and the app watches its memory | ADR-0058 | `tests/architecture/tests/pictures.rs`, which requires tests in `src/pictures/adapters/helper` and `src/apps/desktop` |
 | Our picture goes only to contacts we choose; theirs is checked before it is decoded | ADR-0062 | `tests/architecture/tests/meeting.rs`, which requires tests in `src` |
+| Decoders of untrusted bytes are fuzzed with a dated nightly, and their checks run on every pull request | ADR-0064 | `tests/architecture/tests/fuzzing.rs`, `cargo test --package fuzz-checks` |
 | The size of a voice message says only how long it is, and one place uses the microphone | ADR-0042 | `tests/architecture/tests/voice.rs` |
 | Only authors change or delete their messages, and a reaction is no text | ADR-0043 | `tests/architecture/tests/notes.rs` |
 | Nobody is told how we search and sort our chats | ADR-0044 | `tests/architecture/tests/order.rs` |
@@ -54,6 +55,7 @@ The rules themselves, by topic, are in the guides beside this file; `AGENTS.md` 
 | A locked app has no keys and no chats in use | ADR-0049 | `tests/architecture/tests/locking.rs` |
 | A new passphrase gives every chat a new key | ADR-0059 | `tests/architecture/tests/passphrase.rs` |
 | The window stays out of screenshots on Windows and macOS until the person allows them | ADR-0065 | `tests/architecture/tests/locking.rs`, which requires tests in `src` |
+| The keychain of the computer can open the chats when the app starts, never after a lock; only its adapter reaches the keychain | ADR-0070 | `tests/architecture/tests/keychain.rs`, `tests/architecture/tests/locking.rs` |
 | Private mode uses only Tor, and only onion relays | ADR-0026 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/routes` and `tests/e2e` |
 | Requests to relays are encrypted to the key of the relay | ADR-0027 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/crypto/adapters/signal` and `tests/e2e` |
 | Private mode is tested with the official Tor program | ADR-0028 | `tests/architecture/tests/boundaries.rs`, which requires tests in `tests/tor` |

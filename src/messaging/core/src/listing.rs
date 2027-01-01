@@ -55,6 +55,18 @@ impl Listing {
         latest.is_some_and(|latest| latest.made_at.abs_diff(now) >= REPLACED_AFTER)
     }
 
+    /// When the latest keys have to be replaced, for a clock that does not go back.
+    pub fn renewed_at(&self) -> Option<u64> {
+        let latest = self.published.last()?;
+        Some(latest.made_at.saturating_add(REPLACED_AFTER))
+    }
+
+    /// When [`Listing::take_old`] takes out keys next, for a mailbox that is not known to be empty.
+    pub fn old_at(&self) -> Option<u64> {
+        let replaced = self.published.get(1)?;
+        Some(replaced.made_at.saturating_add(KEPT_AT_MOST))
+    }
+
     /// Takes out the keys that nobody can need any more.
     pub fn take_old(&mut self, now: u64, is_empty: bool) -> Vec<Vec<u8>> {
         let kept_for = if is_empty { KEPT_FOR } else { KEPT_AT_MOST };

@@ -104,6 +104,7 @@ pub struct Pretended {
     pub calls: crate::pretended_calls::Calls,
     /// Whether screenshots may show the window.
     pub allows_capture: bool,
+    pub system: alkanet_messaging_ui::SystemUnlock,
 }
 
 impl Backend for Pretended {

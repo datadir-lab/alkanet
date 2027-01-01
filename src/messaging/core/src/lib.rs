@@ -42,6 +42,7 @@ mod saving;
 mod searching;
 mod telling;
 mod unpacking;
+mod waking;
 mod who;
 mod work;
 
