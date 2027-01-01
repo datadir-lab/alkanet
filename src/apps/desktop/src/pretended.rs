@@ -6,8 +6,7 @@
 use alkanet_crypto_core::Identity;
 use alkanet_envelope_core::{Address, EventId, Media};
 use alkanet_messaging_core::{
-    Attachment, Compared, Doubt, Given, Line, Message, Names, Obstacle, Standing, State,
-    Suggestion, Trouble, Way,
+    Attachment, Compared, Doubt, Given, Message, Names, Obstacle, State, Suggestion, Trouble, Way,
 };
 use alkanet_messaging_ui::{
     Account, Backend, Change, Chat, ChatId, Devices, Draft, Look, Playing, Public, Unused, Visible,
@@ -16,8 +15,8 @@ use alkanet_messaging_ui::{
 use alkanet_routes_core::Mode;
 
 /// In minutes.
-const NOW: u64 = 30_000_000;
-const AGES: [u64; 7] = [3_000, 2_990, 185, 184, 183, 3, 0];
+pub const NOW: u64 = 30_000_000;
+pub const AGES: [u64; 7] = [3_000, 2_990, 185, 184, 183, 3, 0];
 
 /// A message without text is a picture, and one with only this sign is a recording.
 const VOICE: &str = "🎤";
@@ -103,27 +102,6 @@ pub struct Pretended {
     pub change: Option<Change>,
 }
 
-const fn standing(number: u8) -> Standing {
-    match number {
-        1 | 5 => Standing::Confirmed,
-        2 => Standing::Blocked,
-        4 | 7 => Standing::Requested,
-        _ => Standing::Unconfirmed,
-    }
-}
-
-/// One contact added a device.
-fn news(number: u8) -> Vec<Line> {
-    let line = Line {
-        at: (NOW - AGES[1] - 5) * 60_000,
-        change: alkanet_messaging_core::Change::Devices {
-            added: 1,
-            removed: 0,
-        },
-    };
-    Vec::from_iter((number == 5).then_some(line))
-}
-
 impl Backend for Pretended {
     fn chats(&self) -> Vec<Chat> {
         let chat = |(number, name): (u8, &str), talk: &[(&str, State)]| Chat {
@@ -157,9 +135,9 @@ impl Backend for Pretended {
             checked: None,
             mode: [Mode::Private, Mode::Fast][usize::from(number == 2)],
             obstacle: (number == 3).then_some(Obstacle::TheirRelay),
-            lines: news(number),
+            lines: crate::pretended_notes::news(number),
             devices: Devices::Known,
-            standing: standing(number),
+            standing: crate::pretended_notes::standing(number),
         };
         if self.is_alone {
             return Vec::new();
