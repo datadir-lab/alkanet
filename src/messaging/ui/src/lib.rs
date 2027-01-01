@@ -29,6 +29,7 @@ mod opening;
 mod parts;
 mod pictures;
 mod public;
+mod scan_code;
 mod screen;
 mod searching;
 mod sharing;

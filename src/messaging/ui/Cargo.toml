@@ -13,8 +13,12 @@ alkanet-envelope-core.workspace = true
 alkanet-messaging-core.workspace = true
 alkanet-pictures-core.workspace = true
 alkanet-routes-core.workspace = true
+qrcode.workspace = true
 rune.workspace = true
 rune-i18n = { workspace = true, features = ["runtime"] }
+
+[dev-dependencies]
+rqrr.workspace = true
 
 [build-dependencies]
 rune-i18n = { workspace = true, features = ["codegen"] }
