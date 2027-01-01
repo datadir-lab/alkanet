@@ -53,12 +53,13 @@ pub const SCENES: &[Scene] = &[
         screen.panel = Panel::Me;
     }),
     ("me-no-picture", |screen| {
-        entered(screen, || Pretended {
+        me_with(screen, || Pretended {
             has_no_face: true,
             ..Pretended::default()
         });
-        screen.name = rune::TextEdit::new("Ana");
-        screen.panel = Panel::Me;
+    }),
+    ("me-picture-trouble", |screen| {
+        me_with(screen, Pretended::with_face_trouble);
     }),
     ("about", |screen| {
         chat(screen);
@@ -251,6 +252,13 @@ fn entered(screen: &mut Screen, make: impl Fn() -> Pretended + 'static) {
     });
     *screen = Screen::new(connect, true, 12);
     let _ = screen.enter();
+}
+
+/// Our own page, with what this backend pretends.
+pub fn me_with(screen: &mut Screen, make: impl Fn() -> Pretended + 'static) {
+    entered(screen, make);
+    screen.name = rune::TextEdit::new("Ana");
+    screen.panel = Panel::Me;
 }
 
 /// The chats, with this one open.

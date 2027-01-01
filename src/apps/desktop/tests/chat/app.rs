@@ -238,10 +238,15 @@ impl App {
 
     /// Waits until something is on the screen.
     pub fn wait_for(&mut self, key: &str) {
+        self.wait_to_see(key, |screen| screen.find(key).is_some());
+    }
+
+    /// Waits until the screen shows what is wanted.
+    pub fn wait_to_see(&mut self, what: &str, reached: impl Fn(&Runtime<Screen>) -> bool) {
         let deadline = Instant::now() + PATIENCE;
         self.draw();
-        while self.runtime.find(key).is_none() {
-            self.hear(key, deadline);
+        while !reached(&self.runtime) {
+            self.hear(what, deadline);
             self.draw();
         }
     }
@@ -266,6 +271,15 @@ impl App {
             let open = screen.open.expect("a chat is open");
             screen.prepare(open, &file);
         });
+        self.draw();
+    }
+
+    /// Chooses a file as our picture, as after the dialog of the system.
+    pub fn choose_face(&mut self, name: &str, content: &[u8]) {
+        let file = self.folder.0.join(name);
+        std::fs::write(&file, content).expect("the folder of this app exists");
+        self.runtime
+            .update(|screen, _| screen.choose_own_face(&file));
         self.draw();
     }
 

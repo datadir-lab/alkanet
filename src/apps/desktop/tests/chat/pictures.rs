@@ -5,7 +5,8 @@
 
 use crate::app::{App, ana_and_ben, become_contacts, start_relay};
 use crate::photo::{SECRET, holds, photo};
-use alkanet_messaging_ui::Panel;
+use alkanet_messaging_ui::{Panel, Screen, tr};
+use rune::Runtime;
 
 fn pictures(app: &App) -> Vec<Vec<u8>> {
     let chat = app.runtime.state.open_chat();
@@ -73,4 +74,24 @@ fn a_picture_never_ends_up_in_another_chat() {
         screen.prepare(ben, std::path::Path::new("photo.jpg"));
     });
     assert_eq!(ana.runtime.state.panel, Panel::Chat, "Eve's chat is open");
+}
+
+fn shows_own_picture(screen: &Runtime<Screen>) -> bool {
+    let labels = screen
+        .elements()
+        .into_iter()
+        .filter_map(|element| element.label);
+    labels.into_iter().any(|label| label == tr!("face.label"))
+}
+
+#[test]
+fn a_file_that_cannot_be_our_picture_is_explained_until_a_photo_is_chosen() {
+    let mut ana = App::start("Ana", &start_relay());
+    ana.runtime.update(|screen, _| screen.panel = Panel::Me);
+    ana.choose_face("notes.txt", b"my notes");
+    ana.wait_for("face-trouble");
+    assert!(!shows_own_picture(&ana.runtime), "the letter stays");
+    ana.choose_face("photo.jpg", &photo(64, 32));
+    ana.wait_to_see("our picture", shows_own_picture);
+    assert!(ana.runtime.find("face-trouble").is_none(), "{}", ana.seen());
 }

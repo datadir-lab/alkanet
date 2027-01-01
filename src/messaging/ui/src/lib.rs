@@ -49,6 +49,7 @@ pub use changing::{Change, Changing};
 pub use chat_id::{Account, ChatId};
 pub use chats::{Chat, Devices};
 pub use checking::Checked;
+pub use faces::FaceChoice;
 pub use finding::Finding;
 pub use inputs::Input;
 pub use invites::Unused;
