@@ -10,6 +10,11 @@ use crate::statement::{DeviceList, Issue, Named, Proof, Term};
 use alkanet_crypto_core::{
     AccountKey, CryptoError, Identity, IdentitySigner, Moment, PublicKey, Random,
 };
+use alkanet_envelope_core::Known;
+
+/// How old our newest list may get, in milliseconds, before the main device signs it again. Contacts stop
+/// trusting a list after [`crate::LIST_COUNTS_FOR`], so a weekly one keeps them sure that nobody hides a newer one.
+pub const RENEW_AFTER: u64 = 7 * 24 * 3_600_000;
 use alloc::vec;
 use alloc::vec::Vec;
 
@@ -68,6 +73,33 @@ impl<K: AccountKey> Own<K> {
     /// Signs what strangers see at our public address.
     pub fn card(&self, shown: Shown, random: &mut dyn Random) -> Card {
         Card::sign(self.proof.clone(), shown, &self.main, random)
+    }
+
+    /// Our newest list, as events name it.
+    pub const fn known(&self) -> Known {
+        self.proof.known()
+    }
+
+    /// Signs the list again with the same devices and the next number, if it is [`RENEW_AFTER`] old. Returns
+    /// whether it did, so that contacts can be shown the new one. Only the main device holds the key for it.
+    pub fn renew(&mut self, moment: Moment<'_>) -> bool {
+        let Moment { now, random } = moment;
+        let issue = self.proof.list.issue;
+        if now < issue.at.saturating_add(RENEW_AFTER) {
+            return false;
+        }
+        let Some(number) = issue.number.checked_add(1) else {
+            return false;
+        };
+        let issue = Issue {
+            number,
+            at: now,
+            ..issue
+        };
+        let devices = self.proof.list.devices.clone();
+        let id = self.id().clone();
+        self.proof.list = DeviceList::sign(&id, issue, devices, &self.main, random);
+        true
     }
 
     pub fn save(&self) -> SavedAccount<Vec<u8>> {

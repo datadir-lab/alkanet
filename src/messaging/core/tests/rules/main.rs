@@ -157,7 +157,14 @@ impl Ben {
 
 fn from(sender: Identity, body: Body) -> Vec<u8> {
     let id = EventId([9; 16]);
-    let event = Event { id, at: 5, body }.encode().expect("small enough");
+    let event = Event {
+        id,
+        at: 5,
+        lists: None,
+        body,
+    }
+    .encode()
+    .expect("small enough");
     [&sender.0, event.as_slice()].concat()
 }
 

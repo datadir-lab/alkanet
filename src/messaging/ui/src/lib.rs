@@ -49,7 +49,7 @@ pub mod words;
 pub use backend::{Backend, Connect, Refusal, Start};
 pub use changing::{Change, Changing};
 pub use chat_id::{Account, ChatId};
-pub use chats::Chat;
+pub use chats::{Chat, Devices};
 pub use checking::Checked;
 pub use finding::Finding;
 pub use inputs::Input;

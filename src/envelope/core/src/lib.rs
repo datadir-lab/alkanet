@@ -15,6 +15,7 @@ mod envelope;
 mod event;
 mod forwarded;
 mod life;
+mod lists;
 mod newer;
 mod once;
 mod padding;
@@ -30,5 +31,6 @@ pub use event::{
     Body, Event, EventId, MAX_INVITE, MAX_NAME, MAX_PARTS, MAX_PIECE, MAX_TEXT, Media,
 };
 pub use life::Life;
+pub use lists::{Known, Lists};
 pub use place::{Place, Position};
 pub use portrait::MAX_PORTRAIT;

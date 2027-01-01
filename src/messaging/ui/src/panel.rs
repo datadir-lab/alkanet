@@ -46,6 +46,8 @@ pub enum Panel {
     About,
     /// The question whether to delete the open chat.
     Delete,
+    /// The question whether the person asked a blocked contact in another way, and unblocks the chat.
+    Unblock,
     /// The question whether the open chat may go around Tor.
     Direct,
     /// A picture from the open chat.

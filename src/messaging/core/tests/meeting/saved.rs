@@ -75,6 +75,14 @@ fn an_exchanged_account_is_noticed_even_if_it_fits_the_device() {
 }
 
 /// Nobody loses a contact by updating. Unused invites from before had no end, and stop working.
+/// What a contact says about device lists, with no lines: their list, when ours was shown, and the count.
+const LISTS: usize = 8 + 8 + 8 + 8;
+/// Everything else that was added to a contact since then.
+const BEFORE_LISTS: usize =
+    4 + 4 + 1 + (1 + 8 + 4) + (1 + 4 + 8) + (1 + 8 + 8) + 1 + 8 + 1 + (1 + 1 + 8) + PICTURES;
+/// Whether we know which picture they have, its version and when, and whether it changed.
+const PICTURES: usize = 1 + 8 + 8 + 1;
+
 #[test]
 fn contacts_from_before_people_had_to_agree_stay_contacts() {
     let (mut ana, mut ben) = ana_and_ben();
@@ -83,22 +91,9 @@ fn contacts_from_before_people_had_to_agree_stay_contacts() {
         for (place, value) in saved {
             let added = match (place.key[0], place.chat) {
                 // An empty name, no keys, no check, no receipts that wait, no names with a time, no introductions,
-                // no answer that we wait for, how many messages we have seen, no labels, no wishes, no pictures
-                // and nothing about updates.
-                (3, Some(_)) => {
-                    let pictures = 1 + 8 + 8 + 1;
-                    4 + 4
-                        + 1
-                        + (1 + 8 + 4)
-                        + (1 + 4 + 8)
-                        + (1 + 8 + 8)
-                        + 1
-                        + 8
-                        + 1
-                        + (1 + 1 + 8)
-                        + pictures
-                        + 1
-                }
+                // no answer that we wait for, how many messages we have seen, no labels, no wishes, no pictures,
+                // nothing about device lists and nothing about updates.
+                (3, Some(_)) => BEFORE_LISTS + LISTS + 1,
                 // The end, the name, whether it is spoiled, and who introduced them.
                 (5, None) => 8 + 4 + "Eve".len() + 1 + 1,
                 _ => 0,
@@ -125,8 +120,8 @@ fn contacts_and_profiles_from_before_pictures_have_none() {
     ana.restart(|saved| {
         for (place, value) in saved {
             let added = match (place.key[0], place.chat) {
-                // The pictures, and the byte about updates that comes after them.
-                (3, Some(_)) => 1 + 8 + 8 + 1 + 1,
+                // The pictures, and nothing about device lists or updates, which came later.
+                (3, Some(_)) => PICTURES + LISTS + 1,
                 (1, None) => 8 + 4,
                 _ => 0,
             };

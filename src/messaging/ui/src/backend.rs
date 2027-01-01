@@ -148,6 +148,12 @@ pub trait Backend: Album + Changing + Locking + Noting + Opening + Updating + Vo
     /// Whether Tor was needed, and did not answer.
     fn is_tor_missing(&self) -> bool;
 
+    /// Unblocks a chat whose account contradicted itself, after the person asked the contact in another way.
+    ///
+    /// # Errors
+    /// If the contact is unknown, or not blocked by a contradiction.
+    fn unblock(&mut self, contact: ChatId) -> Result<(), String>;
+
     /// Deletes the contact and the chat for good.
     ///
     /// # Errors

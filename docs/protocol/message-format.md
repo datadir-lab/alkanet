@@ -1,4 +1,4 @@
-# Message format, version 1
+# Message format, versions 1 and 2
 
 Numbers are big-endian. "Sized" means a 4-byte length followed by that many bytes. Whatever does not match
 exactly is rejected. The reference is `src/envelope/core`, and its `tests/vectors.rs` holds examples.
@@ -9,12 +9,19 @@ Seen only by members of a chat.
 
 | Field | Bytes |
 |---|---|
-| Version, `1` | 1 |
+| Version, `1` or `2` | 1 |
 | Event ID, random | 16 |
 | Time in milliseconds since 1970, set by the sender | 8 |
+| Version 2 only: the term and list number that the author knows of the reader's account | 8 + 8 |
+| Version 2 only: the term and list number of the author's own newest list | 8 + 8 |
 | Kind | 1 |
 | Fallback text for versions that do not know the kind. Empty for the kinds below | sized |
 | Content | sized |
+
+Version 2 is written to contacts whose account the author knows. Version 1 is written before that, and both
+are read. A reader who sees that the author knows an older list of theirs sends its proof again (kind 5), at most
+once a day per contact. A newer number of the author's own list only makes the reader wait for that proof: a
+number alone never changes what anyone knows. Versions before 2 reject version 2 events.
 
 | Kind | Content |
 |---|---|

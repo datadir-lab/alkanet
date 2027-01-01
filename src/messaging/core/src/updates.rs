@@ -171,6 +171,7 @@ impl<S: Sessions> Client<S> {
             let event = Event {
                 id,
                 at: moment.now,
+                lists: self.lists_for(to),
                 body: Body::Update(Box::new(body)),
             };
             self.queue_copy(to, (event, copy), after, moment)?;
@@ -247,6 +248,7 @@ impl<S: Sessions> Client<S> {
                 let event = Event {
                     id,
                     at: moment.now,
+                    lists: self.lists_for(with),
                     body: Body::About { of: copy, what },
                 };
                 let after = self.wait(&mut moment);

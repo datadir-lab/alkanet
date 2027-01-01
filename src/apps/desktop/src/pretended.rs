@@ -6,17 +6,17 @@
 use alkanet_crypto_core::Identity;
 use alkanet_envelope_core::{Address, EventId, Media};
 use alkanet_messaging_core::{
-    Attachment, Compared, Doubt, Given, Message, Names, Obstacle, Standing, State, Suggestion,
-    Trouble, Way,
+    Attachment, Compared, Doubt, Given, Message, Names, Obstacle, State, Suggestion, Trouble, Way,
 };
 use alkanet_messaging_ui::{
-    Account, Backend, Change, Chat, ChatId, Draft, Look, Playing, Public, Unused, Visible, Wanted,
+    Account, Backend, Change, Chat, ChatId, Devices, Draft, Look, Playing, Public, Unused, Visible,
+    Wanted,
 };
 use alkanet_routes_core::Mode;
 
 /// In minutes.
-const NOW: u64 = 30_000_000;
-const AGES: [u64; 7] = [3_000, 2_990, 185, 184, 183, 3, 0];
+pub const NOW: u64 = 30_000_000;
+pub const AGES: [u64; 7] = [3_000, 2_990, 185, 184, 183, 3, 0];
 
 /// A message without text is a picture, and one with only this sign is a recording.
 const VOICE: &str = "🎤";
@@ -148,12 +148,9 @@ impl Backend for Pretended {
             checked: None,
             mode: [Mode::Private, Mode::Fast][usize::from(number == 2)],
             obstacle: (number == 3).then_some(Obstacle::TheirRelay),
-            standing: match number {
-                1 | 5 => Standing::Confirmed,
-                2 => Standing::Blocked,
-                4 | 7 => Standing::Requested,
-                _ => Standing::Unconfirmed,
-            },
+            lines: crate::pretended_notes::news(number),
+            devices: Devices::Known,
+            standing: crate::pretended_notes::standing(number),
         };
         if self.is_alone {
             return Vec::new();
@@ -288,6 +285,10 @@ impl Backend for Pretended {
 
     fn is_tor_missing(&self) -> bool {
         true
+    }
+
+    fn unblock(&mut self, _: ChatId) -> Result<(), String> {
+        Ok(())
     }
 
     fn forget(&mut self, _: ChatId) -> Result<(), String> {

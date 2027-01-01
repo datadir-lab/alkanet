@@ -276,6 +276,12 @@ impl Backend for Running {
         !self.tor.is_running()
     }
 
+    fn unblock(&mut self, contact: ChatId) -> Result<(), String> {
+        let device = self.of(contact.account)?;
+        let unblocked = device.act(|client, moment| client.unblock(contact.with, moment.now));
+        unblocked.map_err(explain)
+    }
+
     fn forget(&mut self, contact: ChatId) -> Result<(), String> {
         self.pictures.forget(contact);
         self.voices.forget(contact);

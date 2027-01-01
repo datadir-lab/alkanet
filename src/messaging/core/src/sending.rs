@@ -31,15 +31,13 @@ impl<S: Sessions> Client<S> {
         moment: &mut Moment<'_>,
     ) -> Result<EventId, CommandError> {
         let id = EventId(moment.bytes());
-        let envelope = self.seal(
-            to,
-            &Event {
-                id,
-                at: moment.now,
-                body,
-            },
-            moment,
-        )?;
+        let event = Event {
+            id,
+            at: moment.now,
+            lists: self.lists_for(to),
+            body,
+        };
+        let envelope = self.seal(to, &event, moment)?;
         let contact = self.contacts.get_mut(&to);
         let number = contact.ok_or(CommandError::UnknownContact)?;
         let number = number.queue([id, of.unwrap_or(id)], envelope);
