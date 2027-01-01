@@ -28,7 +28,7 @@ fn agent_setup_lives_in_the_repository() {
         );
     }
     let requires = read(".claude/requires.yaml");
-    for program in ["cargo", "python3", "lefthook", "rust-analyzer"] {
+    for program in ["cargo", "git", "python3", "rust-analyzer"] {
         assert!(
             requires.contains(program),
             "ADR-0051: requires.yaml does not list {program}"
