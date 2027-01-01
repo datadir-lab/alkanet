@@ -3,6 +3,7 @@
 
 //! Updates for chosen contacts, which stay one day, from the side of whoever wants to learn more. See ADR-0066.
 
+mod devices;
 mod ending;
 mod refusing;
 

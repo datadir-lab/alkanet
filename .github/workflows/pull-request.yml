@@ -4,12 +4,14 @@ name: Pull request
 on:
   pull_request:
     types: [opened, edited, reopened, synchronize, assigned, unassigned, milestoned, demilestoned, closed]
+  # The merge queue needs every required check on its merge commit. The pull request was checked above.
+  merge_group:
 
 permissions:
   contents: read
 
 concurrency:
-  group: pull-request-${{ github.event.pull_request.number }}
+  group: pull-request-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -21,7 +23,8 @@ env:
 jobs:
   rules:
     name: pull request rules
-    if: github.event.pull_request.state == 'open'
+    # Skipped in the merge queue, which GitHub counts as passed: there is no pull request to read.
+    if: github.event_name == 'pull_request' && github.event.pull_request.state == 'open'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -48,7 +51,8 @@ jobs:
     name: linked issues
     # Workflows from forks and bots cannot write to issues.
     if: >-
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
       && github.event.pull_request.user.type != 'Bot'
     runs-on: ubuntu-latest
     timeout-minutes: 10

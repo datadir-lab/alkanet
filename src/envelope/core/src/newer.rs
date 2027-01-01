@@ -6,7 +6,7 @@
 use crate::about::About;
 use crate::bytes::FormatError;
 use crate::event::Body;
-use crate::{forwarded, life, once, portrait, update};
+use crate::{devices, forwarded, life, once, portrait, update};
 
 /// The kinds that have their own files. `None` if we know none like this.
 pub fn read(kind: u8, content: &[u8]) -> Result<Option<Body>, FormatError> {
@@ -17,6 +17,9 @@ pub fn read(kind: u8, content: &[u8]) -> Result<Option<Body>, FormatError> {
         return Ok(Some(body));
     }
     if let Some(body) = portrait::read(kind, content)? {
+        return Ok(Some(body));
+    }
+    if let Some(body) = devices::read(kind, content)? {
         return Ok(Some(body));
     }
     if let Some(body) = once::read(kind, content)? {

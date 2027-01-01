@@ -4,7 +4,7 @@
 //! Real signatures, made from a number so that the attacks can be repeated.
 
 use alkanet_crypto_core::{
-    AccountKey, Identity, IdentitySigner, PublicKey, Random, Signer, Verifier,
+    AccountKey, CryptoError, Identity, IdentitySigner, PublicKey, Random, Signer, Verifier,
 };
 use alkanet_crypto_signal::{SignalSessions, Signatures, SigningKey};
 
@@ -50,6 +50,26 @@ impl IdentitySigner for Key {
 
     fn sign_as_identity(&self, statement: &[u8], random: &mut dyn Random) -> Vec<u8> {
         self.sessions().sign_as_identity(statement, random)
+    }
+}
+
+/// The key is saved as its number, so that the attacks on [`alkanet_identity_core::Own`] can be repeated.
+impl AccountKey for Key {
+    fn create(random: &mut dyn Random) -> Self {
+        let mut byte = [0];
+        random.fill(&mut byte);
+        Self(byte[0])
+    }
+
+    fn save(&self) -> Vec<u8> {
+        vec![self.0]
+    }
+
+    fn restore(saved: &[u8]) -> Result<Self, CryptoError> {
+        match saved {
+            [byte] => Ok(Self(*byte)),
+            _ => Err(CryptoError::Invalid),
+        }
     }
 }
 

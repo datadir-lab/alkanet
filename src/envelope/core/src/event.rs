@@ -5,6 +5,7 @@
 
 use crate::about::About;
 use crate::bytes::{FormatError, Reader, Writer, utf8};
+use crate::devices::{self, Between};
 use crate::envelope::Address;
 use crate::life::{self, Life};
 use crate::lists::{self, Lists};
@@ -126,6 +127,8 @@ pub enum Body {
     Portrait(Vec<u8>),
     /// A text or a piece of a picture for chosen contacts, which stays one day.
     Update(Box<Self>),
+    /// Between the devices of accounts with more than one device.
+    Between(Box<Between>),
     /// From a newer version. The sender wrote the fallback text for this case.
     Unknown {
         fallback: String,
@@ -148,16 +151,17 @@ impl Event {
     /// # Errors
     /// If the bytes are not exactly one padded event.
     pub fn decode(padded: &[u8]) -> Result<Self, FormatError> {
-        let mut reader = Reader::new(padding::unpad(padded)?);
+        let event = padding::unpad(padded)?;
+        let mut reader = Reader::new(event);
         let (id, at, lists) = lists::read_start(&mut reader)?;
         let kind = reader.byte()?;
-        if padded.len() < portrait::smallest_class(kind) {
-            // Every event has one form.
-            return Err(FormatError::Invalid);
-        }
         let fallback = reader.text()?;
         let content = reader.sized()?;
         reader.end()?;
+        // Every event has one form: the size that `pad` gives it, never a larger one.
+        if padding::class(event.len(), portrait::smallest_class(kind)) != Ok(padded.len()) {
+            return Err(FormatError::Invalid);
+        }
         let body = decode_body(kind, fallback, content)?;
         Ok(Self {
             id,
@@ -212,6 +216,7 @@ pub fn content(body: &Body) -> Result<(u8, Vec<u8>), FormatError> {
         Body::Forwarded(body) => forwarded::write(body)?,
         Body::Portrait(picture) => portrait::write(picture)?,
         Body::Update(body) => update::write(body)?,
+        Body::Between(between) => devices::write(between)?,
         Body::Unknown { .. } => return Err(FormatError::Invalid),
     })
 }

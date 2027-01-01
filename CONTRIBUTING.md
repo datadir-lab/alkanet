@@ -7,7 +7,9 @@ Thank you for helping. For anything larger than a small fix, please open an issu
 1. Install [rustup](https://rustup.rs). The pinned toolchain installs itself.
 2. Install [protoc](https://protobuf.dev/installation/). Signal's library needs it to build.
    The tests also need `openssl` and `curl`. Windows has them if Git is installed.
-3. Install [lefthook](https://lefthook.dev), then run `lefthook install` once in your clone.
+3. Run `cargo xtask hooks` once in your clone. It writes the Git hooks into this clone only. If you
+   have global hooks (`core.hooksPath`), they stay unchanged and still run in this clone: each hook
+   runs the global hook of the same name first, then the checks of this project.
 4. Recommended: install the policy tools. A missing one is skipped locally and runs in CI.
    [cargo-deny](https://github.com/EmbarkStudios/cargo-deny),
    [gitleaks](https://github.com/gitleaks/gitleaks), [syft](https://github.com/anchore/syft),

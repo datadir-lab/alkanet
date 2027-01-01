@@ -59,7 +59,7 @@ impl AccountKey for SigningKey {
 }
 
 impl SigningKey {
-    fn with(secret: Zeroizing<[u8; 2 * SECRET]>) -> Self {
+    pub(crate) fn with(secret: Zeroizing<[u8; 2 * SECRET]>) -> Self {
         let public = hash(&public_keys(&expand(&secret)));
         Self { secret, public }
     }

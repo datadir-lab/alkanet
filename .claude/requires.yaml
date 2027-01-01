@@ -3,9 +3,8 @@
 # the rust-analyzer plugin call. A missing policy tool is skipped locally and runs in CI.
 programs:
   - cargo          # rustup; rust-toolchain.toml pins the version
-  - git
+  - git            # the hooks that `cargo xtask hooks` writes
   - gh             # cargo xtask check-pr, sync-issues and the actions-lock extension
-  - lefthook
   - python3        # scripts/guardrails/agent-config-check.py
   - protoc
   - rust-analyzer

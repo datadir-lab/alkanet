@@ -60,18 +60,25 @@ gh pr create --assignee "@me" --milestone "3. Command-line clients" \
    issues, milestone, sign-off and assignee.
 2. `cargo xtask gate checks` on Linux, Windows and macOS, and `cargo xtask gate policy` on Linux.
 3. On a push to `main`, `cargo xtask check-main` checks the headers that landed.
+4. In the merge queue, `gate checks` and `gate policy` run again on top of the newest `main`.
+   `pull request rules` is skipped there, which GitHub counts as passed, because the pull request was
+   already checked.
 
 ## Merging
 
 1. `main` accepts only squash-merged pull requests with passing checks. The squash commit is the title
    and ` (#12)`.
 2. The repository allows only squash merges, and the commit title is the title of the pull request.
-3. Agents squash-merge a pull request with passing checks after an owner's ok on it. Changes to
+3. Pull requests merge through GitHub's merge queue. `gh pr merge --squash` on an approved pull request
+   with passing checks adds it to the queue; GitHub tests it on top of the newest `main` and merges it.
+   Do not update a branch only because it is behind `main`: the queue does that. A pull request that
+   fails in the queue leaves it and needs a fix.
+4. Agents squash-merge a pull request with passing checks after an owner's ok on it. Changes to
    cryptography, the message format, keys, privacy guarantees, the licence, releases and anything people
    see always need an owner's ok before merge.
-4. Agents squash-merge low-risk pull requests themselves when all checks pass: only docs, only tests,
+5. Agents squash-merge low-risk pull requests themselves when all checks pass: only docs, only tests,
    CI checks that publish nothing, or dependency bumps that touch no cryptography.
-5. macOS is tested but not required, because GitHub sometimes has no Mac available. Look at a failed
+6. macOS is tested but not required, because GitHub sometimes has no Mac available. Look at a failed
    macOS run before merging.
 
 ## Ask an owner before

@@ -1,0 +1,5 @@
+# cargo-fuzz needs a nightly. It is used only in this folder; the rest keeps the pin of ADR-0053.
+# See ADR-0064.
+[toolchain]
+channel = "nightly-2026-12-20"
+profile = "minimal"

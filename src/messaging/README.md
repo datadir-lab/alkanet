@@ -12,7 +12,8 @@ One-to-one chats: contacts, messages, and the work needed to deliver them.
 - `Client::open_address`, `close_address` and `public_address`: our own public address, only in an account without
   private chats. `search`, `searches` and `stop_search`: people at theirs. `Contact::asked`: they have not accepted us.
 - `Client::due` and `Client::answer`: how an app moves messages. It sends each `Request` over the route it
-  names, and passes back the answer, or `None`. Calling `due` regularly also repeats what failed.
+  names, and passes back the answer, or `None`. Calling `due` regularly also repeats what failed. `Client::next_due`
+  says when `due` may have something to do again; before then it does nothing.
 - `Client::changes` and `Client::saved`: what to save. `Client::restore` brings a client back.
 - `Client::forget`: deletes a chat.
 - `Client::obstacle`: why nothing can get through in the mode of a chat.

@@ -4,9 +4,11 @@
 //! Attacks on an account from `docs/threats`. The attacker holds the keys named in each test.
 
 mod cards;
+mod devices;
 mod keys;
 mod lists;
 mod meeting;
 mod people;
+mod phrase;
 mod random;
 mod recovery;

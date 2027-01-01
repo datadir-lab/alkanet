@@ -62,6 +62,14 @@ impl Message {
     pub const fn has_ended(&self, now: u64) -> bool {
         self.notes.ends_at != 0 && self.notes.ends_at <= now
     }
+
+    /// When it is erased, if its time is limited and it is still there.
+    pub(crate) const fn erased_at(&self) -> Option<u64> {
+        match self.notes.ends_at {
+            0 | 1 => None,
+            at => Some(at),
+        }
+    }
 }
 
 impl Notes {
@@ -137,7 +145,7 @@ impl<S: Sessions> Client<S> {
         let mut ended: Vec<(Identity, EventId)> = Vec::new();
         for (with, contact) in &self.contacts {
             let messages = contact.messages.iter();
-            let ends = messages.filter(|one| one.has_ended(now) && one.notes.ends_at != 1);
+            let ends = messages.filter(|one| one.erased_at().is_some_and(|at| at <= now));
             ended.extend(ends.map(|message| (*with, message.id)));
         }
         for (with, of) in ended {

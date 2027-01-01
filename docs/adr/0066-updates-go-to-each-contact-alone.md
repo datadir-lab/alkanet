@@ -15,7 +15,7 @@ message would tell every recipient who else got it.
 1. Each chosen contact gets a copy of their own, in the existing one-to-one chat (ADR-0016). There is no group key and no
    list of recipients in any message.
 2. A recipient learns only that the event is an update, so others may get it too. They learn no names and no count.
-3. Event kind 20, "update": a kind (1 byte, only 1 text or 9 piece of a picture), then the content of that kind. Older
+3. Event kind 23, "update": a kind (1 byte, only 1 text or 9 piece of a picture), then the content of that kind. Older
    versions see an unknown kind with an empty fallback text, and show nothing (as for kind 16, ADR-0045).
 4. An update always stays one day. It is never inside kind 16, nor is anything else inside it, and a chat's timer does
    not change it.
@@ -34,6 +34,8 @@ message would tell every recipient who else got it.
     looked. Looking at an update sends nothing.
 15. A recipient can hide the updates of one contact. They are not told, and nothing is sent back to them.
 16. Relays are not told. Envelopes expire as for every message.
+17. A copy goes to every listed device of that contact, with the same IDs and after the same wait, so each of their
+    devices shows it once.
 
 Tests: `src/messaging/core/tests/meeting/updates/` and `src/envelope/core/tests/update.rs`.
 
@@ -45,6 +47,7 @@ Tests: `src/messaging/core/tests/meeting/updates/` and `src/envelope/core/tests/
 - Two recipients who compare can see that they got the same picture or text (as ADR-0047).
 - A wrong clock of the author in the past hides updates early. In the future, the arrival limit still holds.
 - "Seen" notices, only when both people agree, are left for later.
+- Our own other devices do not show our updates yet: the copy for own devices (kind 21) carries only kinds 1 and 9 to 18.
 
 ## Alternatives
 

@@ -7,6 +7,7 @@
 use crate::attachments::Attachment;
 use crate::client::{Client, CommandError};
 use crate::contact::{Message, State};
+use crate::devices::Lane;
 use crate::noted::Notes;
 use crate::records::Part;
 use crate::who::Standing;
@@ -217,13 +218,14 @@ impl<S: Sessions> Client<S> {
         after: u64,
         moment: &mut Moment<'_>,
     ) -> Result<(), CommandError> {
-        let envelope = self.seal(to, &event, moment)?;
-        let contact = self
-            .contacts
-            .get_mut(&to)
-            .ok_or(CommandError::UnknownContact)?;
-        let number = contact.queue_after([event.id, of], envelope, after);
-        self.unsaved.mark(Part::Outgoing(to, number));
+        let contact = self.contacts.get(&to).ok_or(CommandError::UnknownContact)?;
+        contact.check_agreed()?;
+        // Every device of this contact gets the same copy, after the same wait.
+        let devices = crate::sending::recipients(to, contact, moment.now);
+        let encoded = event.encode()?;
+        for device in devices {
+            self.seal_held(device, &encoded, ([event.id, of], after), moment)?;
+        }
         Ok(())
     }
 
@@ -265,15 +267,20 @@ impl<S: Sessions> Client<S> {
         for (with, contact) in &self.contacts {
             let ours = contact.messages.iter().filter(|message| message.is_ours());
             for message in ours.filter(|message| message.notes.update == Some(update)) {
-                let mut waiting = contact
-                    .outbox
-                    .iter()
-                    .filter(|(sealed, _)| sealed.of == message.id);
                 let parts = message
                     .attachment
                     .as_ref()
                     .map_or(1, |picture| usize::from(picture.parts()));
-                let was_sent = message.state != State::Waiting || waiting.by_ref().count() < parts;
+                // Sent if any part left for any device.
+                let waiting = |lane: Lane<'_>| {
+                    let all = lane.outbox.iter();
+                    all.filter(|(sealed, _)| sealed.of == message.id).count()
+                };
+                let lanes = contact
+                    .lanes(*with)
+                    .filter(|lane| lane.destination.is_some());
+                let left = lanes.map(waiting).any(|count| count < parts);
+                let was_sent = message.state != State::Waiting || left;
                 copies.push((*with, message.id, was_sent));
             }
         }

@@ -19,6 +19,8 @@ const VERSION: u8 = 1;
 /// Each entry is a drawer, its key and its old key, while a passphrase change is not finished. See ADR-0059.
 const CHANGING: u8 = 2;
 const ENTRY: usize = 48;
+/// The place of slots for the keychain of the system. See ADR-0070.
+const SLOT: &[u8] = b"alkanet system unlock v1";
 const CHANGING_ENTRY: usize = 80;
 
 /// One random key for each drawer. A key made from the passphrase encrypts them all.
@@ -82,10 +84,55 @@ impl PassphraseVault {
     /// # Errors
     /// [`CryptoError::Invalid`] if the passphrase is wrong or the bytes are damaged. Nobody can tell which.
     pub fn unlock(locked: &[u8], passphrase: &str) -> Result<Self, CryptoError> {
+        let (_, salt, cost, _) = read_header(locked).map_err(|_| CryptoError::Invalid)?;
+        Self::open_with(locked, passphrase::derive(passphrase, salt, cost)?)
+    }
+
+    /// Seals the key made from the passphrase with a key from the keychain of the system, for
+    /// [`PassphraseVault::unlock_with_system`]. The slot is tied to this key file: a new passphrase needs a new slot.
+    /// See ADR-0070.
+    ///
+    /// # Errors
+    /// If sealing fails.
+    pub fn system_slot(
+        &self,
+        system: &[u8; 32],
+        random: &mut dyn Random,
+    ) -> Result<Vec<u8>, CryptoError> {
+        let system = Key::from(*system);
+        cipher::seal(
+            &system,
+            &slot_place(&self.header),
+            self.outer.as_slice(),
+            random,
+        )
+    }
+
+    /// Opens what [`Vault::lock`] returned with a slot from [`PassphraseVault::system_slot`] and its key.
+    ///
+    /// # Errors
+    /// [`CryptoError::Invalid`] if the key is wrong, the slot belongs to another key file or passphrase, or the bytes
+    /// are damaged. Nobody can tell which.
+    pub fn unlock_with_system(
+        locked: &[u8],
+        slot: &[u8],
+        system: &[u8; 32],
+    ) -> Result<Self, CryptoError> {
+        let (_, salt, cost, _) = read_header(locked).map_err(|_| CryptoError::Invalid)?;
+        let place = slot_place(&write_header(VERSION, salt, cost));
+        let outer = Zeroizing::new(cipher::open(&Key::from(*system), &place, slot)?);
+        let outer: [u8; 32] = outer
+            .as_slice()
+            .try_into()
+            .map_err(|_| CryptoError::Invalid)?;
+        Self::open_with(locked, Key::from(outer))
+    }
+
+    /// Opens the key file with the key made from the passphrase.
+    fn open_with(locked: &[u8], outer: Key) -> Result<Self, CryptoError> {
         let (version, salt, cost, sealed) =
             read_header(locked).map_err(|_| CryptoError::Invalid)?;
         let header = write_header(version, salt, cost);
-        let outer = passphrase::derive(passphrase, salt, cost)?;
         let content = Zeroizing::new(cipher::open(&outer, &header, sealed)?);
         let (mut keys, mut old) = (BTreeMap::new(), BTreeMap::new());
         if version == CHANGING {
@@ -196,6 +243,11 @@ impl Vault for PassphraseVault {
     fn finish_change(&mut self) {
         self.old.clear();
     }
+}
+
+/// Where a slot belongs: to the place of slots, and to one key file and its passphrase.
+fn slot_place(header: &[u8]) -> Vec<u8> {
+    [SLOT, header].concat()
 }
 
 fn read_drawer(bytes: &[u8]) -> Drawer {

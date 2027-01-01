@@ -130,6 +130,7 @@ impl<S: Sessions> Client<S> {
                 let (sealed, mode) = Outgoing::read(number, &mut value)?;
                 self.known(chat)?.outbox.push(sealed, mode);
             }
+            Part::Peer(..) | Part::PeerOutgoing(..) => self.add_peer(part, &mut value)?,
             Part::Notes(chat, position) => {
                 self.known(chat)?.restore_notes(position, &mut value)?;
             }

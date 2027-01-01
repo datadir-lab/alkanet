@@ -30,6 +30,7 @@ fn updates_are_tested_from_the_attackers_side() {
         "whoever_was_not_accepted_cannot_get_or_send_updates",
         "more_than_the_most_chosen_is_refused",
         "hiding_a_contact_shows_none_of_theirs_and_tells_them_nothing",
+        "every_device_of_a_chosen_contact_shows_the_update",
         "looking_at_an_update_sends_nothing",
         "nothing_else_can_be_an_update",
         "an_older_version_sees_an_update_as_unknown_with_nothing_to_show",

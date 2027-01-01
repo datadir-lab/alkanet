@@ -84,8 +84,8 @@ mod tests {
 
     #[test]
     fn paths_are_relative() {
-        let found = files(".", "lefthook.yml");
-        assert_eq!(found[0].0, "lefthook.yml");
+        let found = files(".", "rust-toolchain.toml");
+        assert_eq!(found[0].0, "rust-toolchain.toml");
     }
 
     #[test]

@@ -47,7 +47,11 @@ impl<T> Queue<T> {
     /// The first message that is `ready`, if one of the `routes` may carry it. Messages that are not ready yet
     /// do not hold back later ones.
     #[must_use]
-    pub fn next_ready(&self, routes: &[Mode], ready: impl Fn(&T) -> bool) -> Option<(&T, Mode)> {
+    pub fn next_ready(
+        &self,
+        routes: &[Mode],
+        mut ready: impl FnMut(&T) -> bool,
+    ) -> Option<(&T, Mode)> {
         let (message, needed) = self.waiting.iter().find(|(message, _)| ready(message))?;
         Some((message, needed.choose(routes)?))
     }

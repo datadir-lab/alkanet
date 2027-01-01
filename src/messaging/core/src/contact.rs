@@ -5,6 +5,7 @@
 
 use crate::attachments::Attachment;
 use crate::checking::Check;
+use crate::devices::Peer;
 use crate::fading::Wishes;
 use crate::introducing::{Promise, Suggestion};
 use crate::labels::Labels;
@@ -17,7 +18,7 @@ use crate::who::{Standing, Who};
 use alkanet_crypto_core::{Identity, PublicKey};
 use alkanet_envelope_core::{Address, EventId, FormatError, Reader, Writer};
 use alkanet_routes_core::{Mode, Queue};
-use alloc::collections::BTreeSet;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;
 use alloc::vec::Vec;
 
@@ -119,6 +120,8 @@ pub struct Contact {
     pub chosen: bool,
     /// Whether we do not want their updates. Nobody is told.
     pub hides_updates: bool,
+    /// The other devices of this contact, by identity. See `devices.rs`.
+    pub(crate) peers: BTreeMap<Identity, Peer>,
 }
 
 impl Contact {
@@ -153,6 +156,7 @@ impl Contact {
             next_try: 0,
             chosen: false,
             hides_updates: false,
+            peers: BTreeMap::new(),
         }
     }
 
@@ -181,31 +185,6 @@ impl Contact {
         }
         message.state = state;
         u64::try_from(position).ok()
-    }
-
-    /// Queues a sealed event, and returns its number.
-    pub(crate) fn queue(&mut self, ids: [EventId; 2], envelope: Vec<u8>) -> u64 {
-        self.queue_after(ids, envelope, 0)
-    }
-
-    /// The same, but it waits until `after`.
-    pub(crate) fn queue_after(
-        &mut self,
-        [id, of]: [EventId; 2],
-        envelope: Vec<u8>,
-        after: u64,
-    ) -> u64 {
-        let last = self.outbox.iter().last();
-        let number = last.map_or(0, |(sealed, _)| sealed.number + 1);
-        let sealed = Outgoing {
-            number,
-            id,
-            of,
-            envelope,
-            after,
-        };
-        self.outbox.push(sealed, self.mode);
-        number
     }
 
     pub(crate) fn message(&self, position: u64) -> Option<&Message> {

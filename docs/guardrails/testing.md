@@ -19,6 +19,7 @@
 | `tests/architecture` | checks across crates, and the tests of accepted ADRs | `cargo test --package architecture-tests` |
 | `tests/e2e` | whole conversations with the real programs | `cargo test --package e2e-tests` |
 | `tests/tor` | private mode with the official Tor program (ADR-0028) | see `tests/tor/README.md` |
+| `tests/fuzz` | fuzz targets for decoders of untrusted bytes, their checks and seeds (ADR-0064) | `cargo test --package fuzz-checks`; `cargo xtask fuzz <target>` |
 | `tests/support` | the test kit: simulated network, seeded randomness | |
 | `xtask/src` | unit tests of the automation, and the shared commit cases | `cargo test --package xtask` |
 

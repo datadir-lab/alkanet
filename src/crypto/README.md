@@ -11,6 +11,9 @@ The only place with cryptographic code. Everything else uses the interface in `c
 - `adapters/signal`: `SignalSessions`, with Signal's library, and `SystemRandom`.
 - `Signer`, `IdentitySigner`, `Verifier`: signatures for statements about accounts. `adapters/signal` has them as
   `SigningKey` and `Signatures` ([ADR-0024](../../docs/adr/0024-two-signatures-for-accounts.md)).
+- `PhraseCheck` and `PhraseKey`: the checksum of a recovery phrase and the key it gives, with HKDF-SHA256.
+  `adapters/signal` has them on `Signatures` and `SigningKey`
+  ([ADR-0068](../../docs/adr/0068-the-recovery-phrase-is-12-words-from-the-eff-list.md)).
 - `RequestSealer`: encrypts requests to relays and opens their answers. `adapters/signal` has it as `Requests`, and
   `RelayIdentity` for the relay ([ADR-0027](../../docs/adr/0027-requests-to-relays-are-encrypted.md)).
 - `sha256` in `adapters/signal`: to compare a file with a known hash.
