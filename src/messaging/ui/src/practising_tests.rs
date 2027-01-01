@@ -11,6 +11,8 @@ use rune::{Env, Key, KeyEvent, Runtime, TextEdit};
 
 #[path = "panicking_tests.rs"]
 mod panicking;
+#[path = "panicking_parts_tests.rs"]
+mod panicking_parts;
 
 const WIDE: (f32, f32) = (1000.0, 800.0);
 const NARROW: (f32, f32) = (640.0, 800.0);

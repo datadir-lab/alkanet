@@ -4,22 +4,19 @@
 //! A backend that fails a test as soon as anything asks it for something, except for the time.
 
 use crate::backend::Backend;
-use crate::changing::{Change, Changing};
 use crate::chat_id::{Account, ChatId};
 use crate::chats::Chat;
 use crate::invites::Unused;
-use crate::locking::Locking;
 use crate::noting::Noting;
-use crate::opening::Opening;
 use crate::pictures::{Album, Look, Size};
 use crate::public::Public;
 use crate::searching::Wanted;
-use crate::sound::{Draft, Line, Playing, Speed, Voice};
 use alkanet_envelope_core::{Address, EventId, Life};
-use alkanet_messaging_core::{Compared, Habits, Label, Message, Names, Suggestion, Way};
+use alkanet_messaging_core::{Compared, Label, Message, Names, Suggestion, Way};
 use alkanet_routes_core::Mode;
 use std::path::Path;
 
+/// The rest is in `panicking_parts_tests.rs`.
 pub struct Panicking;
 
 impl Backend for Panicking {
@@ -127,6 +124,14 @@ impl Backend for Panicking {
         unreachable!("the practice used the backend")
     }
 
+    fn give_picture(&mut self, _: ChatId, _: bool) -> Result<(), String> {
+        unreachable!("the practice used the backend")
+    }
+
+    fn unblock(&mut self, _: ChatId) -> Result<(), String> {
+        unreachable!("the practice used the backend")
+    }
+
     fn forget(&mut self, _: ChatId) -> Result<(), String> {
         unreachable!("the practice used the backend")
     }
@@ -170,35 +175,6 @@ impl Album for Panicking {
     }
 }
 
-impl Changing for Panicking {
-    fn change_passphrase(&mut self, _: &str, _: &str) {
-        unreachable!("the practice used the backend")
-    }
-
-    fn change(&self) -> Option<Change> {
-        unreachable!("the practice used the backend")
-    }
-
-    fn forget_change(&mut self) {
-        unreachable!("the practice used the backend")
-    }
-}
-
-impl Locking for Panicking {
-    fn habits(&self) -> Habits {
-        unreachable!("the practice used the backend")
-    }
-
-    fn set_habits(&mut self, _: Habits) {
-        unreachable!("the practice used the backend")
-    }
-
-    /// The clock for locking after a pause, which every press reads. It saves and sends nothing.
-    fn seconds(&self) -> u64 {
-        0
-    }
-}
-
 impl Noting for Panicking {
     fn reply(&mut self, _: ChatId, _: EventId, _: &str) -> Result<(), String> {
         unreachable!("the practice used the backend")
@@ -237,58 +213,6 @@ impl Noting for Panicking {
     }
 
     fn label(&mut self, _: ChatId, _: Label, _: bool) -> Result<(), String> {
-        unreachable!("the practice used the backend")
-    }
-}
-
-impl Opening for Panicking {
-    fn open_once(&mut self, _: ChatId, _: &Message) -> Result<(), String> {
-        unreachable!("the practice used the backend")
-    }
-
-    fn opened(&self) -> Option<(ChatId, &Message)> {
-        unreachable!("the practice used the backend")
-    }
-
-    fn close_once(&mut self) {
-        unreachable!("the practice used the backend")
-    }
-}
-
-impl Voice for Panicking {
-    fn record(&mut self, _: ChatId) -> Result<(), String> {
-        unreachable!("the practice used the backend")
-    }
-
-    fn stop_recording(&mut self) {
-        unreachable!("the practice used the backend")
-    }
-
-    fn discard(&mut self) {
-        unreachable!("the practice used the backend")
-    }
-
-    fn draft(&self) -> Option<Draft> {
-        unreachable!("the practice used the backend")
-    }
-
-    fn send_recording(&mut self, _: bool) -> Result<(), String> {
-        unreachable!("the practice used the backend")
-    }
-
-    fn line(&self, _: ChatId, _: &Message) -> Option<Line> {
-        unreachable!("the practice used the backend")
-    }
-
-    fn play(&mut self, _: Option<(ChatId, &Message)>) -> Result<(), String> {
-        unreachable!("the practice used the backend")
-    }
-
-    fn playing(&self) -> Option<Playing> {
-        unreachable!("the practice used the backend")
-    }
-
-    fn set_speed(&mut self, _: Speed) {
         unreachable!("the practice used the backend")
     }
 }
