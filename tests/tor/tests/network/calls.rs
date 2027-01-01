@@ -96,20 +96,23 @@ fn talk(mut speaking: TcpStream, mut listening: TcpStream) -> Vec<Duration> {
         }
         arrived
     });
+    // Never faster than the relay allows: a late frame moves the next ones, instead of a burst.
+    let mut sent = Vec::with_capacity(FRAMES);
     for number in 0..FRAMES {
-        let due = PACE * u32::try_from(number).expect("few frames");
+        let due = sent.last().map_or(Duration::ZERO, |last| *last + PACE);
         while began.elapsed() < due {
             thread::park_timeout(due.saturating_sub(began.elapsed()));
         }
         let mut frame = [0; FRAME];
         frame[..8].copy_from_slice(&(number as u64).to_be_bytes());
+        sent.push(began.elapsed());
         speaking.write_all(&frame).expect("the relay takes it");
     }
     let arrived = heard.join().expect("the listener does not panic");
-    let sent = |number: u64| PACE * u32::try_from(number).expect("few frames");
+    let sent_at = |number: u64| sent[usize::try_from(number).expect("few frames")];
     arrived
         .into_iter()
-        .map(|(number, at)| at.saturating_sub(sent(number)))
+        .map(|(number, at)| at.saturating_sub(sent_at(number)))
         .collect()
 }
 
