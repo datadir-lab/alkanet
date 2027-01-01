@@ -36,7 +36,7 @@ pub const SCENES: &[Scene] = &[
     ("practice-different", practice::different),
     ("check", |screen| checking::check(screen, Way::Call)),
     ("check-together", |screen| {
-        checking::check(screen, Way::Together)
+        checking::check(screen, Way::Together);
     }),
     ("different", |screen| {
         chat(screen);

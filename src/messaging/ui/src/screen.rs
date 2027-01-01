@@ -15,7 +15,6 @@ use crate::noting::Purpose;
 use crate::opening::Once;
 use crate::public::Public;
 use crate::renew;
-use crate::scan_code::OwnCode;
 use crate::searching::Wanted;
 use crate::sharing::Sharing;
 use crate::sound::{Draft, Playing};
@@ -119,7 +118,7 @@ pub struct Screen {
     /// The code that the open contact told us.
     pub code: TextEdit,
     pub practice_code: TextEdit,
-    pub own_code: OwnCode,
+    pub own_code: crate::scan_code::OwnCode,
     /// The stranger whose own name is shown.
     pub revealed: Option<ChatId>,
     pub panel: Panel,
@@ -186,7 +185,7 @@ impl Screen {
             invites: Vec::new(),
             code: TextEdit::default(),
             practice_code: TextEdit::default(),
-            own_code: OwnCode::default(),
+            own_code: crate::scan_code::OwnCode::default(),
             revealed: None,
             panel: Panel::Chat,
             problem: None,
