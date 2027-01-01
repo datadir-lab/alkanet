@@ -3,6 +3,7 @@
 
 //! Screens with pretended people, for pictures: `--snap screen.png --scene chat`.
 
+use crate::call_scenes;
 use crate::pretended::{Pretended, chat_id, suggested};
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::Way;
@@ -223,6 +224,11 @@ pub const SCENES: &[Scene] = &[
     ("passphrase-done", |screen| {
         changing(screen, Some(Change::Done));
     }),
+    ("call-incoming", call_scenes::incoming),
+    ("call-outgoing", call_scenes::outgoing),
+    ("call-running", call_scenes::running),
+    ("call-no-tor", call_scenes::no_tor),
+    ("call-switch", call_scenes::switch),
     ("use-invite", |screen| {
         chat(screen);
         screen.own_name = rune::TextEdit::new("Ana");
@@ -245,7 +251,7 @@ fn pretended(locked: bool, is_alone: bool) -> Screen {
     Screen::new(connect, locked, 12)
 }
 
-fn chat(screen: &mut Screen) {
+pub(crate) fn chat(screen: &mut Screen) {
     pretend(screen, true);
     let _ = screen.enter();
     screen.open = Some(chat_id(1));

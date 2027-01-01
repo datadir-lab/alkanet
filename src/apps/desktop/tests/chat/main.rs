@@ -5,6 +5,7 @@
 
 mod about;
 mod app;
+mod calls;
 mod checking;
 mod forms;
 mod forwarding;

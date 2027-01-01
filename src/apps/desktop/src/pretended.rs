@@ -6,8 +6,8 @@
 use alkanet_crypto_core::Identity;
 use alkanet_envelope_core::{Address, EventId, Media};
 use alkanet_messaging_core::{
-    Attachment, Compared, Doubt, Message, Names, Obstacle, Standing, State, Suggestion, Trouble,
-    Way,
+    Attachment, Compared, Doubt, Message, Names, Obstacle, Phase, Standing, State, Suggestion,
+    Trouble, Way,
 };
 use alkanet_messaging_ui::{
     Account, Backend, Change, Chat, ChatId, Draft, Look, Playing, Public, Unused, Visible, Wanted,
@@ -98,6 +98,10 @@ pub struct Pretended {
     pub recording: Option<Draft>,
     pub playing: Option<Playing>,
     pub change: Option<Change>,
+    /// Calls with Ana, and her call.
+    pub calls: bool,
+    pub call: Option<Phase>,
+    pub tor_runs: bool,
 }
 
 impl Backend for Pretended {
@@ -117,6 +121,8 @@ impl Backend for Pretended {
             minute: NOW,
             unreadable: 0,
             receipts: true,
+            calls: number == 1 && self.calls,
+            call: self.call.filter(|_| number == 1),
             labels: crate::pretended_notes::labels(number),
             wishes: crate::pretended_notes::wishes(number),
             introduced_by: (number == 5).then(|| chat_id(1)),
@@ -261,7 +267,7 @@ impl Backend for Pretended {
     }
 
     fn is_tor_missing(&self) -> bool {
-        true
+        !self.tor_runs
     }
 
     fn forget(&mut self, _: ChatId) -> Result<(), String> {
