@@ -51,7 +51,7 @@ One-to-one chats: contacts, messages, and the work needed to deliver them.
   ([ADR-0025](../../docs/adr/0025-people-sign-how-they-met.md)).
 - A damaged or forged envelope is counted and skipped. It never blocks the ones behind it.
 - Calls are off for each contact until the person allows them. Only a confirmed contact can ring, only with an offer
-  younger than a minute, and ringing or declining sends nothing back.
+  younger than 5 minutes, and ringing or declining sends nothing back.
 
 ## Tests
 

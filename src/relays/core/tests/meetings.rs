@@ -28,7 +28,7 @@ fn a_token_works_once() {
 }
 
 #[test]
-fn a_token_expires_after_a_minute_without_an_answer() {
+fn a_token_expires_after_five_minutes_without_an_answer() {
     let mut meetings = Meetings::default();
     let Joined::Waiting { meeting } = meetings.join(TOKEN, 0) else {
         panic!("the first side waits");

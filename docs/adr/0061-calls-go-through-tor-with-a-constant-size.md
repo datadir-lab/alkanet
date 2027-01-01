@@ -28,14 +28,14 @@ bitrate and to hide pauses.
 - **The offer.** The offer, the answer and the hang-up are ordinary chat messages inside the Signal session. The offer
   carries a random call ID, 32 random bytes from the caller and a one-time meeting token for the relay. The answer
   carries 32 random bytes from the other side. Nothing about a call leaves the chat before the other side answers.
-- **Ringing says nothing.** Ringing, declining and not being there send nothing back. A caller gives up after 60 s and
+- **Ringing says nothing.** Ringing, declining and not being there send nothing back. A caller gives up after 5 minutes and
   sends a hang-up.
 - **The route.** Both sides reach the relay's onion address, each on its own Tor lane
   ([ADR-0026](0026-tor-only-to-onion-relays.md)). There is no other route for calls. If Tor or the relay does not work,
   the call does not start and the screen says why. It never moves to a weaker route
   ([ADR-0013](0013-messages-wait.md)). A faster route without Tor is a later decision, after the delay is measured.
 - **The relay.** It joins the two holders of one meeting token and copies frames both ways. It cannot read them. A token
-  works once, and expires after 60 s without the other side. The relay limits frame size, pace, length and the number
+  works once, and expires after 5 minutes without the other side. The relay limits frame size, pace, length and the number
   of open calls, and logs no token, time or party.
 - **The sound.** The IMA ADPCM of voice messages ([ADR-0042](0042-voice-messages-have-a-constant-size.md)), 16,000
   samples a second, 64 kbit/s. A frame holds 20 ms: a block of 164 bytes that starts with what the decoder needs, so a
@@ -51,9 +51,14 @@ bitrate and to hide pauses.
   (ADR-0042).
 - **Desktop first.** The first version is for the desktop app, between two people. Video and group calls come later,
   each with its own decision.
+- **Ringing lasts 5 minutes.** A quiet mailbox is looked into only every 1 to 2 minutes in fast mode and every 2 to 4
+  minutes in private mode (ADR-0057). So an offer may arrive minutes after the caller started, and rings if it is
+  younger than 5 minutes. Looking more often for contacts with calls would be faster, but costs data and lets a relay
+  link one person's mailboxes; the owner chose the longer ringing.
 
 ## Consequences
 
+- A call can start ringing up to 4 minutes after the caller started, and the caller hears ringing that long.
 - The contact never learns our IP address, and neither does the relay.
 - The relay sees that a call happens, when, and how long it lasts, also through Tor. The constant size hides words,
   not the length of a call. Someone who watches the whole network can still match the two sides by their timing.

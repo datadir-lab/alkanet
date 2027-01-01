@@ -78,7 +78,7 @@ An address is `host:port#key`, or `host:port,onion:port#key`. The key is a Curve
 A call is two connections that bring the same meeting token (ADR-0061). The caller chose it at random and sent it
 to the other side inside the chat. The request is encrypted like every other.
 
-1. The first side sends "join a call" and waits, at most 60 seconds. Then the relay answers "expired".
+1. The first side sends "join a call" and waits, at most 5 minutes. Then the relay answers "expired".
 2. The second side sends the same token. The relay answers "met" to both, and from then on each connection
    carries only frames of the call, 188 bytes each, without a length in front. The relay copies them to the
    other side. They are sealed end to end, and the relay cannot read them.

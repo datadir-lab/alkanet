@@ -97,7 +97,7 @@ fn an_answer_to_another_call_does_not_count() {
 }
 
 #[test]
-fn a_call_stops_ringing_after_a_minute() {
+fn a_call_stops_ringing_after_five_minutes() {
     let (calling, _) = offer();
     assert!(!calling.is_over(1_000 + RING_MS - 1));
     assert!(calling.is_over(1_000 + RING_MS));

@@ -25,8 +25,8 @@ pub const USUAL_PORT: u16 = 9050;
 /// Finding an onion service can take this long.
 pub const PATIENCE: Duration = Duration::from_secs(60);
 
-/// The other side of a call can take a minute to come, see ADR-0061.
-const CALL_PATIENCE: Duration = Duration::from_secs(75);
+/// The other side of a call can take 5 minutes to come, see ADR-0061.
+const CALL_PATIENCE: Duration = Duration::from_secs(315);
 /// The relay's answer to a request to join a call is short.
 const MAX_CALL_ANSWER: usize = 1_024;
 

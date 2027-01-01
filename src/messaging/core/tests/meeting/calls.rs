@@ -111,7 +111,7 @@ fn an_old_offer_does_not_ring() {
     ben.client.allow_calls(ANA, true).unwrap();
     let offer = offer_from(&mut ana);
     let envelope = offer_envelope(&mut ana, &mut ben, offer);
-    ben.now += 58_500;
+    ben.now += 298_500;
     hear(&mut ben, vec![envelope]);
     assert_eq!(phase(&mut ben), None);
 }

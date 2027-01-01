@@ -10,8 +10,8 @@ use core::fmt;
 
 /// Bytes of one frame of a call: a counter, 20 ms of sound and a tag. Every frame has this size.
 pub const CALL_FRAME: usize = 188;
-/// How long a token waits for the other side, in milliseconds.
-pub const MEET_WAIT: u64 = 60_000;
+/// How long a token waits for the other side, in milliseconds: as long as a call may ring.
+pub const MEET_WAIT: u64 = 300_000;
 
 /// Lets two connections meet once. The caller chose it at random and sent it inside the chat.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

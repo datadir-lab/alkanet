@@ -19,5 +19,6 @@ pub use call::{Caller, Calling, Ringing, Running, admit};
 pub use frames::{FRAME, FRAME_MS, FrameReceiver, FrameSender, Pacer, Refused, WIRE_FRAME};
 pub use signals::{CallId, MEETING_TOKEN, Signal, SignalError};
 
-/// How long a call may ring without an answer. The relay forgets the meeting token after this time too.
-pub const RING_MS: u64 = 60_000;
+/// How long a call may ring without an answer: 5 minutes, because a quiet mailbox is looked into only every 2 to 4
+/// minutes (ADR-0057). The relay forgets the meeting token after this time too.
+pub const RING_MS: u64 = 300_000;

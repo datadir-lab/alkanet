@@ -20,7 +20,7 @@ Holds envelopes until their reader comes online, and joins the two sides of a ca
 - A card is shown to everyone who knows the address. Clients check who signed it, not the relay.
 - An envelope stays until its reader confirms it or it expires.
 - Every relay has limits. Without them, one person could fill it.
-- A meeting token works once and waits at most a minute. Every frame of a call has one size, and the relay cannot
+- A meeting token works once and waits at most 5 minutes. Every frame of a call has one size, and the relay cannot
   read it. Calls are kept only in memory.
 
 ## Tests
