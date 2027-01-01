@@ -95,6 +95,9 @@ impl Screen {
 }
 
 pub fn view(body: El, screen: &Screen, theme: &Theme) -> El {
+    if screen.panel == Panel::SystemUnlock {
+        return crate::keychain::view(body, screen, theme);
+    }
     let body = body.child(heading(tr!("change.title"), theme));
     match &screen.change {
         Some(Change::Running(done, all)) => progress(body, *done, *all, theme),
