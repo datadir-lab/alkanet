@@ -3,8 +3,8 @@
 
 //! Pretended updates, for pictures of the Updates page. See ADR-0066.
 
-use crate::pretended::{DRAFT, OURS, Pretended, UPDATES, chat_id, message};
-use crate::scenes::Scene;
+use crate::pretended::{OURS, Pretended, UPDATES, chat_id, message};
+use crate::scenes::{DRAFT, Scene};
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::State;
 use alkanet_messaging_ui::{Backend, ChatId, Panel, Refusal, Screen, Shown, Start, Updating};

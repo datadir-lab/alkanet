@@ -12,6 +12,9 @@ use alkanet_messaging_ui::{Backend, Change, Input, Panel, Purpose, Refusal, Scre
 use rune::SecretInput;
 use std::path::Path;
 
+/// What the pretended person is writing as an update.
+pub const DRAFT: &str = "Picked the first beans too";
+
 /// A name, and how to get from an empty screen to the scene.
 pub type Scene = (&'static str, fn(&mut Screen));
 
