@@ -151,7 +151,7 @@ pub fn check(area: El, screen: &Screen, chat: &Chat, way: Way, theme: &Theme) ->
     area.children(picture.flatten())
         .child(note(tr!("check.own"), theme))
         .child(
-            text(in_groups(&screen.own_code))
+            text(in_groups(&screen.own_code.digits))
                 .key("own-code")
                 .font(type_::TITLE.lh(24.0))
                 .color(theme.text)

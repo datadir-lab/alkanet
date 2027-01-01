@@ -60,6 +60,7 @@ pub use opening::{Once, Opening};
 pub use pictures::{Album, Look, Size};
 pub use practising::{Practice, Step};
 pub use public::{Public, Visible};
+pub use scan_code::OwnCode;
 pub use screen::{Panel, Screen};
 pub use searching::Wanted;
 pub use sharing::Sharing;

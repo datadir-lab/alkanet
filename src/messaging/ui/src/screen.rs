@@ -15,12 +15,13 @@ use crate::noting::Purpose;
 use crate::opening::Once;
 use crate::public::Public;
 use crate::renew;
+use crate::scan_code::OwnCode;
 use crate::searching::Wanted;
 use crate::sharing::Sharing;
 use crate::sound::{Draft, Playing};
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::{Habits, Message, Suggestion, Way};
-use rune::{Pixels, SecretInput, TextEdit};
+use rune::{SecretInput, TextEdit};
 
 /// What the main area shows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -118,9 +119,7 @@ pub struct Screen {
     /// The code that the open contact told us.
     pub code: TextEdit,
     pub practice_code: TextEdit,
-    pub own_code: String,
-    /// The picture of `own_code` that the other person scans.
-    pub own_scan: Pixels,
+    pub own_code: OwnCode,
     /// The stranger whose own name is shown.
     pub revealed: Option<ChatId>,
     pub panel: Panel,
@@ -165,7 +164,6 @@ pub struct Screen {
 impl Screen {
     /// `locked` says whether there are saved chats that need their passphrase. `shortest` is the fewest characters of a new one.
     #[must_use]
-    #[expect(clippy::too_many_lines, reason = "a line for each field")]
     pub fn new(connect: Connect, locked: bool, shortest: usize) -> Self {
         Self {
             name: TextEdit::default(),
@@ -188,8 +186,7 @@ impl Screen {
             invites: Vec::new(),
             code: TextEdit::default(),
             practice_code: TextEdit::default(),
-            own_code: String::new(),
-            own_scan: Pixels::new(),
+            own_code: OwnCode::default(),
             revealed: None,
             panel: Panel::Chat,
             problem: None,
