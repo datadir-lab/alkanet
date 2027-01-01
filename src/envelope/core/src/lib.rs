@@ -11,6 +11,7 @@ extern crate std;
 
 mod about;
 mod bytes;
+mod devices;
 mod envelope;
 mod event;
 mod forwarded;
@@ -25,6 +26,7 @@ mod portrait;
 
 pub use about::{About, MAX_REACTION};
 pub use bytes::{FormatError, Reader, Writer};
+pub use devices::{Between, MAX_HOPS};
 pub use envelope::{Address, Envelope, MAX_ENVELOPE};
 pub use event::{
     Body, Event, EventId, MAX_INVITE, MAX_NAME, MAX_PARTS, MAX_PIECE, MAX_TEXT, Media,

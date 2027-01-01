@@ -120,13 +120,8 @@ impl<S: Sessions> Client<S> {
         event: Event,
         moment: &mut Moment<'_>,
     ) {
-        let body = match Hello::read(event.body) {
-            Ok(hello) => {
-                self.introduced(address, from, hello, moment);
-                return;
-            }
-            Err(Body::Account(account)) => return self.account_shown(from, &account, moment),
-            Err(body) => body,
+        let Some(body) = self.introductions(address, from, event.body, moment) else {
+            return;
         };
         let Some(contact) = self.contacts.get_mut(&from) else {
             return;
@@ -166,11 +161,33 @@ impl<S: Sessions> Client<S> {
             | Body::Piece { .. }
             | Body::Brief { .. }
             | Body::Once(_)
-            | Body::Forwarded(_) => {
+            | Body::Forwarded(_)
+            | Body::Between(_) => {
                 return;
             }
         };
         self.said(from, (event.id, event.at), (text, answers), moment);
+    }
+
+    /// Handles a hello or an account, and returns every other body.
+    fn introductions(
+        &mut self,
+        address: Address,
+        from: Identity,
+        body: Body,
+        moment: &mut Moment<'_>,
+    ) -> Option<Body> {
+        match Hello::read(body) {
+            Ok(hello) => {
+                self.introduced(address, from, hello, moment);
+                None
+            }
+            Err(Body::Account(account)) => {
+                self.account_shown(from, &account, moment);
+                None
+            }
+            Err(body) => Some(body),
+        }
     }
 
     fn said(
