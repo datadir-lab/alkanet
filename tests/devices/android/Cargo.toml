@@ -13,7 +13,8 @@ crate-type = ["cdylib", "rlib"]
 
 [features]
 # The inspection socket of Rune, only in debug builds. Release builds never have it (ADR-0018).
-inspect = ["rune/json"]
+# Rune refuses to listen unless its developer tools are on, so this turns them on.
+inspect = ["rune/devtools"]
 
 [dependencies]
 alkanet-crypto-core.workspace = true
@@ -22,7 +23,11 @@ alkanet-messaging-core.workspace = true
 alkanet-messaging-ui.workspace = true
 alkanet-pictures-core.workspace = true
 alkanet-routes-core.workspace = true
-rune.workspace = true
+
+[dependencies.rune]
+workspace = true
+# Draws on the CPU when the phone has no usable Vulkan, as many Android 8 and 9 phones do.
+features = ["cpu-boot"]
 
 [lints]
 workspace = true
