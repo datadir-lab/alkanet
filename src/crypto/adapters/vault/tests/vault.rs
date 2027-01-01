@@ -149,3 +149,90 @@ fn another_implementation_agrees() {
     let content = vault.open(chat, b"1", &bytes(CONTENT_FROM_ELSEWHERE));
     assert_eq!(content.unwrap(), b"hello");
 }
+
+const NEW_PASSPHRASE: &str = "five wet stones";
+
+#[test]
+fn a_new_passphrase_brings_new_keys_and_keeps_the_old_ones_until_the_end() {
+    let (mut vault, mut random) = vault();
+    let chat = vault.add(&mut random);
+    let old_locked = vault.lock(&mut random).unwrap();
+    let before = vault.seal(chat, b"1", b"hello", &mut random).unwrap();
+    let renewed = vault.renew(NEW_PASSPHRASE, CHEAP, &mut random).unwrap();
+    assert!(renewed.is_changing() && !vault.is_changing());
+    assert_eq!(renewed.drawers(), [Drawer::DEVICE, chat]);
+    let after = renewed.seal(chat, b"1", b"hello", &mut random).unwrap();
+    assert!(vault.open(chat, b"1", &after).is_err(), "the key is new");
+    let changing = unlock(&renewed.lock(&mut random).unwrap(), NEW_PASSPHRASE).unwrap();
+    assert_eq!(changing.locked_version(), 2);
+    assert!(unlock(&changing.lock(&mut random).unwrap(), PASSPHRASE).is_err());
+    for vault in [&renewed, &changing] {
+        assert!(vault.is_changing());
+        assert_eq!(vault.open(chat, b"1", &before).unwrap(), b"hello");
+        assert_eq!(vault.open(chat, b"1", &after).unwrap(), b"hello");
+    }
+    finish(renewed, chat, &before, &after, &old_locked);
+}
+
+fn finish(
+    mut renewed: PassphraseVault,
+    chat: Drawer,
+    before: &[u8],
+    after: &[u8],
+    old_locked: &[u8],
+) {
+    let mut random = Seeded(Random::new(3));
+    renewed.finish_change();
+    let finished = unlock(
+        &renewed.lock(&mut random).expect("it works"),
+        NEW_PASSPHRASE,
+    )
+    .expect("it works");
+    for vault in [&renewed, &finished] {
+        assert!(!vault.is_changing());
+        assert!(
+            vault.open(chat, b"1", before).is_err(),
+            "the old key is gone"
+        );
+        assert_eq!(vault.open(chat, b"1", after).expect("it works"), b"hello");
+    }
+    assert_eq!(finished.locked_version(), 1);
+    let old = unlock(old_locked, PASSPHRASE).expect("it works");
+    assert!(
+        old.open(chat, b"1", after).is_err(),
+        "an old key file opens nothing new"
+    );
+}
+
+#[test]
+fn a_new_passphrase_must_be_long_and_the_last_change_finished() {
+    let (vault, mut random) = vault();
+    let short = vault.renew("elevenchars", CHEAP, &mut random);
+    assert_eq!(short.err(), Some(CryptoError::ShortPassphrase));
+    let renewed = vault.renew(NEW_PASSPHRASE, CHEAP, &mut random).unwrap();
+    let again = renewed.renew("six cold rivers", CHEAP, &mut random);
+    assert_eq!(again.err(), Some(CryptoError::Invalid));
+}
+
+#[test]
+fn a_drawer_added_during_a_change_survives_it() {
+    let (vault, mut random) = vault();
+    let mut renewed = vault.renew(NEW_PASSPHRASE, CHEAP, &mut random).unwrap();
+    let chat = renewed.add(&mut random);
+    let sealed = renewed.seal(chat, b"1", b"hello", &mut random).unwrap();
+    let again = unlock(&renewed.lock(&mut random).unwrap(), NEW_PASSPHRASE).unwrap();
+    assert_eq!(again.open(chat, b"1", &sealed).unwrap(), b"hello");
+    renewed.remove(chat);
+    let again = unlock(&renewed.lock(&mut random).unwrap(), NEW_PASSPHRASE).unwrap();
+    assert_eq!(again.drawers(), [Drawer::DEVICE]);
+}
+
+trait Version {
+    fn locked_version(&self) -> u8;
+}
+
+impl Version for PassphraseVault {
+    fn locked_version(&self) -> u8 {
+        self.lock(&mut Seeded(Random::new(2))).expect("it locks")[0]
+    }
+}

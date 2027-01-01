@@ -4,6 +4,7 @@
 //! What is on the screen, and what happens when a person acts.
 
 use crate::backend::{Backend, Connect};
+use crate::changing::Change;
 use crate::chat_id::{Account, ChatId};
 use crate::chats::{self, Chat};
 use crate::checks::Refused;
@@ -71,6 +72,8 @@ pub enum Panel {
     SendPicture(ChatId),
     /// The question which place is sent to this chat.
     Place(ChatId),
+    /// The form for a new passphrase, and how its change goes.
+    NewPassphrase,
 }
 
 /// Which window has the focus.
@@ -85,6 +88,9 @@ pub struct Screen {
     pub relay: TextEdit,
     pub passphrase: SecretInput,
     pub repeated: SecretInput,
+    /// The passphrase in use, to change it.
+    pub current: SecretInput,
+    pub change: Option<Change>,
     pub draft: TextEdit,
     /// Who the next invite is for.
     pub guest_name: TextEdit,
@@ -156,6 +162,8 @@ impl Screen {
             relay: TextEdit::default(),
             passphrase: SecretInput::empty().single_line(),
             repeated: SecretInput::empty().single_line(),
+            current: SecretInput::empty().single_line(),
+            change: None,
             draft: TextEdit::default(),
             guest_name: TextEdit::default(),
             contact_name: TextEdit::default(),
@@ -237,7 +245,9 @@ impl Screen {
             renew(&mut self.recording, backend.draft()),
             renew(&mut self.playing, backend.playing()),
             renew(&mut self.tor_missing, backend.is_tor_missing()),
+            renew(&mut self.change, backend.change()),
         ];
+        self.changed();
         if !changed.contains(&true) {
             return false;
         }
@@ -278,17 +288,6 @@ impl Screen {
         self.show(Panel::Chat);
         self.hush();
         self.look();
-    }
-
-    /// Runs an action, and shows what went wrong. What the person typed stays.
-    pub(crate) fn attempt<T>(
-        &mut self,
-        action: impl FnOnce(&mut dyn Backend) -> Result<T, String>,
-    ) -> Option<T> {
-        let backend = self.backend.as_mut()?;
-        action(backend.as_mut())
-            .map_err(|problem| self.problem = Some(problem))
-            .ok()
     }
 }
 

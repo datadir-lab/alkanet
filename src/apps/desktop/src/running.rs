@@ -4,6 +4,7 @@
 //! Runs the private account, and a second one if there is a public address. See ADR-0038.
 
 use crate::errors::explain;
+use crate::passphrase::Passphrase;
 use crate::pictures::Pictures;
 use crate::saved::{self, Opened, Store};
 use crate::voice::Voices;
@@ -25,14 +26,15 @@ pub type Hosted = Device<SignalSessions>;
 
 pub struct Running {
     pub(crate) private: Hosted,
-    public: Option<Hosted>,
+    pub(crate) public: Option<Hosted>,
     /// Starts a client in the background.
     host: Box<dyn Fn(Client<SignalSessions>, Store) -> Hosted>,
-    /// Where the public account is saved.
-    store: Store,
+    /// Where the public account is saved. The passphrase changes there, for both accounts.
+    pub(crate) store: Store,
     tor: Arc<Tor>,
     pub(crate) pictures: Pictures,
     pub(crate) voices: Voices,
+    pub(crate) passphrase: Passphrase,
     /// What was erased, and is still looked at, with its bytes.
     pub(crate) opened: Option<(ChatId, Message, Arc<[u8]>)>,
 }
@@ -41,6 +43,7 @@ impl Running {
     pub fn start(opened: Opened, tor: Arc<Tor>, equipment: Equipment, changed: &Changed) -> Self {
         let pictures = Pictures::start(equipment.helper, Arc::clone(changed));
         let voices = Voices::new(equipment.sounds, Arc::clone(changed));
+        let passphrase = Passphrase::new(Arc::clone(changed));
         let changed = Arc::clone(changed);
         let used = Arc::clone(&tor);
         let host = move |client, store| {
@@ -63,16 +66,9 @@ impl Running {
             tor,
             pictures,
             voices,
+            passphrase,
             opened: None,
         }
-    }
-
-    pub(crate) fn of(&self, account: Account) -> Result<&Hosted, String> {
-        match account {
-            Account::Private => Some(&self.private),
-            Account::Public => self.public.as_ref(),
-        }
-        .ok_or_else(|| explain(CommandError::UnknownContact))
     }
 }
 
