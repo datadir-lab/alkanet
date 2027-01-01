@@ -31,6 +31,7 @@ mod parts;
 mod pictures;
 mod posting;
 mod public;
+mod scan_code;
 mod screen;
 mod searching;
 mod sharing;

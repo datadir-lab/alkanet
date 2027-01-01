@@ -85,3 +85,20 @@ fn a_code_that_was_sent_in_the_chat_is_refused() {
     assert!(ana.problem().contains("proves nothing"));
     assert_eq!(checked(&ana), None);
 }
+
+/// Over a video call a picture is as easy to copy as the digits, so only people together see one.
+#[test]
+fn the_code_to_scan_is_shown_only_together() {
+    let (mut ana, mut ben) = ana_and_ben();
+    wait_for_both(&mut ana, &mut ben);
+    start(&mut ana, "together");
+    assert!(ana.runtime.find("scan-code").is_some(), "a picture to scan");
+    assert!(ana.runtime.find("own-code").is_some(), "and the digits");
+    ana.press("done");
+    start(&mut ana, "call");
+    assert!(
+        ana.runtime.find("scan-code").is_none(),
+        "no picture in a call"
+    );
+    assert!(ana.runtime.find("own-code").is_some());
+}
