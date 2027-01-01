@@ -5,6 +5,7 @@
 //!
 //! One network starts, all tests run on it, and it is stopped, also when a test fails.
 
+mod calls;
 mod chats;
 mod killed;
 mod measurements;
@@ -23,6 +24,7 @@ macro_rules! test {
 }
 
 const TOGETHER: &[Test] = &[
+    test!(calls::a_call_crosses_tor_and_reports_its_delay),
     test!(chats::two_people_talk_and_each_mailbox_has_its_own_circuit),
     test!(chats::messages_wait_while_tor_is_off),
     test!(chats::two_people_talk_with_the_command_line_client),

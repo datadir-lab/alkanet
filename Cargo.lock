@@ -2818,6 +2818,7 @@ dependencies = [
 name = "tor-tests"
 version = "0.0.0"
 dependencies = [
+ "alkanet-crypto-core",
  "alkanet-crypto-signal",
  "alkanet-messaging-core",
  "alkanet-messaging-disk",
