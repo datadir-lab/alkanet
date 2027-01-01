@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Runs one call over a connection that the app opened through Tor (ADR-0062). One thread sends a frame every
+//! Runs one call over a connection that the app opened through Tor (ADR-0069). One thread sends a frame every
 //! 20 ms, with sound or silence, always of one size. Another plays what arrives. Either ends the call for both.
 
 use alkanet_calls_core::{FRAME_MS, FrameReceiver, FrameSender, Pacer, Refused, WIRE_FRAME};

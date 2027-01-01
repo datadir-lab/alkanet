@@ -16,11 +16,13 @@ mod envelope;
 mod event;
 mod forwarded;
 mod life;
+mod lists;
 mod newer;
 mod once;
 mod padding;
-mod piece;
+mod pieces;
 mod place;
+mod portrait;
 
 pub use about::{About, MAX_REACTION};
 pub use bytes::{FormatError, Reader, Writer};
@@ -29,4 +31,6 @@ pub use event::{
     Body, Event, EventId, MAX_INVITE, MAX_NAME, MAX_PARTS, MAX_PIECE, MAX_TEXT, Media,
 };
 pub use life::Life;
+pub use lists::{Known, Lists};
 pub use place::{Place, Position};
+pub use portrait::MAX_PORTRAIT;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Voice calls, see ADR-0062. A call shows above the messages, and the microphone sign shows while it is on.
+//! Voice calls, see ADR-0069. A call shows above the messages, and the microphone sign shows while it is on.
 
 use crate::chat_id::ChatId;
 use crate::chats::Chat;

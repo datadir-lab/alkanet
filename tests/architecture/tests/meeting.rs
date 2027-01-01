@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Enforces ADR-0036, ADR-0037 and ADR-0038.
+//! Enforces ADR-0036, ADR-0037, ADR-0038, ADR-0040, ADR-0054 and ADR-0062.
 
 use architecture_tests::boundary::missing_tests;
 use architecture_tests::source::files;
@@ -86,4 +86,20 @@ fn pictures_are_read_when_needed() {
     ];
     let missing = missing_tests(&files("src", ".rs"), &required);
     assert!(missing.is_empty(), "ADR-0054: src lacks {missing:?}");
+}
+
+#[test]
+fn attacks_with_pictures_of_people_are_tested() {
+    let required = [
+        "a_new_own_picture_is_given_only_to_whom_we_choose",
+        "a_stranger_cannot_get_our_picture",
+        "pictures_from_people_who_were_not_accepted_are_dropped",
+        "we_can_see_who_has_which_picture",
+        "a_picture_that_was_taken_back_does_not_return_with_a_late_message",
+        "the_private_picture_is_never_given_to_the_public_account",
+        "a_picture_from_a_contact_is_checked_before_it_is_shown",
+        "nothing_hidden_in_a_profile_picture_is_sent",
+    ];
+    let missing = missing_tests(&files("src", ".rs"), &required);
+    assert!(missing.is_empty(), "ADR-0062: src lacks {missing:?}");
 }

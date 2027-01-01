@@ -174,6 +174,14 @@ impl Someone {
             .expect("memory can be read")
     }
 
+    /// The picture that a contact gave us, read as an app reads it.
+    pub fn bytes_of_picture(&self, of: Identity) -> Option<Vec<u8>> {
+        let reading = self.client.picture_of(of)?;
+        reading
+            .join(&mut self.pieces.clone())
+            .expect("memory can be read")
+    }
+
     /// Changes what is saved while the app is closed.
     ///
     /// # Panics

@@ -6,7 +6,7 @@
 use crate::chats::{Chat, ago};
 use crate::finding;
 use crate::locking::lock_button;
-use crate::parts::{accent, avatar, heading, quiet_button, round_button};
+use crate::parts::{accent, heading, quiet_button, round_button};
 use crate::screen::{Panel, Screen};
 use crate::signs::{CLOSE, MUTED, PIN, PLUS, SEARCH, sign};
 use crate::{tr, tr_count};
@@ -20,7 +20,8 @@ const WIDTH: f32 = 280.0;
 pub fn view(screen: &Screen, theme: &Theme) -> El {
     let draw = |index, chat: &Chat| {
         let is_open = screen.panel == Panel::Chat && screen.open == Some(chat.with);
-        contact(index, chat, (is_open, screen.habits), theme)
+        let face = screen.face_of(chat, 42.0);
+        contact(index, chat, (is_open, screen.habits), face, theme)
     };
     let list = if screen.finding.is_open {
         finding::view(screen, draw, theme)
@@ -74,7 +75,7 @@ fn header(screen: &Screen, theme: &Theme) -> El {
         .focusable(true)
         .radius(18.0)
         .on_press(Screen::open_me)
-        .child(avatar(&screen.me, 0, 36.0));
+        .child(screen.own_face(crate::chat_id::Account::Private, 36.0));
     let new = round_button("new-chat", &PLUS, tr!("side.new"), theme)
         .on_press(|screen: &mut Screen| screen.show(Panel::New));
     let find = if screen.finding.is_open {
@@ -96,7 +97,13 @@ fn header(screen: &Screen, theme: &Theme) -> El {
         .child(new)
 }
 
-fn contact(index: usize, chat: &Chat, (open, habits): (bool, Habits), theme: &Theme) -> El {
+fn contact(
+    index: usize,
+    chat: &Chat,
+    (open, habits): (bool, Habits),
+    face: El,
+    theme: &Theme,
+) -> El {
     let with = chat.with;
     row()
         .key(format!("contact-{index}"))
@@ -115,7 +122,7 @@ fn contact(index: usize, chat: &Chat, (open, habits): (bool, Habits), theme: &Th
             Color::TRANSPARENT
         })
         .on_press(move |screen: &mut Screen| screen.show_chat(with))
-        .child(avatar(chat.title(), chat.color(), 42.0))
+        .child(face)
         .child(summary(chat, habits, theme))
 }
 

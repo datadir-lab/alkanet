@@ -40,7 +40,12 @@ impl<S: Sessions> Client<S> {
             Ok((_, event)) => {
                 self.unsaved.mark(Part::Session(owner));
                 match Event::decode(&event) {
-                    Ok(event) => self.unpack(address, owner, event, &mut moment),
+                    Ok(event) => {
+                        if let Some(lists) = event.lists {
+                            self.heard_lists(owner, lists, &mut moment);
+                        }
+                        self.unpack(address, owner, event, &mut moment);
+                    }
                     Err(_) => self.unreadable(Some(owner)),
                 }
             }
@@ -108,6 +113,23 @@ impl<S: Sessions> Client<S> {
         }
     }
 
+    /// Pieces of pictures and voices, calls, and pictures of the author. Gives back any other body.
+    fn about_the_chat(
+        &mut self,
+        from: Identity,
+        body: Body,
+        at: u64,
+        moment: &mut Moment<'_>,
+    ) -> Option<Body> {
+        match Piece::read(body, at) {
+            Ok(piece) => self.piece_arrived(from, piece, moment),
+            Err(Body::Call(signal)) => self.signalled(from, &signal, at, moment.now),
+            Err(Body::Portrait(picture)) => self.portrait_arrived(from, picture, at),
+            Err(body) => return Some(body),
+        }
+        None
+    }
+
     pub(crate) fn happened(
         &mut self,
         address: Address,
@@ -133,15 +155,13 @@ impl<S: Sessions> Client<S> {
         if !contact.seen.insert(event.id) {
             return;
         }
-        let body = match Piece::read(body, event.at) {
-            Ok(piece) => return self.piece_arrived(from, piece, moment),
-            Err(body) => body,
+        let Some(body) = self.about_the_chat(from, body, event.at, moment) else {
+            return;
         };
         let (text, answers) = match body {
             Body::Delivered(ids) => return self.confirmed(from, ids),
             Body::Timer(life) => return self.wished(from, life, event.at),
             Body::Name(name) => return self.renamed(from, &name, event.at),
-            Body::Call(signal) => return self.signalled(from, &signal, event.at, moment.now),
             Body::Suggest {
                 number,
                 name,
@@ -159,6 +179,8 @@ impl<S: Sessions> Client<S> {
             Body::Hello { .. }
             | Body::Account(_)
             | Body::Piece { .. }
+            | Body::Call(_)
+            | Body::Portrait(_)
             | Body::Brief { .. }
             | Body::Once(_)
             | Body::Forwarded(_) => {

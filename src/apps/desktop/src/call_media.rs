@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! The sound of a running call (ADR-0062). It joins the relay only through Tor, and the microphone is on only
+//! The sound of a running call (ADR-0069). It joins the relay only through Tor, and the microphone is on only
 //! while the call runs and its line exists.
 
 use crate::running::Hosted;

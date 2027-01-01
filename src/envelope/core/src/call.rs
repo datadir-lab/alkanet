@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Messages about a call (ADR-0062). They travel in the chat like any other event, so nothing about a call leaves
+//! Messages about a call (ADR-0069). They travel in the chat like any other event, so nothing about a call leaves
 //! the chat before the other side answers.
 
 use crate::bytes::FormatError;
 use crate::event::Body;
 use alloc::vec::Vec;
 
-pub const CALL: u8 = 19;
+pub const CALL: u8 = 20;
 
 /// The longest message about a call. An offer is the longest, with 81 bytes.
 const MAX_CALL: usize = 128;

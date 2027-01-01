@@ -10,6 +10,7 @@ fn event(body: Body) -> Event {
     Event {
         id: EventId([1; 16]),
         at: 1_766_700_000_000,
+        lists: None,
         body,
     }
 }
@@ -36,7 +37,7 @@ fn with_fallback(version: u8, kind: u8, fallback: &str, content: &[u8]) -> Vec<u
         .fixed(&[1; 16])
         .number(5)
         .byte(kind);
-    padding::pad(&event.sized(fallback.as_bytes()).sized(content).finish()).unwrap()
+    padding::pad(&event.sized(fallback.as_bytes()).sized(content).finish(), 0).unwrap()
 }
 
 fn raw(version: u8, kind: u8, content: &[u8]) -> Vec<u8> {
@@ -105,7 +106,7 @@ fn rejects_what_it_should() {
     let hidden_fallback = with_fallback(1, 1, "hidden", b"hi");
     let named = [&[0; 19][..], &[1, b'a', 0, 0, 0, 0]].concat();
     for (bytes, error) in [
-        (raw(2, 1, b"hi"), FormatError::UnknownVersion(2)),
+        (raw(3, 1, b"hi"), FormatError::UnknownVersion(3)),
         (raw(1, 1, &[0xFF]), FormatError::Invalid),
         (hidden_fallback, FormatError::Invalid),
         (raw(1, 2, &[0; 15]), FormatError::WrongLength),
@@ -150,6 +151,7 @@ fn what_is_said_about_a_message_has_limits() {
     let event = Event {
         id: EventId([1; 16]),
         at: 5,
+        lists: None,
         body: long,
     };
     assert_eq!(event.encode(), Err(FormatError::TooLarge));
@@ -162,4 +164,17 @@ fn a_call_message_is_short_and_never_empty() {
     assert_eq!(long, Err(FormatError::TooLarge));
     let empty = event(Body::Call(alloc::vec::Vec::new())).encode();
     assert_eq!(empty, Err(FormatError::Invalid));
+}
+
+#[test]
+fn a_call_message_looks_like_a_short_text_to_a_relay() {
+    let offer = event(Body::Call([1; 81].to_vec()))
+        .encode()
+        .expect("it encodes");
+    let text = event(Body::Text("See you at the gate".into())).encode();
+    assert_eq!(offer.len(), text.expect("it encodes").len());
+    assert_eq!(
+        Event::decode(&offer).map(|event| event.body),
+        Ok(Body::Call([1; 81].to_vec()))
+    );
 }

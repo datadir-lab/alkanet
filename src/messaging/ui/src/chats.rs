@@ -8,7 +8,7 @@ use crate::checking::Checked;
 use crate::screen::{Attention, Panel, Screen};
 use crate::{tr, tr_count};
 use alkanet_messaging_core::{
-    Doubt, Label, Labels, Message, Obstacle, Phase, Standing, Suggestion, Wishes,
+    Doubt, Given, Label, Labels, Line, Message, Obstacle, Phase, Standing, Suggestion, Wishes,
 };
 use alkanet_routes_core::Mode;
 use std::cmp::Reverse;
@@ -36,6 +36,10 @@ pub struct Chat {
     pub mode: Mode,
     /// The name that we told them, empty for none, or `None` if we do not know.
     pub told: Option<String>,
+    /// Which of our pictures they have (ADR-0062).
+    pub given_picture: Given,
+    /// When they gave us the picture that we keep, or `None`.
+    pub portrait: Option<u64>,
     /// The contact who introduced them.
     pub introduced_by: Option<ChatId>,
     /// People whom they want us to meet.
@@ -50,6 +54,20 @@ pub struct Chat {
     /// How long messages stay.
     pub wishes: Wishes,
     pub obstacle: Option<Obstacle>,
+    /// News about their account, shown between the messages.
+    pub lines: Vec<Line>,
+    pub devices: Devices,
+}
+
+/// What we know is missing about a contact's list of devices.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Devices {
+    #[default]
+    Known,
+    /// They named a newer list than we have, and we wait for it.
+    Awaited,
+    /// Their list is so old that only their main device is written to.
+    Old,
 }
 
 impl Chat {

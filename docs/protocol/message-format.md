@@ -1,4 +1,4 @@
-# Message format, version 1
+# Message format, versions 1 and 2
 
 Numbers are big-endian. "Sized" means a 4-byte length followed by that many bytes. Whatever does not match
 exactly is rejected. The reference is `src/envelope/core`, and its `tests/vectors.rs` holds examples.
@@ -9,12 +9,19 @@ Seen only by members of a chat.
 
 | Field | Bytes |
 |---|---|
-| Version, `1` | 1 |
+| Version, `1` or `2` | 1 |
 | Event ID, random | 16 |
 | Time in milliseconds since 1970, set by the sender | 8 |
+| Version 2 only: the term and list number that the author knows of the reader's account | 8 + 8 |
+| Version 2 only: the term and list number of the author's own newest list | 8 + 8 |
 | Kind | 1 |
 | Fallback text for versions that do not know the kind. Empty for the kinds below | sized |
 | Content | sized |
+
+Version 2 is written to contacts whose account the author knows. Version 1 is written before that, and both
+are read. A reader who sees that the author knows an older list of theirs sends its proof again (kind 5), at most
+once a day per contact. A newer number of the author's own list only makes the reader wait for that proof: a
+number alone never changes what anyone knows. Versions before 2 reject version 2 events.
 
 | Kind | Content |
 |---|---|
@@ -34,14 +41,15 @@ Seen only by members of a chat.
 | 16, disappearing message | How long it stays (1 byte, 1 to 3), its kind (1 byte, only 1, 9, 10, 11, 17 or 18), then the content of that kind |
 | 17, opens once | Kind (1 byte, only 9 or 10), then the content of that kind. It can be inside a disappearing message, and nothing else can be inside it |
 | 18, forwarded | Kind (1 byte, only 1, 9 or 10), then the content of that kind. The author did not write it, and does not say who did. It can be inside a disappearing message |
-| 19, call | An offer, answer or hang-up of a call, 1 to 128 bytes, see below. Older versions ignore it |
+| 19, picture of the author | A JPEG, 0 to 60,000 bytes, for this contact only. Empty to ask them to forget it. Ignored if a newer one is known. Always padded to 65,536 bytes, and never inside 16, 17 or 18 (ADR-0062) |
+| 20, call | An offer, answer or hang-up of a call, 1 to 128 bytes, see below. Older versions ignore it |
 
 A text is a place if it is `geo:`, the degrees north, a comma and the degrees east, both with exactly five decimals and
 "-" for south and west. One line with a name can be before it. Anything else is an ordinary text.
 
 A call message starts with its kind and the call ID (16 random bytes). An offer (`1`) then has the caller's secret (32)
 and the meeting token for the relay (32); an answer (`2`) has the other side's secret (32); a hang-up (`3`) has nothing
-more. Only an accepted contact who is allowed to call can ring, and nothing is sent back for ringing (ADR-0062). The
+more. Only an accepted contact who is allowed to call can ring, and nothing is sent back for ringing (ADR-0069). The
 reference is `src/calls/core`.
 
 A picture is shown under its own ID, and one "delivered" with this ID confirms all of it. Pieces that contradict earlier

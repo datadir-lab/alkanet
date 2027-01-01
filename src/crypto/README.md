@@ -17,7 +17,7 @@ The only place with cryptographic code. Everything else uses the interface in `c
 - `Vault`: seals what is saved, with a separate key for each `Drawer`.
 - `adapters/vault`: `PassphraseVault`, which a passphrase opens.
 - `FrameSealer`, `FrameOpener` and `Side`: the frames of one call. `adapters/calls` has them, with one key for each
-  direction ([ADR-0062](../../docs/adr/0062-calls-go-through-tor-with-a-constant-size.md)).
+  direction ([ADR-0069](../../docs/adr/0069-calls-go-through-tor-with-a-constant-size.md)).
 - `Random` and `Moment`: randomness and time, passed in so that simulations can be repeated.
 
 ## Rules

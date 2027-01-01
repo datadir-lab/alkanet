@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! The route of a call (ADR-0062): only through Tor to the relay's onion address, whatever the mode of the chat.
+//! The route of a call (ADR-0069): only through Tor to the relay's onion address, whatever the mode of the chat.
 //! Without it, the call does not start. It never moves to a weaker route (ADR-0013).
 
 use crate::mode::Mode;

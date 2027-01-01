@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Two lines talk over a connection in memory (ADR-0062). A checksum stands in for the keys.
+//! Two lines talk over a connection in memory (ADR-0069). A checksum stands in for the keys.
 
 use alkanet_calls_core::WIRE_FRAME;
 use alkanet_calls_line::{Connection, Line, Microphone, Speaker};

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Voice calls of this device, see ADR-0062. They start only while Tor runs.
+//! Voice calls of this device, see ADR-0069. They start only while Tor runs.
 
 use crate::errors::explain;
 use crate::running::Running;

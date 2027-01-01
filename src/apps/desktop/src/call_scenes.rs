@@ -4,9 +4,10 @@
 //! Calls with pretended people, for pictures: `--snap call.png --scene call-running`.
 
 use crate::pretended::{Pretended, chat_id};
-use crate::scenes::chat;
+use crate::pretended_calls::Calls;
+use crate::scenes::{chat, entered};
 use alkanet_messaging_core::Phase;
-use alkanet_messaging_ui::{Backend, Panel, Refusal, Screen, Start};
+use alkanet_messaging_ui::{Panel, Screen};
 
 pub fn incoming(screen: &mut Screen) {
     calls(screen, Some(Phase::Ringing));
@@ -34,17 +35,13 @@ pub fn switch(screen: &mut Screen) {
 
 /// Calls with Ana are allowed, and her call rings or runs.
 fn calls(screen: &mut Screen, call: Option<Phase>) {
-    let connect = Box::new(move |_: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
-        let calls = true;
-        Ok(Box::new(Pretended {
-            calls,
+    entered(screen, move || Pretended {
+        calls: Calls {
+            allowed: true,
             call,
-            tor_runs: call.is_some(),
-            ..Pretended::default()
-        }))
+        },
+        ..Pretended::default()
     });
-    *screen = Screen::new(connect, true, 12);
-    let _ = screen.enter();
     screen.open = Some(chat_id(1));
     screen.refresh();
 }

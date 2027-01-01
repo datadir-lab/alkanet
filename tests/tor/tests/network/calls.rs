@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Enforces ADR-0062 with the real Tor: both sides of a call reach the relay at its onion address, each on its own
+//! Enforces ADR-0069 with the real Tor: both sides of a call reach the relay at its onion address, each on its own
 //! lane, and frames of one size cross it. A measurement: it runs only with `--ignored`, and prints how long a frame
 //! takes from one side to the other.
 

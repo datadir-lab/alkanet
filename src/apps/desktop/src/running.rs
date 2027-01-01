@@ -38,7 +38,7 @@ pub struct Running {
     pub(crate) passphrase: Passphrase,
     /// What was erased, and is still looked at, with its bytes.
     pub(crate) opened: Option<(ChatId, Message, Arc<[u8]>)>,
-    call: CallSound,
+    pub(crate) call: CallSound,
 }
 
 impl Running {
@@ -78,15 +78,7 @@ impl Running {
 
 impl Backend for Running {
     fn chats(&self) -> Vec<Chat> {
-        let public = self.public.as_ref();
-        let of_public = public.map_or_default(accounts::names);
-        let mut chats = accounts::chats(&self.private, Account::Private, &of_public);
-        if let Some(public) = public {
-            let of_private = accounts::names(&self.private);
-            chats.extend(accounts::chats(public, Account::Public, &of_private));
-        }
-        self.call.follow(&self.private, public);
-        chats
+        self.all_chats()
     }
 
     fn name(&self, account: Account) -> String {
@@ -238,6 +230,10 @@ impl Backend for Running {
         told.map_err(explain)
     }
 
+    fn give_picture(&mut self, with: ChatId, is_given: bool) -> Result<(), String> {
+        self.give_face(with, is_given)
+    }
+
     fn introduce(&mut self, pair: [(ChatId, &str); 2]) -> Result<(), String> {
         let account = pair[0].0.account;
         if pair[1].0.account != account {
@@ -270,12 +266,17 @@ impl Backend for Running {
 
     fn set_receipts(&mut self, with: ChatId, allowed: bool) -> Result<(), String> {
         let device = self.of(with.account)?;
-        let changed = device.act(|client, _| client.set_receipts(with.with, allowed));
-        changed.map_err(explain)
+        (device.act(|client, _| client.set_receipts(with.with, allowed))).map_err(explain)
     }
 
     fn is_tor_missing(&self) -> bool {
         !self.tor.is_running()
+    }
+
+    fn unblock(&mut self, contact: ChatId) -> Result<(), String> {
+        let device = self.of(contact.account)?;
+        let unblocked = device.act(|client, moment| client.unblock(contact.with, moment.now));
+        unblocked.map_err(explain)
     }
 
     fn forget(&mut self, contact: ChatId) -> Result<(), String> {
@@ -283,8 +284,7 @@ impl Backend for Running {
         self.voices.forget(contact);
         self.opened.take_if(|(chat, _, _)| *chat == contact);
         let device = self.of(contact.account)?;
-        let forgotten = device.act(|client, _| client.forget(contact.with));
-        forgotten.map_err(explain)
+        (device.act(|client, _| client.forget(contact.with))).map_err(explain)
     }
 
     fn problem(&self) -> Option<String> {

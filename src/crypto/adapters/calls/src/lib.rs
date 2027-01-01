@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! The keys of one call, see ADR-0062. HKDF-SHA256 (RFC 5869) turns the two secrets from the chat into one key
+//! The keys of one call, see ADR-0069. HKDF-SHA256 (RFC 5869) turns the two secrets from the chat into one key
 //! for each direction, and AES-256-GCM-SIV (RFC 8452) seals each frame with its counter as the nonce. If a
 //! counter were ever used twice, GCM-SIV shows only that two frames were equal.
 

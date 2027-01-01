@@ -3,6 +3,7 @@
 
 //! The main area: a conversation, or a page about something else.
 
+use crate::chats::Chat;
 use crate::parts::{note, problem, round_button};
 use crate::screen::{Panel, Screen};
 use crate::signs::BACK;
@@ -10,6 +11,7 @@ use crate::{
     about, changing, chat, checking, forms, forwarding, introducing, invites, new_chat, opening,
     pictures, public, sharing, telling, tr,
 };
+use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::Standing;
 use rune::tok::Theme;
 use rune::{El, ScrollSpec, col, row};
@@ -46,17 +48,11 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
         (Panel::SendPicture(to) | Panel::Place(to), Some(chat)) if *to == chat.with => {
             sharing::before_sending(body, screen, &chat.name, theme)
         }
-        (Panel::Picture(id), Some(chat)) => {
-            let message = chat.messages.iter().find(|message| message.id == *id);
-            let Some(message) = message else {
-                return chat::view(area, screen, chat, theme);
-            };
-            let area = area.child(bar(screen, theme));
-            return pictures::large(area, screen, message, theme);
-        }
+        (Panel::Picture(id), Some(chat)) => return picture(area, screen, chat, *id, theme),
         (Panel::Once, Some(chat)) => return opening::view(area, screen, chat, theme),
         (Panel::Delete, Some(chat)) => forms::delete(body, chat, theme),
         (Panel::Direct, Some(chat)) => forms::direct(body, chat, theme),
+        (Panel::Unblock, Some(chat)) => forms::unblock(body, chat, theme),
         (_, Some(chat)) if chat.standing == Standing::Requested => {
             invites::request(body, screen, chat, theme)
         }
@@ -68,6 +64,16 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
         None => body,
     };
     area.child(page(screen, body, theme))
+}
+
+/// A picture from the chat, large. The chat again if the picture is gone.
+fn picture(area: El, screen: &Screen, chat: &Chat, id: EventId, theme: &Theme) -> El {
+    let message = chat.messages.iter().find(|message| message.id == id);
+    let Some(message) = message else {
+        return chat::view(area, screen, chat, theme);
+    };
+    let area = area.child(bar(screen, theme));
+    pictures::large(area, screen, message, theme)
 }
 
 /// With an arrow that leads back, always at the same place.

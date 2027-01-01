@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! What a relay does with calls (ADR-0062).
+//! What a relay does with calls (ADR-0069).
 
 use alkanet_relays_core::{
     CALL_FRAME, CallLimits, Joined, Leg, MEET_WAIT, Meetings, Refusal, Token,

@@ -2,7 +2,7 @@
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
 //! A whole call through the real relay, with the real keys: speech goes one way, silence the other, and every
-//! frame on the way has one size (ADR-0062).
+//! frame on the way has one size (ADR-0069).
 
 use alkanet_calls_line::{Connection, Line, Microphone, Speaker};
 use alkanet_crypto_calls::call_keys;

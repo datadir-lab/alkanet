@@ -7,7 +7,7 @@ use crate::errors::explain;
 use crate::running::{Hosted, Running};
 use alkanet_crypto_core::Identity;
 use alkanet_messaging_core::{CommandError, Contact};
-use alkanet_messaging_ui::{Account, Chat, ChatId, Checked, Public, Visible};
+use alkanet_messaging_ui::{Account, Chat, ChatId, Checked, Devices, Public, Visible};
 
 /// In milliseconds.
 pub const DAY: u64 = 24 * 3_600_000;
@@ -49,9 +49,19 @@ pub fn chats(device: &Hosted, account: Account, elsewhere: &[String]) -> Vec<Cha
             labels: contact.labels,
             wishes: contact.wishes,
             told: contact.told.clone(),
+            given_picture: contact.given_picture,
+            portrait: contact.portrait,
             introduced_by: contact.introduced_by.map(id),
             suggestions: contact.suggestions.clone(),
             obstacle: client.obstacle(*with),
+            lines: contact.lines.clone(),
+            devices: if contact.list_is_old(moment.now) {
+                Devices::Old
+            } else if contact.awaits_list() {
+                Devices::Awaited
+            } else {
+                Devices::Known
+            },
         };
         contacts.map(chat).collect()
     })
@@ -71,6 +81,20 @@ pub fn public(device: &Hosted) -> Option<Public> {
 }
 
 impl Running {
+    /// The chats of both accounts. The sound of a call starts and ends with it meanwhile.
+    pub(crate) fn all_chats(&self) -> Vec<Chat> {
+        let public = self.public.as_ref();
+        let of_public = public.map_or_default(names);
+        let mut all = chats(&self.private, Account::Private, &of_public);
+        if let Some(public) = public {
+            let of_private = names(&self.private);
+            all.extend(chats(public, Account::Public, &of_private));
+        }
+        self.call.follow(&self.private, public);
+        all
+    }
+
+    /// The device that holds this account.
     pub(crate) fn of(&self, account: Account) -> Result<&Hosted, String> {
         match account {
             Account::Private => Some(&self.private),

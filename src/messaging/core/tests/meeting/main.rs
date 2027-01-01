@@ -12,12 +12,14 @@ mod fading;
 mod forwarding;
 mod introducing;
 mod labels;
+mod lists;
 mod memory;
 mod notes;
 mod once;
 mod people;
 #[path = "../plain/mod.rs"]
 mod plain;
+mod portraits;
 mod pretending;
 mod public;
 mod reading;

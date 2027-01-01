@@ -113,6 +113,12 @@ pub trait Backend: Album + Calling + Changing + Locking + Noting + Opening + Voi
     /// If the contact is unknown, or not accepted.
     fn tell_name(&mut self, with: ChatId, name: &str) -> Result<(), String>;
 
+    /// Gives our picture in that account to one contact, or takes it back (ADR-0062).
+    ///
+    /// # Errors
+    /// If there is no picture, or the contact is unknown, not accepted or blocked.
+    fn give_picture(&mut self, with: ChatId, is_given: bool) -> Result<(), String>;
+
     /// Introduces two contacts, with what each is told about the other. The first one is asked first.
     ///
     /// # Errors
@@ -141,6 +147,12 @@ pub trait Backend: Album + Calling + Changing + Locking + Noting + Opening + Voi
 
     /// Whether Tor was needed, and did not answer.
     fn is_tor_missing(&self) -> bool;
+
+    /// Unblocks a chat whose account contradicted itself, after the person asked the contact in another way.
+    ///
+    /// # Errors
+    /// If the contact is unknown, or not blocked by a contradiction.
+    fn unblock(&mut self, contact: ChatId) -> Result<(), String>;
 
     /// Deletes the contact and the chat for good.
     ///

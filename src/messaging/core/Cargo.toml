@@ -12,6 +12,7 @@ alkanet-calls-core.workspace = true
 alkanet-crypto-core.workspace = true
 alkanet-envelope-core.workspace = true
 alkanet-identity-core.workspace = true
+alkanet-pictures-core.workspace = true
 alkanet-relays-core.workspace = true
 alkanet-routes-core.workspace = true
 

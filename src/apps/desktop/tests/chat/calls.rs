@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Calls through the screen. See ADR-0062.
+//! Calls through the screen. See ADR-0069.
 
 use crate::app::{App, ana_and_ben};
 use alkanet_messaging_core::{Phase, Standing};

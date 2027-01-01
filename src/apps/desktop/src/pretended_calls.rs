@@ -7,23 +7,30 @@ use crate::pretended::Pretended;
 use alkanet_messaging_core::Phase;
 use alkanet_messaging_ui::{Calling, ChatId};
 
+/// Whether calls with Ana are allowed, and her call. Pretended Tor runs only while a call rings or runs.
+#[derive(Clone, Copy, Default)]
+pub struct Calls {
+    pub allowed: bool,
+    pub call: Option<Phase>,
+}
+
 impl Calling for Pretended {
     fn allow_calls(&mut self, _: ChatId, on: bool) -> Result<(), String> {
-        self.calls = on;
+        self.calls.allowed = on;
         Ok(())
     }
 
     fn start_call(&mut self, _: ChatId) -> Result<(), String> {
-        self.call = Some(Phase::Calling);
+        self.calls.call = Some(Phase::Calling);
         Ok(())
     }
 
     fn accept_call(&mut self, _: ChatId) -> Result<(), String> {
-        self.call = Some(Phase::Running);
+        self.calls.call = Some(Phase::Running);
         Ok(())
     }
 
     fn hang_up(&mut self, _: ChatId) {
-        self.call = None;
+        self.calls.call = None;
     }
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! A call goes only through Tor, and waits rather than taking another route (ADR-0062).
+//! A call goes only through Tor, and waits rather than taking another route (ADR-0069).
 
 use alkanet_routes_core::{call_address, with_key};
 use alkanet_routes_tor::Tor;

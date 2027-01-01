@@ -10,7 +10,7 @@ Holds envelopes until their reader comes online, and joins the two sides of a ca
 - `Request` and `Response`: the protocol, for clients and other relay software.
 - `Secret`: opens a mailbox for reading.
 - `Meetings`: the calls of a relay. Two connections with the same one-time `Token` meet, and `frame` checks each
-  frame before it is copied ([ADR-0062](../../docs/adr/0062-calls-go-through-tor-with-a-constant-size.md)).
+  frame before it is copied ([ADR-0069](../../docs/adr/0069-calls-go-through-tor-with-a-constant-size.md)).
 
 ## Rules
 

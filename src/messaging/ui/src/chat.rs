@@ -4,15 +4,15 @@
 //! A conversation. What needs an answer or an action is above the messages, and everything else about the contact
 //! is one press on their name away.
 
-use crate::chats::{Chat, ago};
-use crate::parts::{avatar, note, pill, problem, warning};
-use crate::screen::Screen;
+use crate::chats::{Chat, Devices, ago};
+use crate::parts::{note, pill, problem, quiet_button, warning};
+use crate::screen::{Panel, Screen};
 use crate::signs::{NEXT, SEND, sign};
 use crate::{
     bubble, calling, checking, fading, introducing, invites, notes, pictures, sharing, voice,
 };
 use crate::{tr, tr_count};
-use alkanet_messaging_core::{Obstacle, Standing};
+use alkanet_messaging_core::{Change, Obstacle, Standing};
 use alkanet_routes_core::Mode;
 use rune::tok::{Theme, type_};
 use rune::{El, ScrollSpec, col, hairline, row, text, text_input};
@@ -22,7 +22,7 @@ const PAUSE: u64 = 60;
 
 pub fn view(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     let area = area
-        .child(header(chat, theme))
+        .child(header(chat, screen.face_of(chat, 38.0), theme))
         .child(hairline(theme.card_border));
     let area = calling::bar(area, chat, theme);
     let area = notices(area, screen, chat, theme);
@@ -48,7 +48,7 @@ pub fn view(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     }
 }
 
-fn header(chat: &Chat, theme: &Theme) -> El {
+fn header(chat: &Chat, face: El, theme: &Theme) -> El {
     let name = text(chat.name.clone())
         .key("open-name")
         .font(type_::TITLE.lh(18.0))
@@ -70,7 +70,7 @@ fn header(chat: &Chat, theme: &Theme) -> El {
         .gap(12.0)
         .center_y()
         .on_press(Screen::open_about)
-        .child(avatar(&chat.name, chat.color(), 38.0))
+        .child(face)
         .child(col().grow(1.0).min_w(0.0).gap(1.0).child(name).child(state))
         .child(sign(&NEXT, 16.0, theme.text_secondary))
 }
@@ -97,15 +97,52 @@ fn notices(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
         .then(|| ("standing", tr!("chat.blocked", name = chat.name)));
     let waiting = waiting(screen, chat).map(|reason| ("waiting", reason));
     let doubt = invites::doubt(chat).map(|doubt| ("doubt", doubt));
-    for (key, text) in [blocked, waiting, doubt].into_iter().flatten() {
+    let lists = lists(chat).map(|reason| ("lists", reason));
+    for (key, text) in [blocked, waiting, lists, doubt].into_iter().flatten() {
         notices = notices.child(warning(text).key(key));
         count += 1;
+    }
+    if chat.standing == Standing::Blocked {
+        let unblock = quiet_button("unblock", tr!("chat.unblock"), theme)
+            .on_press(|screen: &mut Screen| screen.show(Panel::Unblock));
+        notices = notices.child(row().child(unblock));
     }
     if count == 0 && chat.suggestions.is_empty() {
         return area;
     }
     area.child(introducing::suggestions(notices, chat, theme).py(10.0))
         .child(hairline(theme.card_border))
+}
+
+/// What we know is missing about the contact's devices.
+fn lists(chat: &Chat) -> Option<String> {
+    if chat.standing == Standing::Blocked {
+        None
+    } else {
+        match chat.devices {
+            Devices::Old => Some(tr!("chat.list.old", name = chat.name)),
+            Devices::Awaited => Some(tr!("chat.list.waiting", name = chat.name)),
+            Devices::Known => None,
+        }
+    }
+}
+
+/// One line in the chat about news of the contact's account.
+fn line(chat: &Chat, change: Change) -> String {
+    let name = &chat.name;
+    match change {
+        Change::MainReplaced => tr!("chat.news.main", name = name),
+        Change::PhraseReplaced => tr!("chat.news.phrase", name = name),
+        Change::Devices { added, removed: 0 } => {
+            tr_count!("chat.news.added", u64::from(added), name = name)
+        }
+        Change::Devices { added: 0, removed } => {
+            tr_count!("chat.news.removed", u64::from(removed), name = name)
+        }
+        Change::Devices { .. } => tr!("chat.news.devices", name = name),
+        Change::Conflict => tr!("chat.news.conflict", name = name),
+        Change::Unblocked => tr!("chat.news.unblocked", name = name),
+    }
 }
 
 /// Why messages do not move, if we know that they cannot.
@@ -136,7 +173,11 @@ fn messages(screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     let mut before = None;
     let pictures = chat.messages.iter().filter(|one| bubble::is_picture(one));
     let mut older = pictures.count().saturating_sub(pictures::NEWEST);
+    let mut lines = chat.lines.iter().peekable();
     for (index, message) in chat.messages.iter().enumerate() {
+        let earlier = std::iter::from_fn(|| lines.next_if(|news| news.at <= message.at));
+        let earlier = earlier.map(|news| pill(line(chat, news.change), theme).key("news"));
+        messages = earlier.fold(messages, El::child);
         let age = chat.age(message);
         if before.is_none_or(|before: u64| before.saturating_sub(age) >= PAUSE) {
             messages = messages.child(pill(ago(age), theme));
@@ -158,6 +199,12 @@ fn messages(screen: &Screen, chat: &Chat, theme: &Theme) -> El {
             messages = messages.child(notes::menu(chat, message, theme));
         }
     }
+    let later = lines.map(|news| pill(line(chat, news.change), theme).key("news"));
+    ending(later.fold(messages, El::child), chat, theme)
+}
+
+/// What comes after the last message.
+fn ending(mut messages: El, chat: &Chat, theme: &Theme) -> El {
     if chat.standing == Standing::Unconfirmed {
         let waiting = if chat.asked {
             tr!("public.waiting", name = chat.name)

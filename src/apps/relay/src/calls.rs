@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Calls at this relay (ADR-0062). Two connections with the same token meet, and then each copies the sealed
+//! Calls at this relay (ADR-0069). Two connections with the same token meet, and then each copies the sealed
 //! frames of its side to the other. Nothing about a call is logged.
 
 use alkanet_relays_core::{CALL_FRAME, Joined, Leg, MEET_WAIT, Meetings, Refusal, Response, Token};

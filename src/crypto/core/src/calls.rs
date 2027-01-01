@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Keys of one call, see ADR-0062. Each direction has its own key, and a frame counter makes every nonce new.
+//! Keys of one call, see ADR-0069. Each direction has its own key, and a frame counter makes every nonce new.
 
 use crate::CryptoError;
 use alloc::vec::Vec;

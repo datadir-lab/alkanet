@@ -202,7 +202,7 @@ fn tick(changed: Changed) -> Sender<()> {
 /// At most half a second waits for the call, so that a slow moment does not delay all the rest.
 const CALL_QUEUE: usize = RATE / 2;
 
-/// The microphone during an accepted call (ADR-0062). It is on while this exists.
+/// The microphone during an accepted call (ADR-0069). It is on while this exists.
 pub(crate) struct CallMicrophone {
     heard: Arc<Mutex<VecDeque<i16>>>,
     stream: AudioInputStream,
