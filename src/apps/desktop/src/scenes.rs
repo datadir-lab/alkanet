@@ -4,6 +4,7 @@
 //! Screens with pretended people, for pictures: `--snap screen.png --scene chat`.
 
 use crate::pretended::{Pretended, chat_id, suggested};
+use crate::pretended_notes::keychain;
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::Way;
 use alkanet_messaging_ui::words::WORDS;
@@ -160,6 +161,11 @@ pub const SCENES: &[Scene] = &[
         WORDS.set_locale(longer.unwrap_or_default());
     }),
     ("locked", |screen| pretend(screen, true)),
+    ("keychain-off", keychain::off),
+    ("keychain-on", keychain::on),
+    ("keychain-missing", keychain::missing),
+    ("keychain-ask", keychain::ask),
+    ("keychain-failed", keychain::failed),
     ("request", |screen| {
         chat(screen);
         screen.open = Some(chat_id(4));
@@ -224,7 +230,7 @@ pub const SCENES: &[Scene] = &[
     }),
 ];
 
-fn pretend(screen: &mut Screen, locked: bool) {
+pub fn pretend(screen: &mut Screen, locked: bool) {
     *screen = pretended(locked, false);
 }
 
