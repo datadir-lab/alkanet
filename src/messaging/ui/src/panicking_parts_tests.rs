@@ -4,8 +4,10 @@
 //! The rest of the backend that fails a test as soon as anything asks it for something, except for the time.
 
 use super::panicking::Panicking;
+use crate::backend::Refusal;
 use crate::changing::{Change, Changing};
 use crate::chat_id::ChatId;
+use crate::keychain::{SystemUnlock, Unlocking};
 use crate::locking::Locking;
 use crate::opening::Opening;
 use crate::sound::{Draft, Line, Playing, Speed, Voice};
@@ -88,6 +90,20 @@ impl Voice for Panicking {
     }
 
     fn set_speed(&mut self, _: Speed) {
+        unreachable!("the practice used the backend")
+    }
+}
+
+impl Unlocking for Panicking {
+    fn system_unlock(&self) -> SystemUnlock {
+        unreachable!("the practice used the backend")
+    }
+
+    fn turn_on_system_unlock(&mut self, _: &str) -> Result<(), Refusal> {
+        unreachable!("the practice used the backend")
+    }
+
+    fn turn_off_system_unlock(&mut self) -> Result<(), String> {
         unreachable!("the practice used the backend")
     }
 }
