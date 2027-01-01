@@ -12,7 +12,7 @@ use rune::SecretInput;
 use std::path::Path;
 
 /// A name, and how to get from an empty screen to the scene.
-type Scene = (&'static str, fn(&mut Screen));
+pub type Scene = (&'static str, fn(&mut Screen));
 
 pub const SCENES: &[Scene] = &[
     ("chat", chat),

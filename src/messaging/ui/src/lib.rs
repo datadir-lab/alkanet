@@ -51,7 +51,7 @@ pub use checking::Checked;
 pub use finding::Finding;
 pub use inputs::Input;
 pub use invites::Unused;
-pub use locking::Locking;
+pub use locking::{Hiding, Locking};
 pub use noting::{Noting, Purpose};
 pub use opening::{Once, Opening};
 pub use pictures::{Album, Look, Size};

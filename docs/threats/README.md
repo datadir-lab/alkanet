@@ -60,7 +60,7 @@ side: it holds everything the attacker would have. Passing tests are not a secur
 | T41 | Use a phrase that leaked earlier | It can be replaced. Contacts who know the new one never follow the old one. At worst, it blocks the chat | Rules tested: `a_replaced_phrase_never_takes_the_account_back` |
 | T42 | Use a leaked phrase before it is replaced | Contacts are warned, verified contacts must confirm, and the replaced devices say so loudly | Planned: #104 |
 | T43 | Replace the phrase from a stolen device | It needs the old phrase, not only the device | Rules tested: `a_stolen_phone_cannot_replace_the_phrase` |
-| T44 | Find the phrase in photos, the clipboard or notes | No copy button, no screenshots where the system allows it, advice to use paper | Planned: #104 |
+| T44 | Find the phrase in photos, the clipboard or notes | No copy button, no screenshots where the system allows it (T180), advice to use paper | Planned: #104 |
 | T45 | Guess the phrase | 128 random bits. People cannot choose their own words | Planned: #104 |
 | T46 | Read a contact backup on a relay | Encrypted with a key from the phrase, and without running sessions | Planned: #105 |
 
@@ -171,9 +171,10 @@ From [first contact in practice](../research/13-first-contact.md).
 | T153 | Find keys and chats in the memory of a locked app | They are dropped at once, and not after the last request | Tested: `keys_leave_the_memory_while_a_request_is_on_its_way`, `a_locked_app_shows_and_keeps_nothing` |
 | T154 | Read messages in the list over someone's shoulder | The list can leave them out | Tested: `the_list_can_leave_out_what_was_written` |
 | T155 | Add a device or see the recovery phrase on an unlocked device | Both do not exist yet. They need the passphrase again | Planned: #103 |
-| T156 | Photograph the screen, or record it with another program | None on computers yet | Not solved: the app cannot stop a camera, or a program with the rights of the person |
+| T156 | Photograph the screen, or record it with another program | Screenshots and screen sharing leave the window out on Windows and macOS (T180) | Not solved: the app cannot stop a camera, a program with the rights of the person, macOS 15 or later, or Linux |
 | T157 | Read parts of keys from freed or swapped memory | Keys are not overwritten everywhere | Not solved: the system can keep old copies, so a locked app protects less than a computer that is switched off |
 | T159 | Pretend to be another contact by copying their picture | Our name for them, the check and the ring in the colour of their identity stay around the picture (ADR-0062) | Not solved: a picture that was encoded again cannot be told from the original |
+| T180 | Take a screenshot, record the screen or share it, also by the system (Windows Recall) | The window is left out on Windows and macOS from the start, until the person allows it; the app says that a camera still sees it | Tested: `the_window_is_hidden_from_screenshots_before_it_is_shown`, `a_locked_app_hides_the_window_again`, `screenshots_can_be_allowed`, `older_choices_keep_the_window_out_of_screenshots` |
 | T166 | Open the chats with an old copy of the key file and a passphrase that was changed | Every chat gets a new key, and the chats move to a new database. Old blocks on the disk survive (ADR-0059) | Tested: `an_old_key_file_opens_nothing_after_a_new_passphrase`, `a_power_failure_during_a_change_keeps_everything_under_one_passphrase` |
 
 ## Groups
