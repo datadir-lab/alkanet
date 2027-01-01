@@ -24,7 +24,6 @@ macro_rules! test {
 }
 
 const TOGETHER: &[Test] = &[
-    test!(calls::a_call_crosses_tor_and_reports_its_delay),
     test!(chats::two_people_talk_and_each_mailbox_has_its_own_circuit),
     test!(chats::messages_wait_while_tor_is_off),
     test!(chats::two_people_talk_with_the_command_line_client),
@@ -35,7 +34,10 @@ const TOGETHER: &[Test] = &[
 ];
 
 /// Measurements, not checks. They run instead of the tests, and only with `--ignored`.
-const MEASUREMENTS: &[Test] = &[test!(measurements::looking_into_mailboxes_through_tor)];
+const MEASUREMENTS: &[Test] = &[
+    test!(measurements::looking_into_mailboxes_through_tor),
+    test!(calls::a_call_crosses_tor_and_reports_its_delay),
+];
 
 /// Looks at all connections, so it runs while the others are still open.
 const AFTERWARDS: &[Test] = &[test!(safety::nothing_left_this_computer)];
