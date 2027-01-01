@@ -14,8 +14,9 @@ use test_support::network::Conditions;
 /// Time between changes that cross, so that the clocks of their authors differ.
 const LATER: Duration = Duration::from_secs(60);
 
-/// S5. One side removes Dan. On the other, Dan adds Eve and writes. After healing, neither is a member and
-/// neither reads what is sent then.
+/// S5. One side removes Dan. On the other, Dan adds Eve and makes her a moderator, Eve removes Cai, and
+/// both write. After healing, Dan and Eve are not members, Cai is, nothing they did during the split counts,
+/// and neither reads what is sent then.
 ///
 /// # Errors
 /// If the candidate breaks the rule.
@@ -32,7 +33,11 @@ pub fn s5<C: Candidate>(seed: u64, conditions: Conditions) -> Outcome {
     world.split(&[&[ANA, BEN], &[CAI, DAN, EVE]]);
     world.change(&[DAN], &Action::Add(EVE));
     world.settle()?;
+    world.change(&[DAN], &Action::Promote(EVE, Role::Moderator));
+    world.settle()?;
+    world.change(&[EVE], &Action::Remove(CAI));
     world.write(DAN, "Dan during the split");
+    world.write(EVE, "Eve during the split");
     world.settle()?;
     world.pass(LATER);
     world.change(&[ANA], &Action::Remove(DAN));
@@ -43,10 +48,17 @@ pub fn s5<C: Candidate>(seed: u64, conditions: Conditions) -> Outcome {
     world.write(CAI, "Cai after the split");
     world.settle()?;
     outside(&world, &[DAN, EVE], &[ANA, BEN, CAI, DAN, EVE])?;
+    let members = world.agree(&[ANA, BEN, CAI])?;
+    ensure(members.contains_key(&CAI), || {
+        format!("a removal by someone Dan let in counted: {members:?}")
+    })?;
     let after = ["Ana after the split", "Cai after the split"];
+    let split = ["Dan during the split", "Eve during the split"];
     reads(&world, DAN, &[], &after)?;
     reads(&world, EVE, &[], &after)?;
-    reads(&world, CAI, &after, &["Dan during the split"])
+    reads(&world, ANA, &["Cai after the split"], &split)?;
+    reads(&world, BEN, &after, &split)?;
+    reads(&world, CAI, &after, &split)
 }
 
 /// S6. Two pairs of owners remove one of each other at the same time. Both are removed, and their other

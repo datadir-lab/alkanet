@@ -44,7 +44,9 @@ These rules follow "strong removal" of p2panda.
    list. Clocks and timestamps count for nothing.
 2. A demotion counts as a removal of the higher role.
 3. After a split, removal wins. Every change by a removed person that the removal had not seen is void.
-   This includes adds, promotions, removals and texts written during the split.
+   This includes adds, promotions, removals and texts written during the split. It carries over: a change
+   or text by someone whose role came only from void changes is void too, for example one by a person whom
+   the removed person let in during the split.
 4. Two people who remove each other at the same time are both removed. Their other unseen changes are void.
 5. A removal and a promotion of the same person at the same time: the person is removed.
 6. A removal and a re-add at the same time: the person stays removed. Only an add that has seen the removal
@@ -62,6 +64,9 @@ Details that the rules above leave open, as the model in `tests/groups` decides 
 - A removal is void when a removal of one of its signers had not seen it, unless that removal removes one of
   its own signers in return (rule 4). Three or more people who remove each other in a circle all keep their
   place. This is rare, and every device decides it the same way.
+- A change counts only if its signers hold the role it needs in the state made of the earlier changes
+  that count. This is checked again until no more removals drop out, and every device reaches the same
+  result.
 - Texts are not part of the graph of changes, so a member who does not get a text can still check every
   later change.
 

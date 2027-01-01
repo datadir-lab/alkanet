@@ -15,6 +15,8 @@ pub(crate) struct Resolved {
     pub roles: Roles,
     /// The removals and demotions that count.
     pub removals: Vec<Removal>,
+    /// Every change that counts.
+    pub valid: BTreeSet<Id>,
 }
 
 /// How a model turns a graph of changes into members.
@@ -40,31 +42,31 @@ impl Rules for Strong {
             .into_iter()
             .filter_map(|id| Removal::of(id, &graph.get(id).change))
             .collect();
-        let removals: Vec<Removal> = all
+        let mut removals: Vec<Removal> = all
             .iter()
             .filter(|removal| !all.iter().any(|other| voids_removal(graph, other, removal)))
             .cloned()
             .collect();
-        let mut roles = Roles::new();
-        for id in graph.order(set) {
-            let node = graph.get(id);
-            let hit = |removal: &Removal| change_is_hit(graph, removal, id);
-            if Removal::of(id, &node.change).is_none() && removals.iter().any(hit) {
-                continue;
+        // A removal by someone whose role came only from void changes is void too, and that can make
+        // more changes count again. Removals only ever drop out, so this ends.
+        loop {
+            let valid = counting(graph, set, &removals);
+            let before = removals.len();
+            removals.retain(|removal| valid.contains(&removal.id));
+            if removals.len() == before {
+                let roles = fold(graph, &valid, &removals);
+                return Resolved {
+                    roles,
+                    removals,
+                    valid,
+                };
             }
-            if Removal::of(id, &node.change).is_some()
-                && !removals.iter().any(|removal| removal.id == id)
-            {
-                continue;
-            }
-            apply(&mut roles, graph, &removals, id);
         }
-        Resolved { roles, removals }
     }
 
     fn text_counts(graph: &Graph, resolved: &Resolved, text: &Change, past: &BTreeSet<Id>) -> bool {
         let id = text.id();
-        !resolved.removals.iter().any(|removal| {
+        let hit = resolved.removals.iter().any(|removal| {
             let had_seen_text = graph.closure(&[removal.id]).is_some_and(|before| {
                 before
                     .iter()
@@ -74,8 +76,48 @@ impl Rules for Strong {
                 && removal.left.is_none()
                 && !had_seen_text
                 && !past.contains(&removal.id)
-        })
+        });
+        let counted: BTreeSet<Id> = past.intersection(&resolved.valid).copied().collect();
+        let author_was_in = fold(graph, &counted, &resolved.removals).contains_key(&text.author());
+        !hit && author_was_in
     }
+}
+
+/// The changes in `set` that count, given the removals that count (rules 3 to 6 and 10).
+///
+/// A change counts if no removal voids it, and if its signers hold the role it needs in the state made of
+/// the changes before it that count. So a change by someone a removed person let in is void as well.
+fn counting(graph: &Graph, set: &BTreeSet<Id>, removals: &[Removal]) -> BTreeSet<Id> {
+    let mut valid = BTreeSet::new();
+    for id in graph.order(set) {
+        let node = graph.get(id);
+        let voided = if Removal::of(id, &node.change).is_some() {
+            !removals.iter().any(|removal| removal.id == id)
+        } else {
+            removals
+                .iter()
+                .any(|removal| change_is_hit(graph, removal, id))
+        };
+        if voided {
+            continue;
+        }
+        let before: BTreeSet<Id> = node.past.intersection(&valid).copied().collect();
+        let roles = fold(graph, &before, removals);
+        let holds = |person: &Person| roles.get(person).is_some_and(|role| *role >= node.needed);
+        if matches!(node.change.body, Body::Create) || node.change.signers.iter().all(holds) {
+            valid.insert(id);
+        }
+    }
+    valid
+}
+
+/// The roles after the changes in `valid`, in an order every device shares.
+fn fold(graph: &Graph, valid: &BTreeSet<Id>, removals: &[Removal]) -> Roles {
+    let mut roles = Roles::new();
+    for id in graph.order(valid) {
+        apply(&mut roles, graph, removals, id);
+    }
+    roles
 }
 
 /// True if `removal` voids `id`: it takes a role that a signer needed, and neither had seen the other.
