@@ -85,3 +85,9 @@ A test keeps this list complete.
 | [0054](0054-pictures-are-read-when-needed.md) | Pictures are read when they are needed | Accepted |
 | [0055](0055-the-picture-decoder-is-locked-in-on-linux.md) | The picture decoder is locked in on Linux | Accepted |
 | [0056](0056-small-groups-send-one-copy-to-each-member.md) | Small groups send one copy to each member | Accepted |
+| [0057](0057-looks-slow-down-while-a-mailbox-is-empty.md) | Looks slow down while a mailbox is empty | Accepted |
+| [0058](0058-the-picture-decoder-is-locked-in-on-macos.md) | The picture decoder is locked in on macOS | Accepted |
+| [0059](0059-a-new-passphrase-gives-every-chat-a-new-key.md) | A new passphrase gives every chat a new key | Accepted |
+| [0060](0060-a-hung-test-program-is-stopped-and-named.md) | A hung test program is stopped and named | Accepted |
+| [0061](0061-the-picture-decoder-is-locked-in-on-windows.md) | The picture decoder is locked in on Windows | Accepted |
+| [0062](0062-we-choose-who-sees-our-picture.md) | We choose who sees our picture | Accepted |

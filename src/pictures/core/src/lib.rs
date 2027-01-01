@@ -9,8 +9,10 @@ extern crate alloc;
 
 mod origin;
 mod pixels;
+mod portrait;
 mod questions;
 
 pub use origin::turn_of;
 pub use pixels::{Pixels, Turn};
+pub use portrait::{PORTRAIT_BYTES, PORTRAIT_SIDE, is_portrait};
 pub use questions::{Answer, Job, Trouble};

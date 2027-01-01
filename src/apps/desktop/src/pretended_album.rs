@@ -5,7 +5,7 @@
 
 use crate::pretended::Pretended;
 use alkanet_messaging_core::Message;
-use alkanet_messaging_ui::{Album, ChatId, Look, Size};
+use alkanet_messaging_ui::{Account, Album, ChatId, Look, Size};
 use alkanet_pictures_core::Trouble;
 use std::path::Path;
 
@@ -54,7 +54,46 @@ fn garden() -> Look {
     Look::Ready(rune::Pixels::from_rgba(width, height, rgba.collect()))
 }
 
+/// A painted person instead of a photo: a head and shoulders before a coloured wall.
+fn person(wall: [i32; 3], hair: [i32; 3]) -> Look {
+    const SIDE: i32 = 128;
+    let places = (0..SIDE).flat_map(|y| (0..SIDE).map(move |x| (x, y)));
+    let byte = |value: i32| u8::try_from(value.clamp(0, 255)).unwrap_or(u8::MAX);
+    let colour = |x: i32, y: i32| {
+        if is_in((64, 150, 52), x, y) {
+            [70, 90, 140]
+        } else if is_in((64, 60, 30), x, y) {
+            if y < 44 { hair } else { [232, 190, 160] }
+        } else {
+            wall.map(|part| part - y / 4)
+        }
+    };
+    let rgba = places.flat_map(|(x, y)| {
+        let [red, green, blue] = colour(x, y).map(byte);
+        [red, green, blue, u8::MAX]
+    });
+    let side = SIDE.unsigned_abs();
+    Look::Ready(rune::Pixels::from_rgba(side, side, rgba.collect()))
+}
+
 impl Album for Pretended {
+    fn face(&self, chat: ChatId, _: u64) -> Option<Look> {
+        (chat == crate::pretended::chat_id(1))
+            .then(|| person([120, 190, 170], [60, 40, 30]))
+            .or_else(|| {
+                (chat == crate::pretended::chat_id(5))
+                    .then(|| person([230, 200, 120], [20, 20, 20]))
+            })
+    }
+
+    fn own_face(&self, _: Account) -> Option<Look> {
+        (!self.has_no_face).then(|| person([200, 170, 220], [150, 80, 40]))
+    }
+
+    fn picture_version(&self, _: Account) -> u64 {
+        2
+    }
+
     fn look(&self, _: ChatId, _: &Message, _: Size) -> Look {
         garden()
     }

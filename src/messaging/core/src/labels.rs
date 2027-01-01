@@ -49,7 +49,7 @@ impl Contact {
     pub(crate) fn write_ours(&self, writer: Writer) -> Writer {
         let writer = writer.byte(self.asked.into());
         let writer = writer.number(self.read as u64).byte(self.labels.0);
-        self.write_lists(self.wishes.write(writer))
+        self.wishes.write(writer)
     }
 
     pub(crate) fn read_ours(&mut self, value: &mut Reader<'_>) -> Result<(), FormatError> {
@@ -64,7 +64,7 @@ impl Contact {
             self.labels = Labels(value.byte()?);
         }
         self.wishes = Wishes::read(value)?;
-        self.read_lists(value)
+        Ok(())
     }
 }
 

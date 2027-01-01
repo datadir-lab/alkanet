@@ -13,6 +13,18 @@ use alloc::string::String;
 /// People read codes in groups of this many digits.
 const GROUP: usize = 5;
 
+/// What a code to scan starts with. The number is the version: a scanner refuses any other. See
+/// `docs/protocol/scan-code.md`.
+pub const SCAN_MARKER: &str = "ALKANET-CHECK-1:";
+
+/// The text of the picture that the other person scans: the marker and the digits, nothing else.
+#[must_use]
+pub fn scan_text(code: &str) -> String {
+    let mut text = String::from(SCAN_MARKER);
+    text.extend(code.chars().filter(char::is_ascii_digit));
+    text
+}
+
 /// How two people talked while they compared codes. A chat is no way to do it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Way {
@@ -42,6 +54,8 @@ pub enum Compared {
     Own,
     /// It was written in a chat, where someone in between could have written it.
     FromChat,
+    /// A scanner read something that is not a code of ours, such as a web link, or a code of another version.
+    NotACode,
 }
 
 impl<S: Sessions> Client<S> {
@@ -91,6 +105,29 @@ impl<S: Sessions> Client<S> {
             self.unsaved.mark(Part::Contact(with));
         }
         Ok(Compared::Same)
+    }
+
+    /// Compares what a scanner read from the other person's screen. Scanning counts as a check in person.
+    ///
+    /// # Errors
+    /// The same as [`Client::compare`].
+    pub fn compare_scanned(
+        &mut self,
+        with: Identity,
+        scanned: &str,
+        at: u64,
+    ) -> Result<Compared, CommandError> {
+        let code = scanned.strip_prefix(SCAN_MARKER);
+        let Some(code) =
+            code.filter(|code| !code.is_empty() && code.bytes().all(|b| b.is_ascii_digit()))
+        else {
+            return Ok(Compared::NotACode);
+        };
+        let check = Check {
+            way: Way::Together,
+            at,
+        };
+        self.compare(with, code, check)
     }
 
     /// Whether all groups of a code are in one chat, in any order and in any number of messages.

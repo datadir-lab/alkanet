@@ -6,12 +6,14 @@
 mod accounts;
 pub mod decoding;
 mod errors;
+mod faces;
 mod folder;
 mod habits;
 #[cfg(test)]
 mod language_tests;
 mod notes;
 mod opening;
+mod passphrase;
 pub mod pictures;
 #[cfg(any(test, feature = "tools"))]
 mod pretended;

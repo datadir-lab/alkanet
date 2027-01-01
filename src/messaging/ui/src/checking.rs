@@ -11,6 +11,7 @@ use crate::fields::field;
 use crate::forms::done;
 use crate::inputs::Input;
 use crate::parts::{button, heading, note, quiet_button};
+use crate::scan_code::scan_code;
 use crate::screen::{Panel, Screen};
 use crate::{tr, tr_count};
 use alkanet_messaging_core::{Compared, Standing, Way};
@@ -35,7 +36,7 @@ impl Screen {
         self.code = TextEdit::default();
         let account = self.open.map_or(Account::Private, |chat| chat.account);
         if let Some(own) = self.attempt(|backend| backend.code(account)) {
-            self.own_code = own;
+            self.set_own_code(own);
             self.show(Panel::HowToCheck);
         }
     }
@@ -69,6 +70,9 @@ impl Screen {
             }
             Compared::FromChat => {
                 tr!("code.from-chat")
+            }
+            Compared::NotACode => {
+                tr!("code.not-a-code")
             }
         };
         self.refuse(Input::Code, problem.to_owned(), tx);
@@ -128,8 +132,12 @@ pub fn check(area: El, screen: &Screen, chat: &Chat, way: Way, theme: &Theme) ->
     };
     let compare = button("compare", tr!("check.button"));
     let compare = compare.on_press(move |screen: &mut Screen, tx: &mut Tx| screen.compare(way, tx));
-    area.child(heading(tr!("check.title", name = name), theme))
-        .child(note(explanation, theme))
+    let area = area
+        .child(heading(tr!("check.title", name = name), theme))
+        .child(note(explanation, theme));
+    // Only together: over a video call, a picture is as easy to copy as anything else on the screen.
+    let picture = (way == Way::Together).then(|| scan_code(screen, name, theme));
+    area.children(picture.flatten())
         .child(note(tr!("check.own"), theme))
         .child(
             text(in_groups(&screen.own_code))

@@ -19,7 +19,9 @@ mod lists;
 mod newer;
 mod once;
 mod padding;
+mod pieces;
 mod place;
+mod portrait;
 
 pub use about::{About, MAX_REACTION};
 pub use bytes::{FormatError, Reader, Writer};
@@ -30,3 +32,4 @@ pub use event::{
 pub use life::Life;
 pub use lists::{Known, Lists};
 pub use place::{Place, Position};
+pub use portrait::MAX_PORTRAIT;
