@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Calls in a chat, from the side of someone who should not get through (ADR-0061).
+//! Calls in a chat, from the side of someone who should not get through (ADR-0062).
 
 use crate::people::{ANA, BEN, EVE, Someone, ana_and_ben, body, from_ana, meet};
 use alkanet_crypto_core::Identity;

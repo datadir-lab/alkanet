@@ -93,7 +93,7 @@ pub struct Contact {
     /// How many of the messages we have looked at.
     pub(crate) read: usize,
     pub labels: Labels,
-    /// Whether this contact may ring us, and we them. Off until the person allows it (ADR-0061).
+    /// Whether this contact may ring us, and we them. Off until the person allows it (ADR-0062).
     pub calls: bool,
     /// How long messages stay.
     pub wishes: Wishes,

@@ -1,19 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! The locked-in program still does its work, and only the work it was started for. See ADR-0055 and ADR-0058.
+//! The locked-in program still does its work, and only the work it was started for. See ADR-0055, ADR-0061
+//! and ADR-0058.
 
 use super::photo::encode;
 use super::{MOST, helper};
 use alkanet_desktop::decoding;
 use alkanet_pictures_core::{Job, Trouble};
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 use alkanet_pictures_helper::START;
-use alkanet_pictures_helper::{Kind, command};
-use std::io::Write;
+use alkanet_pictures_helper::{Kind, start};
+use std::io::{Read, Write};
+use std::path::Path;
 #[cfg(target_os = "linux")]
-use std::process::Command;
-use std::process::Stdio;
+use std::process::{Command, Stdio};
 
 #[test]
 fn the_largest_phone_photo_is_cleaned_inside_the_lock() {
@@ -39,24 +40,23 @@ fn a_program_started_to_show_cleans_nothing() {
         &encode(8, 8, |_, _| [9; 3]),
     ]
     .concat();
-    // Started as the app starts it, so that it is locked in on every system.
-    let app = std::path::Path::new(env!("CARGO_BIN_EXE_alkanet"));
-    let mut program = command(app, [decoding::ARGUMENT], Kind::Show)
-        .expect("the app can be locked in")
-        .env_clear()
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .expect("the app starts");
-    let mut input = program.stdin.take().expect("it has an input");
+    let mut program = app(Kind::Show);
+    let (mut input, mut output) = program.pipes().expect("it has pipes");
     input.write_all(&question).expect("it reads the question");
     drop(input);
-    let answer = program.wait_with_output().expect("it answers").stdout;
+    let mut answer = Vec::new();
+    output.read_to_end(&mut answer).expect("it answers");
     assert_eq!(
         Job::Clean { most: MOST }.check(&answer),
         Err(Trouble::Unknown),
         "ADR-0055: the memory limit was set for another job"
     );
+}
+
+/// The real app, started to decode a picture, as `Helper` starts it.
+fn app(kind: Kind) -> alkanet_pictures_helper::Running {
+    let program = Path::new(env!("CARGO_BIN_EXE_alkanet"));
+    start(program, &[decoding::ARGUMENT.into()], kind).expect("the app starts")
 }
 
 /// The real app, waiting for a picture: it has locked itself in, and needs little memory for that.
@@ -102,5 +102,24 @@ fn the_program_starts_with_little_memory() {
     assert!(
         line.is_some_and(|line| line.split_whitespace().filter(|n| *n == most).count() == 2),
         "ADR-0055: the memory limit is not {most}: {line:?}"
+    );
+}
+
+/// The real app in its job, without a picture: what it committed to start and check its lock stays small.
+#[cfg(windows)]
+#[test]
+fn the_program_starts_with_little_memory() {
+    let mut program = app(Kind::Clean);
+    let (input, mut output) = program.pipes().expect("it has pipes");
+    drop(input);
+    let mut answer = Vec::new();
+    output.read_to_end(&mut answer).expect("it ends");
+    let committed = program
+        .peak_memory()
+        .expect("ADR-0061: the job counts the memory");
+    println!("committed before the first picture: {committed} bytes");
+    assert!(
+        committed < START,
+        "ADR-0061: {committed} bytes before the first picture, more than {START}"
     );
 }

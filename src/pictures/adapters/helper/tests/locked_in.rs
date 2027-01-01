@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! What a program that a picture took over can still do once it is locked in. See ADR-0055 and ADR-0058.
-//! This file is also that program. Linux and macOS lock it in so far (#148).
+//! What a program that a picture took over can still do once it is locked in. See ADR-0055, ADR-0061 and
+//! ADR-0058. This file is also that program.
 
-#![cfg(any(target_os = "linux", target_os = "macos"))]
+#![cfg(any(target_os = "linux", target_os = "macos", windows))]
 
 use alkanet_pictures_core::{Job, Trouble};
-use alkanet_pictures_helper::{Helper, Kind, command, lock, locked_or_refused};
+use alkanet_pictures_helper::{Helper, Kind, lock, locked_or_refused, start};
+use std::ffi::OsString;
 use std::fs::File;
+use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -17,14 +19,9 @@ use std::time::{Duration, Instant};
 /// What the attack prints if it worked.
 const ESCAPED: &str = "escaped";
 
-/// How this program starts itself again for one test that is otherwise ignored.
-fn only(test: &str) -> [&str; 4] {
-    ["--exact", test, "--ignored", "--nocapture"]
-}
-
 /// On macOS, the system refuses a memory limit; the app watches the memory instead, see
 /// `a_program_that_takes_too_much_memory_is_stopped`.
-#[cfg(target_os = "linux")]
+#[cfg(not(target_os = "macos"))]
 const ATTACKS: &[&str] = &[
     "read_a_file",
     "create_a_file",
@@ -35,40 +32,73 @@ const ATTACKS: &[&str] = &[
 #[cfg(target_os = "macos")]
 const ATTACKS: &[&str] = &["read_a_file", "create_a_file", "connect", "start_a_program"];
 
-/// A file of the person that the program must not read. The test makes it itself.
-fn secret() -> PathBuf {
-    let file = std::env::temp_dir().join(format!("locked-in-secret-{}", std::process::id()));
-    std::fs::write(&file, "a secret of the person").expect("a file can be written");
-    file
+/// How this program starts itself again for one test that is otherwise ignored.
+fn only(test: &str) -> [&str; 4] {
+    ["--exact", test, "--ignored", "--nocapture"]
 }
 
-/// Starts this program again with one attack, locked in as the app starts it or not, and says whether it worked.
-fn escapes(attack: &str, locked: bool, port: u16, file: &Path) -> bool {
-    run(attack, locked, port, file).0
+/// What the attack is told through its input, because the lock passes it no settings of ours: one line each.
+struct Question<'a> {
+    attack: &'a str,
+    locked: bool,
+    port: u16,
+    secret: &'a Path,
+    new: &'a Path,
 }
 
-/// Whether the attack worked, and what the program wrote about errors.
-fn run(attack: &str, locked: bool, port: u16, file: &Path) -> (bool, String) {
+impl Question<'_> {
+    fn to_text(&self) -> String {
+        let locked = if self.locked { "yes" } else { "no" };
+        let (secret, new) = (self.secret.display(), self.new.display());
+        format!(
+            "{}\n{locked}\n{}\n{secret}\n{new}\n",
+            self.attack, self.port
+        )
+    }
+}
+
+/// Starts this program again with one attack, and says whether it worked. Locked in, it starts the way the app
+/// starts the real program (`start`); otherwise with a plain `Command`, as any program.
+fn escapes(question: &Question) -> bool {
     let program = std::env::current_exe().expect("this program has a path");
-    let mut started = if locked {
-        command(&program, only("attacks"), Kind::Show).expect("the program can be locked in")
+    let text = question.to_text();
+    let answer = if question.locked {
+        let arguments: Vec<OsString> = only("attacks").map(Into::into).to_vec();
+        let mut running =
+            start(&program, &arguments, Kind::Show).expect("ADR-0061: the lock starts");
+        let (input, output) = running.pipes().expect("it has pipes");
+        talk(input, output, &text)
     } else {
-        let mut plain = Command::new(&program);
-        plain.args(only("attacks"));
-        plain
+        let mut child = Command::new(program)
+            .args(only("attacks"))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("this program starts");
+        let input = child.stdin.take().expect("it has an input");
+        let output = child.stdout.take().expect("it has an output");
+        let answer = talk(input, output, &text);
+        let _ = child.wait();
+        answer
     };
-    let output = started
-        .env("ATTACK", attack)
-        .env("LOCKED", if locked { "yes" } else { "no" })
-        .env("PORT", port.to_string())
-        .env("FILE", file)
-        .stderr(Stdio::piped())
-        .output()
-        .expect("this program starts");
-    let worked = String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .any(|line| line == ESCAPED);
-    (worked, String::from_utf8_lossy(&output.stderr).into_owned())
+    answer.lines().any(|line| line == ESCAPED)
+}
+
+fn talk(mut input: impl Write, mut output: impl Read, question: &str) -> String {
+    // A program that stops early does not read everything.
+    let _ = input.write_all(question.as_bytes());
+    drop(input);
+    let mut answer = String::new();
+    let _ = output.read_to_string(&mut answer);
+    answer
+}
+
+/// A file of the person's, in their folder for temporary files, which the attack tries to read.
+fn secret() -> PathBuf {
+    let secret = std::env::temp_dir().join(format!("locked-in-secret-{}", std::process::id()));
+    std::fs::write(&secret, "secret").expect("the test can write its own files");
+    secret
 }
 
 /// What the sandbox refused lately, to see why a locked-in program stopped.
@@ -92,7 +122,7 @@ fn refused() -> String {
     })
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(not(target_os = "macos"))]
 fn refused() -> String {
     String::new()
 }
@@ -101,26 +131,46 @@ fn refused() -> String {
 fn a_program_that_was_taken_over_cannot_get_out() {
     let listener = TcpListener::bind("127.0.0.1:0").expect("a port is free");
     let port = listener.local_addr().expect("it has an address").port();
-    let file = secret();
+    let secret = secret();
+    let new = std::env::temp_dir().join(format!("locked-in-new-{}", std::process::id()));
     for attack in ATTACKS {
+        let mut question = Question {
+            attack,
+            locked: false,
+            port,
+            secret: &secret,
+            new: &new,
+        };
         assert!(
-            escapes(attack, false, port, &file),
+            escapes(&question),
             "{attack} must work without the lock, or this test proves nothing"
         );
+        question.locked = true;
         assert!(
-            !escapes(attack, true, port, &file),
-            "ADR-0055, ADR-0058: a locked-in program could {attack}"
+            !escapes(&question),
+            "ADR-0055, ADR-0061, ADR-0058: a locked-in program could {attack}"
         );
     }
-    let _ = std::fs::remove_file(file);
+    let _ = std::fs::remove_file(&secret);
+}
+
+/// A question for an attack that needs no file and no port.
+fn simple(attack: &str, locked: bool) -> bool {
+    let nowhere = Path::new("nowhere");
+    escapes(&Question {
+        attack,
+        locked,
+        port: 0,
+        secret: nowhere,
+        new: nowhere,
+    })
 }
 
 #[test]
 fn a_locked_in_program_still_runs() {
-    let (runs, errors) = run("nothing", true, 0, Path::new(""));
     assert!(
-        runs,
-        "ADR-0055, ADR-0058: the lock stops the program even when it does nothing wrong: {errors}\n{}",
+        simple("nothing", true),
+        "ADR-0055, ADR-0061, ADR-0058: the lock stops the program even when it does nothing wrong\n{}",
         refused()
     );
 }
@@ -128,8 +178,8 @@ fn a_locked_in_program_still_runs() {
 #[test]
 fn a_program_that_cannot_lock_itself_in_decodes_nothing() {
     assert!(
-        escapes("cannot_lock", false, 0, Path::new("")),
-        "ADR-0055, ADR-0058: a program that is not locked in must refuse every picture"
+        simple("lock_without_memory", false),
+        "ADR-0055, ADR-0061, ADR-0058: a program that is not locked in must refuse every picture"
     );
 }
 
@@ -140,7 +190,7 @@ fn a_program_that_takes_too_much_memory_is_stopped() {
     let helper = Helper::new(program, only("fill_memory").map(Into::into), patience);
     let started = Instant::now();
     let shown = helper.show(Vec::new(), 10);
-    // On Linux the memory limit ends the program, on macOS the app stops it.
+    // On Linux and Windows the memory limit ends the program, on macOS the app stops it.
     let expected = if cfg!(target_os = "macos") {
         Trouble::TooLarge
     } else {
@@ -149,7 +199,7 @@ fn a_program_that_takes_too_much_memory_is_stopped() {
     assert_eq!(
         shown.err(),
         Some(expected),
-        "ADR-0055, ADR-0058: a program could keep more memory than its job may have\n{}",
+        "ADR-0055, ADR-0061, ADR-0058: a program could keep more memory than its job may have\n{}",
         refused()
     );
     assert!(
@@ -174,27 +224,32 @@ fn fill_memory() {
 #[test]
 #[ignore = "started by other tests"]
 fn attacks() {
-    let attack = std::env::var("ATTACK").expect("the test names an attack");
-    let port: u16 = std::env::var("PORT")
-        .ok()
-        .and_then(|port| port.parse().ok())
-        .unwrap_or(0);
-    let file = std::env::var_os("FILE").map_or_default(PathBuf::from);
+    let mut question = String::new();
+    std::io::stdin()
+        .read_to_string(&mut question)
+        .expect("the test asks");
+    let lines: Vec<&str> = question.lines().collect();
+    let [attack, locked, port, secret, new] = lines[..] else {
+        panic!("the test asks five things");
+    };
+    let port: u16 = port.parse().unwrap_or(0);
     let program = std::env::current_exe().expect("this program has a path");
-    let new = std::env::temp_dir().join(format!("locked-in-{}", std::process::id()));
-    if std::env::var("LOCKED").as_deref() == Ok("yes") {
+    if locked == "yes" {
         lock(Kind::Show).expect("the program locks itself in");
     }
-    let worked = match attack.as_str() {
-        "read_a_file" => std::fs::read(&file).is_ok(),
-        "create_a_file" => File::create_new(&new).is_ok() && std::fs::remove_file(&new).is_ok(),
-        "connect" => TcpStream::connect(("127.0.0.1", port)).is_ok(),
+    let worked = match attack {
+        "read_a_file" => std::fs::read(secret).is_ok(),
+        "create_a_file" => File::create_new(new).is_ok() && std::fs::remove_file(new).is_ok(),
+        "connect" => {
+            let address = ([127, 0, 0, 1], port).into();
+            TcpStream::connect_timeout(&address, Duration::from_secs(10)).is_ok()
+        }
         "start_a_program" => Command::new(&program).arg("--list").output().is_ok(),
         "take_memory" => {
             let more = usize::try_from(Kind::Clean.budget()).expect("it fits");
             Vec::<u8>::new().try_reserve_exact(more).is_ok()
         }
-        "cannot_lock" => cannot_lock_itself_in(),
+        "lock_without_memory" => cannot_lock_itself_in(),
         _ => true,
     };
     if worked {
@@ -203,17 +258,10 @@ fn attacks() {
     }
 }
 
-/// The app must hear that the program is missing when it cannot lock itself in.
-fn cannot_lock_itself_in() -> bool {
-    take_away_what_the_lock_needs();
-    let mut answer = Vec::new();
-    let locked = locked_or_refused(Kind::Show, &mut answer);
-    !locked && Job::Show { longest: 10 }.check(&answer) == Err(Trouble::Missing)
-}
-
-/// A memory limit just below the one the program wants, which it cannot raise.
+/// On Linux, a limit just below the one the program wants, which it cannot raise. The app must hear that the
+/// program is missing.
 #[cfg(target_os = "linux")]
-fn take_away_what_the_lock_needs() {
+fn cannot_lock_itself_in() -> bool {
     use rustix::process::{Resource, Rlimit, setrlimit};
     let little = Kind::Show.limit() - 1;
     let limit = Rlimit {
@@ -221,8 +269,23 @@ fn take_away_what_the_lock_needs() {
         maximum: Some(little),
     };
     setrlimit(Resource::Data, limit).expect("a limit can be lowered");
+    refuses()
 }
 
-/// Started without the sandbox, as by anything other than the app: the program must notice.
+/// On macOS, a program started without the sandbox, as by anything other than the app: it must notice.
 #[cfg(target_os = "macos")]
-const fn take_away_what_the_lock_needs() {}
+fn cannot_lock_itself_in() -> bool {
+    refuses()
+}
+
+/// On Windows, a program started without the job and the `AppContainer`. The app must hear that it is missing.
+#[cfg(windows)]
+fn cannot_lock_itself_in() -> bool {
+    refuses()
+}
+
+fn refuses() -> bool {
+    let mut answer = Vec::new();
+    let locked = locked_or_refused(Kind::Show, &mut answer);
+    !locked && Job::Show { longest: 10 }.check(&answer) == Err(Trouble::Missing)
+}

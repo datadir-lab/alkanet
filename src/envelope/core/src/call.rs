@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Messages about a call (ADR-0061). They travel in the chat like any other event, so nothing about a call leaves
+//! Messages about a call (ADR-0062). They travel in the chat like any other event, so nothing about a call leaves
 //! the chat before the other side answers.
 
 use crate::bytes::FormatError;

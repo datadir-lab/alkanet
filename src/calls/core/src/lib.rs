@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Voice calls between two contacts, see ADR-0061. Only a contact who is allowed to can ring, ringing sends
+//! Voice calls between two contacts, see ADR-0062. Only a contact who is allowed to can ring, ringing sends
 //! nothing back, and every frame has one size and leaves at one pace, also in silence. No I/O, no clock and no
 //! randomness: the app passes them in (ADR-0011).
 

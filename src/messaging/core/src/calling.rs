@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Voice calls in a chat, see ADR-0061. Offers, answers and hang-ups travel as events. Only a confirmed contact
+//! Voice calls in a chat, see ADR-0062. Offers, answers and hang-ups travel as events. Only a confirmed contact
 //! for whom the person allowed calls can ring, and ringing sends nothing back.
 
 use crate::client::{Client, CommandError};

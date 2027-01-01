@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Calls at a relay, see ADR-0061. Two connections with the same one-time token meet, and the relay copies
+//! Calls at a relay, see ADR-0062. Two connections with the same one-time token meet, and the relay copies
 //! sealed frames of one size between them. It cannot read them, and it remembers no party.
 
 use crate::protocol::Refusal;

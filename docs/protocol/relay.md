@@ -75,7 +75,7 @@ An address is `host:port#key`, or `host:port,onion:port#key`. The key is a Curve
 
 ## Calls
 
-A call is two connections that bring the same meeting token (ADR-0061). The caller chose it at random and sent it
+A call is two connections that bring the same meeting token (ADR-0062). The caller chose it at random and sent it
 to the other side inside the chat. The request is encrypted like every other.
 
 1. The first side sends "join a call" and waits, at most 5 minutes. Then the relay answers "expired".

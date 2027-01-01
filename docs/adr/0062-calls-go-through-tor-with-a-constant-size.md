@@ -1,4 +1,4 @@
-# 0061. Calls go through Tor, with frames of one size at one pace
+# 0062. Calls go through Tor, with frames of one size at one pace
 
 - **Status:** Accepted
 - **Date:** 2026-12-31

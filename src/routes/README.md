@@ -11,7 +11,7 @@ Decides which route may carry a message, and lets it wait when none may.
 - `address` and `key`: which address of a relay belongs to a route, and the key of the relay. Without a key, no
   route leads there ([ADR-0027](../../docs/adr/0027-requests-to-relays-are-encrypted.md)).
 - `call_address`: the only address a call may use, the relay's onion address. `Tor::join_call` joins a call there
-  on a lane of its own ([ADR-0061](../../docs/adr/0061-calls-go-through-tor-with-a-constant-size.md)).
+  on a lane of its own ([ADR-0062](../../docs/adr/0062-calls-go-through-tor-with-a-constant-size.md)).
 - `adapters/tor`: `Tor`, for `Mode::Private`. `Tor::own` starts the program of the
   [Tor plugin](../../plugins/tor/README.md), and `Tor::new` uses one that already runs.
 - `adapters/direct`: a TCP connection for `Mode::Fast`. The relay sees the IP address.

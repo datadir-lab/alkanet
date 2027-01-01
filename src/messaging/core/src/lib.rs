@@ -43,7 +43,7 @@ mod work;
 
 pub use attachments::{Attachment, MAX_ATTACHMENT};
 pub use calling::Phase;
-pub use checking::{Check, Compared, Way};
+pub use checking::{Check, Compared, SCAN_MARKER, Way, scan_text};
 pub use client::{Client, CommandError, Obstacle, Profile};
 pub use contact::{Contact, Message, State};
 pub use fading::Wishes;

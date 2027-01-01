@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Attacks on the frames of a call, with the real keys (ADR-0061).
+//! Attacks on the frames of a call, with the real keys (ADR-0062).
 
 use alkanet_crypto_calls::{Receiving, Sending, call_keys};
 use alkanet_crypto_core::{FrameOpener, FrameSealer, Side};

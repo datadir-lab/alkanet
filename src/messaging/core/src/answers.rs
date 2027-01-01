@@ -16,7 +16,7 @@ use alkanet_routes_core::Mode;
 const RETRY_AFTER: u64 = 5_000;
 /// If the relay does not know what we want.
 const ASK_AGAIN_AFTER: u64 = 600_000;
-/// After an empty mailbox. Each further empty answer doubles the pause, up to the latest (ADR-0061).
+/// After an empty mailbox. Each further empty answer doubles the pause, up to the latest (ADR-0057).
 const LOOK_AGAIN_AFTER: u64 = 2_000;
 const LOOK_AT_LATEST_AFTER: u64 = 60_000;
 /// Up to twice as long, by chance, at every step. Looking everywhere at the same moments would show the relay
@@ -148,7 +148,7 @@ impl<S: Sessions> Client<S> {
     }
 }
 
-/// How long to wait after an empty answer: twice as long each time, up to the latest (ADR-0061).
+/// How long to wait after an empty answer: twice as long each time, up to the latest (ADR-0057).
 fn pause_after_empty(mailbox: &mut Mailbox, mode: Mode, now: u64, luck: [u8; 2]) -> u64 {
     if now < mailbox.quick_until {
         mailbox.empty_looks = 0;

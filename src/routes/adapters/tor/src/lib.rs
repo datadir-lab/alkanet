@@ -25,7 +25,7 @@ pub const USUAL_PORT: u16 = 9050;
 /// Finding an onion service can take this long.
 pub const PATIENCE: Duration = Duration::from_secs(60);
 
-/// The other side of a call can take 5 minutes to come, see ADR-0061.
+/// The other side of a call can take 5 minutes to come, see ADR-0062.
 const CALL_PATIENCE: Duration = Duration::from_secs(315);
 /// The relay's answer to a request to join a call is short.
 const MAX_CALL_ANSWER: usize = 1_024;
@@ -106,7 +106,7 @@ impl Tor {
         Ok(connection)
     }
 
-    /// Joins a call at a relay's onion service, on a lane of its own (ADR-0061). `request` is the sealed request
+    /// Joins a call at a relay's onion service, on a lane of its own (ADR-0062). `request` is the sealed request
     /// to join; the relay's sealed answer comes back with the connection, which then carries the frames.
     ///
     /// # Errors

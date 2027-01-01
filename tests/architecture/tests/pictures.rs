@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Enforces ADR-0041, ADR-0055 and ADR-0058.
+//! Enforces ADR-0041, ADR-0055, ADR-0061 and ADR-0058.
 
 use architecture_tests::boundary::missing_tests;
-use architecture_tests::source::{files, read};
+use architecture_tests::slice::internal_dependencies;
+use architecture_tests::source::{crates, files, read};
+use architecture_tests::unchecked::{KEYWORD, unexplained, uses};
+
+/// The only crate with code that the compiler does not check.
+const CAGE: &str = "src/pictures/adapters/cage";
 
 /// The only file that may decode a picture.
 const DECODING: &str = "src/apps/desktop/src/decoding.rs";
@@ -105,6 +110,89 @@ fn the_decoder_is_locked_in_on_linux() {
 }
 
 #[test]
+fn the_decoder_is_locked_in_on_windows() {
+    for (path, source) in files(".", ".rs") {
+        let caged = path.starts_with(&format!("{CAGE}/"));
+        assert!(
+            caged || !uses(&source),
+            "ADR-0061: {path} uses `{KEYWORD}`, which only {CAGE} may"
+        );
+        let lines = unexplained(&source);
+        assert!(
+            lines.is_empty(),
+            "ADR-0061: {path} lines {lines:?} need a `// SAFETY:` comment directly above, and an `allow` with a \
+             reason above that"
+        );
+    }
+    let spawn = read(&format!("{CAGE}/src/windows/spawn.rs"));
+    for attribute in [
+        "JOB_LIST",
+        "SECURITY_CAPABILITIES",
+        "HANDLE_LIST",
+        "CHILD_PROCESS_POLICY",
+    ] {
+        assert!(
+            spawn.contains(&format!(
+                "attributes.set(PROC_THREAD_ATTRIBUTE_{attribute}, "
+            )),
+            "ADR-0061: the program must be created with `{attribute}`"
+        );
+    }
+    let job = read(&format!("{CAGE}/src/windows/job.rs"));
+    for limit in [
+        "PROCESS_MEMORY",
+        "ACTIVE_PROCESS",
+        "KILL_ON_JOB_CLOSE",
+        "DIE_ON_UNHANDLED_EXCEPTION",
+    ] {
+        assert!(
+            job.contains(&format!("| JOB_OBJECT_LIMIT_{limit}"))
+                || job.contains(&format!("= JOB_OBJECT_LIMIT_{limit}")),
+            "ADR-0061: the job must set `{limit}`"
+        );
+    }
+    assert!(
+        job.contains("LimitFlags = LIMITS;") && !job.contains("BREAKAWAY"),
+        "ADR-0061: the job sets its limits, and never lets the program break away"
+    );
+    let lock = read("src/pictures/adapters/helper/src/locked.rs");
+    assert!(
+        lock.contains("return alkanet_pictures_cage::check(kind.limit());"),
+        "ADR-0061: on Windows the program must check its lock before it reads a picture"
+    );
+}
+
+#[test]
+fn the_cage_keeps_every_lint() {
+    let manifest = read(&format!("{CAGE}/Cargo.toml"));
+    let workspace = read("Cargo.toml");
+    let (_, lints) = workspace
+        .split_once("[workspace.lints.clippy]")
+        .expect("ADR-0007: the workspace has lints");
+    let lints = lints.split("\n\n").next().unwrap_or_default();
+    for lint in lints.lines().filter(|line| !line.is_empty()) {
+        assert!(
+            manifest.contains(lint),
+            "ADR-0061: the cage lacks the lint `{lint}`"
+        );
+    }
+    for lint in [
+        "unsafe_code = \"deny\"",
+        "undocumented_unsafe_blocks = \"deny\"",
+        "license.workspace = true",
+    ] {
+        assert!(manifest.contains(lint), "ADR-0061: the cage lacks `{lint}`");
+    }
+    for (folder, manifest) in crates() {
+        let uses_cage = internal_dependencies(&manifest).contains(&"alkanet-pictures-cage".into());
+        assert!(
+            !uses_cage || folder == "pictures/adapters/helper",
+            "ADR-0061: only the helper may start the cage, not src/{folder}"
+        );
+    }
+}
+
+#[test]
 fn the_decoder_is_locked_in_on_macos() {
     let sources = [
         files("src/pictures/adapters/helper", ".rs"),
@@ -122,12 +210,14 @@ fn the_decoder_is_locked_in_on_macos() {
     assert!(missing.is_empty(), "ADR-0058: {missing:?} are missing");
     let escapes = read("src/pictures/adapters/helper/tests/locked_in.rs");
     assert!(
-        escapes.contains(r#"#![cfg(any(target_os = "linux", target_os = "macos"))]"#),
+        escapes.contains(r#"#![cfg(any(target_os = "linux", target_os = "macos", windows))]"#),
         "ADR-0058: the escape test must run on macOS"
     );
     let helper = read("src/pictures/adapters/helper/src/lib.rs");
     assert!(
-        helper.contains("command(&self.program, &self.arguments, kind)"),
+        helper.contains("start(&self.program, &self.arguments, kind)")
+            && read("src/pictures/adapters/helper/src/running.rs")
+                .contains("crate::macos::sandboxed(program)?"),
         "ADR-0058: the app must start the program as the tests do"
     );
     let rules = read("src/pictures/adapters/helper/src/macos.sb");
