@@ -9,7 +9,7 @@ use crate::screen::{Panel, Screen};
 use crate::tr;
 use rune::{Env, Key, KeyEvent, Runtime, TextEdit};
 
-#[path = "panicking.rs"]
+#[path = "panicking_tests.rs"]
 mod panicking;
 
 const WIDE: (f32, f32) = (1000.0, 800.0);
