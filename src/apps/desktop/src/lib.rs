@@ -4,6 +4,7 @@
 //! Connects the chat screens to a running client.
 
 mod accounts;
+mod call_media;
 #[cfg(any(test, feature = "tools"))]
 mod call_scenes;
 mod calling;

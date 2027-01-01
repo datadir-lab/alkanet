@@ -3,6 +3,7 @@
 
 //! Runs the private account, and a second one if there is a public address. See ADR-0038.
 
+use crate::call_media::CallSound;
 use crate::errors::explain;
 use crate::passphrase::Passphrase;
 use crate::pictures::Pictures;
@@ -37,11 +38,13 @@ pub struct Running {
     pub(crate) passphrase: Passphrase,
     /// What was erased, and is still looked at, with its bytes.
     pub(crate) opened: Option<(ChatId, Message, Arc<[u8]>)>,
+    call: CallSound,
 }
 
 impl Running {
     pub fn start(opened: Opened, tor: Arc<Tor>, equipment: Equipment, changed: &Changed) -> Self {
         let pictures = Pictures::start(equipment.helper, Arc::clone(changed));
+        let call = CallSound::new(Arc::clone(&tor), equipment.sounds.clone());
         let voices = Voices::new(equipment.sounds, Arc::clone(changed));
         let passphrase = Passphrase::new(Arc::clone(changed));
         let changed = Arc::clone(changed);
@@ -68,6 +71,7 @@ impl Running {
             voices,
             passphrase,
             opened: None,
+            call,
         }
     }
 }
@@ -81,6 +85,7 @@ impl Backend for Running {
             let of_private = accounts::names(&self.private);
             chats.extend(accounts::chats(public, Account::Public, &of_private));
         }
+        self.call.follow(&self.private, public);
         chats
     }
 

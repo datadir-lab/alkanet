@@ -4,12 +4,15 @@
 //! The microphone and the loudspeaker of this device.
 
 use crate::Changed;
+use alkanet_calls_line::{Microphone as Listening, Speaker as Playing};
 use alkanet_messaging_ui::{Speed, tr};
+use alkanet_voice_core::BLOCK_SAMPLES;
 use alkanet_voice_core::{MAX_SECONDS, RATE};
 use rune::{
-    AudioClip, AudioClipPlayer, AudioInputConfig, AudioInputError, AudioInputStream,
-    AudioOutputError, AudioOutputState,
+    AudioClip, AudioClipPlayer, AudioInputConfig, AudioInputError, AudioInputStream, AudioOutput,
+    AudioOutputError, AudioOutputSpec, AudioOutputState, SampleFormat,
 };
+use std::collections::VecDeque;
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
@@ -194,6 +197,69 @@ fn tick(changed: Changed) -> Sender<()> {
         }
     });
     sender
+}
+
+/// At most half a second waits for the call, so that a slow moment does not delay all the rest.
+const CALL_QUEUE: usize = RATE / 2;
+
+/// The microphone during an accepted call (ADR-0062). It is on while this exists.
+pub(crate) struct CallMicrophone {
+    heard: Arc<Mutex<VecDeque<i16>>>,
+    stream: AudioInputStream,
+}
+
+impl CallMicrophone {
+    pub fn start(sounds: &Sounds) -> Result<Self, String> {
+        let heard = Arc::new(Mutex::new(VecDeque::new()));
+        let more = Arc::clone(&heard);
+        let config = AudioInputConfig::new(rate(), 1).on_samples(move |samples| {
+            let mut heard = more.lock().unwrap_or_else(PoisonError::into_inner);
+            heard.extend(samples.iter().copied().map(whole));
+            let extra = heard.len().saturating_sub(CALL_QUEUE);
+            heard.drain(..extra);
+        });
+        let stream = (sounds.microphone)(config).map_err(|error| match error {
+            AudioInputError::PermissionDenied(_) => tr!("voice.not-allowed").to_owned(),
+            _ => tr!("voice.no-microphone").to_owned(),
+        })?;
+        Ok(Self { heard, stream })
+    }
+}
+
+impl Listening for CallMicrophone {
+    fn take(&mut self, samples: &mut [i16; BLOCK_SAMPLES]) -> usize {
+        let mut heard = self.heard.lock().unwrap_or_else(PoisonError::into_inner);
+        let count = heard.len().min(BLOCK_SAMPLES);
+        for (sample, said) in samples.iter_mut().zip(heard.drain(..count)) {
+            *sample = said;
+        }
+        count
+    }
+}
+
+impl Drop for CallMicrophone {
+    fn drop(&mut self) {
+        self.stream.stop();
+    }
+}
+
+/// The loudspeaker during a call.
+pub(crate) struct CallSpeaker(AudioOutput);
+
+impl CallSpeaker {
+    pub fn start() -> Result<Self, String> {
+        let spec = AudioOutputSpec::new(SampleFormat::I16, rate(), 1);
+        let output = AudioOutput::open(spec).map_err(|_| tr!("voice.no-speaker").to_owned())?;
+        output.play();
+        Ok(Self(output))
+    }
+}
+
+impl Playing for CallSpeaker {
+    fn play(&mut self, samples: &[i16; BLOCK_SAMPLES]) {
+        // A full buffer means that we are behind: this block is skipped.
+        let _ = self.0.push_i16(samples);
+    }
 }
 
 #[cfg(test)]

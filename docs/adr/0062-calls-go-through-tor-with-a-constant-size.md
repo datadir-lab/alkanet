@@ -34,7 +34,8 @@ bitrate and to hide pauses.
   ([ADR-0026](0026-tor-only-to-onion-relays.md)). There is no other route for calls. If Tor or the relay does not work,
   the call does not start and the screen says why. It never moves to a weaker route
   ([ADR-0013](0013-messages-wait.md)). A faster route without Tor is a later decision, after the delay is measured.
-- **The relay.** It joins the two holders of one meeting token and copies frames both ways. It cannot read them. A token
+- **The relay.** Both sides meet at the relay of the one who is called: the caller writes there already, and the
+  offer need not name it. It joins the two holders of one meeting token and copies frames both ways. It cannot read them. A token
   works once, and expires after 5 minutes without the other side. The relay limits frame size, pace, length and the number
   of open calls, and logs no token, time or party.
 - **The sound.** The IMA ADPCM of voice messages ([ADR-0042](0042-voice-messages-have-a-constant-size.md)), 16,000

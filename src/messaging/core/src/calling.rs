@@ -8,7 +8,7 @@ use crate::client::{Client, CommandError};
 use crate::records::Part;
 use crate::who::Standing;
 use alkanet_calls_core::{CallId, Caller, Calling, RING_MS, Ringing, Running, Signal, admit};
-use alkanet_crypto_core::{Identity, Moment, Sessions};
+use alkanet_crypto_core::{Identity, Moment, Sessions, Side};
 use alkanet_envelope_core::Body;
 
 /// Where the one call of this device stands.
@@ -140,6 +140,20 @@ impl<S: Sessions> Client<S> {
         match &self.call.as_ref()?.step {
             Step::Running(running) => Some(running),
             _ => None,
+        }
+    }
+
+    /// The relay where both sides of the running call meet: that of the one who was called, which both know.
+    #[must_use]
+    pub fn meeting_relay(&self) -> Option<&str> {
+        let running = self.running_call()?;
+        let with = self.call.as_ref()?.with;
+        match running.side {
+            Side::Caller => self
+                .contacts
+                .get(&with)
+                .map(|contact| contact.destination.relay.as_str()),
+            Side::Callee => Some(self.profile.relay.as_str()),
         }
     }
 
