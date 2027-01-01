@@ -64,8 +64,12 @@ landlock = "0.4.8"
 libc = "0.2.192"
 libproc = "0.15.0"
 libcrux-ml-dsa = { version = "0.0.13", default-features = false, features = ["mldsa65"] }
+# Draws the code that the other person scans, see ADR-0031. No image or SVG output.
+qrcode = { version = "0.15.0", default-features = false }
 rand_core = "0.9.5"
 redb = "5.0.1"
+# Reads a QR code back in tests only.
+rqrr = "0.11.0"
 rustix = { version = "1.1.7", features = ["param", "process", "thread"] }
 seccompiler = "0.5.0"
 sha2 = { version = "0.11.3", default-features = false }

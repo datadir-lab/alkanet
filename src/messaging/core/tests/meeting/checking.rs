@@ -4,7 +4,7 @@
 //! Comparing codes, and everything that could make an impostor look checked. See ADR-0031.
 
 use crate::people::*;
-use alkanet_messaging_core::{Check, CommandError, Compared, Way};
+use alkanet_messaging_core::{Check, CommandError, Compared, SCAN_MARKER, Way, scan_text};
 
 const TOGETHER: Check = Check {
     way: Way::Together,
@@ -120,5 +120,75 @@ fn a_stranger_cannot_be_checked() {
     let compared = ana.client.compare(EVE, &code(&eve), TOGETHER);
     assert_eq!(compared, Err(CommandError::Unconfirmed));
     let compared = ana.client.compare(BEN, "", TOGETHER);
+    assert_eq!(compared, Err(CommandError::UnknownContact));
+}
+
+#[test]
+fn a_scanned_code_counts_as_together() {
+    let (mut ana, ben) = ana_and_ben();
+    let ana_own = scan_text(&code(&ana));
+    assert_eq!(
+        ana.client.compare_scanned(BEN, &ana_own, 3),
+        Ok(Compared::Own)
+    );
+    let theirs = scan_text(&code(&ben));
+    assert_eq!(theirs, format!("{SCAN_MARKER}{}", code(&ben)));
+    let compared = ana.client.compare_scanned(BEN, &theirs, 3);
+    assert_eq!(compared, Ok(Compared::Same));
+    let kept = Check {
+        way: Way::Together,
+        at: 3,
+    };
+    assert_eq!(ana.client.contacts()[&BEN].check, Some(kept));
+    ana.restart(|_| ());
+    assert_eq!(ana.client.contacts()[&BEN].check, Some(kept));
+}
+
+/// A web link, a Wi-Fi code or a newer version is no code, and never looks like someone in between.
+#[test]
+fn a_scan_that_is_no_code_of_ours_is_refused() {
+    let (mut ana, ben) = ana_and_ben();
+    let theirs = code(&ben);
+    let wrong = theirs.replacen(
+        &theirs[..1],
+        if theirs.starts_with('9') { "8" } else { "9" },
+        1,
+    );
+    let cases = [
+        (theirs.clone(), Compared::NotACode),
+        ("https://example.org/".to_owned(), Compared::NotACode),
+        (
+            "WIFI:S:home;T:WPA;P:secret;;".to_owned(),
+            Compared::NotACode,
+        ),
+        (format!("ALKANET-CHECK-2:{theirs}"), Compared::NotACode),
+        (format!("alkanet-check-1:{theirs}"), Compared::NotACode),
+        (format!("{SCAN_MARKER}{theirs} Ben"), Compared::NotACode),
+        (SCAN_MARKER.to_owned(), Compared::NotACode),
+        (
+            format!("{SCAN_MARKER}{}", &theirs[1..]),
+            Compared::Incomplete,
+        ),
+        (scan_text(&wrong), Compared::Different),
+    ];
+    for (scanned, expected) in cases {
+        assert_eq!(
+            ana.client.compare_scanned(BEN, &scanned, 3),
+            Ok(expected),
+            "{scanned}"
+        );
+    }
+    assert_eq!(ana.client.contacts()[&BEN].check, None);
+}
+
+#[test]
+fn a_scanned_code_from_a_chat_proves_nothing() {
+    let (mut ana, mut ben) = ana_and_ben();
+    ben.write(ANA, &code(&ben)).unwrap();
+    ana.exchange(ben.exchange(Vec::new()));
+    let compared = ana.client.compare_scanned(BEN, &scan_text(&code(&ben)), 3);
+    assert_eq!(compared, Ok(Compared::FromChat));
+    assert_eq!(ana.client.contacts()[&BEN].check, None);
+    let compared = ana.client.compare_scanned(EVE, &scan_text(&code(&ben)), 3);
     assert_eq!(compared, Err(CommandError::UnknownContact));
 }

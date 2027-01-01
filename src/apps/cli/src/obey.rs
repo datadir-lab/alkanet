@@ -106,6 +106,7 @@ fn check(
         Ok(Compared::Incomplete) => "error a code has 30 digits".to_owned(),
         Ok(Compared::Own) => "error this is your own code".to_owned(),
         Ok(Compared::FromChat) => "error a code from a chat proves nothing".to_owned(),
+        Ok(Compared::NotACode) => "error this is not a code".to_owned(),
         Err(CommandError::Unconfirmed) => {
             format!("error {name} has not answered yet, so there is nothing to compare")
         }
