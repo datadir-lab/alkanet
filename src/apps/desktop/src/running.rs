@@ -18,7 +18,7 @@ use alkanet_messaging_core::{
     Suggestion, Way,
 };
 use alkanet_messaging_driver::{Device, Surroundings};
-use alkanet_messaging_ui::{Account, Backend, Chat, ChatId, Public, Unused, Visible, Wanted, tr};
+use alkanet_messaging_ui::{Account, Backend, Chat, ChatId, Public, Unused, Wanted, tr};
 use alkanet_routes_core::Mode;
 use alkanet_routes_tor::Tor;
 use std::sync::Arc;
@@ -99,16 +99,7 @@ impl Backend for Running {
     }
 
     fn public(&self) -> Option<Public> {
-        let device = self.public.as_ref()?;
-        let open = device.act(|client, _| client.public_address())?;
-        Some(Public {
-            address: open.public.to_text(),
-            visible: match open {
-                _ if open.refused => Visible::Never,
-                _ if open.shown => Visible::Now,
-                _ => Visible::Soon,
-            },
-        })
+        self.public.as_ref().and_then(accounts::public)
     }
 
     fn open_public(&mut self, name: &str, relay: &str) -> Result<(), String> {
@@ -128,6 +119,11 @@ impl Backend for Running {
         if let Some(device) = &self.public {
             device.act(|client, _| client.close_address());
         }
+    }
+
+    fn taking_down(&self) -> usize {
+        let taking_down = |device: &Hosted| device.act(|client, _| client.taking_down());
+        self.public.as_ref().map_or(0, taking_down)
     }
 
     fn wanted(&self) -> Vec<Wanted> {

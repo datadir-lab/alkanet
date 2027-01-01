@@ -81,7 +81,7 @@ impl<S: Sessions> Client<S> {
         }
     }
 
-    /// The relay was asked to show our card, or to take it down.
+    /// The relay was asked to show our card.
     pub(crate) fn card_answered(
         &mut self,
         address: Address,
@@ -95,6 +95,10 @@ impl<S: Sessions> Client<S> {
             return;
         };
         match response {
+            // The address was given up while the card was on its way. It is shown now, so it has to come down.
+            Some(Response::Done) if listing.is_given_up() => {
+                (listing.card, listing.shown) = (None, false);
+            }
             Some(Response::Done) => self.card_shown(address),
             // The relay lost the mailbox, and the card with it.
             Some(Response::Refused(Refusal::NoAccess)) if listing.is_given_up() => {
@@ -106,6 +110,20 @@ impl<S: Sessions> Client<S> {
                 mailbox.next_look = now + ASK_AGAIN_AFTER;
             }
             _ => mailbox.next_look = now + RETRY_AFTER,
+        }
+    }
+
+    /// The relay was asked to take our card down. Only then is the mailbox of a given-up address deleted.
+    pub(crate) fn take_down_answered(
+        &mut self,
+        address: Address,
+        response: Option<&Response>,
+        now: u64,
+    ) {
+        match response {
+            // Without the mailbox, the relay has no card either.
+            Some(Response::Done | Response::Refused(Refusal::NoAccess)) => self.card_shown(address),
+            Some(_) | None => self.card_answered(address, response, now),
         }
     }
 

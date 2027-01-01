@@ -79,3 +79,10 @@ pub fn view(screen: &Screen, cx: &mut Cx<Screen>) -> El {
         start::view(screen, cx.window_size(), &theme)
     }
 }
+
+/// Puts in the new value, and returns whether it is another one.
+pub(crate) fn renew<T: PartialEq>(shown: &mut T, now: T) -> bool {
+    let is_other = *shown != now;
+    *shown = now;
+    is_other
+}
