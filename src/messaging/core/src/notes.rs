@@ -6,6 +6,7 @@
 use crate::attachments::Attachment;
 use crate::client::{Client, CommandError};
 use crate::contact::{Contact, Message, State};
+use crate::devices::outgoing_part;
 use crate::noted::Notes;
 use crate::reactions::is_sign;
 use crate::records::Part;
@@ -159,11 +160,14 @@ impl<S: Sessions> Client<S> {
     pub fn delete_message(&mut self, with: Identity, of: EventId) -> Result<(), CommandError> {
         let contact = self.contacts.get_mut(&with);
         let contact = contact.ok_or(CommandError::UnknownContact)?;
-        let ours = contact.outbox.iter().filter(|(sealed, _)| sealed.of == of);
-        for (sealed, _) in ours {
-            self.unsaved.mark(Part::Outgoing(with, sealed.number));
+        for (device, outbox) in contact.outboxes(with) {
+            let ours = outbox.iter().filter(|(sealed, _)| sealed.of == of);
+            for (sealed, _) in ours {
+                self.unsaved
+                    .mark(outgoing_part((with, device), sealed.number));
+            }
+            outbox.remove(|sealed| sealed.of == of);
         }
-        contact.outbox.remove(|sealed| sealed.of == of);
         self.erase(with, of).ok_or(CommandError::NotPossible)
     }
 

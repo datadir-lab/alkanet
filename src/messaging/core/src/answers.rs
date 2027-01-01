@@ -5,6 +5,7 @@
 
 use crate::client::Client;
 use crate::contact::{Outgoing, State};
+use crate::devices::outgoing_part;
 use crate::mailbox::Mailbox;
 use crate::records::Part;
 use alkanet_crypto_core::{Identity, Moment, Sessions};
@@ -134,7 +135,13 @@ impl<S: Sessions> Client<S> {
         response: Option<&Response>,
         now: u64,
     ) {
-        let Some(contact) = self.contacts.get_mut(&to) else {
+        let Some(chat) = self.chat_of(to) else {
+            return;
+        };
+        let Some(contact) = self.contacts.get_mut(&chat) else {
+            return;
+        };
+        let Some((outbox, next_try)) = contact.lane_mut(chat, to) else {
             return;
         };
         let state = match response {
@@ -142,26 +149,26 @@ impl<S: Sessions> Client<S> {
             Some(Response::Refused(Refusal::Expired | Refusal::Malformed)) => State::Failed,
             // Also when the mailbox is missing: its owner may not have been online yet.
             _ => {
-                contact.next_try = now + RETRY_AFTER;
+                *next_try = now + RETRY_AFTER;
                 return;
             }
         };
-        let of = contact.outbox.iter().find(|(sealed, _)| sealed.id == id);
+        let of = outbox.iter().find(|(sealed, _)| sealed.id == id);
         let Some(of) = of.map(|(sealed, _)| sealed.of) else {
             return;
         };
         // A picture without one of its pieces is worth nothing, so the others are not sent any more.
         let is_done =
             |sealed: &Outgoing| sealed.id == id || (state == State::Failed && sealed.of == of);
-        for (sealed, _) in contact.outbox.iter().filter(|(one, _)| is_done(one)) {
-            self.unsaved.mark(Part::Outgoing(to, sealed.number));
+        for (sealed, _) in outbox.iter().filter(|(one, _)| is_done(one)) {
+            self.unsaved.mark(outgoing_part((chat, to), sealed.number));
         }
-        contact.outbox.remove(is_done);
-        if contact.outbox.iter().any(|(sealed, _)| sealed.of == of) {
+        outbox.remove(is_done);
+        if outbox.iter().any(|(sealed, _)| sealed.of == of) {
             return;
         }
         if let Some(position) = contact.advance(of, state) {
-            self.unsaved.mark(Part::Message(to, position));
+            self.unsaved.mark(Part::Message(chat, position));
         }
     }
 }

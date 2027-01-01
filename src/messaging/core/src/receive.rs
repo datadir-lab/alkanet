@@ -23,7 +23,8 @@ impl<S: Sessions> Client<S> {
             Ok(envelope) if envelope.to == address => envelope.sealed,
             _ => {
                 self.spoil(address);
-                return self.unreadable(self.owner(address));
+                let owner = self.owner(address);
+                return self.unreadable(owner.and_then(|owner| self.chat_of(owner)));
             }
         };
         let Some(owner) = self.owner(address) else {
@@ -33,20 +34,22 @@ impl<S: Sessions> Client<S> {
             }
             return;
         };
+        // The session is with the device, and the chat is named after the device we met first.
+        let chat = self.chat_of(owner).unwrap_or(owner);
         match self.sessions.open(Some(owner), &sealed, moment.again()) {
             // It arrived before, and the relay did not hear that we have it.
             Err(CryptoError::Repeated) => {}
-            Err(_) => self.unreadable(Some(owner)),
+            Err(_) => self.unreadable(Some(chat)),
             Ok((_, event)) => {
                 self.unsaved.mark(Part::Session(owner));
                 match Event::decode(&event) {
                     Ok(event) => {
                         if let Some(lists) = event.lists {
-                            self.heard_lists(owner, lists, &mut moment);
+                            self.heard_lists(chat, lists, &mut moment);
                         }
-                        self.unpack(address, owner, event, &mut moment);
+                        self.unpack(address, chat, event, &mut moment);
                     }
-                    Err(_) => self.unreadable(Some(owner)),
+                    Err(_) => self.unreadable(Some(chat)),
                 }
             }
         }

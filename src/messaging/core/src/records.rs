@@ -127,6 +127,10 @@ pub enum Part {
     Notes(Identity, u64),
     /// The picture of a contact. It is kept like a piece (ADR-0054, ADR-0062).
     Portrait(Identity),
+    /// Another device of the contact of this chat.
+    Peer(Identity, Identity),
+    /// By number, in the order of the outbox of another device of the contact.
+    PeerOutgoing(Identity, Identity, u64),
 }
 
 impl Part {
@@ -150,6 +154,12 @@ impl Part {
                 Writer::new().number(position).byte(number),
             ),
             Self::Portrait(chat) => (Some(chat), PIECE, Writer::new()),
+            Self::Peer(chat, device) => (Some(chat), 14, Writer::new().fixed(&device.0)),
+            Self::PeerOutgoing(chat, device, number) => (
+                Some(chat),
+                15,
+                Writer::new().fixed(&device.0).number(number),
+            ),
         };
         let key = Writer::new().byte(kind).fixed(&name.finish()).finish();
         Place { chat, key }
@@ -173,6 +183,10 @@ impl Part {
             (PIECE, Some(chat)) if reader.is_empty() => Self::Portrait(chat),
             (PIECE, Some(chat)) => Self::Piece(chat, reader.number()?, reader.byte()?),
             (13, Some(chat)) => Self::Notes(chat, reader.number()?),
+            (14, Some(chat)) => Self::Peer(chat, Identity(reader.fixed()?)),
+            (15, Some(chat)) => {
+                Self::PeerOutgoing(chat, Identity(reader.fixed()?), reader.number()?)
+            }
             _ => return Err(FormatError::Invalid),
         };
         reader.end()?;
@@ -199,7 +213,9 @@ impl Part {
             | Self::Outgoing(chat, _)
             | Self::Notes(chat, _)
             | Self::Piece(chat, ..)
-            | Self::Portrait(chat) => Some(chat),
+            | Self::Portrait(chat)
+            | Self::Peer(chat, _)
+            | Self::PeerOutgoing(chat, ..) => Some(chat),
         }
     }
 }

@@ -234,20 +234,27 @@ impl<S: Sessions> Client<S> {
             if contact.standing(*identity) == Standing::Blocked {
                 continue;
             }
-            let relay = &contact.destination.relay;
-            let routes = leading_to(relay, routes);
-            if let Some((message, mode)) = contact.outbox.next_allowed(&routes)
-                && let (Some(host), Some(key)) = (address(relay, mode), key(relay))
-            {
-                let job = Job::Message(*identity, message.id);
-                if contact.next_try <= now && !self.is_running(job) {
+            for lane in contact.lanes(*identity) {
+                let Some(destination) = lane.destination else {
+                    continue;
+                };
+                let relay = &destination.relay;
+                let routes = leading_to(relay, routes);
+                let Some((message, mode)) = lane.outbox.next_allowed(&routes) else {
+                    continue;
+                };
+                let (Some(host), Some(key)) = (address(relay, mode), key(relay)) else {
+                    continue;
+                };
+                let job = Job::Message(lane.device, message.id);
+                if lane.next_try <= now && !self.is_running(job) {
                     let envelope = message.envelope.clone();
                     due.push(Due {
                         job,
                         mode,
                         relay: host.into(),
                         key: RelayKey(key),
-                        lane: contact.destination.address,
+                        lane: destination.address,
                         bytes: RelayRequest::Drop { envelope }.encode(),
                     });
                 }
