@@ -9,10 +9,13 @@ extern crate alloc;
 
 mod answers;
 mod attachments;
+mod between;
 mod calling;
 mod checking;
 mod client;
 mod contact;
+mod copies;
+mod devices;
 mod fading;
 mod forwarding;
 mod habits;
@@ -40,7 +43,10 @@ mod records;
 mod restoring;
 mod saving;
 mod searching;
+mod sending;
 mod telling;
+#[cfg(feature = "test-bed-devices")]
+mod test_bed;
 mod unpacking;
 mod waking;
 mod who;

@@ -8,6 +8,7 @@ mod blocked;
 mod board;
 mod calls;
 mod checking;
+mod devices;
 mod fading;
 mod forwarding;
 mod introducing;

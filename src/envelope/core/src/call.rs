@@ -8,7 +8,7 @@ use crate::bytes::FormatError;
 use crate::event::Body;
 use alloc::vec::Vec;
 
-pub const CALL: u8 = 20;
+pub const CALL: u8 = 23;
 
 /// The longest message about a call. An offer is the longest, with 81 bytes.
 const MAX_CALL: usize = 128;

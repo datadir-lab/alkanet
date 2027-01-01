@@ -137,6 +137,13 @@ impl<S: Sessions> Client<S> {
         if invite.expires_at <= moment.now {
             return Err(CommandError::Expired);
         }
+        // Only the main device signs how we met. Another device learns contacts from it.
+        let own = self
+            .own
+            .introduce(&invite.account, &invite.keys, moment.random);
+        let Some(own) = own else {
+            return Err(CommandError::NotPossible);
+        };
         let started = self.sessions.start(&invite.keys, moment.again());
         started.map_err(|_| CommandError::BadInvite)?;
         let (account, keys) = (invite.account.clone(), invite.keys.clone());
@@ -150,9 +157,6 @@ impl<S: Sessions> Client<S> {
         self.contacts.insert(owner, contact);
         self.unsaved.mark(Part::Contact(owner));
         self.unsaved.mark(Part::Session(owner));
-        let own = self
-            .own
-            .introduce(&invite.account, &invite.keys, moment.random);
         let hello = Body::Hello {
             name: tidy(names.ours),
             relay: self.profile.relay.clone(),

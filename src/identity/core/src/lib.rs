@@ -24,7 +24,7 @@ pub use card::{CARD_COUNTS_FOR, Card, Shown};
 pub use device::Device;
 pub use invite::Invite;
 pub use meeting::{Introduction, Meeting};
-pub use own::{Own, RENEW_AFTER, SavedAccount};
+pub use own::{NotAdded, Own, RENEW_AFTER, SavedAccount};
 pub use phrase::{PHRASE_WORDS, Phrase, PhraseError};
 pub use public::PublicAddress;
 pub use statement::{DeviceList, Issue, MAX_DEVICES, MAX_TERMS, Named, Proof, Term};

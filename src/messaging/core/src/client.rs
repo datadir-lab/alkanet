@@ -6,6 +6,7 @@
 use crate::attachments::Attachment;
 use crate::calling::Call;
 use crate::contact::{Contact, Message, State};
+use crate::devices::{Peer, outgoing_part};
 use crate::habits::Habits;
 use crate::mailbox::Mailbox;
 use crate::noted::Notes;
@@ -16,15 +17,15 @@ use crate::searching::Search;
 use crate::who::Standing;
 use crate::work::Running;
 use alkanet_crypto_core::{CryptoError, Identity, Moment, Sessions};
-use alkanet_envelope_core::{Body, Envelope, Event, EventId, FormatError};
+use alkanet_envelope_core::{Body, EventId, FormatError};
 use alkanet_identity_core::Own;
 use alkanet_routes_core::Mode;
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 /// How long relays may keep our messages, in milliseconds.
-const EXPIRES_AFTER: u64 = 14 * 24 * 3_600_000;
+pub(crate) const EXPIRES_AFTER: u64 = 14 * 24 * 3_600_000;
 
 /// Who we are on this device.
 #[derive(Clone, Debug)]
@@ -93,6 +94,12 @@ pub struct Client<S: Sessions> {
     pub(crate) call: Option<Call>,
     pub(crate) requests: u64,
     pub(crate) unsaved: Unsaved,
+    /// Our own other devices, see `between.rs`.
+    pub(crate) own_devices: BTreeMap<Identity, Peer>,
+    /// Devices to which we offered a session since the start.
+    pub(crate) offered: BTreeSet<Identity>,
+    /// Which own device we told about which chat since the start.
+    pub(crate) told: BTreeSet<(Identity, Identity)>,
 }
 
 impl<S: Sessions> Client<S> {
@@ -123,6 +130,9 @@ impl<S: Sessions> Client<S> {
             call: None,
             requests: 0,
             unsaved,
+            own_devices: BTreeMap::new(),
+            offered: BTreeSet::new(),
+            told: BTreeSet::new(),
         }
     }
 
@@ -225,53 +235,12 @@ impl<S: Sessions> Client<S> {
             .get_mut(&with)
             .ok_or(CommandError::UnknownContact)?;
         contact.mode = mode;
-        contact.outbox.tighten(mode);
         self.unsaved.mark(Part::Contact(with));
-        for (sealed, _) in contact.outbox.iter() {
-            self.unsaved.mark(Part::Outgoing(with, sealed.number));
+        for (device, outbox) in contact.outboxes(with) {
+            outbox.tighten(mode);
+            let waiting = outbox.iter().map(|(sealed, _)| sealed.number);
+            waiting.for_each(|number| self.unsaved.mark(outgoing_part((with, device), number)));
         }
         Ok(())
-    }
-
-    pub(crate) fn send(
-        &mut self,
-        to: Identity,
-        body: Body,
-        moment: &mut Moment<'_>,
-    ) -> Result<EventId, CommandError> {
-        self.send_part(to, None, body, moment)
-    }
-
-    /// Sends an event that belongs to the message `of`, or stands for itself.
-    pub(crate) fn send_part(
-        &mut self,
-        to: Identity,
-        of: Option<EventId>,
-        body: Body,
-        moment: &mut Moment<'_>,
-    ) -> Result<EventId, CommandError> {
-        let lists = self.lists_for(to);
-        let contact = self
-            .contacts
-            .get_mut(&to)
-            .ok_or(CommandError::UnknownContact)?;
-        contact.check_agreed()?;
-        let id = EventId(moment.bytes());
-        let event = Event {
-            id,
-            at: moment.now,
-            lists,
-            body,
-        }
-        .encode()?;
-        self.unsaved.mark(Part::Session(to));
-        let envelope = Envelope {
-            to: contact.destination.address,
-            expires_at: moment.now + EXPIRES_AFTER,
-            sealed: self.sessions.seal(to, &event, moment.again())?,
-        };
-        let number = contact.queue([id, of.unwrap_or(id)], envelope.encode()?);
-        self.unsaved.mark(Part::Outgoing(to, number));
-        Ok(id)
     }
 }

@@ -190,7 +190,9 @@ impl<S: Sessions> Client<S> {
         keys: &[u8],
         moment: &mut Moment<'_>,
     ) -> Result<(), CommandError> {
-        let introduction = self.own.introduce(account, keys, moment.random);
+        let Some(introduction) = self.own.introduce(account, keys, moment.random) else {
+            return Err(CommandError::NotPossible);
+        };
         let body = Body::Account(introduction.encode());
         self.send(with, body, moment).map(drop)
     }

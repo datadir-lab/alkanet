@@ -6,6 +6,7 @@
 use crate::about::About;
 use crate::bytes::{FormatError, Reader, Writer, utf8};
 use crate::call;
+use crate::devices::{self, Between};
 use crate::envelope::Address;
 use crate::forwarded;
 use crate::life::{self, Life};
@@ -131,6 +132,8 @@ pub enum Body {
     Call(Vec<u8>),
     /// The picture of the author, a JPEG, for this contact only. Empty if they should forget it (ADR-0062).
     Portrait(Vec<u8>),
+    /// Between the devices of accounts with more than one device.
+    Between(Box<Between>),
     /// From a newer version. The sender wrote the fallback text for this case.
     Unknown {
         fallback: String,
@@ -218,6 +221,7 @@ pub fn content(body: &Body) -> Result<(u8, Vec<u8>), FormatError> {
         Body::Forwarded(body) => forwarded::write(body)?,
         Body::Call(signal) => call::write(signal)?,
         Body::Portrait(picture) => portrait::write(picture)?,
+        Body::Between(between) => devices::write(between)?,
         Body::Unknown { .. } => return Err(FormatError::Invalid),
     })
 }
