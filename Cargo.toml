@@ -13,6 +13,7 @@ members = [
     "src/messaging/adapters/driver",
     "src/messaging/core",
     "src/messaging/ui",
+    "src/pictures/adapters/cage",
     "src/pictures/adapters/helper",
     "src/pictures/core",
     "src/relays/core",
@@ -45,6 +46,7 @@ alkanet-messaging-disk = { path = "src/messaging/adapters/disk", version = "0.0.
 alkanet-messaging-driver = { path = "src/messaging/adapters/driver", version = "0.0.0" }
 alkanet-messaging-ui = { path = "src/messaging/ui", version = "0.0.0" }
 alkanet-pictures-core = { path = "src/pictures/core", version = "0.0.0" }
+alkanet-pictures-cage = { path = "src/pictures/adapters/cage", version = "0.0.0" }
 alkanet-pictures-helper = { path = "src/pictures/adapters/helper", version = "0.0.0" }
 alkanet-voice-core = { path = "src/voice/core", version = "0.0.0" }
 alkanet-relays-core = { path = "src/relays/core", version = "0.0.0" }
@@ -62,11 +64,27 @@ landlock = "0.4.8"
 libc = "0.2.192"
 libproc = "0.15.0"
 libcrux-ml-dsa = { version = "0.0.13", default-features = false, features = ["mldsa65"] }
+# Draws the code that the other person scans, see ADR-0031. No image or SVG output.
+qrcode = { version = "0.15.0", default-features = false }
 rand_core = "0.9.5"
 redb = "5.0.1"
+# Reads a QR code back in tests only.
+rqrr = "0.11.0"
 rustix = { version = "1.1.7", features = ["param", "process", "thread"] }
 seccompiler = "0.5.0"
 sha2 = { version = "0.11.3", default-features = false }
+# Only for the system calls that lock in the picture decoder on Windows, see ADR-0061.
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Security_Isolation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_JobObjects",
+    "Win32_System_StationsAndDesktops",
+    "Win32_System_Threading",
+] }
 zeroize = "1.9.2"
 
 # Signal's library, release v0.110.0, see ADR-0016.
@@ -83,7 +101,7 @@ version = "0.1.0"
 # The UI, see ADR-0018. Default features include developer tools and an HTTP client.
 [workspace.dependencies.rune]
 git = "https://github.com/anomalyco/rune"
-rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+rev = "ae786f0708d751a2661feaac485dbd256d47ff4d"
 version = "0.0.1"
 default-features = false
 features = [
@@ -105,20 +123,20 @@ features = [
 # Language files, see ADR-0034. From the same commit as Rune.
 [workspace.dependencies.rune-i18n]
 git = "https://github.com/anomalyco/rune"
-rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+rev = "ae786f0708d751a2661feaac485dbd256d47ff4d"
 version = "0.1.0"
 default-features = false
 
 # Decoders for pictures, see ADR-0041. They only run in a program of their own.
 [workspace.dependencies.rune-codecs]
 git = "https://github.com/anomalyco/rune"
-rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+rev = "ae786f0708d751a2661feaac485dbd256d47ff4d"
 version = "0.1.0"
 default-features = false
 
 [workspace.dependencies.rune-jpeg]
 git = "https://github.com/anomalyco/rune"
-rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+rev = "ae786f0708d751a2661feaac485dbd256d47ff4d"
 version = "0.1.0"
 default-features = false
 
