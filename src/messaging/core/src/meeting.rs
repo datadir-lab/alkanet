@@ -5,14 +5,25 @@
 
 use crate::client::{Client, CommandError};
 use crate::contact::{Contact, Destination};
+use crate::lists::Change;
 use crate::names::tidy;
 use crate::records::Part;
 use crate::who::{NOBODY, Who};
 use alkanet_crypto_core::{Identity, Moment, PublicKey, Sessions};
 use alkanet_envelope_core::{Address, Body};
-use alkanet_identity_core::{Account, Introduction, Meeting, Refused};
+use alkanet_identity_core::{Account, Introduction, Meeting, News, Refused};
 use alloc::string::String;
 use alloc::vec::Vec;
+
+/// What a contact's proof told us.
+enum Learned {
+    /// The first account in a chat from before there were accounts.
+    Earlier,
+    /// The account that the invite named.
+    First,
+    /// News about an account that we knew.
+    News(News),
+}
 
 /// The first message from someone.
 pub struct Hello {
@@ -127,16 +138,28 @@ impl<S: Sessions> Client<S> {
     pub(crate) fn account_shown(&mut self, from: Identity, shown: &[u8], moment: &mut Moment<'_>) {
         let result = self.learn_account(from, shown, moment.now);
         self.unsaved.mark(Part::Contact(from));
+        let line = match &result {
+            Ok(Learned::News(news)) => Change::from_news(news),
+            Err(Refused::Conflict) => Some(Change::Conflict),
+            _ => None,
+        };
+        if let Some((contact, change)) = self.contacts.get_mut(&from).zip(line) {
+            contact.add_line(moment.now, change);
+        }
         match result {
             Err(Refused::Invalid) => self.unreadable(Some(from)),
             // They may have shown it before our app knew accounts. Ours may be new to them as well.
-            Ok(true) => drop(self.show_account(from, &NOBODY, &[], moment)),
+            Ok(Learned::Earlier) => drop(self.show_account(from, &NOBODY, &[], moment)),
             _ => {}
         }
     }
 
-    /// Returns whether this chat is from before there were accounts, and this is the first one shown.
-    fn learn_account(&mut self, from: Identity, shown: &[u8], now: u64) -> Result<bool, Refused> {
+    fn learn_account(
+        &mut self,
+        from: Identity,
+        shown: &[u8],
+        now: u64,
+    ) -> Result<Learned, Refused> {
         let shown = Introduction::decode(shown).map_err(|_| Refused::Invalid)?;
         let id = shown.proof.account().ok_or(Refused::Invalid)?;
         if self.is_known(id, from) {
@@ -146,14 +169,18 @@ impl<S: Sessions> Client<S> {
         if let Who::Known(account) = &mut contact.who {
             return account
                 .learn(shown.proof, now, &self.sessions)
-                .map(|_| false);
+                .map(Learned::News);
         }
         let meeting = contact.who.meeting(self.own.id(), from);
         let meeting = meeting.ok_or(Refused::Invalid)?;
         let account = shown.check(&meeting, now, &self.sessions)?;
         let earlier = matches!(contact.who, Who::Earlier);
         contact.who = Who::Known(account);
-        Ok(earlier)
+        Ok(if earlier {
+            Learned::Earlier
+        } else {
+            Learned::First
+        })
     }
 
     pub(crate) fn show_account(

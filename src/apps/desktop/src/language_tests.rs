@@ -5,7 +5,7 @@
 //! code. See ADR-0034.
 
 use crate::pretended::Pretended;
-use crate::scenes::SCENES;
+use crate::scenes_capture::all;
 use alkanet_envelope_core::Place;
 use alkanet_messaging_ui::words::WORDS;
 use alkanet_messaging_ui::{Backend, Screen, view};
@@ -56,7 +56,7 @@ fn every_text_on_every_screen_can_be_translated() {
     WORDS.set_locale(pretended);
     let of_people = of_people();
     let mut seen = 0;
-    for (name, scene) in SCENES {
+    for (name, scene) in all() {
         for element in screen_for(*scene, (920.0, 2000.0)).elements() {
             for text in [element.text, element.label].into_iter().flatten() {
                 let is_translated = text.starts_with('[') && text.ends_with(']');

@@ -40,7 +40,12 @@ impl<S: Sessions> Client<S> {
             Ok((_, event)) => {
                 self.unsaved.mark(Part::Session(owner));
                 match Event::decode(&event) {
-                    Ok(event) => self.unpack(address, owner, event, &mut moment),
+                    Ok(event) => {
+                        if let Some(lists) = event.lists {
+                            self.heard_lists(owner, lists, &mut moment);
+                        }
+                        self.unpack(address, owner, event, &mut moment);
+                    }
                     Err(_) => self.unreadable(Some(owner)),
                 }
             }

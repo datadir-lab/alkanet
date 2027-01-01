@@ -74,11 +74,11 @@ impl<S: Sessions> Client<S> {
         for contact in client.contacts.values_mut() {
             contact.read = contact.read.min(contact.messages.len());
         }
-        if account.is_some() {
-            client.saved();
-        } else {
-            client.show_new_account(&mut moment)?;
+        match account {
+            Some(_) => client.saved(),
+            None => client.show_new_account(&mut moment)?,
         }
+        client.renew(&mut moment);
         Ok(Some(client))
     }
 
@@ -176,7 +176,7 @@ impl Contact {
         let writer = writer.sized(self.request.as_deref().unwrap_or_default());
         let writer = self.receipts.write(Check::write(self.check, writer));
         let writer = self.write_introductions(self.write_told(writer));
-        self.write_portraits(self.write_ours(writer))
+        self.write_lists(self.write_portraits(self.write_ours(writer)))
     }
 
     fn read(value: &mut Reader<'_>) -> Result<Self, FormatError> {
@@ -205,6 +205,7 @@ impl Contact {
         contact.read_introductions(value)?;
         contact.read_ours(value)?;
         contact.read_portraits(value)?;
+        contact.read_lists(value)?;
         Ok(contact)
     }
 

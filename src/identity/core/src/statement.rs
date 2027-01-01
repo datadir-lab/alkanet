@@ -5,7 +5,7 @@
 
 use crate::device::Device;
 use alkanet_crypto_core::{Identity, PublicKey, Random, Signer, Verifier};
-use alkanet_envelope_core::{FormatError, Reader, Writer};
+use alkanet_envelope_core::{FormatError, Known, Reader, Writer};
 use alloc::vec::Vec;
 
 const VERSION: u8 = 1;
@@ -193,6 +193,15 @@ impl Proof {
     #[must_use]
     pub fn account(&self) -> Option<&PublicKey> {
         self.terms.first().map(|term| &term.recovery)
+    }
+
+    /// Which list this is, as events name it.
+    #[must_use]
+    pub const fn known(&self) -> Known {
+        Known {
+            term: self.list.issue.term,
+            number: self.list.issue.number,
+        }
     }
 
     #[must_use]

@@ -9,6 +9,7 @@ fn event(body: Body) -> Event {
     Event {
         id: EventId([7; 16]),
         at: 5,
+        lists: None,
         body,
     }
 }

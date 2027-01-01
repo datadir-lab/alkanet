@@ -43,12 +43,13 @@ side: it holds everything the attacker would have. Passing tests are not a secur
 
 | ID | Attack | Defence | State |
 |---|---|---|---|
-| T30 | Forge a list | Only the main device's signature counts, and only if the recovery key named it | Tested: `a_forged_list_is_refused`, `an_account_from_an_invite_cannot_be_exchanged`, `a_statement_about_one_account_does_not_count_for_another` |
+| T30 | Forge a list | Only the main device's signature counts, and only if the recovery key named it | Tested: `a_forged_list_is_refused`, `an_account_from_an_invite_cannot_be_exchanged`, `a_statement_about_one_account_does_not_count_for_another`, `only_a_signed_list_changes_what_is_known`, `a_far_higher_number_alone_changes_nothing`, `an_invalid_list_is_counted_and_is_no_news` |
 | T31 | Send an old list, to bring a removed device back | Numbers only rise | Rules tested: `an_old_list_does_not_bring_a_removed_device_back`, `a_list_from_before_a_recovery_does_not_count_after_it` |
-| T32 | Hide a removal by dropping messages | Lists expire | Rules tested: `a_hidden_removal_ends_by_itself`, `a_false_date_does_not_make_a_list_count_longer` |
+| T32 | Hide a removal by dropping messages | Lists expire | Rules tested: `a_hidden_removal_ends_by_itself`, `a_false_date_does_not_make_a_list_count_longer`, `a_list_that_is_not_renewed_says_so`, `a_contact_who_missed_every_list_for_36_days_sees_why` |
 | T33 | Remove the owner's devices with a stolen one | Only the main device changes the list | Rules tested: `a_stolen_laptop_cannot_change_the_list` |
-| T34 | Show different lists to different people | Contacts compare numbers and contents in every message, and conflicts block the chat | Rules tested: `different_lists_for_different_people_block_the_chat` |
+| T34 | Show different lists to different people | Contacts compare numbers and contents in every message, and conflicts block the chat | Rules tested: `different_lists_for_different_people_block_the_chat`, `a_weekly_list_with_the_same_devices_is_no_news_and_never_blocks`, `a_conflict_blocks_until_the_person_has_asked_and_again_when_it_comes_back` |
 | T35 | Keep using the list with an old main device | A higher term ends all lists of the lower one | Rules tested: `the_phrase_ends_the_power_of_a_stolen_phone`, `keys_that_were_replaced_never_get_in_again` |
+| T37 | A relay hides a newer list by dropping the messages that carry it | Every event names the lists that both sides know. Whoever is behind is shown the proof again, at most once a day, and the main device signs again every week | Tested: `every_event_names_the_lists_that_its_author_knows`, `a_relay_that_drops_the_new_list_cannot_hide_it`, `the_list_is_shown_again_at_most_once_a_day`, `after_8_days_contacts_have_the_new_list` |
 | T36 | Forge signatures with a quantum computer, or with a flaw in one method | Two methods, and both must be valid | Tested: `both_signatures_must_be_valid`, `a_thief_cannot_bring_their_own_keys`, `weak_keys_and_second_forms_are_refused` |
 
 ## Recovery
@@ -59,7 +60,7 @@ side: it holds everything the attacker would have. Passing tests are not a secur
 | T41 | Use a phrase that leaked earlier | It can be replaced. Contacts who know the new one never follow the old one. At worst, it blocks the chat | Rules tested: `a_replaced_phrase_never_takes_the_account_back` |
 | T42 | Use a leaked phrase before it is replaced | Contacts are warned, verified contacts must confirm, and the replaced devices say so loudly | Planned: #104 |
 | T43 | Replace the phrase from a stolen device | It needs the old phrase, not only the device | Rules tested: `a_stolen_phone_cannot_replace_the_phrase` |
-| T44 | Find the phrase in photos, the clipboard or notes | No copy button, no screenshots where the system allows it, advice to use paper | Planned: #104 |
+| T44 | Find the phrase in photos, the clipboard or notes | No copy button, no screenshots where the system allows it (T180), advice to use paper | Planned: #104 |
 | T45 | Guess the phrase | 128 random bits. People cannot choose their own words | Planned: #104 |
 | T46 | Read a contact backup on a relay | Encrypted with a key from the phrase, and without running sessions | Planned: #105 |
 
@@ -170,9 +171,10 @@ From [first contact in practice](../research/13-first-contact.md).
 | T153 | Find keys and chats in the memory of a locked app | They are dropped at once, and not after the last request | Tested: `keys_leave_the_memory_while_a_request_is_on_its_way`, `a_locked_app_shows_and_keeps_nothing` |
 | T154 | Read messages in the list over someone's shoulder | The list can leave them out | Tested: `the_list_can_leave_out_what_was_written` |
 | T155 | Add a device or see the recovery phrase on an unlocked device | Both do not exist yet. They need the passphrase again | Planned: #103 |
-| T156 | Photograph the screen, or record it with another program | None on computers yet | Not solved: the app cannot stop a camera, or a program with the rights of the person |
+| T156 | Photograph the screen, or record it with another program | Screenshots and screen sharing leave the window out on Windows and macOS (T180) | Not solved: the app cannot stop a camera, a program with the rights of the person, macOS 15 or later, or Linux |
 | T157 | Read parts of keys from freed or swapped memory | Keys are not overwritten everywhere | Not solved: the system can keep old copies, so a locked app protects less than a computer that is switched off |
 | T159 | Pretend to be another contact by copying their picture | Our name for them, the check and the ring in the colour of their identity stay around the picture (ADR-0062) | Not solved: a picture that was encoded again cannot be told from the original |
+| T180 | Take a screenshot, record the screen or share it, also by the system (Windows Recall) | The window is left out on Windows and macOS from the start, until the person allows it; the app says that a camera still sees it | Tested: `the_window_is_hidden_from_screenshots_before_it_is_shown`, `a_locked_app_hides_the_window_again`, `screenshots_can_be_allowed`, `older_choices_keep_the_window_out_of_screenshots` |
 | T166 | Open the chats with an old copy of the key file and a passphrase that was changed | Every chat gets a new key, and the chats move to a new database. Old blocks on the disk survive (ADR-0059) | Tested: `an_old_key_file_opens_nothing_after_a_new_passphrase`, `a_power_failure_during_a_change_keeps_everything_under_one_passphrase` |
 
 ## Groups
