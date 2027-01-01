@@ -4,8 +4,12 @@
 //! Connects the chat screens to a running client.
 
 mod accounts;
+mod capture;
+#[cfg(test)]
+mod capture_tests;
 pub mod decoding;
 mod errors;
+mod faces;
 mod folder;
 mod habits;
 #[cfg(test)]
@@ -27,6 +31,8 @@ mod running;
 mod saved;
 #[cfg(any(test, feature = "tools"))]
 mod scenes;
+#[cfg(any(test, feature = "tools"))]
+mod scenes_capture;
 pub mod sound;
 mod voice;
 mod voice_lines;
@@ -40,7 +46,7 @@ use crate::sound::Sounds;
 use alkanet_crypto_vault::MIN_PASSPHRASE;
 use alkanet_messaging_ui::{Backend, Refusal, Screen, Start, tr};
 use alkanet_pictures_helper::Helper;
-use rune::{AppSpec, Tx, WakeKey};
+use rune::{App, AppSpec, Tx, WakeKey};
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
@@ -81,12 +87,16 @@ fn poll(screen: &mut Screen, _: f64, tx: &mut Tx) -> bool {
         Some(left) => tx.wake_after_key(REST, Duration::from_secs(left)),
         None => tx.cancel_wake(REST),
     }
-    screen.refresh() || was_open != screen.is_connected()
+    let changed = screen.refresh() || was_open != screen.is_connected();
+    capture::CAPTURE.with_borrow_mut(|capture| capture.follow(screen));
+    changed
 }
+
+/// Wakes the window when a chat may have changed.
+static WAKER: OnceLock<rune::Waker> = OnceLock::new();
 
 /// Opens the window with the chats in `folder`, and returns when it is closed.
 pub fn run(folder: PathBuf) {
-    static WAKER: OnceLock<rune::Waker> = OnceLock::new();
     let changed = Arc::new(|| {
         if let Some(wake) = WAKER.get() {
             wake();
@@ -97,17 +107,23 @@ pub fn run(folder: PathBuf) {
         sounds: Sounds::of_this_device(),
     };
     alkanet_messaging_ui::words::use_system_language();
+    window(screen(changed, folder, equipment)).run();
+}
+
+/// The window, hidden from screenshots before its first picture (ADR-0065).
+fn window(screen: Screen) -> App<Screen> {
     AppSpec {
         setup: Some(|_, waker| {
             let _ = WAKER.set(waker);
         }),
         poll: Some(poll),
         #[cfg(feature = "tools")]
-        scenes: scenes::SCENES,
+        scenes: scenes_capture::all(),
         min_size: Some((640.0, 420.0)),
         ..AppSpec::without_init(tr!("app.name"), (920.0, 620.0), alkanet_messaging_ui::view)
     }
-    .with_state(screen(changed, folder, equipment))
+    .with_state(screen)
+    .exclude_from_capture(true)
+    .on_window(|window| capture::CAPTURE.with_borrow_mut(|capture| capture.opened(window)))
     .on_focus(|screen: &mut Screen, focused, _| screen.set_focused(focused))
-    .run();
 }

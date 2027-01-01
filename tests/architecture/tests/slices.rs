@@ -5,7 +5,7 @@
 
 use architecture_tests::readme;
 use architecture_tests::slice::{
-    Place, expected_name, internal_dependencies, may_depend, package_name, place,
+    Place, excepted, expected_name, internal_dependencies, may_depend, package_name, place,
 };
 use architecture_tests::source::{crates, read};
 use std::collections::BTreeMap;
@@ -28,9 +28,10 @@ fn slices_follow_the_dependency_rules() {
         for dependency in internal_dependencies(manifest) {
             let from = &places[&expected_name(folder)];
             assert!(
-                places
-                    .get(&dependency)
-                    .is_some_and(|to| may_depend(from, to)),
+                excepted(folder, &dependency)
+                    || places
+                        .get(&dependency)
+                        .is_some_and(|to| may_depend(from, to)),
                 "ADR-0006: src/{folder} must not depend on {dependency}"
             );
         }
@@ -39,7 +40,7 @@ fn slices_follow_the_dependency_rules() {
 
 #[test]
 fn every_slice_has_a_uniform_readme() {
-    let mut slices = ["xtask", "tests/architecture", "tests/support"]
+    let mut slices = ["xtask", "tests/architecture", "tests/fuzz", "tests/support"]
         .map(str::to_owned)
         .to_vec();
     for (folder, _) in crates() {

@@ -12,26 +12,31 @@ use rune::SecretInput;
 use std::path::Path;
 
 /// A name, and how to get from an empty screen to the scene.
-type Scene = (&'static str, fn(&mut Screen));
+pub type Scene = (&'static str, fn(&mut Screen));
 
 pub const SCENES: &[Scene] = &[
     ("chat", chat),
-    ("blocked", |screen| {
+    ("blocked", |screen| open(screen, 2)),
+    ("news", |screen| open(screen, 5)),
+    ("unblock", |screen| {
         chat(screen);
         screen.open = Some(chat_id(2));
+        screen.panel = Panel::Unblock;
     }),
-    ("unconfirmed", |screen| {
-        chat(screen);
-        screen.open = Some(chat_id(3));
-    }),
+    ("unconfirmed", |screen| open(screen, 3)),
     ("how-to-check", |screen| {
         chat(screen);
         screen.panel = Panel::HowToCheck;
     }),
     ("check", |screen| {
         chat(screen);
-        screen.own_code = "0123456789".repeat(3);
+        screen.set_own_code("0123456789".repeat(3));
         screen.panel = Panel::Check(Way::Call);
+    }),
+    ("check-together", |screen| {
+        chat(screen);
+        screen.set_own_code("0123456789".repeat(3));
+        screen.panel = Panel::Check(Way::Together);
     }),
     ("different", |screen| {
         chat(screen);
@@ -46,15 +51,20 @@ pub const SCENES: &[Scene] = &[
         screen.name = rune::TextEdit::new("Ana");
         screen.panel = Panel::Me;
     }),
+    ("me-no-picture", |screen| {
+        entered(screen, || Pretended {
+            has_no_face: true,
+            ..Pretended::default()
+        });
+        screen.name = rune::TextEdit::new("Ana");
+        screen.panel = Panel::Me;
+    }),
     ("about", |screen| {
         chat(screen);
         screen.own_name = rune::TextEdit::new("Ana");
         screen.panel = Panel::About;
     }),
-    ("introduced", |screen| {
-        chat(screen);
-        screen.open = Some(chat_id(5));
-    }),
+    ("introduced", |screen| open(screen, 5)),
     ("introduce", |screen| {
         chat(screen);
         screen.panel = Panel::Introduce;
@@ -75,10 +85,7 @@ pub const SCENES: &[Scene] = &[
         chat(screen);
         screen.prepare(chat_id(1), Path::new("garden.jpg"));
     }),
-    ("once", |screen| {
-        chat(screen);
-        screen.open = Some(chat_id(5));
-    }),
+    ("once", |screen| open(screen, 5)),
     ("send-once", |screen| {
         chat(screen);
         screen.prepare(chat_id(1), Path::new("garden.jpg"));
@@ -98,10 +105,7 @@ pub const SCENES: &[Scene] = &[
         screen.sharing.position = rune::TextEdit::new("somewhere");
         screen.tried = true;
     }),
-    ("place", |screen| {
-        chat(screen);
-        screen.open = Some(chat_id(3));
-    }),
+    ("place", |screen| open(screen, 3)),
     ("menu", |screen| {
         chat(screen);
         screen.marked = Some(EventId([5; 16]));
@@ -165,14 +169,8 @@ pub const SCENES: &[Scene] = &[
         *screen = pretended(true, true);
         let _ = screen.enter();
     }),
-    ("asked", |screen| {
-        chat(screen);
-        screen.open = Some(chat_id(6));
-    }),
-    ("public-request", |screen| {
-        chat(screen);
-        screen.open = Some(chat_id(7));
-    }),
+    ("asked", |screen| open(screen, 6)),
+    ("public-request", |screen| open(screen, 7)),
     ("public", |screen| {
         chat(screen);
         screen.panel = Panel::Public;
@@ -240,20 +238,30 @@ fn pretended(locked: bool, is_alone: bool) -> Screen {
     Screen::new(connect, locked, 12)
 }
 
-fn chat(screen: &mut Screen) {
-    pretend(screen, true);
+/// A locked app with this pretended backend, opened with the passphrase.
+fn entered(screen: &mut Screen, make: impl Fn() -> Pretended + 'static) {
+    let connect = Box::new(move |_: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
+        Ok(Box::new(make()))
+    });
+    *screen = Screen::new(connect, true, 12);
     let _ = screen.enter();
+}
+
+/// The chats, with this one open.
+fn open(screen: &mut Screen, number: u8) {
+    chat(screen);
+    screen.open = Some(chat_id(number));
+}
+
+fn chat(screen: &mut Screen) {
+    entered(screen, Pretended::default);
     screen.open = Some(chat_id(1));
     screen.refresh();
 }
 
 /// A recording for the first chat, which is still made or is being heard.
 fn voice(screen: &mut Screen, is_recording: bool) {
-    let connect = Box::new(move |_: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
-        Ok(Box::new(Pretended::with_voice(is_recording)))
-    });
-    *screen = Screen::new(connect, true, 12);
-    let _ = screen.enter();
+    entered(screen, move || Pretended::with_voice(is_recording));
     screen.open = Some(chat_id(1));
     screen.refresh();
 }
@@ -261,15 +269,11 @@ fn voice(screen: &mut Screen, is_recording: bool) {
 /// The form for a new passphrase, and how the change goes.
 fn changing(screen: &mut Screen, change: Option<Change>) {
     let wrong = change == Some(Change::Wrong);
-    let connect = Box::new(move |_: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
-        let change = change.clone();
-        Ok(Box::new(Pretended {
-            change,
-            ..Pretended::default()
-        }))
-    });
-    *screen = Screen::new(connect, true, 12);
-    let _ = screen.enter();
+    let changes = move || Pretended {
+        change: change.clone(),
+        ..Pretended::default()
+    };
+    entered(screen, changes);
     screen.open = Some(chat_id(1));
     screen.panel = Panel::NewPassphrase;
     if wrong {

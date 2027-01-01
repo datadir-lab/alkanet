@@ -7,9 +7,9 @@ use crate::chat_id::Account;
 use crate::chats::Chat;
 use crate::fields::field;
 use crate::inputs::Input;
-use crate::parts::{avatar, button, heading, note, quiet_button, section};
+use crate::parts::{button, heading, note, quiet_button, section};
 use crate::screen::{Panel, Screen};
-use crate::{locking, public, tr};
+use crate::{faces, locking, public, tr};
 use rune::tok::Theme;
 use rune::{El, TextEdit, Tx, col, row};
 
@@ -65,19 +65,25 @@ pub fn me(area: El, screen: &Screen, theme: &Theme) -> El {
     let save = button("rename", tr!("button.save")).on_press(Screen::rename);
     let mut contacts = col().key("who-knows").w_full().gap(6.0);
     let private = screen.chats.iter().filter(|chat| !chat.is_public());
+    let version = screen
+        .backend
+        .as_ref()
+        .map_or(0, |one| one.picture_version(Account::Private));
     for chat in private {
-        contacts = contacts.child(note(knows(chat), theme));
+        let has = faces::has(chat, version);
+        contacts = contacts.child(note(format!("{} {has}", knows(chat)), theme));
     }
     let title = row()
         .w_full()
         .gap(16.0)
         .center_y()
-        .child(avatar(&screen.me, 0, 64.0))
+        .child(screen.own_face(Account::Private, 64.0))
         .child(heading(tr!("me.title"), theme).grow(1.0).min_w(0.0));
     area.child(title)
         .child(note(tr!("me.text"), theme))
         .child(field(screen, Input::Name, theme))
         .child(row().child(save))
+        .child(faces::choose(theme))
         .child(locking::view(screen, theme))
         .child(public::summary(screen, theme))
         .child(contacts)

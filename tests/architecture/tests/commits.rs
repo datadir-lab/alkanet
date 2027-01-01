@@ -31,7 +31,7 @@ fn commits_follow_the_shared_convention() {
     );
     assert!(missing.is_empty(), "ADR-0050: xtask lacks {missing:?}");
     assert!(
-        read("lefthook.yml").contains("cargo xtask commit-msg {1}"),
+        read("xtask/hooks/commit-msg").contains("cargo xtask commit-msg \"$1\""),
         "ADR-0050: the commit hook does not check messages"
     );
     let ci = read(".github/workflows/ci.yml");

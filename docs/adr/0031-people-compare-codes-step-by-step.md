@@ -22,6 +22,11 @@ comparison worked for 90% of people. The research is in [docs/research/13](../re
   one in person.
 - The app remembers when and how a check was done, and says in every other chat that nobody checked it.
 - Different codes lead to a warning that says what to do.
+- Together, the app also shows the code as a QR code, and scanning it with a camera counts as a check in person.
+  The picture holds only `ALKANET-CHECK-1:` and the 30 digits, never a name, an account key, a relay or a device
+  (`docs/protocol/scan-code.md`). A scan without that marker, or with another version, is no code: it is refused
+  and never shown as different. In a call no QR code is shown, because a picture on a video call is as easy to
+  copy as the digits.
 
 ## Consequences
 
@@ -29,7 +34,8 @@ comparison worked for 90% of people. The research is in [docs/research/13](../re
 - Both people have to do it. One of them alone only knows about the other side.
 - People can still lie to the app about how they talk, or enter a code from a picture or another messenger.
 - A code is the same for all contacts, so two contacts can match it. They can already do that with the account.
-- Scanning a code needs a camera, so it comes with the Android app.
+- Scanning a code needs a camera, so it comes with the Android app. The desktop app only shows the code.
+- A screenshot of the QR code links the account just as one of the digits does.
 
 ## Alternatives
 

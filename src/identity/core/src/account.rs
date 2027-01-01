@@ -6,7 +6,7 @@
 use crate::device::Device;
 use crate::statement::{DeviceList, MAX_DEVICES, MAX_TERMS, Proof, Term};
 use alkanet_crypto_core::{Identity, PublicKey, Verifier};
-use alkanet_envelope_core::{FormatError, Reader, Writer};
+use alkanet_envelope_core::{FormatError, Known, Reader, Writer};
 use alloc::vec::Vec;
 
 /// How long a list counts, in milliseconds. After that, someone may be hiding a newer one from us.
@@ -79,6 +79,12 @@ impl Account {
         &self.known
     }
 
+    /// Which list we know, to name it in every event to this account.
+    #[must_use]
+    pub const fn known(&self) -> Known {
+        self.known.known()
+    }
+
     /// Handles a proof from anyone, however old or false.
     ///
     /// # Errors
@@ -149,6 +155,12 @@ impl Account {
             counts_until,
             blocked,
         })
+    }
+
+    /// Whether the list is older than [`LIST_COUNTS_FOR`], so that only the main device is written to.
+    #[must_use]
+    pub const fn is_stale(&self, now: u64) -> bool {
+        now >= self.counts_until
     }
 
     /// The devices to write to, and to accept messages from.

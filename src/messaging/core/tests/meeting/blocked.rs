@@ -13,7 +13,7 @@ use alkanet_relays_core::Request as RelayRequest;
 use alkanet_routes_core::Mode::{Fast, Private};
 
 /// The thief copied Ana's device, and signs another list with the number that Ben knows.
-fn contradiction(ana: &mut Someone) -> Envelope {
+pub fn contradiction(ana: &mut Someone) -> Envelope {
     let (key, proof) = ana.stolen();
     let account = proof.account().expect("there is a term").clone();
     let issue = Issue {

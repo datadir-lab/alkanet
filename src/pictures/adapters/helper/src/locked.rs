@@ -25,7 +25,7 @@ impl Kind {
     pub const fn of(job: Job) -> Self {
         match job {
             Job::Show { .. } => Self::Show,
-            Job::Clean { .. } => Self::Clean,
+            Job::Clean { .. } | Job::Portrait { .. } => Self::Clean,
         }
     }
 
@@ -72,12 +72,13 @@ impl Kind {
 ///
 /// On Linux: a memory limit, no new rights, no files and no network (Landlock), and only the system calls
 /// that decoding uses (seccomp). On macOS: the app started it inside a sandbox, and it checks that the sandbox
-/// is on; the app watches its memory, because macOS refuses a memory limit (ADR-0058). Windows is not locked
-/// in yet (#148).
+/// is on; the app watches its memory, because macOS refuses a memory limit (ADR-0058). On Windows, the app has
+/// already started it locked in (`start`): it checks that it is in an `AppContainer` and in a job at least as
+/// strict as `kind` needs (ADR-0061).
 ///
 /// # Errors
-/// If the memory limit or the system calls cannot be limited, or the sandbox is off. The program must then
-/// decode nothing.
+/// If the memory limit or the system calls cannot be limited, or the sandbox is off, or on Windows, if the
+/// program is not locked in. The program must then decode nothing.
 pub fn lock(kind: Kind) -> std::io::Result<()> {
     #[cfg(target_os = "linux")]
     return crate::linux::lock(kind.limit());
@@ -86,7 +87,9 @@ pub fn lock(kind: Kind) -> std::io::Result<()> {
         let _ = kind;
         crate::macos::lock()
     }
-    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    #[cfg(windows)]
+    return alkanet_pictures_cage::check(kind.limit());
+    #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
     {
         let _ = kind;
         Ok(())

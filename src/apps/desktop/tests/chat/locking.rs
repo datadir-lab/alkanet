@@ -6,6 +6,7 @@
 use crate::app::{App, PASSPHRASE, ana_and_ben};
 use crate::notes::say;
 use alkanet_messaging_core::Habits;
+use alkanet_messaging_ui::Hiding;
 use rune::{Key, KeyEvent};
 
 fn is_locked(app: &App) -> bool {
@@ -127,4 +128,38 @@ fn the_list_can_leave_out_what_was_written() {
     assert!(is_in_list(&ana));
     ana.press("hide-messages");
     assert!(!is_in_list(&ana));
+}
+
+/// Screen readers, magnifiers and remote help need to see the window. See ADR-0065.
+#[test]
+fn screenshots_can_be_allowed() {
+    let (mut ana, _ben) = ana_and_ben();
+    Hiding::Possible.pretend();
+    ana.press("me");
+    assert!(!ana.runtime.state.habits.allows_capture, "hidden at first");
+    ana.press("hide-window");
+    assert!(ana.runtime.state.habits.allows_capture);
+    ana.press("lock");
+    assert!(
+        !ana.runtime.state.habits.allows_capture,
+        "hidden while locked"
+    );
+    unlock(&mut ana);
+    assert!(
+        ana.runtime.state.habits.allows_capture,
+        "the app remembers it"
+    );
+    ana.press("me");
+    ana.press("hide-window");
+    assert!(!ana.runtime.state.habits.allows_capture);
+}
+
+/// The app does not promise what the system cannot do. See ADR-0065.
+#[test]
+fn no_switch_where_the_system_cannot_hide_the_window() {
+    let (mut ana, _ben) = ana_and_ben();
+    Hiding::Impossible.pretend();
+    ana.press("me");
+    ana.draw();
+    assert!(ana.runtime.find("hide-window").is_none());
 }

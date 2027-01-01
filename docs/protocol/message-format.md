@@ -1,4 +1,4 @@
-# Message format, version 1
+# Message format, versions 1 and 2
 
 Numbers are big-endian. "Sized" means a 4-byte length followed by that many bytes. Whatever does not match
 exactly is rejected. The reference is `src/envelope/core`, and its `tests/vectors.rs` holds examples.
@@ -9,12 +9,19 @@ Seen only by members of a chat.
 
 | Field | Bytes |
 |---|---|
-| Version, `1` | 1 |
+| Version, `1` or `2` | 1 |
 | Event ID, random | 16 |
 | Time in milliseconds since 1970, set by the sender | 8 |
+| Version 2 only: the term and list number that the author knows of the reader's account | 8 + 8 |
+| Version 2 only: the term and list number of the author's own newest list | 8 + 8 |
 | Kind | 1 |
 | Fallback text for versions that do not know the kind. Empty for the kinds below | sized |
 | Content | sized |
+
+Version 2 is written to contacts whose account the author knows. Version 1 is written before that, and both
+are read. A reader who sees that the author knows an older list of theirs sends its proof again (kind 5), at most
+once a day per contact. A newer number of the author's own list only makes the reader wait for that proof: a
+number alone never changes what anyone knows. Versions before 2 reject version 2 events.
 
 | Kind | Content |
 |---|---|
@@ -34,6 +41,7 @@ Seen only by members of a chat.
 | 16, disappearing message | How long it stays (1 byte, 1 to 3), its kind (1 byte, only 1, 9, 10, 11, 17 or 18), then the content of that kind |
 | 17, opens once | Kind (1 byte, only 9 or 10), then the content of that kind. It can be inside a disappearing message, and nothing else can be inside it |
 | 18, forwarded | Kind (1 byte, only 1, 9 or 10), then the content of that kind. The author did not write it, and does not say who did. It can be inside a disappearing message |
+| 19, picture of the author | A JPEG, 0 to 60,000 bytes, for this contact only. Empty to ask them to forget it. Ignored if a newer one is known. Always padded to 65,536 bytes, and never inside 16, 17 or 18 (ADR-0062) |
 
 A text is a place if it is `geo:`, the degrees north, a comma and the degrees east, both with exactly five decimals and
 "-" for south and west. One line with a name can be before it. Anything else is an ordinary text.
@@ -42,7 +50,9 @@ A picture is shown under its own ID, and one "delivered" with this ID confirms a
 ones are ignored.
 
 Before encryption, the event gets a 4-byte length in front and zeros behind, up to 256, 1,024, 4,096,
-16,384 or 65,536 bytes.
+16,384, 32,768 or 65,536 bytes, always the smallest that holds it (a picture of the author
+always 65,536). An event of any other size, or with padding that is not zero, is rejected, so
+that every event has one form.
 
 ## Envelope
 
@@ -61,3 +71,19 @@ Seen by relays and everyone else who carries it. At most 80,000 bytes.
   [#85](https://github.com/datadir-lab/alkanet/issues/85).
 - When an envelope was dropped off, when it expires, and its size. The size shows the size class, and
   whether it starts a new session.
+
+## Fuzzing
+
+Envelopes and events come from anyone, so their decoders are fuzzed (ADR-0064). For any bytes, decoding
+must not panic, hang or allocate much more than its input, and what decodes must encode to the same bytes.
+An event must also encode to a size class. Only an event from a newer version may fail to encode.
+
+- `cargo test --package fuzz-checks` runs these checks on the vectors, every truncation and one-byte change
+  of them, and seeded random bytes. The gate runs it on every pull request.
+- `cargo xtask fuzz envelope --seconds 600` or `cargo xtask fuzz event` runs libFuzzer, 60 seconds by
+  default. It needs rustup, the nightly pinned in `tests/fuzz/rust-toolchain.toml`, `cargo-fuzz` and a C++
+  compiler, and runs on Linux for now.
+- The seeds in `tests/fuzz/corpus/<target>` are the bytes of the vectors. New inputs stay in
+  `tests/fuzz/target`.
+- An input that fails is saved in `tests/fuzz/artifacts/<target>`. Copy it to
+  `tests/fuzz/regressions/<target>`, add a named test that reads it, then fix the decoder.

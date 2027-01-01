@@ -4,9 +4,9 @@
 //! Everything about one contact that is no conversation.
 
 use crate::chats::Chat;
-use crate::parts::{avatar, heading, note, quiet_button, section, warning};
+use crate::parts::{heading, note, quiet_button, section, warning};
 use crate::screen::{Panel, Screen};
-use crate::{checking, fading, introducing, sorting, telling, tr};
+use crate::{checking, faces, fading, introducing, sorting, telling, tr};
 use alkanet_messaging_core::Standing;
 use alkanet_routes_core::Mode;
 use rune::tok::Theme;
@@ -50,7 +50,7 @@ pub fn view(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
         .w_full()
         .gap(16.0)
         .center_y()
-        .child(avatar(&chat.name, chat.color(), 64.0))
+        .child(screen.face_of(chat, 64.0))
         .child(names);
     let introduce = quiet_button("introduce", tr!("introduce.button"), theme);
     let introduce = introduce.on_press(|screen: &mut Screen| screen.show(Panel::Introduce));
@@ -60,6 +60,7 @@ pub fn view(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
         .child(safety(screen, chat, theme))
         .child(connection(chat, theme))
         .child(telling::tell(screen, chat, theme))
+        .child(faces::give(screen, chat, theme))
         .child(receipts(chat, theme))
         .child(fading::view(chat, theme))
         .child(sorting::view(chat, theme))

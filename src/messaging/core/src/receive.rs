@@ -40,7 +40,12 @@ impl<S: Sessions> Client<S> {
             Ok((_, event)) => {
                 self.unsaved.mark(Part::Session(owner));
                 match Event::decode(&event) {
-                    Ok(event) => self.unpack(address, owner, event, &mut moment),
+                    Ok(event) => {
+                        if let Some(lists) = event.lists {
+                            self.heard_lists(owner, lists, &mut moment);
+                        }
+                        self.unpack(address, owner, event, &mut moment);
+                    }
                     Err(_) => self.unreadable(Some(owner)),
                 }
             }
@@ -141,6 +146,7 @@ impl<S: Sessions> Client<S> {
             Body::Delivered(ids) => return self.confirmed(from, ids),
             Body::Timer(life) => return self.wished(from, life, event.at),
             Body::Name(name) => return self.renamed(from, &name, event.at),
+            Body::Portrait(picture) => return self.portrait_arrived(from, picture, event.at),
             Body::Suggest {
                 number,
                 name,

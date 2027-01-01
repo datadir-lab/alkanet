@@ -8,6 +8,7 @@ use crate::contact::{Contact, Message, State};
 use crate::habits::Habits;
 use crate::mailbox::Mailbox;
 use crate::noted::Notes;
+use crate::portraits::Portrait;
 use crate::records::Part;
 use crate::saving::Unsaved;
 use crate::searching::Search;
@@ -94,6 +95,7 @@ pub struct Client<S: Sessions> {
     /// Whether this account is only for a public address.
     pub(crate) is_public: bool,
     pub(crate) habits: Habits,
+    pub(crate) portrait: Portrait,
     pub(crate) running: BTreeMap<u64, Running>,
     pub(crate) requests: u64,
     pub(crate) unsaved: Unsaved,
@@ -122,6 +124,7 @@ impl<S: Sessions> Client<S> {
             searches: Vec::new(),
             is_public: false,
             habits: Habits::default(),
+            portrait: Portrait::default(),
             running: BTreeMap::new(),
             requests: 0,
             unsaved,
@@ -270,6 +273,7 @@ impl<S: Sessions> Client<S> {
         body: Body,
         moment: &mut Moment<'_>,
     ) -> Result<EventId, CommandError> {
+        let lists = self.lists_for(to);
         let contact = self
             .contacts
             .get_mut(&to)
@@ -279,6 +283,7 @@ impl<S: Sessions> Client<S> {
         let event = Event {
             id,
             at: moment.now,
+            lists,
             body,
         }
         .encode()?;

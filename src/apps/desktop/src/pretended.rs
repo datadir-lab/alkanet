@@ -6,17 +6,17 @@
 use alkanet_crypto_core::Identity;
 use alkanet_envelope_core::{Address, EventId, Media};
 use alkanet_messaging_core::{
-    Attachment, Compared, Doubt, Message, Names, Obstacle, Standing, State, Suggestion, Trouble,
-    Way,
+    Attachment, Compared, Doubt, Given, Message, Names, Obstacle, State, Suggestion, Trouble, Way,
 };
 use alkanet_messaging_ui::{
-    Account, Backend, Change, Chat, ChatId, Draft, Look, Playing, Public, Unused, Visible, Wanted,
+    Account, Backend, Change, Chat, ChatId, Devices, Draft, Look, Playing, Public, Unused, Visible,
+    Wanted,
 };
 use alkanet_routes_core::Mode;
 
 /// In minutes.
-const NOW: u64 = 30_000_000;
-const AGES: [u64; 7] = [3_000, 2_990, 185, 184, 183, 3, 0];
+pub const NOW: u64 = 30_000_000;
+pub const AGES: [u64; 7] = [3_000, 2_990, 185, 184, 183, 3, 0];
 
 /// A message without text is a picture, and one with only this sign is a recording.
 const VOICE: &str = "🎤";
@@ -95,9 +95,13 @@ pub struct Pretended {
     /// Before the first chat.
     pub is_alone: bool,
     pub chosen: Option<Look>,
+    /// Whether we chose no picture of our own yet.
+    pub has_no_face: bool,
     pub recording: Option<Draft>,
     pub playing: Option<Playing>,
     pub change: Option<Change>,
+    /// Whether screenshots may show the window.
+    pub allows_capture: bool,
 }
 
 impl Backend for Pretended {
@@ -121,17 +125,21 @@ impl Backend for Pretended {
             wishes: crate::pretended_notes::wishes(number),
             introduced_by: (number == 5).then(|| chat_id(1)),
             suggestions: Vec::from_iter((number == 1).then(|| suggested(""))),
-            told: (number != 2).then(|| if number == 1 { "Ana" } else { "" }.to_owned()),
+            told: (number != 2)
+                .then(|| if matches!(number, 1 | 3) { "Ana" } else { "" }.to_owned()),
+            given_picture: match number {
+                1 | 5 => Given::Picture(2),
+                2 => Given::Unknown,
+                _ => Given::Nothing,
+            },
+            portrait: matches!(number, 1 | 5).then_some(1),
             asked: number == 6,
             checked: None,
             mode: [Mode::Private, Mode::Fast][usize::from(number == 2)],
             obstacle: (number == 3).then_some(Obstacle::TheirRelay),
-            standing: match number {
-                1 | 5 => Standing::Confirmed,
-                2 => Standing::Blocked,
-                4 | 7 => Standing::Requested,
-                _ => Standing::Unconfirmed,
-            },
+            lines: crate::pretended_notes::news(number),
+            devices: Devices::Known,
+            standing: crate::pretended_notes::standing(number),
         };
         if self.is_alone {
             return Vec::new();
@@ -246,6 +254,10 @@ impl Backend for Pretended {
         Ok(())
     }
 
+    fn give_picture(&mut self, _: ChatId, _: bool) -> Result<(), String> {
+        Ok(())
+    }
+
     fn introduce(&mut self, _: [(ChatId, &str); 2]) -> Result<(), String> {
         Ok(())
     }
@@ -262,6 +274,10 @@ impl Backend for Pretended {
 
     fn is_tor_missing(&self) -> bool {
         true
+    }
+
+    fn unblock(&mut self, _: ChatId) -> Result<(), String> {
+        Ok(())
     }
 
     fn forget(&mut self, _: ChatId) -> Result<(), String> {
