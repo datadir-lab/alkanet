@@ -97,11 +97,14 @@ impl Locking for Pretended {
     fn habits(&self) -> Habits {
         Habits {
             pause: Some(Pause::Hour),
+            allows_capture: self.allows_capture,
             ..Habits::default()
         }
     }
 
-    fn set_habits(&mut self, _: Habits) {}
+    fn set_habits(&mut self, habits: Habits) {
+        self.allows_capture = habits.allows_capture;
+    }
 
     fn seconds(&self) -> u64 {
         0

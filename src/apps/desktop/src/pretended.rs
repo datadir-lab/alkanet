@@ -100,6 +100,8 @@ pub struct Pretended {
     pub recording: Option<Draft>,
     pub playing: Option<Playing>,
     pub change: Option<Change>,
+    /// Whether screenshots may show the window.
+    pub allows_capture: bool,
 }
 
 impl Backend for Pretended {
