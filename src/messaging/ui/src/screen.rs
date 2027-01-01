@@ -14,6 +14,7 @@ use crate::invites::Unused;
 use crate::noting::Purpose;
 use crate::opening::Once;
 use crate::public::Public;
+use crate::renew;
 use crate::searching::Wanted;
 use crate::sharing::Sharing;
 use crate::sound::{Draft, Playing};
@@ -292,11 +293,4 @@ impl Screen {
         self.hush();
         self.look();
     }
-}
-
-/// Puts in the new value, and returns whether it is another one.
-fn renew<T: PartialEq>(shown: &mut T, now: T) -> bool {
-    let is_other = *shown != now;
-    *shown = now;
-    is_other
 }
