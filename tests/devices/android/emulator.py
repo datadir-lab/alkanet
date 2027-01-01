@@ -61,6 +61,12 @@ def labelled(tree, label):
     return None
 
 
+def tree_with(label):
+    """The element tree, if an element with this TalkBack label is on the screen."""
+    tree = dump()
+    return tree if labelled(tree, label) else None
+
+
 def start(apk, inspect):
     adb("install", "-r", apk)
     adb("shell", "am", "force-stop", PACKAGE)
@@ -68,7 +74,7 @@ def start(apk, inspect):
 
 
 def chat_list_has_labels():
-    tree = wait_for("the chat list", lambda: (t := dump()) if labelled(t, PEOPLE[0]) else None)
+    tree = wait_for("the chat list", lambda: tree_with(PEOPLE[0]))
     missing = [person for person in PEOPLE if not labelled(tree, person)]
     if missing:
         sys.exit(f"the chat list has no TalkBack label for {missing}")
@@ -78,7 +84,7 @@ def chat_list_has_labels():
 
 def typing_reaches_the_composer(tree):
     adb("shell", "input", "tap", *map(str, labelled(tree, PEOPLE[0])))
-    tree = wait_for("the composer", lambda: (t := dump()) if labelled(t, COMPOSER) else None)
+    tree = wait_for("the composer", lambda: tree_with(COMPOSER))
     adb("shell", "input", "tap", *map(str, labelled(tree, COMPOSER)))
     time.sleep(1)
     adb("shell", "input", "text", TYPED)
@@ -143,5 +149,21 @@ def main():
     screenshots(folder)
 
 
+def report_failure(folder):
+    """What the screen and Rune showed when a check failed."""
+    print("--- element tree ---")
+    print(dump()[:4000])
+    print("--- logcat (Rune and crashes) ---")
+    log = adb("logcat", "-d", "-t", "300", "Rune:V", "AndroidRuntime:E", "*:S", check=False)
+    print(log.decode(errors="replace"))
+    screenshot(folder, "failure")
+
+
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SystemExit as failure:
+        if failure.code not in (None, 0):
+            print(failure.code, file=sys.stderr)
+            report_failure(sys.argv[3])
+        raise
