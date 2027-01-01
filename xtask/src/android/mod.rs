@@ -163,7 +163,8 @@ fn build(abi: &str, release: bool) -> Result<(), String> {
         &out,
     ];
     if release {
-        args.extend(["--release", "--minify"]);
+        // Without the symbol table, which only helps to read crashes. JNI_OnLoad stays exported.
+        args.extend(["--release", "--minify", "--strip", "symbols"]);
     } else {
         args.extend(["--features", "inspect"]);
     }

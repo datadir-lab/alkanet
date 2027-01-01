@@ -18,7 +18,7 @@ cargo xtask android features                  # the Rune features that a phone g
 
 `cargo xtask android build` installs Rune's build tool from the commit in the root `Cargo.toml` into
 `target/android/tool`, and uses the Kotlin host of the same commit, without its video player, which downloads
-over HTTP. A release build is minified and checked: no permission, not debuggable, no network classes, no
+over HTTP. A release build is minified, has no symbol table, and is checked: no permission, not debuggable, no network classes, no
 inspection socket and no developer tools, at most 40 MB. The first build takes many minutes and several GB in
 `target/android`; delete that folder afterwards on a shared machine.
 
