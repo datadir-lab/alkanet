@@ -115,12 +115,16 @@ fn make_executable(_path: &Path) -> Result<(), String> {
 }
 
 /// The person's own hooks still run in this clone: each hook of this clone runs the global hook of the
-/// same name first (see `xtask/hooks/`), and then the project check.
+/// same name first (see `xtask/hooks/`), and then the project check. Like the hooks, this takes the
+/// global `core.hooksPath`, else the system one, and names only that folder.
 fn say_which_global_hooks_are_chained(folder: &Path) {
-    for level in ["--system", "--global"] {
+    for level in ["--global", "--system"] {
         let Ok(path) = git(&["config", level, "--type=path", "--get", "core.hooksPath"]) else {
             continue;
         };
+        if path.is_empty() {
+            continue;
+        }
         let path = Path::new(&path);
         if path.is_dir() && !same_folder(path, folder) {
             eprintln!(
@@ -130,6 +134,7 @@ fn say_which_global_hooks_are_chained(folder: &Path) {
                 level.trim_start_matches('-')
             );
         }
+        return;
     }
 }
 

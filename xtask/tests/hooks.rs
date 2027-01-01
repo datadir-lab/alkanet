@@ -67,8 +67,18 @@ impl Scratch {
             .current_dir(self.clone())
             .env("GIT_CONFIG_GLOBAL", self.root.join("global.config"))
             .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("PATH", self.path())
             .output()
             .expect("the scratch clone works")
+    }
+
+    /// The usual PATH, after `<root>/bin`, where a test may put a fake `cargo`.
+    fn path(&self) -> std::ffi::OsString {
+        let mut folders = vec![self.root.join("bin")];
+        folders.extend(std::env::split_paths(
+            &std::env::var_os("PATH").unwrap_or_default(),
+        ));
+        std::env::join_paths(folders).expect("the scratch clone works")
     }
 
     fn git(&self, args: &[&str]) -> Output {
@@ -215,5 +225,44 @@ fn the_global_hook_runs_first_and_can_stop_the_commit() {
     assert!(
         !stderr(&blocked).contains("xtask"),
         "the project check ran after a failing global hook"
+    );
+}
+
+/// Writes an executable script.
+#[cfg(unix)]
+fn script(path: &Path, text: &str) {
+    use std::os::unix::fs::PermissionsExt;
+    fs::create_dir_all(path.parent().expect("the scratch clone works"))
+        .expect("the scratch clone works");
+    fs::write(path, text).expect("the scratch clone works");
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).expect("the scratch clone works");
+}
+
+/// Some global hooks call the hook of the repository they run in. That must not loop forever, and
+/// the project check must run exactly once.
+#[cfg(unix)]
+#[test]
+fn a_global_hook_that_calls_the_clone_hook_does_not_loop() {
+    let scratch = Scratch::new(true);
+    assert!(scratch.hooks(&[]).status.success());
+    let log = scratch.root.join("ran.log");
+    script(
+        &scratch.root.join("global-hooks/pre-commit"),
+        "#!/bin/sh\necho global-ran >> \"$(dirname \"$0\")/../ran.log\"\n\
+         exec \"$(git rev-parse --git-path hooks)/pre-commit\" \"$@\"\n",
+    );
+    script(
+        &scratch.root.join("bin/cargo"),
+        &format!(
+            "#!/bin/sh\necho \"project-ran $*\" >> '{}'\n",
+            log.display()
+        ),
+    );
+    let ran = scratch.git(&["hook", "run", "pre-commit"]);
+    assert!(ran.status.success(), "{}", stderr(&ran));
+    assert_eq!(
+        String::from_utf8_lossy(&read(&log)),
+        "global-ran\nproject-ran xtask gate commit\n",
+        "each check must run exactly once"
     );
 }
