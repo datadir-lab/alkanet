@@ -27,8 +27,8 @@ and macOS.
 - The targets are a workspace of their own in `tests/fuzz`, left out of the main workspace. Its
   `rust-toolchain.toml` pins a dated nightly, such as `nightly-2026-12-20`, never plain `nightly`.
   ADR-0053 still pins the main toolchain, and the gate does not build libFuzzer.
-- `cargo xtask fuzz <target> [--seconds N]` runs one target with that nightly, a memory limit of
-  256 MB and inputs of up to 81,920 bytes, above every size limit of the format.
+- `cargo xtask fuzz <target> [--seconds N]` runs one target with that nightly, a limit of 256 MB
+  for a single allocation and inputs of up to 81,920 bytes, above every size limit of the format.
   The committed seeds in `tests/fuzz/corpus/<target>` are the bytes of the committed vectors; new
   inputs stay in `tests/fuzz/target`.
 - An input that the fuzzer finds becomes a named regression test with its bytes.
