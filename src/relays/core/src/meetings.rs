@@ -11,6 +11,8 @@ use core::fmt;
 /// Bytes of one frame of a call: a counter, 20 ms of sound and a tag. Every frame has this size.
 pub const CALL_FRAME: usize = 188;
 /// How long a token waits for the other side, in milliseconds: as long as a call may ring.
+/// In milliseconds. Frames are counted over this long, so that a second of Tor holding them back does not end a call.
+pub const PACE_WINDOW: u64 = 5_000;
 pub const MEET_WAIT: u64 = 300_000;
 
 /// Lets two connections meet once. The caller chose it at random and sent it inside the chat.
@@ -30,7 +32,8 @@ pub struct CallLimits {
     pub calls: usize,
     /// The longest call in milliseconds.
     pub longest: u64,
-    /// Frames that one side may send in a second. The pace is 50; the rest allows for Tor.
+    /// Frames that one side may send in a second, on average over [`PACE_WINDOW`]. The pace is 50; the rest allows
+    /// for Tor, which can hold frames back and deliver them together.
     pub frames_per_second: u32,
 }
 
@@ -129,11 +132,12 @@ impl Meetings {
             return Err(Refusal::Expired);
         }
         let (since, count) = &mut call.counts[usize::from(leg == Leg::Second)];
-        if now.saturating_sub(*since) >= 1_000 {
+        if now.saturating_sub(*since) >= PACE_WINDOW {
             (*since, *count) = (now, 0);
         }
         *count += 1;
-        (*count <= limits.frames_per_second)
+        let seconds = u32::try_from(PACE_WINDOW / 1_000).unwrap_or(u32::MAX);
+        (*count <= limits.frames_per_second.saturating_mul(seconds))
             .then_some(())
             .ok_or(Refusal::Full)
     }

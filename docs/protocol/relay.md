@@ -82,6 +82,6 @@ to the other side inside the chat. The request is encrypted like every other.
 2. The second side sends the same token. The relay answers "met" to both, and from then on each connection
    carries only frames of the call, 188 bytes each, without a length in front. The relay copies them to the
    other side. They are sealed end to end, and the relay cannot read them.
-3. A token works once. Another frame size, more than 75 frames in a second from one side, a call longer than
+3. A token works once. Another frame size, more than 75 frames a second from one side on average over 5 seconds, a call longer than
    4 hours by default, or either side leaving ends the call for both.
 4. The relay keeps calls only in memory, and logs no token, time or party. Older relays answer "malformed".

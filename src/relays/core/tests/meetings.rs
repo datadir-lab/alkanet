@@ -64,7 +64,7 @@ fn only_the_two_sides_of_a_running_call_can_send() {
 #[test]
 fn a_call_cannot_go_faster_than_the_pace() {
     let (mut meetings, meeting) = met(0);
-    let limit = CallLimits::default().frames_per_second;
+    let limit = CallLimits::default().frames_per_second * 5;
     for _ in 0..limit {
         assert_eq!(meetings.frame(meeting, Leg::First, CALL_FRAME, 100), Ok(()));
     }
@@ -75,7 +75,7 @@ fn a_call_cannot_go_faster_than_the_pace() {
         Ok(())
     );
     assert_eq!(
-        meetings.frame(meeting, Leg::First, CALL_FRAME, 1_100),
+        meetings.frame(meeting, Leg::First, CALL_FRAME, 5_100),
         Ok(())
     );
 }
@@ -118,4 +118,18 @@ fn the_relay_holds_a_limited_number_of_calls() {
 #[test]
 fn tokens_are_never_printed() {
     assert_eq!(format!("{TOKEN:?}"), "Token(..)");
+}
+
+#[test]
+fn frames_that_tor_held_back_for_a_second_still_pass() {
+    let (mut meetings, meeting) = met(0);
+    let mut now = 0;
+    for second in 0..10 {
+        // Every third second, Tor holds a second of frames back and delivers them with the next.
+        let frames = [50, 0, 100][second % 3];
+        for _ in 0..frames {
+            assert_eq!(meetings.frame(meeting, Leg::First, CALL_FRAME, now), Ok(()));
+        }
+        now += 1_000;
+    }
 }
