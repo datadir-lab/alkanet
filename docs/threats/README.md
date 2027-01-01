@@ -36,7 +36,7 @@ side: it holds everything the attacker would have. Passing tests are not a secur
 | T21 | Ask for a code and a confirmation, as false support | Passphrase, a clear question, and a notice that stays until it is confirmed on every device | Planned: #103 |
 | T22 | Photograph the code and be faster | Both devices show six digits that the attacker cannot influence | Planned: #103 |
 | T23 | Use a code twice or late | It works once, for five minutes | Planned: #103 |
-| T24 | Add a device without its consent, or list someone else's | Every device signs that it joined | Rules tested: `a_device_cannot_be_listed_without_its_consent`, `half_of_a_stolen_device_is_not_enough` |
+| T24 | Add a device without its consent, or list someone else's | Every device signs that it joined | Rules tested: `a_device_cannot_be_listed_without_its_consent`, `half_of_a_stolen_device_is_not_enough`, `a_sixth_device_a_device_twice_or_one_that_did_not_join_is_refused`, `a_second_device_cannot_add_a_device_or_sign_a_list` |
 | T25 | Get someone to use the attacker's account as their own | The new device shows the account's name first | Planned: #103 |
 
 ## Changing the device list
