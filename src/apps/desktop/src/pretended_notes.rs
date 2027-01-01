@@ -3,9 +3,12 @@
 
 //! Answers and reactions in pretended chats.
 
-use crate::pretended::Pretended;
+use crate::pretended::{AGES, NOW, Pretended};
 use alkanet_envelope_core::{EventId, Life};
-use alkanet_messaging_core::{Habits, Label, Labels, Message, Notes, Origin, Pause, Wishes};
+use alkanet_messaging_core::Change as ListChange;
+use alkanet_messaging_core::{
+    Habits, Label, Labels, Line, Message, Notes, Origin, Pause, Standing, Wishes,
+};
 use alkanet_messaging_ui::{Change, Changing, Chat, ChatId, Locking, Noting, Opening};
 
 /// The chat with Omar has things that open once.
@@ -133,4 +136,25 @@ impl Changing for Pretended {
     fn forget_change(&mut self) {
         self.change = None;
     }
+}
+
+pub const fn standing(number: u8) -> Standing {
+    match number {
+        1 | 5 => Standing::Confirmed,
+        2 => Standing::Blocked,
+        4 | 7 => Standing::Requested,
+        _ => Standing::Unconfirmed,
+    }
+}
+
+/// One contact added a device.
+pub fn news(number: u8) -> Vec<Line> {
+    let line = Line {
+        at: (NOW - AGES[1] - 5) * 60_000,
+        change: ListChange::Devices {
+            added: 1,
+            removed: 0,
+        },
+    };
+    Vec::from_iter((number == 5).then_some(line))
 }

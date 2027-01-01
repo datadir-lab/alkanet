@@ -16,14 +16,14 @@ pub type Scene = (&'static str, fn(&mut Screen));
 
 pub const SCENES: &[Scene] = &[
     ("chat", chat),
-    ("blocked", |screen| {
+    ("blocked", |screen| open(screen, 2)),
+    ("news", |screen| open(screen, 5)),
+    ("unblock", |screen| {
         chat(screen);
         screen.open = Some(chat_id(2));
+        screen.panel = Panel::Unblock;
     }),
-    ("unconfirmed", |screen| {
-        chat(screen);
-        screen.open = Some(chat_id(3));
-    }),
+    ("unconfirmed", |screen| open(screen, 3)),
     ("how-to-check", |screen| {
         chat(screen);
         screen.panel = Panel::HowToCheck;
@@ -64,10 +64,7 @@ pub const SCENES: &[Scene] = &[
         screen.own_name = rune::TextEdit::new("Ana");
         screen.panel = Panel::About;
     }),
-    ("introduced", |screen| {
-        chat(screen);
-        screen.open = Some(chat_id(5));
-    }),
+    ("introduced", |screen| open(screen, 5)),
     ("introduce", |screen| {
         chat(screen);
         screen.panel = Panel::Introduce;
@@ -88,10 +85,7 @@ pub const SCENES: &[Scene] = &[
         chat(screen);
         screen.prepare(chat_id(1), Path::new("garden.jpg"));
     }),
-    ("once", |screen| {
-        chat(screen);
-        screen.open = Some(chat_id(5));
-    }),
+    ("once", |screen| open(screen, 5)),
     ("send-once", |screen| {
         chat(screen);
         screen.prepare(chat_id(1), Path::new("garden.jpg"));
@@ -111,10 +105,7 @@ pub const SCENES: &[Scene] = &[
         screen.sharing.position = rune::TextEdit::new("somewhere");
         screen.tried = true;
     }),
-    ("place", |screen| {
-        chat(screen);
-        screen.open = Some(chat_id(3));
-    }),
+    ("place", |screen| open(screen, 3)),
     ("menu", |screen| {
         chat(screen);
         screen.marked = Some(EventId([5; 16]));
@@ -178,14 +169,8 @@ pub const SCENES: &[Scene] = &[
         *screen = pretended(true, true);
         let _ = screen.enter();
     }),
-    ("asked", |screen| {
-        chat(screen);
-        screen.open = Some(chat_id(6));
-    }),
-    ("public-request", |screen| {
-        chat(screen);
-        screen.open = Some(chat_id(7));
-    }),
+    ("asked", |screen| open(screen, 6)),
+    ("public-request", |screen| open(screen, 7)),
     ("public", |screen| {
         chat(screen);
         screen.panel = Panel::Public;
@@ -260,6 +245,12 @@ fn entered(screen: &mut Screen, make: impl Fn() -> Pretended + 'static) {
     });
     *screen = Screen::new(connect, true, 12);
     let _ = screen.enter();
+}
+
+/// The chats, with this one open.
+fn open(screen: &mut Screen, number: u8) {
+    chat(screen);
+    screen.open = Some(chat_id(number));
 }
 
 fn chat(screen: &mut Screen) {

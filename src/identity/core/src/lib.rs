@@ -18,10 +18,11 @@ mod statement;
 mod text;
 
 pub use account::{Account, LIST_COUNTS_FOR, News, Refused};
+pub use alkanet_envelope_core::Known;
 pub use card::{CARD_COUNTS_FOR, Card, Shown};
 pub use device::Device;
 pub use invite::Invite;
 pub use meeting::{Introduction, Meeting};
-pub use own::{Own, SavedAccount};
+pub use own::{Own, RENEW_AFTER, SavedAccount};
 pub use public::PublicAddress;
 pub use statement::{DeviceList, Issue, MAX_DEVICES, MAX_TERMS, Named, Proof, Term};

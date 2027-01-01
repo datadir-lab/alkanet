@@ -43,12 +43,13 @@ side: it holds everything the attacker would have. Passing tests are not a secur
 
 | ID | Attack | Defence | State |
 |---|---|---|---|
-| T30 | Forge a list | Only the main device's signature counts, and only if the recovery key named it | Tested: `a_forged_list_is_refused`, `an_account_from_an_invite_cannot_be_exchanged`, `a_statement_about_one_account_does_not_count_for_another` |
+| T30 | Forge a list | Only the main device's signature counts, and only if the recovery key named it | Tested: `a_forged_list_is_refused`, `an_account_from_an_invite_cannot_be_exchanged`, `a_statement_about_one_account_does_not_count_for_another`, `only_a_signed_list_changes_what_is_known`, `a_far_higher_number_alone_changes_nothing`, `an_invalid_list_is_counted_and_is_no_news` |
 | T31 | Send an old list, to bring a removed device back | Numbers only rise | Rules tested: `an_old_list_does_not_bring_a_removed_device_back`, `a_list_from_before_a_recovery_does_not_count_after_it` |
-| T32 | Hide a removal by dropping messages | Lists expire | Rules tested: `a_hidden_removal_ends_by_itself`, `a_false_date_does_not_make_a_list_count_longer` |
+| T32 | Hide a removal by dropping messages | Lists expire | Rules tested: `a_hidden_removal_ends_by_itself`, `a_false_date_does_not_make_a_list_count_longer`, `a_list_that_is_not_renewed_says_so`, `a_contact_who_missed_every_list_for_36_days_sees_why` |
 | T33 | Remove the owner's devices with a stolen one | Only the main device changes the list | Rules tested: `a_stolen_laptop_cannot_change_the_list` |
-| T34 | Show different lists to different people | Contacts compare numbers and contents in every message, and conflicts block the chat | Rules tested: `different_lists_for_different_people_block_the_chat` |
+| T34 | Show different lists to different people | Contacts compare numbers and contents in every message, and conflicts block the chat | Rules tested: `different_lists_for_different_people_block_the_chat`, `a_weekly_list_with_the_same_devices_is_no_news_and_never_blocks`, `a_conflict_blocks_until_the_person_has_asked_and_again_when_it_comes_back` |
 | T35 | Keep using the list with an old main device | A higher term ends all lists of the lower one | Rules tested: `the_phrase_ends_the_power_of_a_stolen_phone`, `keys_that_were_replaced_never_get_in_again` |
+| T37 | A relay hides a newer list by dropping the messages that carry it | Every event names the lists that both sides know. Whoever is behind is shown the proof again, at most once a day, and the main device signs again every week | Tested: `every_event_names_the_lists_that_its_author_knows`, `a_relay_that_drops_the_new_list_cannot_hide_it`, `the_list_is_shown_again_at_most_once_a_day`, `after_8_days_contacts_have_the_new_list` |
 | T36 | Forge signatures with a quantum computer, or with a flaw in one method | Two methods, and both must be valid | Tested: `both_signatures_must_be_valid`, `a_thief_cannot_bring_their_own_keys`, `weak_keys_and_second_forms_are_refused` |
 
 ## Recovery

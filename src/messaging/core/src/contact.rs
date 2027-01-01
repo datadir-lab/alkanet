@@ -8,6 +8,7 @@ use crate::checking::Check;
 use crate::fading::Wishes;
 use crate::introducing::{Promise, Suggestion};
 use crate::labels::Labels;
+use crate::lists::{Following, Line};
 use crate::noted::Notes;
 use crate::portraits::Given;
 use crate::receipts::Receipts;
@@ -103,6 +104,9 @@ pub struct Contact {
     /// How long messages stay.
     pub wishes: Wishes,
     pub(crate) receipts: Receipts,
+    /// News about their account, shown between the messages.
+    pub lines: Vec<Line>,
+    pub(crate) following: Following,
     pub(crate) who: Who,
     pub(crate) destination: Destination,
     pub(crate) outbox: Queue<Outgoing>,
@@ -133,6 +137,8 @@ impl Contact {
             labels: Labels::default(),
             wishes: Wishes::default(),
             receipts: Receipts::default(),
+            lines: Vec::new(),
+            following: Following::default(),
             who,
             destination,
             outbox: Queue::default(),
