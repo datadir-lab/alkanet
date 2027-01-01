@@ -112,6 +112,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "alkanet-calls-line"
+version = "0.0.0"
+dependencies = [
+ "alkanet-calls-core",
+ "alkanet-crypto-core",
+ "alkanet-voice-core",
+]
+
+[[package]]
 name = "alkanet-crypto-calls"
 version = "0.0.0"
 dependencies = [
@@ -682,6 +691,8 @@ dependencies = [
 name = "e2e-tests"
 version = "0.0.0"
 dependencies = [
+ "alkanet-calls-line",
+ "alkanet-crypto-calls",
  "alkanet-crypto-core",
  "alkanet-crypto-signal",
  "alkanet-crypto-vault",
@@ -694,6 +705,7 @@ dependencies = [
  "alkanet-routes-core",
  "alkanet-routes-direct",
  "alkanet-routes-tor",
+ "alkanet-voice-core",
  "test-support",
 ]
 

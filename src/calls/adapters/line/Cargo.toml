@@ -1,0 +1,16 @@
+[package]
+name = "alkanet-calls-line"
+description = "Runs one call over a connection: sound in frames of one size at one pace, both ways."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+alkanet-calls-core.workspace = true
+alkanet-crypto-core.workspace = true
+alkanet-voice-core.workspace = true
+
+[lints]
+workspace = true
