@@ -3,10 +3,10 @@
 
 //! Pretended updates, for pictures of the Updates page. See ADR-0062.
 
-use crate::pretended::{OURS, Pretended, UPDATES, chat_id, message};
+use crate::pretended::{DRAFT, OURS, Pretended, UPDATES, chat_id, message};
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::State;
-use alkanet_messaging_ui::{ChatId, Shown, Updating};
+use alkanet_messaging_ui::{Backend, ChatId, Panel, Refusal, Screen, Shown, Start, Updating};
 
 /// How far the pretended person got.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -90,4 +90,45 @@ impl Updating for Pretended {
     fn hide_updates(&mut self, _: ChatId, _: bool) -> Result<(), String> {
         Ok(())
     }
+}
+
+/// The Updates page, or the question who gets them.
+fn scene(screen: &mut Screen, stage: Stage, panel: Panel) {
+    let connect = Box::new(move |_: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
+        Ok(Box::new(Pretended {
+            stage,
+            ..Pretended::default()
+        }))
+    });
+    *screen = Screen::new(connect, true, 12);
+    let _ = screen.enter();
+    screen.open = Some(chat_id(1));
+    screen.panel = panel;
+    screen.refresh();
+}
+
+pub fn nobody(screen: &mut Screen) {
+    scene(screen, Stage::Nobody, Panel::Updates);
+}
+
+pub fn choose(screen: &mut Screen) {
+    scene(screen, Stage::Choosing, Panel::Audience);
+}
+
+pub fn write(screen: &mut Screen) {
+    scene(screen, Stage::Writing, Panel::Updates);
+    screen.posting.text = rune::TextEdit::new(DRAFT);
+    screen.posting.has_picture = true;
+}
+
+pub fn received(screen: &mut Screen) {
+    scene(screen, Stage::Received, Panel::Updates);
+}
+
+pub fn ours(screen: &mut Screen) {
+    scene(screen, Stage::Ours, Panel::Updates);
+}
+
+pub fn later(screen: &mut Screen) {
+    scene(screen, Stage::Later, Panel::Updates);
 }

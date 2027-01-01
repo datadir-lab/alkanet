@@ -28,6 +28,8 @@ pub const UPDATES: [(u8, &str, &str); 3] = [
     (2, "Chidi", "Back from the lake, sunburnt and happy"),
 ];
 pub const OURS: &str = "The first tomatoes are red at last";
+/// What the pretended person is writing as an update.
+pub const DRAFT: &str = "Picked the first beans too";
 
 const TALK: [(&str, State); 7] = [
     ("Are you coming to the garden on Sunday?", State::Received),
