@@ -153,16 +153,17 @@ impl Event {
     /// # Errors
     /// If the bytes are not exactly one padded event.
     pub fn decode(padded: &[u8]) -> Result<Self, FormatError> {
-        let mut reader = Reader::new(padding::unpad(padded)?);
+        let event = padding::unpad(padded)?;
+        let mut reader = Reader::new(event);
         let (id, at, lists) = lists::read_start(&mut reader)?;
         let kind = reader.byte()?;
-        if padded.len() < portrait::smallest_class(kind) {
-            // Every event has one form.
-            return Err(FormatError::Invalid);
-        }
         let fallback = reader.text()?;
         let content = reader.sized()?;
         reader.end()?;
+        // Every event has one form: the size that `pad` gives it, never a larger one.
+        if padding::class(event.len(), portrait::smallest_class(kind)) != Ok(padded.len()) {
+            return Err(FormatError::Invalid);
+        }
         let body = decode_body(kind, fallback, content)?;
         Ok(Self {
             id,

@@ -46,6 +46,7 @@ mod telling;
 #[cfg(feature = "test-bed-devices")]
 mod test_bed;
 mod unpacking;
+mod waking;
 mod who;
 mod work;
 

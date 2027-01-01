@@ -55,7 +55,9 @@ A picture is shown under its own ID, and one "delivered" with this ID confirms a
 ones are ignored.
 
 Before encryption, the event gets a 4-byte length in front and zeros behind, up to 256, 1,024, 4,096,
-16,384 or 65,536 bytes.
+16,384, 32,768 or 65,536 bytes, always the smallest that holds it (a picture of the author
+always 65,536). An event of any other size, or with padding that is not zero, is rejected, so
+that every event has one form.
 
 ## Envelope
 
@@ -74,3 +76,19 @@ Seen by relays and everyone else who carries it. At most 80,000 bytes.
   [#85](https://github.com/datadir-lab/alkanet/issues/85).
 - When an envelope was dropped off, when it expires, and its size. The size shows the size class, and
   whether it starts a new session.
+
+## Fuzzing
+
+Envelopes and events come from anyone, so their decoders are fuzzed (ADR-0064). For any bytes, decoding
+must not panic, hang or allocate much more than its input, and what decodes must encode to the same bytes.
+An event must also encode to a size class. Only an event from a newer version may fail to encode.
+
+- `cargo test --package fuzz-checks` runs these checks on the vectors, every truncation and one-byte change
+  of them, and seeded random bytes. The gate runs it on every pull request.
+- `cargo xtask fuzz envelope --seconds 600` or `cargo xtask fuzz event` runs libFuzzer, 60 seconds by
+  default. It needs rustup, the nightly pinned in `tests/fuzz/rust-toolchain.toml`, `cargo-fuzz` and a C++
+  compiler, and runs on Linux for now.
+- The seeds in `tests/fuzz/corpus/<target>` are the bytes of the vectors. New inputs stay in
+  `tests/fuzz/target`.
+- An input that fails is saved in `tests/fuzz/artifacts/<target>`. Copy it to
+  `tests/fuzz/regressions/<target>`, add a named test that reads it, then fix the decoder.

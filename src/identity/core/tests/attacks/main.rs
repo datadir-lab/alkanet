@@ -9,5 +9,6 @@ mod keys;
 mod lists;
 mod meeting;
 mod people;
+mod phrase;
 mod random;
 mod recovery;

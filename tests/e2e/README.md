@@ -24,6 +24,7 @@ world.run_until("Ben has it", |world| world.received(ben, ana) == ["hello"]);
 | Take a route away, or go offline | `set_routes` |
 | Restart a relay without its memory | `restart_relay` |
 | See everything an observer sees | `wire` |
+| Step through quiet time one step at a time | `set_jumps(false)`. Skipping it changes nothing but the speed |
 
 ## Rules
 

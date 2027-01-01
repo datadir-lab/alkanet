@@ -59,7 +59,7 @@ pub struct Running {
 }
 
 /// A request before it has a number.
-struct Due {
+pub(crate) struct Due {
     job: Job,
     mode: Mode,
     relay: String,
@@ -78,6 +78,8 @@ fn leading_to(relay: &str, routes: &[Mode]) -> Vec<Mode> {
 
 impl<S: Sessions> Client<S> {
     /// The requests to send now, given the routes that work. Call it regularly and after every command.
+    ///
+    /// Whatever this does at a certain time has to be covered by [`Client::next_due`] too (`waking.rs`).
     pub fn due(&mut self, mut moment: Moment<'_>, routes: &[Mode]) -> Vec<Request> {
         self.erase_ended(moment.now);
         self.send_due_receipts(&mut moment);
@@ -85,9 +87,7 @@ impl<S: Sessions> Client<S> {
         self.meet_devices(&mut moment);
         let Moment { now, random } = moment;
         self.running.retain(|_, running| running.until > now);
-        let mut found = self.due_mailboxes(now, routes);
-        found.extend(self.due_messages(now, routes));
-        found.extend(self.due_searches(now, routes));
+        let found = self.planned(routes, &mut |at| at <= now);
         let mut requests = Vec::new();
         for due in found {
             let Due {
@@ -149,11 +149,26 @@ impl<S: Sessions> Client<S> {
         }
     }
 
+    /// The requests that the routes allow. `take` gets the moment from which each one is due, and says whether to
+    /// make it.
+    pub(crate) fn planned(&self, routes: &[Mode], take: &mut impl FnMut(u64) -> bool) -> Vec<Due> {
+        let mut found = self.due_mailboxes(routes, take);
+        found.extend(self.due_messages(routes, take));
+        found.extend(self.due_searches(routes, take));
+        found
+    }
+
+    /// When the first running request is given up, so that it can be sent again.
+    pub(crate) fn first_give_up(&self) -> Option<u64> {
+        let running = self.running.values();
+        running.map(|running| running.until).min()
+    }
+
     fn is_running(&self, job: Job) -> bool {
         self.running.values().any(|running| running.job == job)
     }
 
-    fn due_mailboxes(&self, now: u64, routes: &[Mode]) -> Vec<Due> {
+    fn due_mailboxes(&self, routes: &[Mode], take: &mut impl FnMut(u64) -> bool) -> Vec<Due> {
         let mut due = Vec::new();
         let relay = &self.profile.relay;
         let routes = leading_to(relay, routes);
@@ -170,8 +185,8 @@ impl<S: Sessions> Client<S> {
             let Some((job, bytes)) = self.next_step(mailbox).filter(|_| !is_running) else {
                 continue;
             };
-            if mailbox.next_look <= now
-                && let Some(mode) = needed.choose(&routes)
+            if let Some(mode) = needed.choose(&routes)
+                && take(mailbox.next_look)
                 && let (Some(host), Some(key)) = (address(relay, mode), key(relay))
             {
                 due.push(Due {
@@ -207,14 +222,14 @@ impl<S: Sessions> Client<S> {
         (!self.has_enough_requests()).then_some(look)
     }
 
-    fn due_searches(&self, now: u64, routes: &[Mode]) -> Vec<Due> {
+    fn due_searches(&self, routes: &[Mode], take: &mut impl FnMut(u64) -> bool) -> Vec<Due> {
         let mut due = Vec::new();
         for search in &self.searches {
             let (relay, target) = (&search.public.relay, search.public.address);
             let job = Job::Search(target);
-            if search.next_try <= now
-                && !self.is_running(job)
+            if !self.is_running(job)
                 && let Some(mode) = self.mode.choose(&leading_to(relay, routes))
+                && take(search.next_try)
                 && let (Some(host), Some(key)) = (address(relay, mode), key(relay))
             {
                 due.push(Due {
@@ -230,7 +245,7 @@ impl<S: Sessions> Client<S> {
         due
     }
 
-    fn due_messages(&self, now: u64, routes: &[Mode]) -> Vec<Due> {
+    fn due_messages(&self, routes: &[Mode], take: &mut impl FnMut(u64) -> bool) -> Vec<Due> {
         let mut due = Vec::new();
         let own = self.own_devices.iter().map(|(device, peer)| Lane {
             device: *device,
@@ -241,31 +256,29 @@ impl<S: Sessions> Client<S> {
         let open = self.contacts.iter();
         let open = open.filter(|(chat, contact)| contact.standing(**chat) != Standing::Blocked);
         let lanes = open.flat_map(|(chat, contact)| contact.lanes(*chat));
-        {
-            for lane in own.chain(lanes) {
-                let Some(destination) = lane.destination else {
-                    continue;
-                };
-                let relay = &destination.relay;
-                let routes = leading_to(relay, routes);
-                let Some((message, mode)) = lane.outbox.next_allowed(&routes) else {
-                    continue;
-                };
-                let (Some(host), Some(key)) = (address(relay, mode), key(relay)) else {
-                    continue;
-                };
-                let job = Job::Message(lane.device, message.id);
-                if lane.next_try <= now && !self.is_running(job) {
-                    let envelope = message.envelope.clone();
-                    due.push(Due {
-                        job,
-                        mode,
-                        relay: host.into(),
-                        key: RelayKey(key),
-                        lane: destination.address,
-                        bytes: RelayRequest::Drop { envelope }.encode(),
-                    });
-                }
+        for lane in own.chain(lanes) {
+            let Some(destination) = lane.destination else {
+                continue;
+            };
+            let relay = &destination.relay;
+            let routes = leading_to(relay, routes);
+            let Some((message, mode)) = lane.outbox.next_allowed(&routes) else {
+                continue;
+            };
+            let job = Job::Message(lane.device, message.id);
+            if !self.is_running(job)
+                && take(lane.next_try)
+                && let (Some(host), Some(key)) = (address(relay, mode), key(relay))
+            {
+                let envelope = message.envelope.clone();
+                due.push(Due {
+                    job,
+                    mode,
+                    relay: host.into(),
+                    key: RelayKey(key),
+                    lane: destination.address,
+                    bytes: RelayRequest::Drop { envelope }.encode(),
+                });
             }
         }
         due

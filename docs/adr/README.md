@@ -91,4 +91,7 @@ A test keeps this list complete.
 | [0060](0060-a-hung-test-program-is-stopped-and-named.md) | A hung test program is stopped and named | Accepted |
 | [0061](0061-the-picture-decoder-is-locked-in-on-windows.md) | The picture decoder is locked in on Windows | Accepted |
 | [0062](0062-we-choose-who-sees-our-picture.md) | We choose who sees our picture | Accepted |
+| [0064](0064-decoders-of-untrusted-bytes-are-fuzzed.md) | Decoders of untrusted bytes are fuzzed | Accepted |
 | [0065](0065-the-window-stays-out-of-screenshots.md) | The window stays out of screenshots | Accepted |
+| [0068](0068-the-recovery-phrase-is-12-words-from-the-eff-list.md) | The recovery phrase is 12 words from the EFF list | Proposed |
+| [0070](0070-the-keychain-can-open-the-chats.md) | The keychain can open the chats | Accepted |

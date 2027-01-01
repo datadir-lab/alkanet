@@ -60,8 +60,8 @@ side: it holds everything the attacker would have. Passing tests are not a secur
 | T41 | Use a phrase that leaked earlier | It can be replaced. Contacts who know the new one never follow the old one. At worst, it blocks the chat | Rules tested: `a_replaced_phrase_never_takes_the_account_back` |
 | T42 | Use a leaked phrase before it is replaced | Contacts are warned, verified contacts must confirm, and the replaced devices say so loudly | Planned: #104 |
 | T43 | Replace the phrase from a stolen device | It needs the old phrase, not only the device | Rules tested: `a_stolen_phone_cannot_replace_the_phrase` |
-| T44 | Find the phrase in photos, the clipboard or notes | No copy button, no screenshots where the system allows it (T180), advice to use paper | Planned: #104 |
-| T45 | Guess the phrase | 128 random bits. People cannot choose their own words | Planned: #104 |
+| T44 | Find the phrase in photos, the clipboard or notes | No copy button, no screenshots where the system allows it (T180), advice to use paper. The words come from the EFF list, not the wallet list that photo scanners look for; scanners that read all text still find them, so this is partial help only (research 12, ADR-0068) | Planned: #104 |
+| T45 | Guess the phrase | 128 random bits from the `Random` port. People cannot choose their own words: no interface takes chosen bytes or words (ADR-0068) | Rules tested: `the_phrase_comes_from_the_random_source`, `every_phrase_is_read_back_the_same`, `a_wrong_or_swapped_word_fails_the_checksum` |
 | T46 | Read a contact backup on a relay | Encrypted with a key from the phrase, and without running sessions | Planned: #105 |
 
 ## Chats and relays
@@ -175,6 +175,9 @@ From [first contact in practice](../research/13-first-contact.md).
 | T157 | Read parts of keys from freed or swapped memory | Keys are not overwritten everywhere | Not solved: the system can keep old copies, so a locked app protects less than a computer that is switched off |
 | T159 | Pretend to be another contact by copying their picture | Our name for them, the check and the ring in the colour of their identity stay around the picture (ADR-0062) | Not solved: a picture that was encoded again cannot be told from the original |
 | T180 | Take a screenshot, record the screen or share it, also by the system (Windows Recall) | The window is left out on Windows and macOS from the start, until the person allows it; the app says that a camera still sees it | Tested: `the_window_is_hidden_from_screenshots_before_it_is_shown`, `a_locked_app_hides_the_window_again`, `screenshots_can_be_allowed`, `older_choices_keep_the_window_out_of_screenshots` |
+| T167 | Open the chats as a person or a program with the same computer account, when the keychain opens them | Off unless the person turns it on with the passphrase. The switch warns. After a lock, only the passphrase opens the chats | Not solved: accepted, opt-in and warned (ADR-0070). On Windows and Linux, every program of the account can read the entry without a question |
+| T168 | Open the chats with a copy of the disk and a copy of the keychain | The slot is tied to the key file and its passphrase, and needs the file and the entry together. A new passphrase or turning it off makes old copies useless for the current key file | Not solved: accepted, opt-in and warned (ADR-0070). Tests: `a_wrong_key_another_file_or_a_damaged_slot_open_nothing`, `a_slot_from_before_a_passphrase_change_opens_nothing` |
+| T169 | Make the app read the keychain after it locked | The keychain is read only when the app starts | Tested: `a_locked_app_never_reads_the_keychain` |
 | T166 | Open the chats with an old copy of the key file and a passphrase that was changed | Every chat gets a new key, and the chats move to a new database. Old blocks on the disk survive (ADR-0059) | Tested: `an_old_key_file_opens_nothing_after_a_new_passphrase`, `a_power_failure_during_a_change_keeps_everything_under_one_passphrase` |
 
 ## Groups

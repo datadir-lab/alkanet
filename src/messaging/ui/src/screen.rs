@@ -77,6 +77,8 @@ pub enum Panel {
     Place(ChatId),
     /// The form for a new passphrase, and how its change goes.
     NewPassphrase,
+    /// The passphrase that lets the keychain open the chats.
+    SystemUnlock,
 }
 
 /// Which window has the focus.
