@@ -57,4 +57,5 @@ fails if one of them runs `cargo` directly.
    vulnerabilities, `cargo xtask check-main` on a push to `main`, and `measurements`, started by hand.
 2. `.github/workflows/pull-request.yml`: `cargo xtask check-pr`, and `cargo xtask sync-issues` for the
    state of linked issues.
-3. Changes to `main` need a pull request with passing checks (GitHub ruleset `main`).
+3. Changes to `main` need a pull request with passing checks (GitHub ruleset `main`). They merge
+   through the merge queue, so both workflows also run on `merge_group`.
