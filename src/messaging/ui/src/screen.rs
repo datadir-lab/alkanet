@@ -4,6 +4,7 @@
 //! What is on the screen, and what happens when a person acts.
 
 use crate::backend::{Backend, Connect};
+use crate::changing::Change;
 use crate::chat_id::{Account, ChatId};
 use crate::chats::{self, Chat};
 use crate::checks::Refused;
@@ -13,12 +14,13 @@ use crate::invites::Unused;
 use crate::noting::Purpose;
 use crate::opening::Once;
 use crate::public::Public;
+use crate::renew;
 use crate::searching::Wanted;
 use crate::sharing::Sharing;
 use crate::sound::{Draft, Playing};
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::{Habits, Message, Suggestion, Way};
-use rune::{SecretInput, TextEdit};
+use rune::{Pixels, SecretInput, TextEdit};
 
 /// What the main area shows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -71,6 +73,8 @@ pub enum Panel {
     SendPicture(ChatId),
     /// The question which place is sent to this chat.
     Place(ChatId),
+    /// The form for a new passphrase, and how its change goes.
+    NewPassphrase,
 }
 
 /// Which window has the focus.
@@ -85,6 +89,9 @@ pub struct Screen {
     pub relay: TextEdit,
     pub passphrase: SecretInput,
     pub repeated: SecretInput,
+    /// The passphrase in use, to change it.
+    pub current: SecretInput,
+    pub change: Option<Change>,
     pub draft: TextEdit,
     /// Who the next invite is for.
     pub guest_name: TextEdit,
@@ -97,6 +104,8 @@ pub struct Screen {
     /// Our name for people who ask at the public address.
     pub public_name: TextEdit,
     pub public: Option<Public>,
+    /// How many given-up public addresses the relay may still show. No view shows it.
+    pub taking_down: usize,
     /// People whom we look for at their public addresses.
     pub wanted: Vec<Wanted>,
     pub invite: TextEdit,
@@ -104,6 +113,8 @@ pub struct Screen {
     /// The code that the open contact told us.
     pub code: TextEdit,
     pub own_code: String,
+    /// The picture of `own_code` that the other person scans.
+    pub own_scan: Pixels,
     /// The stranger whose own name is shown.
     pub revealed: Option<ChatId>,
     pub panel: Panel,
@@ -154,6 +165,8 @@ impl Screen {
             relay: TextEdit::default(),
             passphrase: SecretInput::empty().single_line(),
             repeated: SecretInput::empty().single_line(),
+            current: SecretInput::empty().single_line(),
+            change: None,
             draft: TextEdit::default(),
             guest_name: TextEdit::default(),
             contact_name: TextEdit::default(),
@@ -162,11 +175,13 @@ impl Screen {
             second_name: TextEdit::default(),
             public_name: TextEdit::default(),
             public: None,
+            taking_down: 0,
             wanted: Vec::new(),
             invite: TextEdit::default(),
             invites: Vec::new(),
             code: TextEdit::default(),
             own_code: String::new(),
+            own_scan: Pixels::new(),
             revealed: None,
             panel: Panel::Chat,
             problem: None,
@@ -225,6 +240,7 @@ impl Screen {
             renew(&mut self.chats, chats),
             renew(&mut self.invites, backend.invites()),
             renew(&mut self.public, backend.public()),
+            renew(&mut self.taking_down, backend.taking_down()),
             renew(&mut self.wanted, backend.wanted()),
             renew(&mut self.me, backend.name(Account::Private)),
             renew(&mut self.habits, backend.habits()),
@@ -233,7 +249,9 @@ impl Screen {
             renew(&mut self.recording, backend.draft()),
             renew(&mut self.playing, backend.playing()),
             renew(&mut self.tor_missing, backend.is_tor_missing()),
+            renew(&mut self.change, backend.change()),
         ];
+        self.changed();
         if !changed.contains(&true) {
             return false;
         }
@@ -275,22 +293,4 @@ impl Screen {
         self.hush();
         self.look();
     }
-
-    /// Runs an action, and shows what went wrong. What the person typed stays.
-    pub(crate) fn attempt<T>(
-        &mut self,
-        action: impl FnOnce(&mut dyn Backend) -> Result<T, String>,
-    ) -> Option<T> {
-        let backend = self.backend.as_mut()?;
-        action(backend.as_mut())
-            .map_err(|problem| self.problem = Some(problem))
-            .ok()
-    }
-}
-
-/// Puts in the new value, and returns whether it is another one.
-fn renew<T: PartialEq>(shown: &mut T, now: T) -> bool {
-    let is_other = *shown != now;
-    *shown = now;
-    is_other
 }

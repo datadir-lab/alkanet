@@ -6,11 +6,11 @@
 use alkanet_crypto_core::Identity;
 use alkanet_envelope_core::{Address, EventId, Media};
 use alkanet_messaging_core::{
-    Attachment, Compared, Doubt, Message, Names, Obstacle, Standing, State, Suggestion, Trouble,
-    Way,
+    Attachment, Compared, Doubt, Given, Message, Names, Obstacle, Standing, State, Suggestion,
+    Trouble, Way,
 };
 use alkanet_messaging_ui::{
-    Account, Backend, Chat, ChatId, Draft, Look, Playing, Public, Unused, Visible, Wanted,
+    Account, Backend, Change, Chat, ChatId, Draft, Look, Playing, Public, Unused, Visible, Wanted,
 };
 use alkanet_routes_core::Mode;
 
@@ -95,8 +95,11 @@ pub struct Pretended {
     /// Before the first chat.
     pub is_alone: bool,
     pub chosen: Option<Look>,
+    /// Whether we chose no picture of our own yet.
+    pub has_no_face: bool,
     pub recording: Option<Draft>,
     pub playing: Option<Playing>,
+    pub change: Option<Change>,
 }
 
 impl Backend for Pretended {
@@ -120,7 +123,14 @@ impl Backend for Pretended {
             wishes: crate::pretended_notes::wishes(number),
             introduced_by: (number == 5).then(|| chat_id(1)),
             suggestions: Vec::from_iter((number == 1).then(|| suggested(""))),
-            told: (number != 2).then(|| if number == 1 { "Ana" } else { "" }.to_owned()),
+            told: (number != 2)
+                .then(|| if matches!(number, 1 | 3) { "Ana" } else { "" }.to_owned()),
+            given_picture: match number {
+                1 | 5 => Given::Picture(2),
+                2 => Given::Unknown,
+                _ => Given::Nothing,
+            },
+            portrait: matches!(number, 1 | 5).then_some(1),
             asked: number == 6,
             checked: None,
             mode: [Mode::Private, Mode::Fast][usize::from(number == 2)],
@@ -242,6 +252,10 @@ impl Backend for Pretended {
     fn rename(&mut self, _: &str) {}
 
     fn tell_name(&mut self, _: ChatId, _: &str) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn give_picture(&mut self, _: ChatId, _: bool) -> Result<(), String> {
         Ok(())
     }
 

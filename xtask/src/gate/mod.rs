@@ -5,6 +5,7 @@
 
 mod affected;
 mod programs;
+mod running;
 mod steps;
 
 use affected::Affected;

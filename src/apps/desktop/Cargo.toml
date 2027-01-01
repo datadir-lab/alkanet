@@ -38,6 +38,7 @@ alkanet-voice-core.workspace = true
 rune.workspace = true
 rune-codecs.workspace = true
 rune-jpeg.workspace = true
+zeroize.workspace = true
 
 [lints]
 workspace = true

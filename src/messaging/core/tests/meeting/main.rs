@@ -17,6 +17,7 @@ mod once;
 mod people;
 #[path = "../plain/mod.rs"]
 mod plain;
+mod portraits;
 mod pretending;
 mod public;
 mod reading;
@@ -24,6 +25,7 @@ mod receipts;
 mod repeating;
 mod saved;
 mod strangers;
+mod takedown;
 mod telling;
 
 use crate::people::*;

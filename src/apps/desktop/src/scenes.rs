@@ -7,7 +7,8 @@ use crate::pretended::{Pretended, chat_id, suggested};
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::Way;
 use alkanet_messaging_ui::words::WORDS;
-use alkanet_messaging_ui::{Backend, Input, Panel, Purpose, Refusal, Screen, Start};
+use alkanet_messaging_ui::{Backend, Change, Input, Panel, Purpose, Refusal, Screen, Start};
+use rune::SecretInput;
 use std::path::Path;
 
 /// A name, and how to get from an empty screen to the scene.
@@ -29,8 +30,13 @@ pub const SCENES: &[Scene] = &[
     }),
     ("check", |screen| {
         chat(screen);
-        screen.own_code = "0123456789".repeat(3);
+        screen.set_own_code("0123456789".repeat(3));
         screen.panel = Panel::Check(Way::Call);
+    }),
+    ("check-together", |screen| {
+        chat(screen);
+        screen.set_own_code("0123456789".repeat(3));
+        screen.panel = Panel::Check(Way::Together);
     }),
     ("different", |screen| {
         chat(screen);
@@ -42,6 +48,14 @@ pub const SCENES: &[Scene] = &[
     }),
     ("me", |screen| {
         chat(screen);
+        screen.name = rune::TextEdit::new("Ana");
+        screen.panel = Panel::Me;
+    }),
+    ("me-no-picture", |screen| {
+        entered(screen, || Pretended {
+            has_no_face: true,
+            ..Pretended::default()
+        });
         screen.name = rune::TextEdit::new("Ana");
         screen.panel = Panel::Me;
     }),
@@ -202,6 +216,21 @@ pub const SCENES: &[Scene] = &[
         chat(screen);
         screen.panel = Panel::NewInvite("alkanet:pretended".to_owned());
     }),
+    ("passphrase", |screen| changing(screen, None)),
+    ("passphrase-wrong", |screen| {
+        changing(screen, Some(Change::Wrong));
+        screen.passphrase = SecretInput::new("pretended new");
+        screen.repeated = SecretInput::new("pretended new");
+    }),
+    ("passphrase-keys", |screen| {
+        changing(screen, Some(Change::Running(0, 0)));
+    }),
+    ("passphrase-changing", |screen| {
+        changing(screen, Some(Change::Running(1_240, 3_100)));
+    }),
+    ("passphrase-done", |screen| {
+        changing(screen, Some(Change::Done));
+    }),
     ("use-invite", |screen| {
         chat(screen);
         screen.own_name = rune::TextEdit::new("Ana");
@@ -224,21 +253,42 @@ fn pretended(locked: bool, is_alone: bool) -> Screen {
     Screen::new(connect, locked, 12)
 }
 
-fn chat(screen: &mut Screen) {
-    pretend(screen, true);
+/// A locked app with this pretended backend, opened with the passphrase.
+fn entered(screen: &mut Screen, make: impl Fn() -> Pretended + 'static) {
+    let connect = Box::new(move |_: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
+        Ok(Box::new(make()))
+    });
+    *screen = Screen::new(connect, true, 12);
     let _ = screen.enter();
+}
+
+fn chat(screen: &mut Screen) {
+    entered(screen, Pretended::default);
     screen.open = Some(chat_id(1));
     screen.refresh();
 }
 
 /// A recording for the first chat, which is still made or is being heard.
 fn voice(screen: &mut Screen, is_recording: bool) {
-    let connect = Box::new(move |_: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
-        Ok(Box::new(Pretended::with_voice(is_recording)))
-    });
-    *screen = Screen::new(connect, true, 12);
-    let _ = screen.enter();
+    entered(screen, move || Pretended::with_voice(is_recording));
     screen.open = Some(chat_id(1));
+    screen.refresh();
+}
+
+/// The form for a new passphrase, and how the change goes.
+fn changing(screen: &mut Screen, change: Option<Change>) {
+    let wrong = change == Some(Change::Wrong);
+    let changes = move || Pretended {
+        change: change.clone(),
+        ..Pretended::default()
+    };
+    entered(screen, changes);
+    screen.open = Some(chat_id(1));
+    screen.panel = Panel::NewPassphrase;
+    if wrong {
+        // Before the refresh, which refuses what is in the field then.
+        screen.current = SecretInput::new("pretended old");
+    }
     screen.refresh();
 }
 

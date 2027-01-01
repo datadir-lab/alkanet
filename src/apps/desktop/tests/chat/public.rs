@@ -155,6 +155,10 @@ fn an_address_is_replaced_and_given_up_only_after_a_question() {
     ana.press("give-up-public");
     ana.press("confirm-give-up");
     assert_eq!(ana.runtime.state.public, None);
+    // Until then, the relay may still show the card, also of the first address.
+    ana.wait("the relay took the address down", |screen| {
+        screen.taking_down == 0
+    });
 
     ask(&mut ben, &second, "");
     ben.wait("nobody is there", |screen| {
