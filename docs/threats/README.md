@@ -60,8 +60,8 @@ side: it holds everything the attacker would have. Passing tests are not a secur
 | T41 | Use a phrase that leaked earlier | It can be replaced. Contacts who know the new one never follow the old one. At worst, it blocks the chat | Rules tested: `a_replaced_phrase_never_takes_the_account_back` |
 | T42 | Use a leaked phrase before it is replaced | Contacts are warned, verified contacts must confirm, and the replaced devices say so loudly | Planned: #104 |
 | T43 | Replace the phrase from a stolen device | It needs the old phrase, not only the device | Rules tested: `a_stolen_phone_cannot_replace_the_phrase` |
-| T44 | Find the phrase in photos, the clipboard or notes | No copy button, no screenshots where the system allows it (T180), advice to use paper | Planned: #104 |
-| T45 | Guess the phrase | 128 random bits. People cannot choose their own words | Planned: #104 |
+| T44 | Find the phrase in photos, the clipboard or notes | No copy button, no screenshots where the system allows it (T180), advice to use paper. The words come from the EFF list, not the wallet list that photo scanners look for; scanners that read all text still find them, so this is partial help only (research 12, ADR-0068) | Planned: #104 |
+| T45 | Guess the phrase | 128 random bits from the `Random` port. People cannot choose their own words: no interface takes chosen bytes or words (ADR-0068) | Rules tested: `the_phrase_comes_from_the_random_source`, `every_phrase_is_read_back_the_same`, `a_wrong_or_swapped_word_fails_the_checksum` |
 | T46 | Read a contact backup on a relay | Encrypted with a key from the phrase, and without running sessions | Planned: #105 |
 
 ## Chats and relays

@@ -7,10 +7,12 @@
 
 extern crate alloc;
 
+mod phrase;
 mod requests;
 mod signatures;
 mod vault;
 
+pub use phrase::{PHRASE_SECRET, PhraseCheck, PhraseKey};
 pub use requests::{AnswerKey, RelayKey, RequestSealer};
 pub use signatures::{AccountKey, IdentitySigner, PublicKey, Signer, Verifier};
 pub use vault::{Drawer, Vault};

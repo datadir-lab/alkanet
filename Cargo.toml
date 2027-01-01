@@ -65,6 +65,8 @@ aes-gcm-siv = "0.12.1"
 argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "zeroize"] }
 async-trait = "0.1.79"
 getrandom = "0.4.4"
+# HKDF for the keys of the recovery phrase, see ADR-0068. Already used by Signal's library.
+hkdf = "0.13.0"
 # The keychain of each system, see ADR-0070. Pinned, because these crates still change often.
 keyring-core = "=1.1.1"
 # Its `keychain` feature is the login keychain, which iCloud does not copy.

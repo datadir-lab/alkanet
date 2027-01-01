@@ -1,0 +1,17 @@
+# Recovery phrase vectors, see ADR-0068 and docs/protocol/recovery-phrase.md. Test values only.
+# Each block: the 16 secret bytes, the 12 words, the 64 bytes from HKDF, the public key of the account.
+
+secret 00000000000000000000000000000000
+words abacus abacus abacus abacus abacus abacus abacus abacus abacus abdominal buggy entire
+derived eabe32ba62efb5e8fa792a832e9ce421287154dbf2ec5497d21ec75dc7cbd24bd80b2f32486516456d0c29e9ccbee7eae445420f37aa85479209268e7f64092a
+public 82a7d9aed59a308b55d0f2a1e4b35e4f17c5a52f2a5a0aac073c3dfb4fe50a4a
+
+secret ffffffffffffffffffffffffffffffff
+words unsavory pelvis stranger refresh cylinder stalemate mold erupt cartridge ion dice credible
+derived f5553f216d9088225805c7df97157256f38cce6db69a50a04675de03e14b78390780216ad41c57e3784f06584092af9179d3c2c40a252055fd677a96e1f2a6bc
+public bdda1a3c140e6faea1bff21e07fad411d4496e054fb0224a8e94c7b39200d24d
+
+secret 000102030405060708090a0b0c0d0e0f
+words abacus carpenter vowel preppy domelike duly thickness handcart clerk unkind upheld sureness
+derived e950f51967ed8f9aa95e93482c9cb2f68d6586c70ab2150dbe1908e1ebb6c215e13e31b3764374587849762a59ab7c72b62eef6b47c9a55d549387908288d654
+public ce0163c00f35e358bba858f16d27623ca6e476313cf74542b99bfb4912c6d0dd
