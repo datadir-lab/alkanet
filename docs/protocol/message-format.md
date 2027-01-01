@@ -42,6 +42,11 @@ number alone never changes what anyone knows. Versions before 2 reject version 2
 | 17, opens once | Kind (1 byte, only 9 or 10), then the content of that kind. It can be inside a disappearing message, and nothing else can be inside it |
 | 18, forwarded | Kind (1 byte, only 1, 9 or 10), then the content of that kind. The author did not write it, and does not say who did. It can be inside a disappearing message |
 | 19, picture of the author | A JPEG, 0 to 60,000 bytes, for this contact only. Empty to ask them to forget it. Ignored if a newer one is known. Always padded to 65,536 bytes, and never inside 16, 17 or 18 (ADR-0062) |
+| 20, device invite | The device it is for (33 bytes), how often it was passed on (1 byte, at most 2), the account that the author's device claims (sized), the relay (sized) and mailbox (32 bytes) where the author's device receives from the receiver, then the author's invite keys (sized, empty in the answer on the new session). The receiver starts a session only if the keys belong to a device in the signed list of that account, and only if its own identity is the lower one. A device that is not the receiver passes it on to the device it is for, or to a device of that account with which it has a session |
+| 21, copy for own devices | The chat it belongs to (33 bytes, the device identity met first), the kind (1 byte, only 1, 9 to 18), then the content of that kind. Only from the author's own listed devices. It is shown in that chat as sent by the author, once per event ID |
+| 22, contact added | The chat (33 bytes), the name that the author gave the contact (sized), then the contact's account (sized, what `identity` saves). Only from the author's own listed devices |
+
+Kinds 20 to 22 are sent only to accounts with more than one device, which older versions cannot have.
 
 A text is a place if it is `geo:`, the degrees north, a comma and the degrees east, both with exactly five decimals and
 "-" for south and west. One line with a name can be before it. Anything else is an ordinary text.
@@ -50,7 +55,9 @@ A picture is shown under its own ID, and one "delivered" with this ID confirms a
 ones are ignored.
 
 Before encryption, the event gets a 4-byte length in front and zeros behind, up to 256, 1,024, 4,096,
-16,384 or 65,536 bytes.
+16,384, 32,768 or 65,536 bytes, always the smallest that holds it (a picture of the author
+always 65,536). An event of any other size, or with padding that is not zero, is rejected, so
+that every event has one form.
 
 ## Envelope
 
@@ -69,3 +76,19 @@ Seen by relays and everyone else who carries it. At most 80,000 bytes.
   [#85](https://github.com/datadir-lab/alkanet/issues/85).
 - When an envelope was dropped off, when it expires, and its size. The size shows the size class, and
   whether it starts a new session.
+
+## Fuzzing
+
+Envelopes and events come from anyone, so their decoders are fuzzed (ADR-0064). For any bytes, decoding
+must not panic, hang or allocate much more than its input, and what decodes must encode to the same bytes.
+An event must also encode to a size class. Only an event from a newer version may fail to encode.
+
+- `cargo test --package fuzz-checks` runs these checks on the vectors, every truncation and one-byte change
+  of them, and seeded random bytes. The gate runs it on every pull request.
+- `cargo xtask fuzz envelope --seconds 600` or `cargo xtask fuzz event` runs libFuzzer, 60 seconds by
+  default. It needs rustup, the nightly pinned in `tests/fuzz/rust-toolchain.toml`, `cargo-fuzz` and a C++
+  compiler, and runs on Linux for now.
+- The seeds in `tests/fuzz/corpus/<target>` are the bytes of the vectors. New inputs stay in
+  `tests/fuzz/target`.
+- An input that fails is saved in `tests/fuzz/artifacts/<target>`. Copy it to
+  `tests/fuzz/regressions/<target>`, add a named test that reads it, then fix the decoder.

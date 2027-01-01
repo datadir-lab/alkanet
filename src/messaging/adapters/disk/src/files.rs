@@ -13,11 +13,61 @@ const DATABASE: &str = "chats.redb";
 const NEXT_DATABASE: &str = "chats.redb.next";
 const KEYS: &str = "keys";
 const NEW_KEYS: &str = "keys.new";
+/// The slot that lets the keychain of the system open the keys. See ADR-0070.
+const SYSTEM: &str = "keys.system";
+const NEW_SYSTEM: &str = "keys.system.new";
 
 /// Whether a folder has saved chats, which need their passphrase.
 #[must_use]
 pub fn exists(folder: &Path) -> bool {
     folder.join(KEYS).exists()
+}
+
+/// The locked keys, to check a passphrase. `None` if there are none.
+///
+/// # Errors
+/// If the file cannot be read.
+pub fn read_keys(folder: &Path) -> io::Result<Option<Vec<u8>>> {
+    KeyFolder::new(folder).read()
+}
+
+/// The slot for the keychain of the system. `None` if there is none. See ADR-0070.
+///
+/// # Errors
+/// If the file cannot be read.
+pub fn read_system(folder: &Path) -> io::Result<Option<Vec<u8>>> {
+    read_if_there(&folder.join(SYSTEM))
+}
+
+/// Replaces the slot completely or not at all, and returns once that would survive a power failure.
+///
+/// # Errors
+/// If the file cannot be written. The old slot, if there was one, may still be there.
+pub fn replace_system(folder: &Path, slot: &[u8]) -> io::Result<()> {
+    KeyFolder::new(folder).replace_file((NEW_SYSTEM, SYSTEM), slot)
+}
+
+/// Deletes the slot, if there is one, and returns once that would survive a power failure.
+///
+/// # Errors
+/// If the file cannot be deleted.
+pub fn remove_system(folder: &Path) -> io::Result<()> {
+    let folder = KeyFolder::new(folder);
+    for name in [NEW_SYSTEM, SYSTEM] {
+        match fs::remove_file(folder.0.join(name)) {
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            other => other?,
+        }
+    }
+    folder.sync()
+}
+
+fn read_if_there(path: &Path) -> io::Result<Option<Vec<u8>>> {
+    match fs::read(path) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
 /// Whether a folder holds exactly these files, with these hashes. An additional file counts as a difference, because
@@ -111,6 +161,22 @@ impl KeyFolder {
     }
 }
 
+impl KeyFolder {
+    /// Writes a new file next to the current one, and then renames it, so that the current file is replaced
+    /// completely or not at all.
+    fn replace_file(&self, (new, current): (&str, &str), content: &[u8]) -> io::Result<()> {
+        let (new, current) = (self.0.join(new), self.0.join(current));
+        let mut file = File::create(&new)?;
+        file.write_all(content)?;
+        file.sync_all()?;
+        drop(file);
+        fs::rename(&new, &current)?;
+        // The rename has to reach the disk too.
+        OpenOptions::new().write(true).open(&current)?.sync_all()?;
+        self.sync()
+    }
+}
+
 impl Folder for KeyFolder {
     fn database(&self, next: bool) -> Result<Database, DatabaseError> {
         let path = self.0.join(if next { NEXT_DATABASE } else { DATABASE });
@@ -148,23 +214,11 @@ impl Folder for KeyFolder {
 
 impl KeyFile for KeyFolder {
     fn read(&self) -> io::Result<Option<Vec<u8>>> {
-        match fs::read(self.0.join(KEYS)) {
-            Ok(keys) => Ok(Some(keys)),
-            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(error),
-        }
+        read_if_there(&self.0.join(KEYS))
     }
 
     fn replace(&mut self, keys: &[u8]) -> io::Result<()> {
-        let (new, current) = (self.0.join(NEW_KEYS), self.0.join(KEYS));
-        let mut file = File::create(&new)?;
-        file.write_all(keys)?;
-        file.sync_all()?;
-        drop(file);
-        fs::rename(&new, &current)?;
-        // The rename has to reach the disk too.
-        OpenOptions::new().write(true).open(&current)?.sync_all()?;
-        self.sync()
+        self.replace_file((NEW_KEYS, KEYS), keys)
     }
 }
 

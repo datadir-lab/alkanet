@@ -10,7 +10,7 @@ use crate::meeting::Hello;
 use crate::names::tidy;
 use crate::noted::Notes;
 use crate::records::Part;
-use crate::who::Standing;
+use crate::who::{Standing, Who};
 use alkanet_crypto_core::{CryptoError, Identity, Moment, Sessions};
 use alkanet_envelope_core::{About, Address, Body, Envelope, Event, EventId};
 use alloc::string::String;
@@ -23,7 +23,8 @@ impl<S: Sessions> Client<S> {
             Ok(envelope) if envelope.to == address => envelope.sealed,
             _ => {
                 self.spoil(address);
-                return self.unreadable(self.owner(address));
+                let owner = self.owner(address);
+                return self.unreadable(owner.and_then(|owner| self.chat_of(owner)));
             }
         };
         let Some(owner) = self.owner(address) else {
@@ -33,22 +34,53 @@ impl<S: Sessions> Client<S> {
             }
             return;
         };
-        match self.sessions.open(Some(owner), &sealed, moment.again()) {
+        // The session is with the device, and the chat is named after the device we met first.
+        let chat = self.chat_of(owner).unwrap_or(owner);
+        // Another device of an account starts its session in the mailbox that we opened for it, and only it.
+        let expected = self.sessions.save_session(owner).is_ok().then_some(owner);
+        if expected.is_none() && self.sessions.sender(&sealed) != Some(owner) {
+            return self.unreadable(Some(chat));
+        }
+        match self.sessions.open(expected, &sealed, moment.again()) {
             // It arrived before, and the relay did not hear that we have it.
             Err(CryptoError::Repeated) => {}
-            Err(_) => self.unreadable(Some(owner)),
-            Ok((_, event)) => {
-                self.unsaved.mark(Part::Session(owner));
-                match Event::decode(&event) {
-                    Ok(event) => {
-                        if let Some(lists) = event.lists {
-                            self.heard_lists(owner, lists, &mut moment);
-                        }
-                        self.unpack(address, owner, event, &mut moment);
-                    }
-                    Err(_) => self.unreadable(Some(owner)),
-                }
+            Ok((sender, event)) if sender == owner => match Event::decode(&event) {
+                Ok(event) => self.opened(address, (owner, chat), event, &mut moment),
+                Err(_) => self.unreadable(Some(chat)),
+            },
+            Ok(_) | Err(_) => self.unreadable(Some(chat)),
+        }
+    }
+
+    /// Handles an event from the device `owner` of the chat `chat`, or of our own account.
+    fn opened(
+        &mut self,
+        address: Address,
+        (owner, chat): (Identity, Identity),
+        event: Event,
+        moment: &mut Moment<'_>,
+    ) {
+        self.unsaved.mark(Part::Session(owner));
+        if self.own_listed().contains(&owner) {
+            if let Body::Between(between) = event.body {
+                self.own_event(owner, (event.id, event.at), *between, moment);
             }
+            return;
+        }
+        let listed = match self.contacts.get(&chat).map(|contact| &contact.who) {
+            Some(Who::Known(account)) => account.devices(moment.now).contains(&owner),
+            _ => false,
+        };
+        if owner != chat && !listed {
+            // A device that the contact's list does not name, or no longer names.
+            return self.unreadable(Some(chat));
+        }
+        if let Some(lists) = event.lists {
+            self.heard_lists(chat, lists, moment);
+        }
+        match event.body {
+            Body::Between(between) => self.device_invite(owner, *between, moment),
+            _ => self.unpack(address, chat, event, moment),
         }
     }
 
@@ -120,13 +152,8 @@ impl<S: Sessions> Client<S> {
         event: Event,
         moment: &mut Moment<'_>,
     ) {
-        let body = match Hello::read(event.body) {
-            Ok(hello) => {
-                self.introduced(address, from, hello, moment);
-                return;
-            }
-            Err(Body::Account(account)) => return self.account_shown(from, &account, moment),
-            Err(body) => body,
+        let Some(body) = self.introductions(address, from, event.body, moment) else {
+            return;
         };
         let Some(contact) = self.contacts.get_mut(&from) else {
             return;
@@ -166,11 +193,33 @@ impl<S: Sessions> Client<S> {
             | Body::Piece { .. }
             | Body::Brief { .. }
             | Body::Once(_)
-            | Body::Forwarded(_) => {
+            | Body::Forwarded(_)
+            | Body::Between(_) => {
                 return;
             }
         };
         self.said(from, (event.id, event.at), (text, answers), moment);
+    }
+
+    /// Handles a hello or an account, and returns every other body.
+    fn introductions(
+        &mut self,
+        address: Address,
+        from: Identity,
+        body: Body,
+        moment: &mut Moment<'_>,
+    ) -> Option<Body> {
+        match Hello::read(body) {
+            Ok(hello) => {
+                self.introduced(address, from, hello, moment);
+                None
+            }
+            Err(Body::Account(account)) => {
+                self.account_shown(from, &account, moment);
+                None
+            }
+            Err(body) => Some(body),
+        }
     }
 
     fn said(

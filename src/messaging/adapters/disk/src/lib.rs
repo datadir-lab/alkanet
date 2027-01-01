@@ -10,11 +10,15 @@ mod files;
 mod row;
 
 #[cfg(test)]
+mod system_tests;
+#[cfg(test)]
 mod tests;
 
 pub use accounts::{Account, share, split};
 pub use changing::ChangeError;
-pub use files::{exists, holds_exactly, read_chosen};
+pub use files::{
+    exists, holds_exactly, read_chosen, read_keys, read_system, remove_system, replace_system,
+};
 
 use crate::creating::{create, explain};
 use crate::files::{Folder, KeyFolder};

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Enforces ADR-0049 and ADR-0065.
+//! Enforces ADR-0049 and ADR-0065, also with ADR-0070.
 
 use architecture_tests::boundary::missing_tests;
 use architecture_tests::source::{files, read};
@@ -19,6 +19,8 @@ fn attacks_on_a_locked_app_are_tested() {
         "the_first_press_after_a_pause_locks",
         "whoever_types_is_not_interrupted",
         "the_list_can_leave_out_what_was_written",
+        // The keychain opens the chats only when the app starts.
+        "a_locked_app_never_reads_the_keychain",
     ];
     let missing = missing_tests(&sources.concat(), &required);
     assert!(missing.is_empty(), "ADR-0049: {missing:?} are missing");

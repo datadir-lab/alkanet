@@ -11,6 +11,7 @@ mod forwarding;
 mod introducing;
 mod joining;
 mod keeping;
+mod keychain;
 mod list;
 mod locking;
 mod meeting;

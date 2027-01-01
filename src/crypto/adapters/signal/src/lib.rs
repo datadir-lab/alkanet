@@ -8,6 +8,7 @@ mod convert;
 mod hash;
 mod keys;
 mod own_keys;
+mod phrase;
 mod public_keys;
 mod random;
 mod requests;

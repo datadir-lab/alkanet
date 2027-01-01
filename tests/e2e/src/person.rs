@@ -199,6 +199,12 @@ impl Person {
         action(&mut self.client, Moment { now, random })
     }
 
+    /// When [`Person::due`] may return something next, or `None` if not without an answer or a command.
+    #[must_use]
+    pub fn next_due(&self) -> Option<u64> {
+        self.client.next_due(&self.routes)
+    }
+
     pub fn due(&mut self, now: u64) -> Vec<Request> {
         let random = &mut self.random;
         self.client.due(Moment { now, random }, &self.routes)

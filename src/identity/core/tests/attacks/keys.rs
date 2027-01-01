@@ -3,7 +3,9 @@
 
 //! Pretended signatures. `tests/e2e/tests/attacks` runs the same attacks with real ones.
 
-use alkanet_crypto_core::{Identity, IdentitySigner, PublicKey, Random, Signer, Verifier};
+use alkanet_crypto_core::{
+    AccountKey, CryptoError, Identity, IdentitySigner, PublicKey, Random, Signer, Verifier,
+};
 
 /// How much the attacks try. Real signatures are much slower.
 pub const STORIES: u64 = 200;
@@ -36,6 +38,25 @@ impl IdentitySigner for Key {
 
     fn sign_as_identity(&self, statement: &[u8], _: &mut dyn Random) -> Vec<u8> {
         signature(2, self.0, statement)
+    }
+}
+
+impl AccountKey for Key {
+    fn create(random: &mut dyn Random) -> Self {
+        let mut byte = [0];
+        random.fill(&mut byte);
+        Self(byte[0])
+    }
+
+    fn save(&self) -> Vec<u8> {
+        vec![self.0]
+    }
+
+    fn restore(saved: &[u8]) -> Result<Self, CryptoError> {
+        match saved {
+            [byte] => Ok(Self(*byte)),
+            _ => Err(CryptoError::Invalid),
+        }
     }
 }
 

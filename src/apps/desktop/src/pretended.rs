@@ -105,6 +105,7 @@ pub struct Pretended {
     pub change: Option<Change>,
     /// Whether screenshots may show the window.
     pub allows_capture: bool,
+    pub system: alkanet_messaging_ui::SystemUnlock,
 }
 
 impl Backend for Pretended {

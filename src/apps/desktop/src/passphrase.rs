@@ -60,17 +60,25 @@ impl Changing for Running {
             Arc::clone(&self.passphrase.changed),
         );
         let store = self.store.clone();
+        let system = self.system.clone();
         std::thread::spawn(move || {
             let report = |change| {
                 *shared.lock().unwrap_or_else(PoisonError::into_inner) = Some(change);
                 changed();
             };
+            let mut slot = None;
             let renew = |locked: &[u8]| {
                 let vault = PassphraseVault::unlock(locked, &current)?;
-                vault.renew(&new, Cost::STANDARD, &mut SystemRandom)
+                let renewed = vault.renew(&new, Cost::STANDARD, &mut SystemRandom)?;
+                // The new passphrase has a new key, which the old slot does not open. See ADR-0070.
+                slot = system.slot_for(&renewed);
+                Ok(renewed)
             };
             let mut progress = |done, all| report(Change::Running(done, all));
             let result = store.with(|disk| disk.change(renew, &mut progress));
+            if let (Ok(()), Some(slot)) = (&result, slot) {
+                system.replace(&slot);
+            }
             report(result.map_or_else(explain, |()| Change::Done));
         });
     }

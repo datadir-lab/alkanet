@@ -162,6 +162,7 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
     capture(section, screen, theme)
         .child(note(tr!("change.short"), theme))
         .child(row().child(open_button(theme)))
+        .child(crate::keychain::settings(screen, theme))
 }
 
 /// Whether screenshots and screen sharing may show the window. See ADR-0065.

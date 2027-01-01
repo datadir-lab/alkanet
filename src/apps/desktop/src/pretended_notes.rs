@@ -9,7 +9,9 @@ use alkanet_messaging_core::Change as ListChange;
 use alkanet_messaging_core::{
     Habits, Label, Labels, Line, Message, Notes, Origin, Pause, Standing, Wishes,
 };
-use alkanet_messaging_ui::{Change, Changing, Chat, ChatId, Locking, Noting, Opening};
+use alkanet_messaging_ui::{
+    Change, Changing, Chat, ChatId, Locking, Noting, Opening, Refusal, SystemUnlock, Unlocking,
+};
 
 /// The chat with Omar has things that open once.
 pub fn notes(chat: u8, index: u8) -> Notes {
@@ -157,4 +159,62 @@ pub fn news(number: u8) -> Vec<Line> {
         },
     };
     Vec::from_iter((number == 5).then_some(line))
+}
+
+impl Unlocking for Pretended {
+    fn system_unlock(&self) -> SystemUnlock {
+        self.system
+    }
+
+    fn turn_on_system_unlock(&mut self, _: &str) -> Result<(), Refusal> {
+        Ok(())
+    }
+
+    fn turn_off_system_unlock(&mut self) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+/// The keychain in each state, for pictures. See ADR-0070.
+#[cfg(any(test, feature = "tools"))]
+pub mod keychain {
+    use crate::pretended::{Pretended, chat_id};
+    use crate::scenes::pretend;
+    use alkanet_messaging_ui::{Backend, Panel, Refusal, Screen, Start, SystemUnlock, tr};
+
+    fn me(screen: &mut Screen, system: SystemUnlock, panel: Panel) {
+        let connect = Box::new(move |_: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
+            Ok(Box::new(Pretended {
+                system,
+                ..Pretended::default()
+            }))
+        });
+        *screen = Screen::new(connect, true, 12);
+        let _ = screen.enter();
+        screen.open = Some(chat_id(1));
+        screen.refresh();
+        screen.panel = panel;
+    }
+
+    pub fn off(screen: &mut Screen) {
+        me(screen, SystemUnlock::Off, Panel::Me);
+    }
+
+    pub fn on(screen: &mut Screen) {
+        me(screen, SystemUnlock::On, Panel::Me);
+    }
+
+    pub fn missing(screen: &mut Screen) {
+        me(screen, SystemUnlock::Unavailable, Panel::Me);
+    }
+
+    pub fn ask(screen: &mut Screen) {
+        me(screen, SystemUnlock::Off, Panel::SystemUnlock);
+    }
+
+    /// The first screen after the keychain did not open the chats.
+    pub fn failed(screen: &mut Screen) {
+        pretend(screen, true);
+        screen.problem = Some(tr!("keychain.failed").to_owned());
+    }
 }

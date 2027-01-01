@@ -4,7 +4,7 @@
 //! Screens with pretended people, for pictures: `--snap screen.png --scene chat`.
 
 use crate::pretended::{Pretended, chat_id, suggested};
-use crate::start_scenes;
+use crate::pretended_notes::keychain;
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::Way;
 use alkanet_messaging_ui::words::WORDS;
@@ -160,10 +160,15 @@ pub const SCENES: &[Scene] = &[
         let longer = WORDS.find_locale("en-XA");
         WORDS.set_locale(longer.unwrap_or_default());
     }),
-    ("new-relay", start_scenes::with_relay),
-    ("new-invite", start_scenes::invite),
-    ("new-expired", start_scenes::expired),
+    ("new-relay", crate::start_scenes::with_relay),
+    ("new-invite", crate::start_scenes::invite),
+    ("new-expired", crate::start_scenes::expired),
     ("locked", |screen| pretend(screen, true)),
+    ("keychain-off", keychain::off),
+    ("keychain-on", keychain::on),
+    ("keychain-missing", keychain::missing),
+    ("keychain-ask", keychain::ask),
+    ("keychain-failed", keychain::failed),
     ("request", |screen| {
         chat(screen);
         screen.open = Some(chat_id(4));
@@ -228,7 +233,7 @@ pub const SCENES: &[Scene] = &[
     }),
 ];
 
-fn pretend(screen: &mut Screen, locked: bool) {
+pub fn pretend(screen: &mut Screen, locked: bool) {
     *screen = pretended(locked, false);
 }
 

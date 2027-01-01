@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # A pull request in the merge queue, tested on top of the newest main.
+  merge_group:
   # Daily, so that newly published vulnerabilities are found without a commit.
   schedule:
     - cron: "17 5 * * *"

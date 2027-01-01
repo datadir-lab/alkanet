@@ -4,6 +4,7 @@
 //! Opens the saved chats.
 
 use crate::errors::explain as explain_command;
+use crate::keychain::System;
 use alkanet_crypto_core::CryptoError;
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};
 use alkanet_crypto_vault::{Cost, MIN_PASSPHRASE, PassphraseVault};
@@ -24,18 +25,59 @@ const PUBLIC: &str = "alkanet-public:";
 pub struct Opened {
     pub private: (Client<SignalSessions>, Store),
     pub public: (Option<Client<SignalSessions>>, Store),
+    /// Whether the keychain opens the chats. See ADR-0070.
+    pub system: System,
 }
 
 /// Unlocks the chats in a folder. If there are none, it creates a new identity there.
-pub fn open(folder: &Path, start: &Start<'_>) -> Result<Opened, Refusal> {
+pub fn open(folder: &Path, start: &Start<'_>, system: &System) -> Result<Opened, Refusal> {
+    open_by(folder, start, system, |locked| match locked {
+        Some(locked) => {
+            let vault = PassphraseVault::unlock(locked, start.passphrase)?;
+            system.repair(&vault);
+            Ok(vault)
+        }
+        None => PassphraseVault::create(start.passphrase, Cost::STANDARD, &mut SystemRandom),
+    })
+}
+
+/// Opens the chats with the keychain when the app starts, if it is turned on. See ADR-0070.
+pub fn open_with_system(folder: &Path, system: &System) -> Option<Result<Opened, String>> {
+    let (key, slot) = match system.at_start()? {
+        Ok(found) => found,
+        Err(note) => return Some(Err(note)),
+    };
+    let start = Start {
+        name: "",
+        relay: "",
+        passphrase: "",
+        invite: None,
+    };
+    let opened = open_by(folder, &start, system, |locked| {
+        let locked = locked.ok_or(CryptoError::Invalid)?;
+        PassphraseVault::unlock_with_system(locked, &slot, &key)
+    });
+    Some(match opened {
+        Ok(opened) => {
+            system.opened();
+            Ok(opened)
+        }
+        Err(Refusal::Passphrase(_)) => Err(tr!("keychain.failed").to_owned()),
+        Err(Refusal::Other(reason) | Refusal::Invite(reason)) => Err(reason),
+    })
+}
+
+fn open_by(
+    folder: &Path,
+    start: &Start<'_>,
+    system: &System,
+    unlock: impl FnOnce(Option<&[u8]>) -> Result<PassphraseVault, CryptoError>,
+) -> Result<Opened, Refusal> {
     // A bad invite must leave no account behind, so it is tried before anything is saved. See ADR-0067.
     let joined = start.invite.map(|joining| join(start.name, joining));
     let joined = joined.transpose()?;
-    let (disk, saved) = Disk::open(folder, Box::new(SystemRandom), |locked| match locked {
-        Some(locked) => PassphraseVault::unlock(locked, start.passphrase),
-        None => PassphraseVault::create(start.passphrase, Cost::STANDARD, &mut SystemRandom),
-    })
-    .map_err(|error| explain(&error))?;
+    let (disk, saved) =
+        Disk::open(folder, Box::new(SystemRandom), unlock).map_err(|error| explain(&error))?;
     let restore = |saved| {
         let restored = Client::restore(saved, now(&mut SystemRandom));
         restored.map_err(|_| explain(&OpenError::Damaged))
@@ -57,6 +99,7 @@ pub fn open(folder: &Path, start: &Start<'_>) -> Result<Opened, Refusal> {
     Ok(Opened {
         private: (private.unwrap_or_else(new), private_store),
         public: (public, public_store),
+        system: system.clone(),
     })
 }
 

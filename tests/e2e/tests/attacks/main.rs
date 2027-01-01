@@ -3,6 +3,8 @@
 
 //! The attacks of `src/identity/core/tests/attacks`, with real signatures instead of pretended ones.
 
+#[path = "../../../../src/identity/core/tests/attacks/devices.rs"]
+mod devices;
 mod keys;
 #[path = "../../../../src/identity/core/tests/attacks/lists.rs"]
 mod lists;
@@ -10,6 +12,7 @@ mod lists;
 mod meeting;
 #[path = "../../../../src/identity/core/tests/attacks/people.rs"]
 mod people;
+mod phrase;
 #[path = "../../../../src/identity/core/tests/attacks/random.rs"]
 mod random;
 #[path = "../../../../src/identity/core/tests/attacks/recovery.rs"]
