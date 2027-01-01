@@ -120,6 +120,9 @@ fn attacks_on_checking_someone_are_tested() {
         "a_code_from_a_chat_proves_nothing",
         "a_call_counts_less_and_does_not_replace_a_meeting",
         "a_stranger_cannot_be_checked",
+        "a_scanned_code_counts_as_together",
+        "a_scan_that_is_no_code_of_ours_is_refused",
+        "a_scanned_code_from_a_chat_proves_nothing",
     ];
     let missing = missing_tests(&files("src/messaging/core", ".rs"), &required);
     assert!(

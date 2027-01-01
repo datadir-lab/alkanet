@@ -31,8 +31,13 @@ pub const SCENES: &[Scene] = &[
     }),
     ("check", |screen| {
         chat(screen);
-        screen.own_code = "0123456789".repeat(3);
+        screen.set_own_code("0123456789".repeat(3));
         screen.panel = Panel::Check(Way::Call);
+    }),
+    ("check-together", |screen| {
+        chat(screen);
+        screen.set_own_code("0123456789".repeat(3));
+        screen.panel = Panel::Check(Way::Together);
     }),
     ("different", |screen| {
         chat(screen);

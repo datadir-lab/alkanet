@@ -3,7 +3,7 @@
 
 //! Someone in between, with real encryption and real codes. See ADR-0031.
 
-use alkanet_messaging_core::{Check, Compared, State, Way};
+use alkanet_messaging_core::{Check, Compared, State, Way, scan_text};
 use e2e_tests::world::World;
 use test_support::network::{Conditions, Node};
 
@@ -55,4 +55,41 @@ fn someone_who_passes_everything_on_is_found_by_comparing() {
     let (first, second) = (code(&mut world, cem), code(&mut world, dana));
     assert_eq!(compare(&mut world, cem, dana, &second), Compared::Same);
     assert_eq!(compare(&mut world, dana, cem, &first), Compared::Same);
+}
+
+/// Ben scans what Ana's screen shows: it counts as together. Eve's code in between does not match.
+#[test]
+fn a_scanned_code_finds_someone_in_between_and_counts_as_together() {
+    let mut world = World::new(2, Conditions::PERFECT);
+    let relay = world.add_relay();
+    let [ana, ben, eve] = ["Ana", "Ben", "Eve"].map(|name| world.add_person(name, relay));
+    world.introduce(ana, ben);
+    world.introduce(ben, eve);
+    let (shown, of_eve) = (scan_text(&code(&mut world, ana)), code(&mut world, eve));
+    let (ana_id, eve_id) = (world.person(ana).me(), world.person(eve).me());
+    let client = &mut world.person(ben).client;
+    assert_eq!(
+        client.compare_scanned(eve_id, &shown, 5),
+        Ok(Compared::Different)
+    );
+    assert_eq!(
+        client.compare_scanned(ana_id, "https://example.org", 5),
+        Ok(Compared::NotACode)
+    );
+    assert_eq!(
+        client.compare_scanned(ana_id, &of_eve, 5),
+        Ok(Compared::NotACode)
+    );
+    assert_eq!(
+        client.compare_scanned(ana_id, &shown, 5),
+        Ok(Compared::Same)
+    );
+    let check = client.contacts()[&ana_id].check;
+    assert_eq!(
+        check,
+        Some(Check {
+            way: Way::Together,
+            at: 5
+        })
+    );
 }

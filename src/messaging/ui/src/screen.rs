@@ -11,7 +11,6 @@ use crate::checks::Refused;
 use crate::finding::Finding;
 use crate::inputs::Input;
 use crate::invites::Unused;
-use crate::joining::Starting;
 use crate::noting::Purpose;
 use crate::opening::Once;
 use crate::public::Public;
@@ -20,7 +19,7 @@ use crate::sharing::Sharing;
 use crate::sound::{Draft, Playing};
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::{Habits, Message, Suggestion, Way};
-use rune::{SecretInput, TextEdit};
+use rune::{Pixels, SecretInput, TextEdit};
 
 /// What the main area shows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -111,6 +110,8 @@ pub struct Screen {
     /// The code that the open contact told us.
     pub code: TextEdit,
     pub own_code: String,
+    /// The picture of `own_code` that the other person scans.
+    pub own_scan: Pixels,
     /// The stranger whose own name is shown.
     pub revealed: Option<ChatId>,
     pub panel: Panel,
@@ -138,8 +139,7 @@ pub struct Screen {
     pub found: Option<EventId>,
     /// Whether there are saved chats to unlock.
     pub locked: bool,
-    /// How a new account starts. See ADR-0062.
-    pub starting: Starting,
+    pub starting: crate::joining::Starting,
     pub habits: Habits,
     /// When someone used the app the last time, in seconds since 1970.
     pub used_at: u64,
@@ -178,6 +178,7 @@ impl Screen {
             invites: Vec::new(),
             code: TextEdit::default(),
             own_code: String::new(),
+            own_scan: Pixels::new(),
             revealed: None,
             panel: Panel::Chat,
             problem: None,
@@ -196,7 +197,7 @@ impl Screen {
             finding: Finding::default(),
             found: None,
             locked,
-            starting: Starting::Invite,
+            starting: crate::joining::Starting::Invite,
             habits: Habits::default(),
             used_at: 0,
             me: String::new(),
