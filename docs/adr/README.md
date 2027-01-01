@@ -95,3 +95,4 @@ A test keeps this list complete.
 | [0065](0065-the-window-stays-out-of-screenshots.md) | The window stays out of screenshots | Accepted |
 | [0068](0068-the-recovery-phrase-is-12-words-from-the-eff-list.md) | The recovery phrase is 12 words from the EFF list | Proposed |
 | [0070](0070-the-keychain-can-open-the-chats.md) | The keychain can open the chats | Accepted |
+| [0071](0071-the-driver-sleeps-until-the-client-next-has-work.md) | The driver sleeps until the client next has work | Accepted |
