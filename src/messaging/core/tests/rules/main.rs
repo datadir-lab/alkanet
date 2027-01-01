@@ -6,6 +6,7 @@
 #[path = "../plain/mod.rs"]
 mod plain;
 mod relays;
+mod waking;
 
 use alkanet_crypto_core::{Identity, Moment};
 use alkanet_envelope_core::{Address, Body, Envelope, Event, EventId};

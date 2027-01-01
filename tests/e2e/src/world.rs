@@ -15,6 +15,8 @@ use std::time::Duration;
 use test_support::network::{Conditions, Delivery, Network, Node};
 use test_support::random::Random;
 
+mod jumps;
+
 /// Relays have the nodes from here on, and people those below.
 const FIRST_RELAY: u16 = 1_000;
 const STEP: Duration = Duration::from_millis(500);
@@ -50,6 +52,8 @@ pub struct World {
     /// How many of 100 answers crash the app that receives them.
     crashes: u8,
     luck: Random,
+    /// Whether steps in which nobody has anything due are skipped.
+    jumps: bool,
 }
 
 impl World {
@@ -67,6 +71,7 @@ impl World {
             seed,
             crashes: 0,
             luck: Random::new(seed),
+            jumps: true,
         }
     }
 
@@ -194,7 +199,7 @@ impl World {
                     self.seed
                 );
             }
-            self.step();
+            self.step(deadline);
         }
     }
 
@@ -202,11 +207,12 @@ impl World {
     pub fn run_for(&mut self, duration: Duration) {
         let end = self.network.now() + duration;
         while self.network.now() < end {
-            self.step();
+            self.step(end);
         }
     }
 
-    fn step(&mut self) {
+    /// Steps after `limit` are not skipped.
+    fn step(&mut self, limit: Duration) {
         let now = self.now();
         for index in 0..self.people.len() {
             let node = Node(number(index));
@@ -218,7 +224,7 @@ impl World {
                     .send(node, relay, &frame(connection | request.id, &request.bytes));
             }
         }
-        let deadline = self.network.now() + STEP;
+        let deadline = self.step_deadline(limit);
         if let Some(delivery) = self.network.next_before(deadline) {
             self.deliver(&delivery);
         }
