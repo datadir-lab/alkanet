@@ -4,6 +4,7 @@
 //! Requests to relays: which are due. See `answers.rs` for what comes back.
 
 use crate::client::Client;
+use crate::devices::Lane;
 use crate::listing::show_card;
 use crate::mailbox::Mailbox;
 use crate::who::Standing;
@@ -83,6 +84,7 @@ impl<S: Sessions> Client<S> {
         self.erase_ended(moment.now);
         self.send_due_receipts(&mut moment);
         self.renew_keys(&mut moment);
+        self.meet_devices(&mut moment);
         let Moment { now, random } = moment;
         self.running.retain(|_, running| running.until > now);
         let found = self.planned(routes, &mut |at| at <= now);
@@ -245,18 +247,27 @@ impl<S: Sessions> Client<S> {
 
     fn due_messages(&self, routes: &[Mode], take: &mut impl FnMut(u64) -> bool) -> Vec<Due> {
         let mut due = Vec::new();
-        for (identity, contact) in &self.contacts {
-            if contact.standing(*identity) == Standing::Blocked {
-                continue;
-            }
-            let relay = &contact.destination.relay;
-            let routes = leading_to(relay, routes);
-            let Some((message, mode)) = contact.outbox.next_allowed(&routes) else {
+        let own = self.own_devices.iter().map(|(device, peer)| Lane {
+            device: *device,
+            destination: peer.destination.as_ref(),
+            outbox: &peer.outbox,
+            next_try: peer.next_try,
+        });
+        let open = self.contacts.iter();
+        let open = open.filter(|(chat, contact)| contact.standing(**chat) != Standing::Blocked);
+        let lanes = open.flat_map(|(chat, contact)| contact.lanes(*chat));
+        for lane in own.chain(lanes) {
+            let Some(destination) = lane.destination else {
                 continue;
             };
-            let job = Job::Message(*identity, message.id);
+            let relay = &destination.relay;
+            let routes = leading_to(relay, routes);
+            let Some((message, mode)) = lane.outbox.next_allowed(&routes) else {
+                continue;
+            };
+            let job = Job::Message(lane.device, message.id);
             if !self.is_running(job)
-                && take(contact.next_try)
+                && take(lane.next_try)
                 && let (Some(host), Some(key)) = (address(relay, mode), key(relay))
             {
                 let envelope = message.envelope.clone();
@@ -265,7 +276,7 @@ impl<S: Sessions> Client<S> {
                     mode,
                     relay: host.into(),
                     key: RelayKey(key),
-                    lane: contact.destination.address,
+                    lane: destination.address,
                     bytes: RelayRequest::Drop { envelope }.encode(),
                 });
             }
