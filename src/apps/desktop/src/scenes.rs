@@ -4,6 +4,7 @@
 //! Screens with pretended people, for pictures: `--snap screen.png --scene chat`.
 
 use crate::pretended::{Pretended, chat_id, suggested};
+use crate::pretended_album::own_face;
 use crate::pretended_notes::keychain;
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::Way;
@@ -52,15 +53,8 @@ pub const SCENES: &[Scene] = &[
         screen.name = rune::TextEdit::new("Ana");
         screen.panel = Panel::Me;
     }),
-    ("me-no-picture", |screen| {
-        me_with(screen, || Pretended {
-            has_no_face: true,
-            ..Pretended::default()
-        });
-    }),
-    ("me-picture-trouble", |screen| {
-        me_with(screen, Pretended::with_face_trouble);
-    }),
+    ("me-no-picture", own_face::none),
+    ("me-picture-trouble", own_face::trouble),
     ("about", |screen| {
         chat(screen);
         screen.own_name = rune::TextEdit::new("Ana");

@@ -76,6 +76,15 @@ fn a_picture_never_ends_up_in_another_chat() {
     assert_eq!(ana.runtime.state.panel, Panel::Chat, "Eve's chat is open");
 }
 
+/// Chooses a file as our picture, as after the dialog of the system.
+fn choose_face(app: &mut App, name: &str, content: &[u8]) {
+    let file = app.folder.0.join(name);
+    std::fs::write(&file, content).expect("the folder of this app exists");
+    app.runtime
+        .update(|screen, _| screen.choose_own_face(&file));
+    app.draw();
+}
+
 fn shows_own_picture(screen: &Runtime<Screen>) -> bool {
     let labels = screen
         .elements()
@@ -88,10 +97,10 @@ fn shows_own_picture(screen: &Runtime<Screen>) -> bool {
 fn a_file_that_cannot_be_our_picture_is_explained_until_a_photo_is_chosen() {
     let mut ana = App::start("Ana", &start_relay());
     ana.runtime.update(|screen, _| screen.panel = Panel::Me);
-    ana.choose_face("notes.txt", b"my notes");
+    choose_face(&mut ana, "notes.txt", b"my notes");
     ana.wait_for("face-trouble");
     assert!(!shows_own_picture(&ana.runtime), "the letter stays");
-    ana.choose_face("photo.jpg", &photo(64, 32));
+    choose_face(&mut ana, "photo.jpg", &photo(64, 32));
     ana.wait_to_see("our picture", shows_own_picture);
     assert!(ana.runtime.find("face-trouble").is_none(), "{}", ana.seen());
 }

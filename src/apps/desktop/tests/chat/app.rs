@@ -274,15 +274,6 @@ impl App {
         self.draw();
     }
 
-    /// Chooses a file as our picture, as after the dialog of the system.
-    pub fn choose_face(&mut self, name: &str, content: &[u8]) {
-        let file = self.folder.0.join(name);
-        std::fs::write(&file, content).expect("the folder of this app exists");
-        self.runtime
-            .update(|screen, _| screen.choose_own_face(&file));
-        self.draw();
-    }
-
     /// What a failed test needs to tell.
     pub fn seen(&self) -> String {
         let screen = &self.runtime.state;
