@@ -5,7 +5,8 @@
 //! It is a way into an account without the six digits, so only the feature `test-bed-devices` has it, which
 //! only the tests of this crate turn on. `architecture-tests` fails if an app turns it on.
 
-use crate::client::{Client, CommandError, Profile};
+use crate::client::{Client, CommandError};
+use crate::profile::Profile;
 use crate::records::Part;
 use crate::who::{NOBODY, Who};
 use alkanet_crypto_core::{AccountKey, Identity, Moment, PublicKey, Random, Sessions};

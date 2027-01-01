@@ -28,8 +28,9 @@ impl<S: Sessions> Client<S> {
             }
         };
         let Some(owner) = self.owner(address) else {
-            self.receive_first(address, &sealed, &mut moment);
-            if self.owner(address).is_none() {
+            let waits = self.receive_first(address, &sealed, &mut moment);
+            // An invite is used once. The first part of a hello uses it, and the other parts follow.
+            if self.owner(address).is_none() && !waits {
                 self.spoil(address);
             }
             return;
@@ -99,19 +100,26 @@ impl<S: Sessions> Client<S> {
         }
     }
 
-    /// Handles a message from someone who has one of our invites. It counts only if it introduces them.
-    fn receive_first(&mut self, address: Address, sealed: &[u8], moment: &mut Moment<'_>) {
+    /// A message from someone with one of our invites; counts only if it introduces them. True while parts wait.
+    fn receive_first(&mut self, address: Address, sealed: &[u8], moment: &mut Moment<'_>) -> bool {
         let Some(sender) = self.sessions.sender(sealed) else {
-            return;
+            return false;
         };
         let before = self.sessions.save_session(sender);
         let Ok((from, event)) = self.sessions.open(None, sealed, moment.again()) else {
-            return;
+            return false;
         };
         self.unsaved.mark(Part::Keys);
         self.unsaved.mark(Part::Session(from));
-        let hello = Event::decode(&event).map(|event| Hello::read(event.body));
-        if let Ok(Ok(hello)) = hello
+        let body = Event::decode(&event).map(|event| event.body);
+        // The first part of a hello keeps the session, so that the other parts can be opened.
+        let body = body
+            .ok()
+            .and_then(|body| self.joined(from, body, moment.now));
+        if body.is_none() && self.joinings.waits_for(from) && !self.contacts.contains_key(&from) {
+            return true;
+        }
+        if let Some(Ok(hello)) = body.map(Hello::read)
             && self.introduced(address, from, hello, moment)
         {
             // A new session is a new start, for example after they deleted the chat and came back. A relay may
@@ -119,7 +127,8 @@ impl<S: Sessions> Client<S> {
             self.restart_chain(from);
             let account =
                 (!self.own_listed().contains(&from)).then(|| self.chat_of(from).unwrap_or(from));
-            return self.envelope_opened((from, account), sealed);
+            self.envelope_opened((from, account), sealed);
+            return false;
         }
         // Whoever pretends to be a contact must not exchange the session with the real one.
         self.sessions.forget(from);
@@ -127,6 +136,7 @@ impl<S: Sessions> Client<S> {
             // We wrote it a moment ago. If it cannot be read, there is no session, and nothing is sent.
             let _ = self.sessions.restore_session(from, &before);
         }
+        false
     }
 
     fn owner(&self, address: Address) -> Option<Identity> {
@@ -196,8 +206,7 @@ impl<S: Sessions> Client<S> {
             return;
         };
         if contact.standing(from) == Standing::Blocked {
-            self.unreadable(Some(from));
-            return;
+            return self.unreadable(Some(from));
         }
         if !contact.seen.insert(event.id) {
             return;
@@ -228,6 +237,7 @@ impl<S: Sessions> Client<S> {
             | Body::Piece { .. }
             | Body::Call(_)
             | Body::Portrait(_)
+            | Body::AccountPart(_)
             | Body::Brief { .. }
             | Body::Once(_)
             | Body::Forwarded(_)

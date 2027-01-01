@@ -255,6 +255,20 @@ fn withdrawn_keys_start_no_session() {
     assert_eq!(ana.open(None, &hello).as_deref(), Ok("hello"));
 }
 
+/// The parts of a first message that is too large for one event may arrive in any order. Whichever arrives first
+/// starts the session, and the others are opened with it.
+#[test]
+fn first_messages_open_in_any_order_while_the_session_is_kept() {
+    let (mut ana, mut ben) = (Person::new(1), Person::new(2));
+    let keys = ana.publish();
+    ben.start(&keys).unwrap();
+    let parts = ["one", "two", "three"].map(|part| ben.seal(ana.me(), part));
+    for (sealed, part) in parts.iter().rev().zip(["three", "two", "one"]) {
+        assert_eq!(ana.sessions.sender(sealed), Some(ben.me()));
+        assert_eq!(ana.open(None, sealed).as_deref(), Ok(part));
+    }
+}
+
 /// Until the other side answers, every message starts the session again.
 #[test]
 fn repeated_first_messages_belong_to_the_same_session() {
