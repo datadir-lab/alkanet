@@ -71,9 +71,15 @@ fn join(tor: &Tor, relay: &str, token: Token, lane: &[u8]) -> TcpStream {
     let (sealed, answer_key) = Requests
         .seal_request(relay_key, &request, &mut SystemRandom)
         .expect("it seals");
-    let (connection, answer) = tor
-        .join_call(service, lane, &sealed)
-        .expect("Tor joins the call");
+    // A new onion service takes a moment until Tor can reach it.
+    let began = Instant::now();
+    let (connection, answer) = loop {
+        match tor.join_call(service, lane, &sealed) {
+            Ok(joined) => break joined,
+            Err(error) => assert!(began.elapsed() < PATIENCE, "Tor joins the call: {error}"),
+        }
+        thread::park_timeout(Duration::from_secs(1));
+    };
     let answer = Requests
         .open_answer(&answer_key, &answer)
         .expect("it opens");
