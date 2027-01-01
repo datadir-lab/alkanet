@@ -5,12 +5,13 @@
 //! pictures, never here. See ADR-0062.
 
 use crate::errors::explain;
-use crate::pictures::{Job, KEPT, Key, LARGEST_FILE, Task, for_screen, open};
+use crate::pictures::{Job, KEPT, Key, LARGEST_FILE, Shelf, Task, for_screen, open};
 use crate::running::Running;
-use alkanet_messaging_ui::{Account, ChatId, Look, Size};
+use alkanet_messaging_ui::{Account, ChatId, FaceChoice, Look, Size};
 use alkanet_pictures_core::{PORTRAIT_BYTES, PORTRAIT_SIDE, Trouble};
 use alkanet_pictures_helper::Helper;
 use std::path::Path;
+use std::sync::{Arc, Mutex};
 
 const THEIRS: u8 = 0xf1;
 const OURS: u8 = 0xf2;
@@ -71,22 +72,32 @@ impl Running {
         device.map_or(0, |device| device.act(|client, _| client.picture_version()))
     }
 
-    /// Cleans the file in the background, and then makes it our picture. Nobody is told.
+    /// Cleans the file in the background, and then makes it our picture. Nobody is told. Only the newest choice
+    /// says what became of it, so that a slow one cannot hide why a newer one failed.
     pub(crate) fn choose_face_in(&self, account: Account, file: &Path) {
         let Ok(device) = self.of(account) else {
             return;
         };
         let (reader, file) = (device.reader(), file.to_owned());
         let me = device.act(|client, _| client.me());
-        let job: Job = Box::new(move |helper| match clean(helper, &file) {
-            Ok(picture) => match reader.set_picture(picture) {
-                Ok(()) => Look::Soon,
-                Err(_) => Look::Never(Trouble::Broken),
-            },
-            Err(trouble) => Look::Never(trouble),
+        let number = begin(&self.pictures.shelf, account);
+        let kept = Arc::clone(&self.pictures.shelf);
+        let job: Job = Box::new(move |helper| {
+            let choice = match clean(helper, &file) {
+                Ok(picture) => reader
+                    .set_picture(picture)
+                    .err()
+                    .map(|_| FaceChoice::NotSaved),
+                Err(trouble) => Some(FaceChoice::Failed(trouble)),
+            };
+            end(&kept, account, number, choice);
+            Look::Soon
         });
         let chosen = key(ChatId { account, with: me }, CHOSEN, 0);
-        let _ = self.pictures.tasks.send(Task::Run(chosen, job));
+        if self.pictures.tasks.send(Task::Run(chosen, job)).is_err() {
+            let missing = Some(FaceChoice::Failed(Trouble::Missing));
+            end(&self.pictures.shelf, account, number, missing);
+        }
     }
 
     pub(crate) fn give_face(&self, with: ChatId, is_given: bool) -> Result<(), String> {
@@ -99,6 +110,24 @@ impl Running {
             }
         });
         done.map_err(explain)
+    }
+}
+
+/// Starts a new choice of our picture, and gives its number.
+fn begin(shelf: &Mutex<Shelf>, account: Account) -> u64 {
+    let mut shelf = open(shelf);
+    shelf.face_choices += 1;
+    shelf.face_choice = Some((account, FaceChoice::Cleaning));
+    shelf.changes += 1;
+    shelf.face_choices
+}
+
+/// What became of a choice, unless a newer one was started since. `None` when it is our picture now.
+fn end(shelf: &Mutex<Shelf>, account: Account, number: u64, choice: Option<FaceChoice>) {
+    let mut shelf = open(shelf);
+    if shelf.face_choices == number {
+        shelf.face_choice = choice.map(|choice| (account, choice));
+        shelf.changes += 1;
     }
 }
 

@@ -83,7 +83,7 @@ pub fn me(area: El, screen: &Screen, theme: &Theme) -> El {
         .child(note(tr!("me.text"), theme))
         .child(field(screen, Input::Name, theme))
         .child(row().child(save))
-        .child(faces::choose(theme))
+        .child(faces::choose(screen, theme))
         .child(locking::view(screen, theme))
         .child(public::summary(screen, theme))
         .child(contacts)
