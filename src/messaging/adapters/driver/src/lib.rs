@@ -4,6 +4,7 @@
 //! Runs a client in the background. Apps bring the randomness and the connection.
 
 mod reading;
+mod waking;
 
 pub use reading::{Reader, Unopened};
 
@@ -14,9 +15,9 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, SystemTime};
+use waking::{Bell, MIN_PAUSE, pause};
 
-const TICK: Duration = Duration::from_millis(50);
-/// More requests at once wait for the next tick, and then for a retry.
+/// More requests at once are answered with nothing at once, and wait for a retry.
 const MAX_REQUESTS: usize = 32;
 
 /// Sends a request over the route it names, and returns the answer, or `None` if there was none.
@@ -88,6 +89,8 @@ pub(crate) struct Shared<S: Sessions> {
     changed: Box<dyn Fn() + Send + Sync>,
     running: AtomicUsize,
     stopped: AtomicBool,
+    /// Wakes the background work after a command, an answer or the drop (ADR-0071).
+    bell: Bell,
 }
 
 /// A running client. Dropping it stops the background work, closes the store, and drops the keys at once.
@@ -96,6 +99,16 @@ pub struct Device<S: Sessions + Send + 'static>(pub(crate) Arc<Shared<S>>);
 impl<S: Sessions + Send + 'static> Device<S> {
     /// Starts the background work.
     pub fn start(client: Client<S>, surroundings: Surroundings) -> Self {
+        Self::start_counted(client, surroundings, Box::new(|| ()))
+    }
+
+    /// Like [`Device::start`], and calls `woke` each time the background work wakes up. For tests that count
+    /// wake-ups (ADR-0071).
+    pub fn start_counted(
+        client: Client<S>,
+        surroundings: Surroundings,
+        woke: Box<dyn Fn() + Send + Sync>,
+    ) -> Self {
         let routes = surroundings.routes;
         let shared = Arc::new(Shared {
             device: Mutex::new(Some(Running {
@@ -108,12 +121,20 @@ impl<S: Sessions + Send + 'static> Device<S> {
             changed: surroundings.changed,
             running: AtomicUsize::new(0),
             stopped: AtomicBool::new(false),
+            bell: Bell::default(),
         });
         let background = Arc::clone(&shared);
         thread::spawn(move || {
             while !background.stopped.load(Ordering::Relaxed) {
-                tick(&background, &routes);
-                thread::sleep(TICK);
+                // A command from here on rings again, and one before is seen below.
+                background.bell.forget();
+                // Reading the chats also rings, and then there is usually nothing to do.
+                if background.has_work(&routes) {
+                    tick(&background, &routes);
+                }
+                let pause = background.pause(&routes);
+                background.bell.sleep(pause, &background.stopped);
+                woke();
             }
         });
         Self(shared)
@@ -141,17 +162,22 @@ impl<S: Sessions + Send + 'static> Drop for Device<S> {
         self.0.stopped.store(true, Ordering::Relaxed);
         let running = self.0.lock().take();
         drop(running);
+        self.0.bell.ring();
     }
 }
 
 impl<S: Sessions + Send + 'static> Shared<S> {
     /// `None` if the app was closed, and nothing happened.
     fn act<T>(&self, action: impl FnOnce(&mut Client<S>, Moment<'_>) -> T) -> Option<T> {
-        let mut device = self.lock();
-        let device = device.as_mut()?;
-        let Running { client, random, .. } = device;
-        let result = action(client, now(&mut **random));
-        device.save();
+        let result = {
+            let mut device = self.lock();
+            let device = device.as_mut()?;
+            let Running { client, random, .. } = device;
+            let result = action(client, now(&mut **random));
+            device.save();
+            result
+        };
+        self.bell.ring();
         Some(result)
     }
 
@@ -160,17 +186,42 @@ impl<S: Sessions + Send + 'static> Shared<S> {
         &self,
         action: impl FnOnce(&mut Client<S>, &mut dyn Store, Moment<'_>) -> T,
     ) -> Option<T> {
-        let mut device = self.lock();
-        let device = device.as_mut()?;
-        let Running {
-            client,
-            random,
-            store,
-            ..
-        } = device;
-        let result = action(client, &mut **store, now(&mut **random));
-        device.save();
+        let result = {
+            let mut device = self.lock();
+            let device = device.as_mut()?;
+            let Running {
+                client,
+                random,
+                store,
+                ..
+            } = device;
+            let result = action(client, &mut **store, now(&mut **random));
+            device.save();
+            result
+        };
+        self.bell.ring();
         Some(result)
+    }
+
+    /// Whether `due` may have work now, or changes wait to be saved again.
+    fn has_work(&self, routes: &[Mode]) -> bool {
+        let device = self.lock();
+        device.as_ref().is_some_and(|device| {
+            let due = |at| at <= milliseconds();
+            device.problem.is_some() || device.client.next_due(routes).is_some_and(due)
+        })
+    }
+
+    /// How long the background work sleeps: until the client next has work, within the limits of ADR-0071.
+    /// While changes are not saved, it tries again after the shortest pause.
+    fn pause(&self, routes: &[Mode]) -> Duration {
+        let device = self.lock();
+        match device.as_ref() {
+            Some(device) if device.problem.is_none() => {
+                pause(device.client.next_due(routes), milliseconds())
+            }
+            _ => MIN_PAUSE,
+        }
     }
 
     /// The requests to send now. There are none while changes are not saved: after a crash, we would not
@@ -199,6 +250,8 @@ fn tick<S: Sessions + Send + 'static>(shared: &Arc<Shared<S>>, routes: &[Mode]) 
         if shared.running.fetch_add(1, Ordering::Relaxed) >= MAX_REQUESTS {
             shared.running.fetch_sub(1, Ordering::Relaxed);
             shared.act(|client, moment| client.answer(request.id, None, moment));
+            // Not a wake-up: `pause` reads what changed, so a client that asks again at once cannot spin.
+            shared.bell.forget();
             continue;
         }
         let shared = Arc::clone(shared);

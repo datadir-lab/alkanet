@@ -142,7 +142,10 @@ impl<S: Sessions> Client<S> {
                     at: now,
                     keys: latest.keys.clone(),
                 };
-                listing.card = Some(self.own.card(shown, moment.random).encode());
+                listing.card = self
+                    .own
+                    .card(shown, moment.random)
+                    .map(|card| card.encode());
             }
         }
         self.delete_old_keys(now, None);

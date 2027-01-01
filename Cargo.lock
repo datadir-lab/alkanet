@@ -137,6 +137,7 @@ dependencies = [
  "alkanet-envelope-core",
  "async-trait",
  "getrandom 0.4.4",
+ "hkdf 0.13.0",
  "libcrux-ml-dsa",
  "libsignal-protocol",
  "rand_core 0.9.5",
@@ -169,6 +170,7 @@ dependencies = [
  "alkanet-crypto-core",
  "alkanet-envelope-core",
  "test-support",
+ "zeroize",
 ]
 
 [[package]]
@@ -178,6 +180,7 @@ dependencies = [
  "alkanet-crypto-core",
  "alkanet-envelope-core",
  "alkanet-identity-core",
+ "alkanet-messaging-core",
  "alkanet-pictures-core",
  "alkanet-relays-core",
  "alkanet-routes-core",

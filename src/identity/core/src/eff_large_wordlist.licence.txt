@@ -1,0 +1,19 @@
+EFF LARGE WORDLIST FOR PASSPHRASES
+
+eff_large_wordlist.txt is the EFF large wordlist for passphrases, with the dice numbers removed and
+only the words kept, one per line, in the original order.
+
+Source: https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt
+Described at: https://www.eff.org/dice and
+https://www.eff.org/deeplinks/2016/07/new-wordlists-random-passphrases
+
+Author: Electronic Frontier Foundation (Joseph Bonneau), 2016.
+
+Licence: Creative Commons Attribution 3.0 United States (CC BY 3.0 US),
+https://creativecommons.org/licenses/by/3.0/us/ . The EFF copyright page
+(https://www.eff.org/copyright) today also offers its original material under
+Creative Commons Attribution 4.0 International (CC BY 4.0),
+https://creativecommons.org/licenses/by/4.0/ .
+
+Attribution: the word list is by the Electronic Frontier Foundation (https://www.eff.org).
+Change made by Alkanet: the dice numbers and tabs were removed.

@@ -15,5 +15,13 @@ alkanet-pictures-core.workspace = true
 alkanet-relays-core.workspace = true
 alkanet-routes-core.workspace = true
 
+[features]
+# Puts devices into an account without linking. Only the tests of this crate turn it on (spec about several
+# devices, section 11); `architecture-tests` checks that no other crate does.
+test-bed-devices = []
+
+[dev-dependencies]
+alkanet-messaging-core = { path = ".", features = ["test-bed-devices"] }
+
 [lints]
 workspace = true
