@@ -8,7 +8,7 @@ use crate::running::Running;
 use crate::{Changed, decoding};
 use alkanet_envelope_core::{EventId, Media};
 use alkanet_messaging_core::{Attachment, MAX_ATTACHMENT, Message};
-use alkanet_messaging_ui::{Account, Album, ChatId, Look, Size, tr};
+use alkanet_messaging_ui::{Account, Album, ChatId, FaceChoice, Look, Size, tr};
 use alkanet_pictures_core::{Pixels, Trouble};
 use alkanet_pictures_helper::Helper;
 use std::collections::VecDeque;
@@ -42,7 +42,7 @@ pub(crate) enum Task {
     /// Read in this thread, so that the screen does not wait for the disk (ADR-0054).
     Show(Key, Source),
     Prepare(u64, PathBuf),
-    /// Our own picture, from a file (ADR-0062). The answer is kept under the key.
+    /// Our own picture, from a file (ADR-0062). The answer is kept under the key, if it is on the shelf.
     Run(Key, Job),
 }
 
@@ -52,7 +52,11 @@ pub(crate) struct Shelf {
     chosen: Option<Chosen>,
     /// Counts the pictures that were chosen, so that a slow one cannot replace a newer one.
     choices: u64,
-    changes: u64,
+    /// What became of the file chosen last as our picture. Not among the looks, so that it is never pushed out.
+    pub(crate) face_choice: Option<(Account, FaceChoice)>,
+    /// Counts the files chosen as our picture, like `choices`.
+    pub(crate) face_choices: u64,
+    pub(crate) changes: u64,
 }
 
 struct Chosen {
@@ -96,10 +100,13 @@ impl Pictures {
         self.can_show
     }
 
-    /// Nothing stays of a message that is gone, whoever deleted it.
+    /// Nothing stays of a message that is gone, whoever deleted it. Pictures of people belong to no message, so
+    /// they stay until their chat is forgotten or newer pictures push them out.
     pub fn keep(&self, is_there: impl Fn(ChatId, EventId) -> bool) {
         let looks = &mut open(&self.shelf).looks;
-        looks.retain(|((chat, message, _), _)| is_there(*chat, EventId(*message)));
+        looks.retain(|((chat, message, size), _)| {
+            *size == Size::Face || is_there(*chat, EventId(*message))
+        });
     }
 
     /// Nothing of a deleted chat stays.
@@ -250,6 +257,12 @@ impl Album for Running {
 
     fn choose_face(&mut self, account: Account, file: &Path) {
         self.choose_face_in(account, file);
+    }
+
+    fn face_choice(&self, account: Account) -> Option<FaceChoice> {
+        let kept = open(&self.pictures.shelf);
+        let (of, choice) = kept.face_choice?;
+        (of == account).then_some(choice)
     }
 
     fn bytes(&self, chat: ChatId, message: &Message) -> Option<Vec<u8>> {

@@ -5,6 +5,7 @@
 
 use crate::call_scenes;
 use crate::pretended::{Pretended, chat_id, suggested};
+use crate::pretended_album::own_face;
 use crate::pretended_notes::keychain;
 use crate::scene_start::{chat, entered};
 use alkanet_envelope_core::EventId;
@@ -54,14 +55,8 @@ pub const SCENES: &[Scene] = &[
         screen.name = rune::TextEdit::new("Ana");
         screen.panel = Panel::Me;
     }),
-    ("me-no-picture", |screen| {
-        entered(screen, || Pretended {
-            has_no_face: true,
-            ..Pretended::default()
-        });
-        screen.name = rune::TextEdit::new("Ana");
-        screen.panel = Panel::Me;
-    }),
+    ("me-no-picture", own_face::none),
+    ("me-picture-trouble", own_face::trouble),
     ("about", |screen| {
         chat(screen);
         screen.own_name = rune::TextEdit::new("Ana");
@@ -249,6 +244,13 @@ fn pretended(locked: bool, is_alone: bool) -> Screen {
         }))
     });
     Screen::new(connect, locked, 12)
+}
+
+/// Our own page, with what this backend pretends.
+pub fn me_with(screen: &mut Screen, make: impl Fn() -> Pretended + 'static) {
+    entered(screen, make);
+    screen.name = rune::TextEdit::new("Ana");
+    screen.panel = Panel::Me;
 }
 
 /// The chats, with this one open.
