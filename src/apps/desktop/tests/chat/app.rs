@@ -6,6 +6,7 @@
 pub use crate::meeting::{ana_and_ben, become_contacts};
 pub use crate::relay::{nowhere, start_relay};
 use crate::voice::Microphone;
+use alkanet_crypto_keychain::Keychain;
 use alkanet_desktop::Equipment;
 use alkanet_desktop::sound::Sounds;
 use alkanet_messaging_ui::{Input, Screen, view};
@@ -39,22 +40,26 @@ pub struct App {
     /// Large, and some tests have three apps.
     pub runtime: Box<Runtime<Screen>>,
     news: Receiver<()>,
-    folder: Arc<Folder>,
+    pub folder: Arc<Folder>,
     window: (f32, f32),
     pub microphone: Microphone,
 }
 
-/// A folder that is deleted after the test.
-pub struct Folder(PathBuf);
+/// A folder that is deleted after the test, and the keychain of its computer, which is kept in memory.
+pub struct Folder(pub PathBuf, pub Option<Keychain>);
 
 impl Folder {
     pub fn new() -> Arc<Self> {
+        Self::with(Some(Keychain::in_memory()))
+    }
+
+    pub fn with(keychain: Option<Keychain>) -> Arc<Self> {
         static NUMBER: AtomicU32 = AtomicU32::new(0);
         let number = NUMBER.fetch_add(1, Ordering::Relaxed);
         let name = format!("alkanet-desktop-{}-{number}", std::process::id());
         let path = std::env::temp_dir().join(name);
         let _ = std::fs::remove_dir_all(&path);
-        Arc::new(Self(path))
+        Arc::new(Self(path, keychain))
     }
 }
 
@@ -100,7 +105,12 @@ impl App {
             scale: 1.0,
         };
         let helper = Some(helper());
-        let equipment = Equipment { helper, sounds };
+        let keychain = folder.1.clone();
+        let equipment = Equipment {
+            helper,
+            sounds,
+            keychain,
+        };
         let screen = alkanet_desktop::screen(changed, folder.0.clone(), equipment);
         let runtime = Box::new(Runtime::new(screen, view, window, env));
         Self {

@@ -20,6 +20,7 @@ path = "src/main.rs"
 
 [dependencies]
 alkanet-crypto-core.workspace = true
+alkanet-crypto-keychain.workspace = true
 alkanet-crypto-signal.workspace = true
 alkanet-crypto-vault.workspace = true
 alkanet-envelope-core.workspace = true

@@ -10,6 +10,9 @@ How people find each other without accounts, phone numbers or a directory.
   `devices` says whom to write to.
 - `Own`: our own account. `Introduction` and `Meeting`: how two accounts show themselves when a chat starts.
 - `Proof`, `Term`, `DeviceList`, `Device`: what the recovery key, the main device and each device sign.
+- `Phrase`: the recovery phrase, 12 words from the EFF list. `create` takes only random bytes, `read` refuses
+  anything that is not exactly a phrase, `words` is the only way to see it, and `key` gives the recovery key
+  ([ADR-0068](../../docs/adr/0068-the-recovery-phrase-is-12-words-from-the-eff-list.md)).
 - `Invite`: lets one person write to us. `to_text` and `from_text` turn it into a line of text and back.
 - `PublicAddress` and `Card`: let anyone ask someone, with keys that their account signed.
 

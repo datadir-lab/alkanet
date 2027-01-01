@@ -10,6 +10,7 @@ mod lists;
 mod meeting;
 #[path = "../../../../src/identity/core/tests/attacks/people.rs"]
 mod people;
+mod phrase;
 #[path = "../../../../src/identity/core/tests/attacks/random.rs"]
 mod random;
 #[path = "../../../../src/identity/core/tests/attacks/recovery.rs"]
