@@ -31,15 +31,14 @@ adb shell am start -n alkanet.devices/dev.rune.RuneActivity
 
 The chats open on top. Back closes the open chat, then the chats, and shows the text samples.
 
-A debug build can be inspected over USB:
+A debug build listens for the inspector on `localabstract:rune-inspect`. Reach it over USB:
 
 ```sh
-adb shell am start -n alkanet.devices/dev.rune.RuneActivity \
-  --es dev.rune.INSPECT_SOCKET localabstract:rune-inspect
 adb forward tcp:9222 localabstract:rune-inspect
 ```
 
-A release build never opens that socket.
+A release build never opens that socket, even when the launch asks for it with
+`--es dev.rune.INSPECT_SOCKET localabstract:rune-inspect`.
 
 ## What CI checks
 

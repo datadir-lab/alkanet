@@ -41,7 +41,16 @@ pub fn start() {
         setup: Some(|_, _| samples::open_chats()),
         ..AppSpec::new("Alkanet devices", SIZE, Samples::default, samples::view)
     };
-    App::new(spec).run();
+    let app = App::new(spec);
+    // Debug builds listen for adb forward. Rune drops the launch extra while the surface is not
+    // ready yet, so the endpoint is set here. Release builds have no listener at all.
+    #[cfg(feature = "inspect")]
+    let app = app.inspect_socket(INSPECT_SOCKET);
+    app.run();
 }
+
+/// Where a debug build listens for the inspector, reached with `adb forward`.
+#[cfg(feature = "inspect")]
+pub const INSPECT_SOCKET: &str = "localabstract:rune-inspect";
 
 rune::android_main!(start);

@@ -154,8 +154,11 @@ def report_failure(folder):
     print("--- element tree ---")
     print(dump()[:4000])
     print("--- logcat (Rune and crashes) ---")
-    log = adb("logcat", "-d", "-t", "300", "Rune:V", "AndroidRuntime:E", "*:S", check=False)
-    print(log.decode(errors="replace"))
+    log = adb("logcat", "-d", "Rune:V", "AndroidRuntime:E", "*:S", check=False)
+    print("\n".join(log.decode(errors="replace").splitlines()[-200:]))
+    print("--- abstract sockets ---")
+    sockets = adb("shell", "cat", "/proc/net/unix", check=False).decode(errors="replace")
+    print("\n".join(line for line in sockets.splitlines() if "rune" in line) or "none named rune")
     screenshot(folder, "failure")
 
 
