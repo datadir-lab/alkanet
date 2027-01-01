@@ -39,7 +39,12 @@ impl Default for Receipts {
 
 impl Receipts {
     fn is_due(&self, now: u64) -> bool {
-        !self.waiting.is_empty() && self.at <= now
+        self.due_at().is_some_and(|at| at <= now)
+    }
+
+    /// When to tell them, if anything waits.
+    pub(crate) fn due_at(&self) -> Option<u64> {
+        (!self.waiting.is_empty()).then_some(self.at)
     }
 
     pub fn write(&self, writer: Writer) -> Writer {
