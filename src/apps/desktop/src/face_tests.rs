@@ -6,7 +6,8 @@
 use crate::language_tests::screen_for;
 use crate::pretended::Pretended;
 use crate::scenes::me_with;
-use alkanet_messaging_ui::{FaceChoice, Screen, tr};
+use alkanet_messaging_ui::words::{KEYS, Key, WORDS};
+use alkanet_messaging_ui::{FaceChoice, Screen};
 
 fn not_saved(screen: &mut Screen) {
     me_with(screen, || Pretended {
@@ -22,18 +23,22 @@ fn cleaning(screen: &mut Screen) {
     });
 }
 
+/// Other tests change the language of the whole program, so any language counts.
 #[test]
 fn a_picture_that_could_not_be_saved_says_so() {
     let runtime = screen_for(not_saved, (920.0, 2000.0));
     assert!(runtime.find("face-trouble").is_some());
-    let texts = runtime
+    let key = Key::named(KEYS, "face.not-saved");
+    let expected: Vec<_> = (0..WORDS.locales().len())
+        .map(|locale| WORDS.text_in(locale, key))
+        .collect();
+    let mut texts = runtime
         .elements()
         .into_iter()
         .filter_map(|element| element.text);
-    let expected = tr!("face.not-saved");
     assert!(
-        texts.into_iter().any(|text| text == expected),
-        "`{expected}` is not shown"
+        texts.any(|text| expected.contains(&text.as_str())),
+        "none of {expected:?} is shown"
     );
 }
 
