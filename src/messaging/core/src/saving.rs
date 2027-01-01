@@ -97,7 +97,7 @@ impl<S: Sessions> Client<S> {
     pub fn everything(&self) -> Result<Records, CryptoError> {
         let mut records = Records::new();
         let parts = self.parts().into_iter();
-        for part in parts.filter(|part| !matches!(part, Part::Piece(..))) {
+        for part in parts.filter(|part| !part.is_piece()) {
             if let Some(value) = self.value(part)? {
                 records.insert(part.place(), value);
             }
@@ -109,12 +109,19 @@ impl<S: Sessions> Client<S> {
     #[must_use]
     pub fn pieces(&self) -> BTreeSet<Place> {
         let parts = self.parts().into_iter();
-        let pieces = parts.filter(|part| matches!(part, Part::Piece(..)));
+        let pieces = parts.filter(|part| part.is_piece());
         pieces.map(Part::place).collect()
     }
 
     /// A piece that is there, and only the store has its bytes. It cannot have changed.
     fn is_saved_piece(&self, part: Part) -> bool {
+        if let Part::Portrait(chat) = part {
+            let kept = self
+                .contacts
+                .get(&chat)
+                .and_then(|contact| contact.portrait);
+            return kept.is_some() && self.unsaved.piece(part).is_none();
+        }
         let Part::Piece(chat, position, number) = part else {
             return false;
         };
@@ -153,10 +160,24 @@ impl<S: Sessions> Client<S> {
                 let is_noted = message.notes != Notes::default();
                 parts.extend(is_noted.then_some(Part::Notes(*chat, at)));
             }
+            parts.extend(contact.portrait.map(|_| Part::Portrait(*chat)));
             let waiting = contact.outbox.iter();
             parts.extend(waiting.map(|(sealed, _)| Part::Outgoing(*chat, sealed.number)));
         }
         parts
+    }
+
+    /// The bytes of a new piece or picture of a contact, while it is still there and not saved.
+    fn kept_bytes(&self, part: Part) -> Option<&Arc<[u8]>> {
+        let contact = self.contacts.get(&part.chat()?)?;
+        let is_there = match part {
+            Part::Piece(_, position, number) => {
+                let picture = contact.message(position)?.attachment.as_ref();
+                picture.is_some_and(|it| it.has(number))
+            }
+            _ => contact.portrait.is_some(),
+        };
+        self.unsaved.piece(part).filter(|_| is_there)
     }
 
     /// The current value, or `None` if this does not exist any more.
@@ -166,7 +187,7 @@ impl<S: Sessions> Client<S> {
             Part::Profile => {
                 let writer = self.profile.write(self.mode, self.own.id());
                 let writer = writer.byte(self.is_public.into());
-                Some(writer.byte(self.habits.number()))
+                Some(self.portrait.write(writer.byte(self.habits.number())))
             }
             Part::Keys => Some(records::write().sized(&self.sessions.save()?)),
             Part::Account => {
@@ -195,14 +216,9 @@ impl<S: Sessions> Client<S> {
             Part::Notes(_, position) => {
                 contact.and_then(|contact| Some(contact.message(position)?.notes.write()))
             }
-            Part::Piece(_, position, number) => contact.and_then(|contact| {
-                let picture = contact.message(position)?.attachment.as_ref();
-                let piece = self
-                    .unsaved
-                    .piece(part)
-                    .filter(|_| picture.is_some_and(|it| it.has(number)));
-                Some(records::write().sized(piece?))
-            }),
+            Part::Piece(..) | Part::Portrait(_) => self
+                .kept_bytes(part)
+                .map(|piece| records::write().sized(piece)),
             Part::Outgoing(_, number) => contact.and_then(|contact| {
                 let mut waiting = contact.outbox.iter();
                 let wanted = waiting.find(|(sealed, _)| sealed.number == number);

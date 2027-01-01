@@ -31,7 +31,7 @@ pub struct Notes {
     pub origin: Origin,
     /// Whether it can be opened once. If it is also gone, it was.
     pub is_once: bool,
-    /// The update that this is a copy of, see ADR-0062. Our own copies share one; one from a contact has its
+    /// The update that this is a copy of, see ADR-0066. Our own copies share one; one from a contact has its
     /// own ID. It is never sent.
     pub update: Option<EventId>,
 }

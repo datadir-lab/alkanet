@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Enforces ADR-0062.
+//! Enforces ADR-0066.
 
 use architecture_tests::boundary::missing_tests;
 use architecture_tests::source::files;
@@ -35,5 +35,5 @@ fn updates_are_tested_from_the_attackers_side() {
         "an_older_version_sees_an_update_as_unknown_with_nothing_to_show",
     ];
     let missing = missing_tests(&sources.concat(), &required);
-    assert!(missing.is_empty(), "ADR-0062: {missing:?} are missing");
+    assert!(missing.is_empty(), "ADR-0066: {missing:?} are missing");
 }

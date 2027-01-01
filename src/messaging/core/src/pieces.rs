@@ -20,6 +20,10 @@ pub struct Reading {
 }
 
 impl Reading {
+    pub(crate) const fn new(media: Media, pieces: Vec<(Place, Option<Arc<[u8]>>)>) -> Self {
+        Self { media, pieces }
+    }
+
     #[must_use]
     pub const fn media(&self) -> Media {
         self.media

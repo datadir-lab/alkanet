@@ -6,6 +6,7 @@
 mod locked;
 #[path = "../shared/photo.rs"]
 mod photo;
+mod portrait;
 
 use alkanet_desktop::decoding;
 use alkanet_pictures_core::{Answer, Job, Pixels, Trouble};

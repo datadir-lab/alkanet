@@ -85,6 +85,13 @@ impl<S: Sessions> Client<S> {
         })
     }
 
+    /// How many given-up addresses the relay may still show, until it confirms that their cards are down.
+    #[must_use]
+    pub fn taking_down(&self) -> usize {
+        let listings = self.mailboxes.iter().filter_map(|one| one.listing.as_ref());
+        listings.filter(|listing| listing.is_given_up()).count()
+    }
+
     /// How many sets of keys strangers could still use.
     #[must_use]
     pub fn key_sets(&self) -> usize {

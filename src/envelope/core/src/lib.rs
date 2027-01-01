@@ -18,7 +18,9 @@ mod life;
 mod newer;
 mod once;
 mod padding;
+mod pieces;
 mod place;
+mod portrait;
 mod update;
 
 pub use about::{About, MAX_REACTION};
@@ -29,3 +31,4 @@ pub use event::{
 };
 pub use life::Life;
 pub use place::{Place, Position};
+pub use portrait::MAX_PORTRAIT;

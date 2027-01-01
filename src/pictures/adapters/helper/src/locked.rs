@@ -25,7 +25,7 @@ impl Kind {
     pub const fn of(job: Job) -> Self {
         match job {
             Job::Show { .. } => Self::Show,
-            Job::Clean { .. } => Self::Clean,
+            Job::Clean { .. } | Job::Portrait { .. } => Self::Clean,
         }
     }
 

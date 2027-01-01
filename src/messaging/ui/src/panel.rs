@@ -60,7 +60,7 @@ pub enum Panel {
     Place(ChatId),
     /// The form for a new passphrase, and how its change goes.
     NewPassphrase,
-    /// Updates from everyone, and our own, see ADR-0062.
+    /// Updates from everyone, and our own, see ADR-0066.
     Updates,
     /// The question who gets our updates.
     Audience,

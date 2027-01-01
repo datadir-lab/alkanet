@@ -13,7 +13,7 @@ use rune::SecretInput;
 use std::path::Path;
 
 /// A name, and how to get from an empty screen to the scene.
-type Scene = (&'static str, fn(&mut Screen));
+pub type Scene = (&'static str, fn(&mut Screen));
 
 pub const SCENES: &[Scene] = &[
     ("chat", chat),
@@ -49,6 +49,14 @@ pub const SCENES: &[Scene] = &[
     }),
     ("me", |screen| {
         chat(screen);
+        screen.name = rune::TextEdit::new("Ana");
+        screen.panel = Panel::Me;
+    }),
+    ("me-no-picture", |screen| {
+        entered(screen, || Pretended {
+            has_no_face: true,
+            ..Pretended::default()
+        });
         screen.name = rune::TextEdit::new("Ana");
         screen.panel = Panel::Me;
     }),
@@ -252,20 +260,24 @@ fn pretended(locked: bool, is_alone: bool) -> Screen {
     Screen::new(connect, locked, 12)
 }
 
-fn chat(screen: &mut Screen) {
-    pretend(screen, true);
+/// A locked app with this pretended backend, opened with the passphrase.
+fn entered(screen: &mut Screen, make: impl Fn() -> Pretended + 'static) {
+    let connect = Box::new(move |_: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
+        Ok(Box::new(make()))
+    });
+    *screen = Screen::new(connect, true, 12);
     let _ = screen.enter();
+}
+
+fn chat(screen: &mut Screen) {
+    entered(screen, Pretended::default);
     screen.open = Some(chat_id(1));
     screen.refresh();
 }
 
 /// A recording for the first chat, which is still made or is being heard.
 fn voice(screen: &mut Screen, is_recording: bool) {
-    let connect = Box::new(move |_: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
-        Ok(Box::new(Pretended::with_voice(is_recording)))
-    });
-    *screen = Screen::new(connect, true, 12);
-    let _ = screen.enter();
+    entered(screen, move || Pretended::with_voice(is_recording));
     screen.open = Some(chat_id(1));
     screen.refresh();
 }
@@ -273,15 +285,11 @@ fn voice(screen: &mut Screen, is_recording: bool) {
 /// The form for a new passphrase, and how the change goes.
 fn changing(screen: &mut Screen, change: Option<Change>) {
     let wrong = change == Some(Change::Wrong);
-    let connect = Box::new(move |_: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
-        let change = change.clone();
-        Ok(Box::new(Pretended {
-            change,
-            ..Pretended::default()
-        }))
-    });
-    *screen = Screen::new(connect, true, 12);
-    let _ = screen.enter();
+    let changes = move || Pretended {
+        change: change.clone(),
+        ..Pretended::default()
+    };
+    entered(screen, changes);
     screen.open = Some(chat_id(1));
     screen.panel = Panel::NewPassphrase;
     if wrong {

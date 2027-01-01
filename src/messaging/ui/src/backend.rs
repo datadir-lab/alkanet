@@ -42,6 +42,11 @@ pub trait Backend: Album + Changing + Locking + Noting + Opening + Updating + Vo
     /// Gives up the public address. Contacts stay.
     fn close_public(&mut self);
 
+    /// How many given-up public addresses the relay may still show. Without a public account, none.
+    fn taking_down(&self) -> usize {
+        0
+    }
+
     /// People whom we look for at their public addresses.
     fn wanted(&self) -> Vec<Wanted>;
 
@@ -107,6 +112,12 @@ pub trait Backend: Album + Changing + Locking + Noting + Opening + Updating + Vo
     /// # Errors
     /// If the contact is unknown, or not accepted.
     fn tell_name(&mut self, with: ChatId, name: &str) -> Result<(), String>;
+
+    /// Gives our picture in that account to one contact, or takes it back (ADR-0062).
+    ///
+    /// # Errors
+    /// If there is no picture, or the contact is unknown, not accepted or blocked.
+    fn give_picture(&mut self, with: ChatId, is_given: bool) -> Result<(), String>;
 
     /// Introduces two contacts, with what each is told about the other. The first one is asked first.
     ///

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! The Updates page, and the question who gets our updates. See ADR-0062.
+//! The Updates page, and the question who gets our updates. See ADR-0066.
 
 use crate::chats::ago;
 use crate::fields::field;
@@ -23,7 +23,7 @@ pub fn page(body: El, screen: &Screen, theme: &Theme) -> El {
 }
 
 fn view(body: El, screen: &Screen, theme: &Theme) -> El {
-    let chosen = screen.posting.chosen.len();
+    let chosen = screen.sharing.posting.chosen.len();
     let body = body.child(heading(tr!("updates.title"), theme));
     let body = if chosen == 0 {
         let choose = button("choose-audience", tr!("updates.choose"));
@@ -55,10 +55,10 @@ fn view(body: El, screen: &Screen, theme: &Theme) -> El {
         .child(chosen_picture(screen, theme))
     };
     let mut list = col().key("updates").w_full().gap(10.0);
-    for (index, update) in screen.posting.updates.iter().enumerate() {
+    for (index, update) in screen.sharing.posting.updates.iter().enumerate() {
         list = list.child(card(screen, index, update, theme));
     }
-    if screen.posting.updates.is_empty() {
+    if screen.sharing.posting.updates.is_empty() {
         list = list.child(note(tr!("updates.none"), theme).key("updates-none"));
     }
     body.child(list).child(note(tr!("updates.limits"), theme))
@@ -108,7 +108,7 @@ fn card(screen: &Screen, index: usize, update: &Shown, theme: &Theme) -> El {
 
 /// The picture that waits to be posted, if there is one.
 fn chosen_picture(screen: &Screen, theme: &Theme) -> El {
-    if !screen.posting.has_picture {
+    if !screen.sharing.posting.has_picture {
         return row();
     }
     let post = button("post-chosen", tr!("updates.post-picture")).on_press(Screen::post_picture);
@@ -152,7 +152,7 @@ fn actions(index: usize, update: &Shown, theme: &Theme) -> El {
 
 /// Only accepted contacts can be chosen. They are not told, and nobody is chosen at first.
 fn audience(body: El, screen: &Screen, theme: &Theme) -> El {
-    let chosen = &screen.posting.chosen;
+    let chosen = &screen.sharing.posting.chosen;
     let count = tr!("audience.count", count = chosen.len(), most = MAX_CHOSEN);
     let mut list = col().key("audience").w_full().gap(4.0);
     let open = screen

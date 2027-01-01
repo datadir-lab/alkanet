@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! What cannot be done with updates, and from whom none are taken. See ADR-0062.
+//! What cannot be done with updates, and from whom none are taken. See ADR-0066.
 
 use super::{deliver, four, posted, shown};
 use crate::people::{ANA, Someone, body, from_ana, meet};

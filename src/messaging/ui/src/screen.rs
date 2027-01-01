@@ -15,10 +15,10 @@ use crate::noting::Purpose;
 use crate::opening::Once;
 pub use crate::panel::Panel;
 use crate::public::Public;
+use crate::renew;
 use crate::searching::Wanted;
 use crate::sharing::Sharing;
 use crate::sound::{Draft, Playing};
-use crate::updates::Posting;
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::{Habits, Message};
 use rune::{Pixels, SecretInput, TextEdit};
@@ -50,6 +50,8 @@ pub struct Screen {
     /// Our name for people who ask at the public address.
     pub public_name: TextEdit,
     pub public: Option<Public>,
+    /// How many given-up public addresses the relay may still show. No view shows it.
+    pub taking_down: usize,
     /// People whom we look for at their public addresses.
     pub wanted: Vec<Wanted>,
     pub invite: TextEdit,
@@ -82,7 +84,6 @@ pub struct Screen {
     pub once: Once,
     pub sharing: Sharing,
     pub finding: Finding,
-    pub posting: Posting,
     /// The message that we jumped to.
     pub found: Option<EventId>,
     /// Whether there are saved chats to unlock.
@@ -120,6 +121,7 @@ impl Screen {
             second_name: TextEdit::default(),
             public_name: TextEdit::default(),
             public: None,
+            taking_down: 0,
             wanted: Vec::new(),
             invite: TextEdit::default(),
             invites: Vec::new(),
@@ -142,7 +144,6 @@ impl Screen {
             once: Once::default(),
             sharing: Sharing::default(),
             finding: Finding::default(),
-            posting: Posting::default(),
             found: None,
             locked,
             habits: Habits::default(),
@@ -185,6 +186,7 @@ impl Screen {
             renew(&mut self.chats, chats),
             renew(&mut self.invites, backend.invites()),
             renew(&mut self.public, backend.public()),
+            renew(&mut self.taking_down, backend.taking_down()),
             renew(&mut self.wanted, backend.wanted()),
             renew(&mut self.me, backend.name(Account::Private)),
             renew(&mut self.habits, backend.habits()),
@@ -193,8 +195,8 @@ impl Screen {
             renew(&mut self.recording, backend.draft()),
             renew(&mut self.playing, backend.playing()),
             renew(&mut self.tor_missing, backend.is_tor_missing()),
-            renew(&mut self.posting.updates, backend.updates()),
-            renew(&mut self.posting.chosen, backend.audience()),
+            renew(&mut self.sharing.posting.updates, backend.updates()),
+            renew(&mut self.sharing.posting.chosen, backend.audience()),
             renew(&mut self.change, backend.change()),
         ];
         self.changed();
@@ -222,7 +224,12 @@ impl Screen {
             _ => {}
         }
         self.panel = panel;
-        self.sharing = Sharing::default();
+        // A draft update stays while we choose who gets it.
+        let posting = core::mem::take(&mut self.sharing.posting);
+        self.sharing = Sharing {
+            posting,
+            ..Sharing::default()
+        };
         self.problem = None;
         self.tried = false;
         self.tip = None;
@@ -239,11 +246,4 @@ impl Screen {
         self.hush();
         self.look();
     }
-}
-
-/// Puts in the new value, and returns whether it is another one.
-fn renew<T: PartialEq>(shown: &mut T, now: T) -> bool {
-    let is_other = *shown != now;
-    *shown = now;
-    is_other
 }

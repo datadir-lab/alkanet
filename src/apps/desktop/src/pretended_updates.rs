@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Pretended updates, for pictures of the Updates page. See ADR-0062.
+//! Pretended updates, for pictures of the Updates page. See ADR-0066.
 
 use crate::pretended::{DRAFT, OURS, Pretended, UPDATES, chat_id, message};
 use alkanet_envelope_core::EventId;
@@ -117,8 +117,8 @@ pub fn choose(screen: &mut Screen) {
 
 pub fn write(screen: &mut Screen) {
     scene(screen, Stage::Writing, Panel::Updates);
-    screen.posting.text = rune::TextEdit::new(DRAFT);
-    screen.posting.has_picture = true;
+    screen.sharing.posting.text = rune::TextEdit::new(DRAFT);
+    screen.sharing.posting.has_picture = true;
 }
 
 pub fn received(screen: &mut Screen) {

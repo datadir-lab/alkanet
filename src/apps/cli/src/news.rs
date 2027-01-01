@@ -60,7 +60,7 @@ impl News {
     }
 }
 
-/// What to print about a message. Updates are not part of the chat (ADR-0062), so they say what they are, and one
+/// What to print about a message. Updates are not part of the chat (ADR-0066), so they say what they are, and one
 /// that is gone says nothing.
 fn line(name: &str, message: &Message) -> Option<String> {
     let text = said(message);

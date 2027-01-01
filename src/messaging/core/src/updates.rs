@@ -2,7 +2,7 @@
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
 //! Updates: a text or a picture for chosen contacts, which stays one day. Each of them gets a copy of their own,
-//! in their chat, and nothing in it says who else got one. See ADR-0062.
+//! in their chat, and nothing in it says who else got one. See ADR-0066.
 
 use crate::attachments::Attachment;
 use crate::client::{Client, CommandError};

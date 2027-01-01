@@ -10,8 +10,9 @@ use alloc::vec::Vec;
 const CLASSES: [usize; 6] = [256, 1_024, 4_096, 16_384, 32_768, 65_536];
 const LENGTH: usize = 4;
 
-pub fn pad(event: &[u8]) -> Result<Vec<u8>, FormatError> {
-    let needed = event.len() + LENGTH;
+/// Pads to the smallest class that fits, but at least to `smallest`.
+pub fn pad(event: &[u8], smallest: usize) -> Result<Vec<u8>, FormatError> {
+    let needed = (event.len() + LENGTH).max(smallest);
     let class = CLASSES.into_iter().find(|class| *class >= needed);
     let class = class.ok_or(FormatError::TooLarge)?;
     let mut padded = Writer::new().sized(event).finish();
@@ -44,16 +45,16 @@ mod tests {
     fn lengths_become_classes() {
         for (length, class) in [(0, 256), (252, 256), (253, 1_024), (LARGEST, 65_536)] {
             let event = vec![7; length];
-            let padded = pad(&event).unwrap();
+            let padded = pad(&event, 0).unwrap();
             assert_eq!(padded.len(), class, "{length}");
             assert_eq!(unpad(&padded).unwrap(), event);
         }
-        assert_eq!(pad(&vec![7; LARGEST + 1]), Err(FormatError::TooLarge));
+        assert_eq!(pad(&vec![7; LARGEST + 1], 0), Err(FormatError::TooLarge));
     }
 
     #[test]
     fn rejects_padding_that_could_hide_something() {
-        let mut padded = pad(b"event").unwrap();
+        let mut padded = pad(b"event", 0).unwrap();
         padded[CLASSES[0] - 1] = 1;
         assert_eq!(unpad(&padded), Err(FormatError::Invalid));
         assert_eq!(unpad(&[0; 255]), Err(FormatError::WrongLength));

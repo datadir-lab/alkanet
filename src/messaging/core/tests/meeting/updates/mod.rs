@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Updates for chosen contacts, which stay one day, from the side of whoever wants to learn more. See ADR-0062.
+//! Updates for chosen contacts, which stay one day, from the side of whoever wants to learn more. See ADR-0066.
 
 mod ending;
 mod refusing;

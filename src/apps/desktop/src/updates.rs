@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Updates for chosen contacts, which stay one day. See ADR-0062.
+//! Updates for chosen contacts, which stay one day. See ADR-0066.
 
 use crate::errors::explain;
 use crate::running::Running;

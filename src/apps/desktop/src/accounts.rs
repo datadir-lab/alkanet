@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! The chats of one account, for the screens.
+//! The chats and the public address of one account, for the screens.
 
 use crate::errors::explain;
 use crate::running::{Hosted, Running};
 use alkanet_crypto_core::Identity;
 use alkanet_messaging_core::{CommandError, Contact};
-use alkanet_messaging_ui::{Account, Chat, ChatId, Checked};
+use alkanet_messaging_ui::{Account, Chat, ChatId, Checked, Public, Visible};
 
 /// In milliseconds.
 pub const DAY: u64 = 24 * 3_600_000;
@@ -44,11 +44,26 @@ pub fn chats(device: &Hosted, account: Account, elsewhere: &[String]) -> Vec<Cha
             labels: contact.labels,
             wishes: contact.wishes,
             told: contact.told.clone(),
+            given_picture: contact.given_picture,
+            portrait: contact.portrait,
             introduced_by: contact.introduced_by.map(id),
             suggestions: contact.suggestions.clone(),
             obstacle: client.obstacle(*with),
         };
         contacts.map(chat).collect()
+    })
+}
+
+/// The public address of this account, if it has one, and whether people can find it.
+pub fn public(device: &Hosted) -> Option<Public> {
+    let open = device.act(|client, _| client.public_address())?;
+    Some(Public {
+        address: open.public.to_text(),
+        visible: match open {
+            _ if open.refused => Visible::Never,
+            _ if open.shown => Visible::Now,
+            _ => Visible::Soon,
+        },
     })
 }
 

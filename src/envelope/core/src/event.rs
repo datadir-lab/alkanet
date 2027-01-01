@@ -7,7 +7,8 @@ use crate::about::About;
 use crate::bytes::{FormatError, Reader, Writer, utf8};
 use crate::envelope::Address;
 use crate::life::{self, Life};
-use crate::{forwarded, newer, once, padding, update};
+use crate::pieces::{check_piece, read_piece};
+use crate::{forwarded, newer, once, padding, portrait, update};
 use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -119,6 +120,8 @@ pub enum Body {
     Once(Box<Self>),
     /// A text or piece that someone else wrote.
     Forwarded(Box<Self>),
+    /// The picture of the author, a JPEG, for this contact only. Empty if they should forget it (ADR-0062).
+    Portrait(Vec<u8>),
     /// A text or a piece of a picture for chosen contacts, which stays one day.
     Update(Box<Self>),
     /// From a newer version. The sender wrote the fallback text for this case.
@@ -141,7 +144,7 @@ impl Event {
             .byte(kind)
             .sized(b"")
             .sized(&content);
-        padding::pad(&event.finish())
+        padding::pad(&event.finish(), portrait::smallest_class(kind))
     }
 
     /// # Errors
@@ -152,6 +155,10 @@ impl Event {
         let id = EventId(reader.fixed()?);
         let at = reader.number()?;
         let kind = reader.byte()?;
+        if padded.len() < portrait::smallest_class(kind) {
+            // Every event has one form.
+            return Err(FormatError::Invalid);
+        }
         let fallback = reader.text()?;
         let content = reader.sized()?;
         reader.end()?;
@@ -202,6 +209,7 @@ pub fn content(body: &Body) -> Result<(u8, Vec<u8>), FormatError> {
         Body::Brief { life, body } => life::write_brief(*life, body)?,
         Body::Once(body) => once::write(body)?,
         Body::Forwarded(body) => forwarded::write(body)?,
+        Body::Portrait(picture) => portrait::write(picture)?,
         Body::Update(body) => update::write(body)?,
         Body::Unknown { .. } => return Err(FormatError::Invalid),
     })
@@ -268,30 +276,6 @@ fn suggestion(number: &[u8; 16], name: &str, invite: &str) -> Result<Vec<u8>, Fo
     }
     let content = Writer::new().fixed(number).sized(name.as_bytes());
     Ok(content.sized(invite.as_bytes()).finish())
-}
-
-fn read_piece(media: Media, reader: &mut Reader<'_>, length: usize) -> Result<Body, FormatError> {
-    let of = EventId(reader.fixed()?);
-    let (part, parts) = (reader.byte()?, reader.byte()?);
-    let bytes = reader.take(length - 18)?.to_vec();
-    check_piece(part, parts, &bytes)?;
-    Ok(Body::Piece {
-        media,
-        of,
-        part,
-        parts,
-        bytes,
-    })
-}
-
-fn check_piece(part: u8, parts: u8, bytes: &[u8]) -> Result<(), FormatError> {
-    if parts > MAX_PARTS || bytes.len() > MAX_PIECE {
-        return Err(FormatError::TooLarge);
-    }
-    if part >= parts || bytes.is_empty() {
-        return Err(FormatError::Invalid);
-    }
-    Ok(())
 }
 
 #[cfg(test)]

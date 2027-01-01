@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! An update ends after a day on every device, whatever its author's clock says. See ADR-0062.
+//! An update ends after a day on every device, whatever its author's clock says. See ADR-0066.
 
 use super::{DAY, deliver, four, posted, shown, written_at};
 use crate::people::{ANA, BEN};

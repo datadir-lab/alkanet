@@ -3,7 +3,7 @@
 
 //! Pictures in chats: choosing one, looking at it before it is sent, and showing what arrived. See ADR-0041.
 
-use crate::chat_id::ChatId;
+use crate::chat_id::{Account, ChatId};
 use crate::opening::{self, Once};
 use crate::parts::{button, heading, note, quiet_button, warning};
 use crate::screen::{Panel, Screen};
@@ -20,6 +20,8 @@ use std::path::Path;
 pub enum Size {
     InChat,
     Large,
+    /// The picture of a person, in a small round place (ADR-0062).
+    Face,
 }
 
 /// What can be seen of a picture now.
@@ -53,6 +55,25 @@ pub trait Album {
     /// # Errors
     /// If it is not ready, or the contact is unknown or blocked.
     fn send_chosen(&mut self, to: ChatId, is_once: bool) -> Result<(), String>;
+
+    /// The picture that a contact gave us, decoded for a small round place (ADR-0062). `None` if there is none
+    /// to show, so that the letter stays.
+    fn face(&self, _chat: ChatId, _given_at: u64) -> Option<Look> {
+        None
+    }
+
+    /// Our own picture in an account, as contacts would see it.
+    fn own_face(&self, _account: Account) -> Option<Look> {
+        None
+    }
+
+    /// Changes whenever our picture in that account changes.
+    fn picture_version(&self, _account: Account) -> u64 {
+        0
+    }
+
+    /// Makes a file of our own the picture of an account. Nobody is told.
+    fn choose_face(&mut self, _account: Account, _file: &Path) {}
 
     /// What a picture or a recording holds, read now from where it is kept (ADR-0054). Screens do not call this,
     /// because it may wait for the disk.

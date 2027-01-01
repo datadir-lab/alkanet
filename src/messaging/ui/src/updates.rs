@@ -2,7 +2,7 @@
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
 //! Updates for chosen contacts, which stay one day: what the running client offers, and what a person does with
-//! them. See ADR-0062.
+//! them. See ADR-0066.
 
 use crate::chat_id::ChatId;
 use crate::screen::{Panel, Screen};
@@ -74,13 +74,13 @@ impl Screen {
     }
 
     pub(crate) fn post(&mut self) {
-        let text = self.posting.text.text.trim().to_owned();
+        let text = self.sharing.posting.text.text.trim().to_owned();
         self.tried = true;
         if text.is_empty() {
             return;
         }
         if self.attempt(|backend| backend.post(&text)).is_some() {
-            self.posting.text = TextEdit::default();
+            self.sharing.posting.text = TextEdit::default();
             self.tried = false;
         }
         self.refresh();
@@ -90,13 +90,13 @@ impl Screen {
     pub fn choose_for_update(&mut self, file: &Path) {
         if let Some(backend) = &mut self.backend {
             backend.choose(file);
-            self.posting.has_picture = true;
+            self.sharing.posting.has_picture = true;
         }
     }
 
     pub(crate) fn post_picture(&mut self) {
         if self.attempt(|backend| backend.post_chosen()).is_some() {
-            self.posting.has_picture = false;
+            self.sharing.posting.has_picture = false;
             if let Some(backend) = &mut self.backend {
                 backend.put_back();
             }
@@ -105,7 +105,7 @@ impl Screen {
     }
 
     pub(crate) fn toggle_chosen(&mut self, with: ChatId) {
-        let chosen = !self.posting.chosen.contains(&with);
+        let chosen = !self.sharing.posting.chosen.contains(&with);
         self.problem = None;
         self.attempt(|backend| backend.set_audience(with, chosen));
         self.refresh();

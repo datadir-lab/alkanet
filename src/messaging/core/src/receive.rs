@@ -141,6 +141,7 @@ impl<S: Sessions> Client<S> {
             Body::Delivered(ids) => return self.confirmed(from, ids),
             Body::Timer(life) => return self.wished(from, life, event.at),
             Body::Name(name) => return self.renamed(from, &name, event.at),
+            Body::Portrait(picture) => return self.portrait_arrived(from, picture, event.at),
             Body::Suggest {
                 number,
                 name,
@@ -161,9 +162,7 @@ impl<S: Sessions> Client<S> {
             | Body::Brief { .. }
             | Body::Once(_)
             | Body::Forwarded(_)
-            | Body::Update(_) => {
-                return;
-            }
+            | Body::Update(_) => return,
         };
         self.said(from, (event.id, event.at), (text, answers), moment);
     }

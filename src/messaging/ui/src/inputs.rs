@@ -167,7 +167,7 @@ impl Screen {
             Input::Search => &mut self.finding.text,
             Input::Spot => &mut self.sharing.spot,
             Input::Position => &mut self.sharing.position,
-            Input::Update => &mut self.posting.text,
+            Input::Update => &mut self.sharing.posting.text,
             Input::First => &mut self.first_name,
             Input::Second => &mut self.second_name,
             // Secrets have their own kind of field, and never get here.
@@ -187,7 +187,7 @@ impl Screen {
             Input::Search => &self.finding.text,
             Input::Spot => &self.sharing.spot,
             Input::Position => &self.sharing.position,
-            Input::Update => &self.posting.text,
+            Input::Update => &self.sharing.posting.text,
             Input::First => &self.first_name,
             Input::Second => &self.second_name,
             Input::Code | Input::Passphrase | Input::Repeated | Input::Current => &self.code,

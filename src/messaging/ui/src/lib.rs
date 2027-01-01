@@ -13,6 +13,7 @@ mod chat_id;
 mod chats;
 mod checking;
 mod checks;
+mod faces;
 mod fading;
 mod fields;
 mod finding;
@@ -53,7 +54,7 @@ pub use checking::Checked;
 pub use finding::Finding;
 pub use inputs::Input;
 pub use invites::Unused;
-pub use locking::Locking;
+pub use locking::{Hiding, Locking};
 pub use noting::{Noting, Purpose};
 pub use opening::{Once, Opening};
 pub use pictures::{Album, Look, Size};
@@ -80,4 +81,11 @@ pub fn view(screen: &Screen, cx: &mut Cx<Screen>) -> El {
     } else {
         start::view(screen, cx.window_size(), &theme)
     }
+}
+
+/// Puts in the new value, and returns whether it is another one.
+pub(crate) fn renew<T: PartialEq>(shown: &mut T, now: T) -> bool {
+    let is_other = *shown != now;
+    *shown = now;
+    is_other
 }

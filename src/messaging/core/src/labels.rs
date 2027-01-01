@@ -49,8 +49,19 @@ impl Contact {
     pub(crate) fn write_ours(&self, writer: Writer) -> Writer {
         let writer = writer.byte(self.asked.into());
         let writer = writer.number(self.read as u64).byte(self.labels.0);
-        let updates = u8::from(self.chosen) | u8::from(self.hides_updates) << 1;
-        self.wishes.write(writer).byte(updates)
+        self.wishes.write(writer)
+    }
+
+    /// Whether we chose them for our updates, and whether we hide theirs. After the pictures, so records from
+    /// before updates still read.
+    pub(crate) fn write_updates(&self, writer: Writer) -> Writer {
+        writer.byte(u8::from(self.chosen) | u8::from(self.hides_updates) << 1)
+    }
+
+    pub(crate) fn read_updates(&mut self, value: &mut Reader<'_>) -> Result<(), FormatError> {
+        let updates = if value.is_empty() { 0 } else { value.byte()? };
+        (self.chosen, self.hides_updates) = (updates & 1 != 0, updates & 2 != 0);
+        Ok(())
     }
 
     pub(crate) fn read_ours(&mut self, value: &mut Reader<'_>) -> Result<(), FormatError> {
@@ -65,8 +76,6 @@ impl Contact {
             self.labels = Labels(value.byte()?);
         }
         self.wishes = Wishes::read(value)?;
-        let updates = if value.is_empty() { 0 } else { value.byte()? };
-        (self.chosen, self.hides_updates) = (updates & 1 != 0, updates & 2 != 0);
         Ok(())
     }
 }
