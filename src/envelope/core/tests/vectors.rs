@@ -78,6 +78,19 @@ fn pieces_keep_their_bytes() {
     }
 }
 
+/// Kind 19, see ADR-0062. It always fills the largest size.
+#[test]
+fn a_picture_of_the_author_keeps_its_bytes() {
+    let id = EventId(std::array::from_fn(|index| u8::try_from(index).unwrap()));
+    let body = Body::Portrait(vec![0xff, 0xd8, 0xff]);
+    let encoded = Event { id, at: AT, body }.encode().unwrap();
+    assert_eq!(encoded.len(), 65_536);
+    let event = "0000002501000102030405060708090a0b0c0d0e0f0000019b5a2c8d00\
+                 1300000000\
+                 00000003ffd8ff";
+    assert_eq!(hex(&encoded).trim_end_matches('0'), event);
+}
+
 #[test]
 fn what_is_said_about_a_message_keeps_its_bytes() {
     let of = "ab".repeat(16);

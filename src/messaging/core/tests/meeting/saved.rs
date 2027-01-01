@@ -6,7 +6,7 @@
 use crate::people::*;
 use crate::plain::{Counter, Plain};
 use alkanet_crypto_core::{Moment, Sessions};
-use alkanet_messaging_core::{Client, Damaged, Place, Records, Standing};
+use alkanet_messaging_core::{Client, Damaged, Given, Place, Records, Standing};
 
 /// Otherwise a lost record would quietly give everyone a new account.
 #[test]
@@ -83,9 +83,19 @@ fn contacts_from_before_people_had_to_agree_stay_contacts() {
         for (place, value) in saved {
             let added = match (place.key[0], place.chat) {
                 // An empty name, no keys, no check, no receipts that wait, no names with a time, no introductions,
-                // no answer that we wait for, how many messages we have seen, no labels and no wishes.
+                // no answer that we wait for, how many messages we have seen, no labels, no wishes and no pictures.
                 (3, Some(_)) => {
-                    4 + 4 + 1 + (1 + 8 + 4) + (1 + 4 + 8) + (1 + 8 + 8) + 1 + 8 + 1 + (1 + 1 + 8)
+                    let pictures = 1 + 8 + 8 + 1;
+                    4 + 4
+                        + 1
+                        + (1 + 8 + 4)
+                        + (1 + 4 + 8)
+                        + (1 + 8 + 8)
+                        + 1
+                        + 8
+                        + 1
+                        + (1 + 1 + 8)
+                        + pictures
                 }
                 // The end, the name, whether it is spoiled, and who introduced them.
                 (5, None) => 8 + 4 + "Eve".len() + 1 + 1,
@@ -103,4 +113,30 @@ fn contacts_from_before_people_had_to_agree_stay_contacts() {
     assert_eq!(ana.texts(BEN), ["still here"]);
     assert_eq!(ana.client.contacts()[&BEN].unread(), 1);
     assert_eq!(ana.client.open_invites(), []);
+}
+
+/// Nobody can tell which of our pictures a contact from before has, see ADR-0062.
+#[test]
+fn contacts_and_profiles_from_before_pictures_have_none() {
+    let (mut ana, _) = ana_and_ben();
+    ana.client.set_picture(None).unwrap();
+    ana.restart(|saved| {
+        for (place, value) in saved {
+            let added = match (place.key[0], place.chat) {
+                (3, Some(_)) => 1 + 8 + 8 + 1,
+                (1, None) => 8 + 4,
+                _ => 0,
+            };
+            value.truncate(value.len() - added);
+        }
+    });
+    let contact = &ana.client.contacts()[&BEN];
+    assert_eq!(
+        (contact.given_picture, contact.portrait),
+        (Given::Unknown, None)
+    );
+    assert_eq!(
+        (ana.client.picture(), ana.client.picture_version()),
+        (None, 0)
+    );
 }

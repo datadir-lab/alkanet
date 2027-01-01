@@ -125,6 +125,8 @@ pub enum Part {
     Piece(Identity, u64, u8),
     /// What was said about a message, by its position.
     Notes(Identity, u64),
+    /// The picture of a contact. It is kept like a piece (ADR-0054, ADR-0062).
+    Portrait(Identity),
 }
 
 impl Part {
@@ -147,6 +149,7 @@ impl Part {
                 PIECE,
                 Writer::new().number(position).byte(number),
             ),
+            Self::Portrait(chat) => (Some(chat), PIECE, Writer::new()),
         };
         let key = Writer::new().byte(kind).fixed(&name.finish()).finish();
         Place { chat, key }
@@ -167,12 +170,18 @@ impl Part {
             (11, None) => Self::Search(Address(reader.fixed()?)),
             (6, Some(chat)) => Self::Message(chat, reader.number()?),
             (7, Some(chat)) => Self::Outgoing(chat, reader.number()?),
+            (PIECE, Some(chat)) if reader.is_empty() => Self::Portrait(chat),
             (PIECE, Some(chat)) => Self::Piece(chat, reader.number()?, reader.byte()?),
             (13, Some(chat)) => Self::Notes(chat, reader.number()?),
             _ => return Err(FormatError::Invalid),
         };
         reader.end()?;
         Ok(part)
+    }
+
+    /// Whether the store keeps its bytes until they are read (ADR-0054).
+    pub const fn is_piece(self) -> bool {
+        matches!(self, Self::Piece(..) | Self::Portrait(_))
     }
 
     pub const fn chat(self) -> Option<Identity> {
@@ -189,7 +198,8 @@ impl Part {
             | Self::Message(chat, _)
             | Self::Outgoing(chat, _)
             | Self::Notes(chat, _)
-            | Self::Piece(chat, ..) => Some(chat),
+            | Self::Piece(chat, ..)
+            | Self::Portrait(chat) => Some(chat),
         }
     }
 }
