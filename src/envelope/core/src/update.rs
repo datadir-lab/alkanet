@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! A text or picture for chosen contacts, which stays one day. Each of them gets a copy of their own. See ADR-0056.
+//! A text or picture for chosen contacts, which stays one day. Each of them gets a copy of their own. See ADR-0062.
 
 use crate::bytes::{FormatError, Writer};
 use crate::event::{self, Body, PICTURE, TEXT};

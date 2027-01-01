@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! The Updates page, and the question who gets our updates. See ADR-0056.
+//! The Updates page, and the question who gets our updates. See ADR-0062.
 
 use crate::chats::ago;
 use crate::fields::field;

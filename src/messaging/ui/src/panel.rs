@@ -58,7 +58,9 @@ pub enum Panel {
     SendPicture(ChatId),
     /// The question which place is sent to this chat.
     Place(ChatId),
-    /// Updates from everyone, and our own, see ADR-0056.
+    /// The form for a new passphrase, and how its change goes.
+    NewPassphrase,
+    /// Updates from everyone, and our own, see ADR-0062.
     Updates,
     /// The question who gets our updates.
     Audience,

@@ -47,12 +47,13 @@ fn only_the_pinned_tor_is_started() {
     let launcher = "src/routes/adapters/tor/src/own.rs";
     // Starts only the app itself, to decode a picture.
     let helper = "src/pictures/adapters/helper/src/lib.rs";
+    let starter = "src/pictures/adapters/helper/src/running.rs";
     let user = "src/apps/desktop/src/pictures.rs";
     for (path, source) in files("src", ".rs") {
         let starts = source.contains("Command::new(");
         let is_test = path.contains("/tests/");
         assert!(
-            !starts || is_test || path == launcher || path == helper,
+            !starts || is_test || path == launcher || path == starter,
             "ADR-0029: {path} must not start other programs"
         );
         assert!(

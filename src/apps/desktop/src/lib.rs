@@ -12,6 +12,7 @@ mod habits;
 mod language_tests;
 mod notes;
 mod opening;
+mod passphrase;
 pub mod pictures;
 #[cfg(any(test, feature = "tools"))]
 mod pretended;

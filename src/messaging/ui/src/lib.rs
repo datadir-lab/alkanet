@@ -7,6 +7,7 @@ mod about;
 mod area;
 mod backend;
 mod bubble;
+mod changing;
 mod chat;
 mod chat_id;
 mod chats;
@@ -44,6 +45,7 @@ mod voice;
 pub mod words;
 
 pub use backend::{Backend, Connect, Refusal, Start};
+pub use changing::{Change, Changing};
 pub use chat_id::{Account, ChatId};
 pub use chats::Chat;
 pub use checking::Checked;

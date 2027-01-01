@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Pretended updates, for pictures of the Updates page. See ADR-0056.
+//! Pretended updates, for pictures of the Updates page. See ADR-0062.
 
 use crate::pretended::{OURS, Pretended, UPDATES, chat_id, message};
 use alkanet_envelope_core::EventId;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Updates, kind 19, and what older versions make of them. See ADR-0056.
+//! Updates, kind 19, and what older versions make of them. See ADR-0062.
 
 use alkanet_envelope_core::{Body, Event, EventId, FormatError, Life, Media};
 

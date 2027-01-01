@@ -2,7 +2,7 @@
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
 //! Updates for chosen contacts, which stay one day: what the running client offers, and what a person does with
-//! them. See ADR-0056.
+//! them. See ADR-0062.
 
 use crate::chat_id::ChatId;
 use crate::screen::{Panel, Screen};

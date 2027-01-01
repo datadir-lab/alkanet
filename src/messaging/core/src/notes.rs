@@ -224,7 +224,7 @@ impl<S: Sessions> Client<S> {
         let found = contact
             .find(of)
             .filter(|(_, message)| message.notes.update.is_none());
-        // Updates cannot be answered, reacted to, changed or taken back one by one (ADR-0056).
+        // Updates cannot be answered, reacted to, changed or taken back one by one (ADR-0062).
         found.ok_or(CommandError::NotPossible)
     }
 

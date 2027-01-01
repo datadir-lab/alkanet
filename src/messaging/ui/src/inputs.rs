@@ -3,6 +3,7 @@
 
 //! Every field of every form, and what it says about itself. See ADR-0035.
 
+use crate::screen::Panel;
 use crate::{Screen, introducing, tr};
 use rune::{SecretInput, TextEdit};
 
@@ -12,6 +13,8 @@ pub enum Input {
     Relay,
     Passphrase,
     Repeated,
+    /// The passphrase in use, before a new one.
+    Current,
     Guest,
     Contact,
     Invite,
@@ -38,11 +41,12 @@ pub struct Words {
 }
 
 impl Input {
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::Name,
         Self::Relay,
         Self::Passphrase,
         Self::Repeated,
+        Self::Current,
         Self::Guest,
         Self::Contact,
         Self::Invite,
@@ -65,6 +69,7 @@ impl Input {
             Self::Relay => "relay",
             Self::Passphrase => "passphrase",
             Self::Repeated => "repeated",
+            Self::Current => "current-passphrase",
             Self::Guest => "guest-name",
             Self::Contact => "contact-name",
             Self::Invite => "invite-field",
@@ -81,7 +86,7 @@ impl Input {
     }
 
     pub(crate) const fn is_secret(self) -> bool {
-        matches!(self, Self::Passphrase | Self::Repeated)
+        matches!(self, Self::Passphrase | Self::Repeated | Self::Current)
     }
 
     pub(crate) fn words(self, screen: &Screen) -> Words {
@@ -97,9 +102,9 @@ impl Input {
             Self::Spot => tr!("spot.hint"),
             Self::Position => tr!("position.hint"),
             Self::Update => tr!("update-text.hint"),
-            Self::Passphrase | Self::Repeated | Self::Code | Self::Search => "",
+            Self::Passphrase | Self::Repeated | Self::Current | Self::Code | Self::Search => "",
         };
-        let hint = if self == Self::Passphrase && !screen.locked {
+        let hint = if self == Self::Passphrase && screen.asks_new() {
             tr!("passphrase.hint", count = screen.shortest)
         } else {
             hint.to_owned()
@@ -116,7 +121,7 @@ impl Input {
             },
             tip: match self {
                 Self::Relay => tr!("relay.tip"),
-                Self::Passphrase if !screen.locked => tr!("passphrase.tip"),
+                Self::Passphrase if screen.asks_new() => tr!("passphrase.tip"),
                 Self::Own => tr!("own.tip"),
                 Self::Position => tr!("position.tip"),
                 Self::Update => tr!("update-text.tip"),
@@ -129,7 +134,9 @@ impl Input {
         let label = match self {
             Self::Name => tr!("name.label"),
             Self::Relay => tr!("relay.label"),
+            Self::Passphrase if screen.panel == Panel::NewPassphrase => tr!("change.new"),
             Self::Passphrase => tr!("passphrase.label"),
+            Self::Current => tr!("change.current"),
             Self::Repeated => tr!("repeated.label"),
             Self::Guest => tr!("guest.label"),
             Self::Contact => tr!("contact.label"),
@@ -164,7 +171,7 @@ impl Screen {
             Input::First => &mut self.first_name,
             Input::Second => &mut self.second_name,
             // Secrets have their own kind of field, and never get here.
-            Input::Code | Input::Passphrase | Input::Repeated => &mut self.code,
+            Input::Code | Input::Passphrase | Input::Repeated | Input::Current => &mut self.code,
         }
     }
 
@@ -183,13 +190,14 @@ impl Screen {
             Input::Update => &self.posting.text,
             Input::First => &self.first_name,
             Input::Second => &self.second_name,
-            Input::Code | Input::Passphrase | Input::Repeated => &self.code,
+            Input::Code | Input::Passphrase | Input::Repeated | Input::Current => &self.code,
         }
     }
 
     pub(crate) const fn secret_mut(&mut self, input: Input) -> &mut SecretInput {
         match input {
             Input::Repeated => &mut self.repeated,
+            Input::Current => &mut self.current,
             _ => &mut self.passphrase,
         }
     }
@@ -197,6 +205,7 @@ impl Screen {
     pub(crate) const fn secret(&self, input: Input) -> &SecretInput {
         match input {
             Input::Repeated => &self.repeated,
+            Input::Current => &self.current,
             _ => &self.passphrase,
         }
     }

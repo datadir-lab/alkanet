@@ -1,4 +1,4 @@
-# 0056. Updates go to each contact alone
+# 0062. Updates go to each contact alone
 
 - **Status:** Accepted
 - **Date:** 2026-12-31

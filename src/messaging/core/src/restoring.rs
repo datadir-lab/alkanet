@@ -80,7 +80,7 @@ impl<S: Sessions> Client<S> {
         } else {
             client.show_new_account(&mut moment)?;
         }
-        client.erase_ended(moment.now); // Before anything is shown (ADR-0045, ADR-0056).
+        client.erase_ended(moment.now); // Before anything is shown (ADR-0045, ADR-0062).
         Ok(Some(client))
     }
 

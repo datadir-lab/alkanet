@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Updates that arrive, and what is shown of all updates. See ADR-0056.
+//! Updates that arrive, and what is shown of all updates. See ADR-0062.
 
 use crate::attachments::Attachment;
 use crate::client::Client;
