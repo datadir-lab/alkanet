@@ -39,6 +39,7 @@ fn call(app: &App) -> Option<Phase> {
 /// Both allow calls, Ana rings and Ben answers, with the sound that `plan` gives him.
 fn answered(plan: impl Fn(&CallLine)) -> (App, App) {
     let (mut ana, mut ben) = ana_and_ben();
+    ana.call_line.meet(&ben.call_line);
     confirmed(&mut ana);
     confirmed(&mut ben);
     for app in [&mut ana, &mut ben] {
@@ -108,13 +109,14 @@ fn a_call_without_microphone_or_speaker_ends_without_joining() {
 }
 
 #[test]
-fn a_call_whose_connection_breaks_ends_and_says_why() {
+fn a_call_whose_connection_breaks_ends_on_both_sides_without_a_reason() {
     let (mut ana, mut ben) = answered(|_| {});
     running(&mut ana);
     let line = ben.call_line.clone();
     ben.wait("the sound", move |_| line.is_flowing());
     assert_eq!(ben.problem(), "");
     ben.call_line.break_line();
-    ended_for(&mut ben, tr!("call.ended-broken"));
+    hung_up_for(&mut ben);
     hung_up_for(&mut ana);
+    assert!(ben.runtime.find("microphone-on").is_none());
 }

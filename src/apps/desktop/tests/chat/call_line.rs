@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! A pretended way for the sound of calls: it can fail to start the sound, fail to join, or break midway.
+//! A pretended way for the sound of calls: it can fail to start the sound, fail to join, or break midway. As the
+//! real relay does, it closes both lines of a call when either one leaves or breaks.
 
 use alkanet_calls_line::{Microphone, Speaker};
 use alkanet_desktop::{CallWay, Flowing, Join, Meeting, Sound};
@@ -18,6 +19,24 @@ struct Plan {
     joins: AtomicUsize,
     /// Whether the line of the last call still runs.
     line: Mutex<Option<Arc<AtomicBool>>>,
+    relay: Mutex<Arc<Relay>>,
+}
+
+/// The lines that meet at one relay.
+#[derive(Default)]
+struct Relay(Mutex<Vec<Arc<AtomicBool>>>);
+
+impl Relay {
+    /// Closes every line, as the relay closes both legs when one leaves.
+    fn close(&self) {
+        for line in self.0.lock().unwrap_or_else(PoisonError::into_inner).iter() {
+            line.store(false, Ordering::SeqCst);
+        }
+    }
+}
+
+fn relay(plan: &Plan) -> Arc<Relay> {
+    Arc::clone(&plan.relay.lock().unwrap_or_else(PoisonError::into_inner))
 }
 
 #[derive(Clone, Default)]
@@ -45,12 +64,14 @@ impl CallLine {
         line.as_ref().is_some_and(|it| it.load(Ordering::SeqCst))
     }
 
-    /// The connection of the running line breaks.
+    /// The other side's calls meet ours at the same relay.
+    pub fn meet(&self, other: &Self) {
+        *other.0.relay.lock().unwrap_or_else(PoisonError::into_inner) = relay(&self.0);
+    }
+
+    /// The connection breaks, and the relay closes both lines.
     pub fn break_line(&self) {
-        let line = self.0.line.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(running) = line.as_ref() {
-            running.store(false, Ordering::SeqCst);
-        }
+        relay(&self.0).close();
     }
 }
 
@@ -69,6 +90,7 @@ impl Speaker for Silence {
 /// Stops running when it is dropped, as a real line does.
 struct Line {
     running: Arc<AtomicBool>,
+    relay: Arc<Relay>,
     _sound: Sound,
 }
 
@@ -81,6 +103,7 @@ impl Flowing for Line {
 impl Drop for Line {
     fn drop(&mut self) {
         self.running.store(false, Ordering::SeqCst);
+        self.relay.close();
     }
 }
 
@@ -105,8 +128,15 @@ impl Join for CallLine {
         }
         let running = Arc::new(AtomicBool::new(true));
         *self.0.line.lock().unwrap_or_else(PoisonError::into_inner) = Some(Arc::clone(&running));
+        let relay = relay(&self.0);
+        relay
+            .0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(Arc::clone(&running));
         Some(Box::new(Line {
             running,
+            relay,
             _sound: sound,
         }))
     }

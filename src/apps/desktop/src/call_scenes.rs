@@ -27,11 +27,6 @@ pub fn failed(screen: &mut Screen) {
     ended(screen, Ended::Relay);
 }
 
-/// The call ran, and its connection broke.
-pub fn broken(screen: &mut Screen) {
-    ended(screen, Ended::Broken);
-}
-
 fn ended(screen: &mut Screen, why: Ended) {
     entered(screen, move || Pretended {
         calls: Calls {

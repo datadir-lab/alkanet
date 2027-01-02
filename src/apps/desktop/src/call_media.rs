@@ -3,7 +3,8 @@
 
 //! The sound of a running call (ADR-0069). It joins the relay only through Tor, and the microphone is on only
 //! while the call runs and its line exists. A call whose sound cannot flow ends, and the screen says why; the
-//! other side learns only that it ended.
+//! other side learns only that it ended. A line that stops while the call runs also ends the call, with no
+//! reason: the relay closes both legs when either side leaves, so a hang-up and a break look the same here.
 
 use crate::Changed;
 use crate::running::Hosted;
@@ -19,7 +20,7 @@ use std::thread;
 use std::time::Duration;
 use zeroize::Zeroize;
 
-/// How often a flowing call is looked at, so that a broken one ends soon.
+/// How often a flowing call is looked at, so that a stopped one ends soon.
 const LOOK: Duration = Duration::from_millis(200);
 
 /// What both sides need to meet, copied out of the client. Erased when dropped.
@@ -62,8 +63,6 @@ pub enum Ended {
     Relay,
     /// The microphone or the loudspeaker did not start.
     Sound,
-    /// The line stopped while the call ran.
-    Broken,
 }
 
 impl Ended {
@@ -72,7 +71,6 @@ impl Ended {
         match self {
             Self::Relay => tr!("call.ended-relay"),
             Self::Sound => tr!("call.ended-sound"),
-            Self::Broken => tr!("call.ended-broken"),
         }
         .to_owned()
     }
@@ -103,6 +101,14 @@ pub trait CallWay {
 pub trait Join: Send + Sync {
     /// Joins the other side and lets the sound flow. This may wait minutes for the other side.
     fn join(&self, tor: &Tor, meeting: &Meeting, sound: Sound) -> Option<Box<dyn Flowing>>;
+}
+
+/// How the sound of a call ended.
+#[derive(Clone, Copy)]
+enum Over {
+    Because(Ended),
+    /// The line stopped: the other side left, or the connection broke. Nobody can tell which.
+    Stopped,
 }
 
 enum Flow {
@@ -151,12 +157,12 @@ impl Media {
         Self { id, stopped, flow }
     }
 
-    /// Why the sound does not flow, if it does not.
-    fn ended(&self) -> Option<Ended> {
+    /// Whether the sound does not flow, and why, if the screen may say it.
+    fn ended(&self) -> Option<Over> {
         match &*lock(&self.flow) {
             Flow::Joining => None,
-            Flow::Flowing(line) => (!line.is_running()).then_some(Ended::Broken),
-            Flow::Ended(why) => Some(*why),
+            Flow::Flowing(line) => (!line.is_running()).then_some(Over::Stopped),
+            Flow::Ended(why) => Some(Over::Because(*why)),
         }
     }
 }
@@ -204,8 +210,8 @@ impl CallSound {
         }
     }
 
-    /// Starts the sound of a call that runs, and stops it when the call is over. A call whose sound cannot flow
-    /// is hung up, which tells the other side as any hang-up does.
+    /// Starts the sound of a call that runs, and stops it when the call is over. A call whose sound cannot flow,
+    /// or whose line stopped, is hung up, which tells the other side as any hang-up does.
     pub fn follow(&self, private: &Hosted, public: Option<&Hosted>) {
         let running = meeting(private).map(|it| (it, private));
         let running =
@@ -231,7 +237,9 @@ impl CallSound {
                 let _ = client.hang_up(moment);
             }
         });
-        *lock(&self.ended) = Some(why);
+        if let Over::Because(why) = why {
+            *lock(&self.ended) = Some(why);
+        }
     }
 
     /// Why the last call ended by itself, once.
