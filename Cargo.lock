@@ -150,6 +150,9 @@ dependencies = [
 [[package]]
 name = "alkanet-crypto-core"
 version = "0.0.0"
+dependencies = [
+ "sha2 0.11.3",
+]
 
 [[package]]
 name = "alkanet-crypto-keychain"
@@ -195,6 +198,9 @@ dependencies = [
 [[package]]
 name = "alkanet-envelope-core"
 version = "0.0.0"
+dependencies = [
+ "alkanet-crypto-core",
+]
 
 [[package]]
 name = "alkanet-identity-core"
@@ -1083,6 +1089,13 @@ name = "glob"
 version = "0.3.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
+
+[[package]]
+name = "group-tests"
+version = "0.0.0"
+dependencies = [
+ "test-support",
+]
 
 [[package]]
 name = "hashbrown"

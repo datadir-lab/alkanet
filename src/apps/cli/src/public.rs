@@ -79,12 +79,7 @@ impl Public {
                 let opened = device.act(Client::open_address);
                 match opened {
                     Ok(public) => format!("public address {}", public.to_text()),
-                    Err(CommandError::NotSeparate) => {
-                        "error this account has private chats. Start a client in another folder for a \
-                         public address"
-                            .to_owned()
-                    }
-                    Err(error) => format!("error {error:?}"),
+                    Err(error) => not_opened(error),
                 }
             }
             Self::Close => {
@@ -177,6 +172,23 @@ fn with_request(
         contacts.find(is_wanted).map(|(identity, _)| *identity)
     });
     found.map_or_else(|| format!("error there is no request {wanted}"), action)
+}
+
+/// Why a public address could not be opened.
+fn not_opened(error: CommandError) -> String {
+    match error {
+        CommandError::NotSeparate => {
+            "error this account has private chats. Start a client in another folder \
+                                      for a public address"
+                .to_owned()
+        }
+        CommandError::TooManyChanges => {
+            "error your account has changed too often to fit on a public \
+                                         address. Share an invite instead"
+                .to_owned()
+        }
+        error => format!("error {error:?}"),
+    }
 }
 
 #[cfg(test)]

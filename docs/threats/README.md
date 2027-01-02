@@ -49,7 +49,8 @@ side: it holds everything the attacker would have. Passing tests are not a secur
 | T33 | Remove the owner's devices with a stolen one | Only the main device changes the list | Rules tested: `a_stolen_laptop_cannot_change_the_list` |
 | T34 | Show different lists to different people | Contacts compare numbers and contents in every message, and conflicts block the chat | Rules tested: `different_lists_for_different_people_block_the_chat`, `a_weekly_list_with_the_same_devices_is_no_news_and_never_blocks`, `a_conflict_blocks_until_the_person_has_asked_and_again_when_it_comes_back` |
 | T35 | Keep using the list with an old main device | A higher term ends all lists of the lower one | Rules tested: `the_phrase_ends_the_power_of_a_stolen_phone`, `keys_that_were_replaced_never_get_in_again` |
-| T37 | A relay hides a newer list by dropping the messages that carry it | Every event names the lists that both sides know. Whoever is behind is shown the proof again, at most once a day, and the main device signs again every week | Tested: `every_event_names_the_lists_that_its_author_knows`, `a_relay_that_drops_the_new_list_cannot_hide_it`, `the_list_is_shown_again_at_most_once_a_day`, `after_8_days_contacts_have_the_new_list` |
+| T37 | A relay hides a newer list by dropping the messages that carry it | Every event names the lists that both sides know. Whoever is behind is shown the proof again, at most once a day, and the main device signs again every week | Tested: `every_event_names_the_lists_that_its_author_knows`, `a_relay_that_drops_the_new_list_cannot_hide_it`, `the_list_is_shown_again_at_most_once_a_day`, `after_8_days_contacts_have_the_new_list`, `a_large_account_arrives_in_parts_and_is_learned` |
+| T38 | A contact or a stranger fills memory or mixes accounts with parts of a proof | Parts stay in memory only, at most one whole per contact, 4 from strangers, 16 in total, each for a day. A contradicting part drops the whole, and the joined whole is checked like any proof | Tested: `a_part_that_contradicts_an_earlier_one_drops_the_whole`, `a_whole_whose_hash_does_not_match_is_dropped`, `a_whole_that_is_too_long_is_dropped_before_it_is_complete`, `a_whole_of_another_kind_is_dropped`, `a_part_is_never_inside_another_event`, `a_part_that_contradicts_an_earlier_one_drops_the_account`, `a_contact_keeps_at_most_one_account_in_parts_in_memory`, `strangers_keep_at_most_4_accounts_in_parts_in_memory`, `parts_wait_at_most_a_day` |
 | T36 | Forge signatures with a quantum computer, or with a flaw in one method | Two methods, and both must be valid | Tested: `both_signatures_must_be_valid`, `a_thief_cannot_bring_their_own_keys`, `weak_keys_and_second_forms_are_refused` |
 
 ## Recovery
@@ -62,7 +63,7 @@ side: it holds everything the attacker would have. Passing tests are not a secur
 | T43 | Replace the phrase from a stolen device | It needs the old phrase, not only the device | Rules tested: `a_stolen_phone_cannot_replace_the_phrase` |
 | T44 | Find the phrase in photos, the clipboard or notes | No copy button, no screenshots where the system allows it (T180), advice to use paper. The words come from the EFF list, not the wallet list that photo scanners look for; scanners that read all text still find them, so this is partial help only (research 12, ADR-0068). The command line copies nothing and clears the screen and the scrollback after the words; a terminal may still keep them. Not solved for cameras (T156) | Rules tested: `the_words_never_go_to_the_clipboard`, `the_words_come_once_numbered_with_the_warning_and_are_cleared` |
 | T45 | Guess the phrase | 128 random bits from the `Random` port. People cannot choose their own words: no interface takes chosen bytes or words (ADR-0068) | Rules tested: `the_phrase_comes_from_the_random_source`, `every_phrase_is_read_back_the_same`, `a_wrong_or_swapped_word_fails_the_checksum` |
-| T184 | Read the phrase from the device before it is written down | Only its 16 bytes are kept, sealed in the vault like every saved part. Showing the words again needs the passphrase, at most three tries, and every start reminds the person to write them down. After the check of three words, nothing of it is left | Rules tested: `a_restart_before_the_check_shows_the_same_words`, `a_new_account_keeps_its_phrase_sealed_until_it_is_written_down`, `the_words_come_again_only_with_the_passphrase`, `the_phrase_never_leaves_its_part` |
+| T205 | Read the phrase from the device before it is written down | Only its 16 bytes are kept, sealed in the vault like every saved part. Showing the words again needs the passphrase, at most three tries, and every start reminds the person to write them down. After the check of three words, nothing of it is left | Rules tested: `a_restart_before_the_check_shows_the_same_words`, `a_new_account_keeps_its_phrase_sealed_until_it_is_written_down`, `the_words_come_again_only_with_the_passphrase`, `the_phrase_never_leaves_its_part` |
 | T46 | Read a contact backup on a relay | Encrypted with a key from the phrase, and without running sessions | Planned: #105 |
 
 ## Chats and relays
@@ -181,19 +182,36 @@ From [first contact in practice](../research/13-first-contact.md).
 | T169 | Make the app read the keychain after it locked | The keychain is read only when the app starts | Tested: `a_locked_app_never_reads_the_keychain` |
 | T166 | Open the chats with an old copy of the key file and a passphrase that was changed | Every chat gets a new key, and the chats move to a new database. Old blocks on the disk survive (ADR-0059) | Tested: `an_old_key_file_opens_nothing_after_a_new_passphrase`, `a_power_failure_during_a_change_keeps_everything_under_one_passphrase` |
 
+## Starting from an invite
+
+| ID | Attack | Defence | State |
+|---|---|---|---|
+| T200 | Collect the IP addresses of newcomers at a relay that invites pass on | Before the account exists, a note says whose relay it is, and that it sees the IP address unless it has an onion address. An onion relay means Tor | Tested: `a_newcomer_starts_from_an_invite_without_a_relay` |
+| T201 | Become the one relay of a whole circle of friends, to watch or block it | No relay is built in, and typing another relay stays one press away. Changing the relay later is not possible yet | Planned: #116 |
+| T202 | Compare at one shared relay when both sides of a chat drop off and fetch | Sealed twice and separate mailboxes (T63). Times are not hidden yet (T75) | Planned: #113 |
+| T203 | Leave a half-made account behind with a damaged or expired invite | The invite is tried before anything is saved | Tested: `a_damaged_or_expired_invite_creates_no_account` |
+| T204 | Send someone an invite to a relay that the attacker runs | The note names whose relay it is. The relay learns addresses and times, never content | Not solved: whoever we trust with an invite also chooses our first relay |
+
 ## Groups
+
+Rules tested here means the exam in `tests/groups`, on the model of `docs/specs/2026-12-31-group-membership-rules.md`. The
+group code that uses these rules comes with #35 and #36.
 
 | ID | Attack | Defence | State |
 |---|---|---|---|
 | T160 | Send different messages to different members | Each message names the last ones its author saw, and the others see a note | Planned: #35 |
 | T161 | Put someone into a group without asking | People are invited and agree first | Planned: #35 |
-| T162 | Remove a member and have them add others during a split | Removal wins, and additions by a removed member do not count | Planned: #36 |
-| T163 | Take over a group by removing the other owners | Removing an owner needs two other owners | Planned: #36 |
+| T162 | Remove a member and have them add others during a split | Removal wins, and additions by a removed member do not count | Rules tested: `removal_wins_after_a_split`, `two_who_remove_each_other_are_both_removed`, `a_removal_beats_a_promotion_at_the_same_time`, `only_a_re_add_after_the_removal_brings_someone_back` |
+| T163 | Take over a group by removing the other owners | Removing an owner needs two other owners | Rules tested: `removing_an_owner_needs_two_other_owners`, `every_client_checks_every_change_to_the_members` |
 | T164 | Learn who belongs to a group from the files they fetch | Separate IDs and keys for each member, unused IDs, another relay over Tor | Not solved: a relay still sees how often and when a file is fetched |
 | T165 | Learn from how often we look, when we were active or whom we wrote to | Only the mailbox that got an envelope speeds up. Writing, opening or reading speeds up no look. Pauses vary by chance (ADR-0057) | Tested: `only_the_mailbox_with_an_envelope_speeds_up`, `nothing_that_ana_does_speeds_up_her_looks`, `private_pauses_vary_by_chance_at_every_step` |
 | T181 | A relay or a contact's device passes on keys of a device that the account does not list, to join a chat | A device invite counts only if its keys belong to a device in the signed list of the account it claims, whoever passed it on, and only the lower identity starts | Rules tested: `an_invite_with_keys_of_a_device_that_is_not_listed_is_refused`, `an_event_from_a_device_that_is_not_listed_is_not_shown` |
 | T182 | A relay delivers a copy to the wrong device | Each copy is sealed for the session of one listed device, and a mailbox opens only what its own device sent. A test needs real sessions, which the test bed's plain crypto does not have | Planned: #103 |
 | T183 | A device that is not ours changes or deletes our chats: a contact's device, or one that our list does not name, sends read, settings or deleted-chat events | Only events from our own listed devices change the state of a chat. Anything else is counted as unreadable and not applied. A deleted chat is remembered for 90 days, so that an older "contact added" or setting does not bring it back | Rules tested: `chats_change_only_through_our_own_listed_devices`, `a_deleted_chat_is_gone_on_every_device_and_an_offline_one_does_not_bring_it_back` |
+| T184 | Keep reading a group after being removed | A removed member gets no copy of later texts; members see who has not yet seen the removal | Rules tested: `a_removed_member_reads_nothing_sent_after_the_removal`, `a_member_removed_while_away_is_not_heard_and_learns_it` |
+| T185 | Sign a change after being removed that refers to the state before | A change that a removal had not seen is void | Rules tested: `a_backdated_change_by_a_removed_admin_is_void` |
+| T186 | Steal one owner device, make two puppet owners and remove the real ones | Making an owner needs two owners when there are two or more | Rules tested: `one_owner_alone_cannot_make_puppet_owners` |
+| T187 | Forge, change or send again a change to the members | Every signature and every right is checked against what the change had seen; a change counts once | Rules tested: `forged_changed_and_replayed_changes_are_refused` |
 
 ## Calls
 

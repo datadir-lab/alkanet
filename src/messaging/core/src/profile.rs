@@ -3,7 +3,7 @@
 
 //! The saved profile, and what is saved with it.
 
-use crate::client::{Client, Profile};
+use crate::client::Client;
 use crate::habits::Habits;
 use crate::portraits::Portrait;
 use crate::records;
@@ -13,7 +13,17 @@ use alkanet_crypto_core::{Identity, PublicKey, Sessions};
 use alkanet_envelope_core::Between;
 use alkanet_envelope_core::{FormatError, Reader, Writer};
 use alkanet_routes_core::Mode;
+use alloc::string::String;
 use alloc::vec::Vec;
+
+/// Who we are on this device.
+#[derive(Clone, Debug)]
+pub struct Profile {
+    /// Told only to people for whom we chose that, see [`crate::Names`].
+    pub name: String,
+    /// The relay where we receive, with its key, see `alkanet_routes_core::address`.
+    pub relay: String,
+}
 
 /// What belongs to this device and account, apart from the profile.
 #[derive(Default)]

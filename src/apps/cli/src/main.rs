@@ -5,6 +5,7 @@
 
 mod command;
 mod introducing;
+mod joining;
 mod naming;
 mod news;
 mod obey;
@@ -48,20 +49,19 @@ fn main() -> ExitCode {
         [name, relay] => (name, relay, None),
         [name, relay, folder] => (name, relay, Some(Path::new(folder))),
         _ => {
-            eprintln!("usage: alkanet-cli <name> <relay> [folder for saved chats]");
+            eprintln!("usage: alkanet-cli <name> <relay or invite> [folder for saved chats]");
             return ExitCode::FAILURE;
         }
     };
-    if alkanet_routes_core::key(relay).is_none() {
-        eprintln!("the relay needs its key: host:port#key. A relay prints this when it starts.");
-        return ExitCode::FAILURE;
-    }
-    println!("{NOTICE}\n{}\n{}", command::HELP, public::HELP);
-    let profile = Profile {
-        name: name.clone(),
-        relay: relay.clone(),
+    let fresh = match fresh(name, relay) {
+        Ok(fresh) => fresh,
+        Err(problem) => {
+            eprintln!("{problem}");
+            return ExitCode::FAILURE;
+        }
     };
-    match saved::open(folder, profile) {
+    println!("{NOTICE}\n{}\n{}", command::HELP, public::HELP);
+    match saved::open(folder, fresh) {
         Ok(Opened {
             store,
             mut client,
@@ -87,6 +87,26 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// A new identity at a relay, or at the relay of an invite, which then asks its author at once.
+fn fresh(name: &str, relay: &str) -> Result<Client<SignalSessions>, String> {
+    if joining::is_invite(relay) {
+        let client = joining::join(name, relay)?;
+        println!(
+            "note: you use the relay of whoever invited you, and call them {}. It cannot read your messages.",
+            joining::INVITER
+        );
+        return Ok(client);
+    }
+    if alkanet_routes_core::key(relay).is_none() {
+        return Err(
+            "the relay needs its key: host:port#key. A relay prints this when it starts."
+                .to_owned(),
+        );
+    }
+    let (name, relay) = (name.to_owned(), relay.to_owned());
+    Ok(saved::new(Profile { name, relay }))
 }
 
 fn run(

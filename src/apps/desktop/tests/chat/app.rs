@@ -74,6 +74,7 @@ impl App {
         let mut app = Self::open(Folder::new());
         app.runtime
             .update(|screen, _| screen.relay = TextEdit::default());
+        app.press("with-relay");
         app.fill("name", name);
         app.fill("relay", relay);
         app.fill("passphrase", PASSPHRASE);

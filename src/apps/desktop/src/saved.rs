@@ -3,18 +3,23 @@
 
 //! Opens the saved chats.
 
+use crate::errors::explain as explain_command;
 use crate::keychain::System;
 use alkanet_crypto_core::CryptoError;
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};
 use alkanet_crypto_vault::{Cost, MIN_PASSPHRASE, PassphraseVault};
-use alkanet_messaging_core::{Client, Profile};
+use alkanet_identity_core::{Invite, PublicAddress};
+use alkanet_messaging_core::{Client, CommandError, Names, Profile};
 use alkanet_messaging_disk::{Account, Disk, OpenError, share, split};
 use alkanet_messaging_driver::now;
-use alkanet_messaging_ui::{Refusal, Start, tr};
+use alkanet_messaging_ui::{Joining, Refusal, Start, tr};
 use alkanet_routes_core::Mode;
 use std::path::Path;
 
 pub type Store = Account<Disk<PassphraseVault>>;
+
+/// How public addresses begin.
+const PUBLIC: &str = "alkanet-public:";
 
 /// What was saved, and where each account continues to save.
 pub struct Opened {
@@ -46,6 +51,7 @@ pub fn open_with_system(folder: &Path, system: &System) -> Option<Result<Opened,
         name: "",
         relay: "",
         passphrase: "",
+        invite: None,
     };
     let opened = open_by(folder, &start, system, |locked| {
         let locked = locked.ok_or(CryptoError::Invalid)?;
@@ -57,7 +63,7 @@ pub fn open_with_system(folder: &Path, system: &System) -> Option<Result<Opened,
             Ok(opened)
         }
         Err(Refusal::Passphrase(_)) => Err(tr!("keychain.failed").to_owned()),
-        Err(Refusal::Other(reason)) => Err(reason),
+        Err(Refusal::Other(reason) | Refusal::Invite(reason)) => Err(reason),
     })
 }
 
@@ -67,6 +73,9 @@ fn open_by(
     system: &System,
     unlock: impl FnOnce(Option<&[u8]>) -> Result<PassphraseVault, CryptoError>,
 ) -> Result<Opened, Refusal> {
+    // A bad invite must leave no account behind, so it is tried before anything is saved. See ADR-0067.
+    let joined = start.invite.map(|joining| join(start.name, joining));
+    let joined = joined.transpose()?;
     let (disk, saved) =
         Disk::open(folder, Box::new(SystemRandom), unlock).map_err(|error| explain(&error))?;
     let restore = |saved| {
@@ -79,9 +88,11 @@ fn open_by(
         return Err(explain(&OpenError::Damaged));
     }
     let new = || {
-        create(Profile {
-            name: start.name.to_owned(),
-            relay: start.relay.to_owned(),
+        joined.unwrap_or_else(|| {
+            create(Profile {
+                name: start.name.to_owned(),
+                relay: start.relay.to_owned(),
+            })
         })
     };
     let (private_store, public_store) = share(disk);
@@ -90,6 +101,33 @@ fn open_by(
         public: (public, public_store),
         system: system.clone(),
     })
+}
+
+/// A new identity at the relay of an invite or a public address, which has asked its author already. Nothing is
+/// saved yet.
+fn join(name: &str, joining: Joining<'_>) -> Result<Client<SignalSessions>, Refusal> {
+    let refuse = |error| Refusal::Invite(explain_command(error));
+    let names = Names {
+        theirs: joining.inviter,
+        ours: name,
+    };
+    let profile = |relay: &str| Profile {
+        name: name.to_owned(),
+        relay: relay.to_owned(),
+    };
+    let pasted = joining.invite;
+    if pasted.starts_with(PUBLIC) {
+        let public = PublicAddress::from_text(pasted);
+        let public = public.map_err(|_| Refusal::Invite(tr!("error.bad-address").to_owned()))?;
+        let mut client = create(profile(&public.relay));
+        client.search(&public, names).map_err(refuse)?;
+        return Ok(client);
+    }
+    let invite = Invite::from_text(pasted).map_err(|_| refuse(CommandError::BadInvite))?;
+    let mut client = create(profile(&invite.relay));
+    let accepted = client.accept(&invite, names, now(&mut SystemRandom));
+    accepted.map_err(refuse)?;
+    Ok(client)
 }
 
 /// A client with a new identity.

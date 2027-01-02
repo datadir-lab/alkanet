@@ -41,6 +41,8 @@ at most nine IDs, so that it stays in the smallest padding.
 | 1, text | UTF-8, at most 60,000 bytes |
 | 2, delivered | IDs of the events that arrived, at least one |
 | 3, hello | Address for answers (32 bytes), its relay (sized), chosen name (sized, may be empty) |
+| 4, hello with account | Address for answers (32 bytes), its relay (sized), chosen name (sized, may be empty), the author's account introduced to the reader (sized) |
+| 5, account | The author's account, or news about it: its proof, introduced to the reader |
 | 6, name | What the author calls themselves from now on, UTF-8, at most 400 bytes. Empty to say none. Ignored if a newer one is known |
 | 7, suggestion | Number (16 bytes), name of someone to meet (sized, at most 400 bytes), their invite (sized, at most 16,384 bytes). The invite is empty if they are asked later |
 | 8, agreement | Number of the suggestion (16 bytes), 4 zeros, invite for the other person (sized) |
@@ -62,6 +64,7 @@ at most nine IDs, so that it stays in the smallest padding.
 | 24, read | The chat (33 bytes), the count (8 bytes, at most 256), then that many message IDs (16 bytes each) that the author looked at. Only from the author's own listed devices. The receiver counts them as read, also those that arrive later |
 | 25, settings | The chat (33 bytes), one setting: 1 private mode (1 byte, 0 or 1), 2 the author's name for the contact (sized, at most 400 bytes), 3 the labels (1 byte, as saved) or 4 read receipts allowed (1 byte, 0 or 1), then its version: the count (1 byte, at most 5) and that many pairs of a device identity (33 bytes) and a counter (8 bytes), sorted by identity, each once. Only from the author's own listed devices. The receiver takes a newer version, ignores an older or equal one, and for concurrent ones takes private mode, receipts off, and else the value of the higher device |
 | 26, forgotten | The chat (33 bytes), then when the author deleted it (8 bytes). Only from the author's own listed devices. The receiver deletes the chat too |
+| 28, part of an account | ID of the whole (16 bytes), SHA-256 of the whole (32 bytes), number of this part counted from 0 (1 byte), number of parts (1 byte, 2 to 10), then 1 to 65,376 bytes of the whole. The whole is a kind (only 4 or 5) followed by its content. Always padded to 65,536 bytes, and never inside 16, 17 or 18 |
 
 Kinds 20 to 22 and 24 to 26 are sent only to accounts with more than one device, which older versions cannot have.
 
@@ -75,6 +78,22 @@ reference is `src/calls/core`.
 
 A picture is shown under its own ID, and one "delivered" with this ID confirms all of it. Pieces that contradict earlier
 ones are ignored.
+
+A hello or an account that does not fit one event is sent in parts of kind 28, each its own event with its own ID.
+One that fits is sent as kind 4 or 5, as before. A reader joins the parts:
+
+1. It keeps each part in memory only, never saved, and joins at most one whole per contact (a part of another
+   whole replaces it), at most 4 from senders who are not contacts yet, and at most 16 in total (the oldest goes
+   first). A whole that is not complete after 24 hours is dropped.
+2. A part that contradicts an earlier one of the same whole (another hash, another number of parts, or other bytes
+   for the same number) drops the whole, as RFC 5722 does for overlapping fragments. The same part twice is harmless.
+3. A whole longer than 600,000 bytes, whose SHA-256 does not match, or that is not kind 4 or 5, is dropped.
+4. A complete whole is handled exactly as a kind 4 or 5 event that arrived in one piece, with the same checks. The
+   hash proves nothing about the account.
+5. The first part of a hello from a stranger starts the session, whichever part it is, and the invite waits for the
+   others.
+
+Versions that do not know kind 28 ignore it, because its fallback text is empty.
 
 Before encryption, the event gets a 4-byte length in front and zeros behind, up to 256, 1,024, 4,096,
 16,384, 32,768 or 65,536 bytes, always the smallest that holds it (a picture of the author
