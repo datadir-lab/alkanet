@@ -81,16 +81,17 @@ pub fn public(device: &Hosted) -> Option<Public> {
 }
 
 impl Running {
-    /// The chats of both accounts. The sound of a call starts and ends with it meanwhile.
+    /// The chats of both accounts. The sound of a call starts and ends with it first, so that a call
+    /// whose sound cannot flow is already over in them.
     pub(crate) fn all_chats(&self) -> Vec<Chat> {
         let public = self.public.as_ref();
+        self.call.follow(&self.private, public);
         let of_public = public.map_or_default(names);
         let mut all = chats(&self.private, Account::Private, &of_public);
         if let Some(public) = public {
             let of_private = names(&self.private);
             all.extend(chats(public, Account::Public, &of_private));
         }
-        self.call.follow(&self.private, public);
         all
     }
 

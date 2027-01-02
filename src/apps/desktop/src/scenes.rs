@@ -222,6 +222,8 @@ pub const SCENES: &[Scene] = &[
     ("call-outgoing", call_scenes::outgoing),
     ("call-running", call_scenes::running),
     ("call-no-tor", call_scenes::no_tor),
+    ("call-failed", call_scenes::failed),
+    ("call-broken", call_scenes::broken),
     ("call-switch", call_scenes::switch),
     ("use-invite", |screen| {
         chat(screen);

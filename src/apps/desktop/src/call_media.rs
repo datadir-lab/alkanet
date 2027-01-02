@@ -2,33 +2,34 @@
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
 //! The sound of a running call (ADR-0069). It joins the relay only through Tor, and the microphone is on only
-//! while the call runs and its line exists.
+//! while the call runs and its line exists. A call whose sound cannot flow ends, and the screen says why; the
+//! other side learns only that it ended.
 
+use crate::Changed;
 use crate::running::Hosted;
-use crate::sound::{CallMicrophone, CallSpeaker, Sounds};
 use alkanet_calls_core::CallId;
-use alkanet_calls_line::{Connection, Line};
-use alkanet_crypto_calls::call_keys;
-use alkanet_crypto_core::{CALL_SECRET, RelayKey, RequestSealer, Side};
-use alkanet_crypto_signal::{Requests, SystemRandom};
-use alkanet_relays_core::{Request, Response, Token};
-use alkanet_routes_core::{call_address, key};
+use alkanet_calls_line::{Microphone, Speaker};
+use alkanet_crypto_core::{CALL_SECRET, Side};
+use alkanet_messaging_ui::tr;
 use alkanet_routes_tor::Tor;
-use std::io::{self, ErrorKind, Read, Write};
-use std::net::{Shutdown, TcpStream};
+use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
+use std::time::Duration;
 use zeroize::Zeroize;
 
+/// How often a flowing call is looked at, so that a broken one ends soon.
+const LOOK: Duration = Duration::from_millis(200);
+
 /// What both sides need to meet, copied out of the client. Erased when dropped.
-struct Meeting {
-    id: CallId,
-    side: Side,
-    offer: [u8; CALL_SECRET],
-    answer: [u8; CALL_SECRET],
-    token: [u8; 32],
-    relay: String,
+pub struct Meeting {
+    pub(crate) id: CallId,
+    pub(crate) side: Side,
+    pub(crate) offer: [u8; CALL_SECRET],
+    pub(crate) answer: [u8; CALL_SECRET],
+    pub(crate) token: [u8; 32],
+    pub(crate) relay: String,
 }
 
 impl Drop for Meeting {
@@ -54,124 +55,187 @@ fn meeting(device: &Hosted) -> Option<Meeting> {
     })
 }
 
-/// The stream to the relay, through Tor.
-struct Joined(TcpStream);
+/// Why a call ended by itself. Only this screen learns it: not the log, not the relay, not the other side.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ended {
+    /// Joining the relay through Tor failed.
+    Relay,
+    /// The microphone or the loudspeaker did not start.
+    Sound,
+    /// The line stopped while the call ran.
+    Broken,
+}
 
-impl Read for Joined {
-    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        self.0.read(buffer)
+impl Ended {
+    #[must_use]
+    pub fn text(self) -> String {
+        match self {
+            Self::Relay => tr!("call.ended-relay"),
+            Self::Sound => tr!("call.ended-sound"),
+            Self::Broken => tr!("call.ended-broken"),
+        }
+        .to_owned()
     }
 }
 
-impl Write for Joined {
-    fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
-        self.0.write(buffer)
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        self.0.flush()
-    }
+/// The microphone and the loudspeaker of a call. The microphone is on while this exists.
+pub struct Sound {
+    pub microphone: Box<dyn Microphone>,
+    pub speaker: Box<dyn Speaker>,
 }
 
-impl Connection for Joined {
-    fn share(&self) -> io::Result<Self> {
-        self.0.try_clone().map(Self)
-    }
-
-    fn close(&self) {
-        let _ = self.0.shutdown(Shutdown::Both);
-    }
+/// A call whose sound flows. Dropping it stops the sound.
+pub trait Flowing: Send {
+    /// Whether the sound still flows. It stops when the other side leaves or the connection breaks.
+    fn is_running(&self) -> bool;
 }
 
-/// Joins the relay's onion service. There is no other route: without it, the call has no sound.
-fn join(tor: &Tor, meeting: &Meeting) -> io::Result<Joined> {
-    let service = call_address(&meeting.relay).ok_or(ErrorKind::Unsupported)?;
-    let relay = RelayKey(key(&meeting.relay).ok_or(ErrorKind::InvalidInput)?);
-    let request = Request::Meet {
-        token: Token(meeting.token),
-    };
-    let sealed = Requests.seal_request(relay, &request.encode(), &mut SystemRandom);
-    let (sealed, answer_key) = sealed.map_err(|_| ErrorKind::InvalidInput)?;
-    let lane = [b"call".as_slice(), &meeting.id.0].concat();
-    let (stream, answer) = tor.join_call(service, &lane, &sealed)?;
-    let answer = Requests.open_answer(&answer_key, &answer);
-    let answer = answer.map_err(|_| ErrorKind::InvalidData)?;
-    match Response::decode(&answer) {
-        Ok(Response::Met) => Ok(Joined(stream)),
-        _ => Err(ErrorKind::ConnectionRefused.into()),
-    }
+/// How the sound of a call flows: through Tor to the relay in the app, pretended in tests.
+pub trait CallWay {
+    /// Starts the microphone and the loudspeaker, or neither.
+    fn sound(&self) -> Option<Sound>;
+
+    /// What joins the other side, on a thread of its own.
+    fn joiner(&self) -> Arc<dyn Join>;
 }
 
-/// The line of one running call, once the relay joined both sides.
+/// Joins the other side of a call.
+pub trait Join: Send + Sync {
+    /// Joins the other side and lets the sound flow. This may wait minutes for the other side.
+    fn join(&self, tor: &Tor, meeting: &Meeting, sound: Sound) -> Option<Box<dyn Flowing>>;
+}
+
+enum Flow {
+    Joining,
+    Flowing(Box<dyn Flowing>),
+    Ended(Ended),
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The sound of one running call.
 struct Media {
     id: CallId,
     stopped: Arc<AtomicBool>,
-    line: Arc<Mutex<Option<Line<Joined>>>>,
+    flow: Arc<Mutex<Flow>>,
 }
 
 impl Media {
-    fn start(tor: Arc<Tor>, sounds: &Sounds, meeting: Meeting) -> Self {
+    fn start(sound: &CallSound, meeting: Meeting) -> Self {
+        let (id, stopped) = (meeting.id, Arc::new(AtomicBool::new(false)));
         // The call was accepted: from now on the microphone is on, and the screen says so.
-        let sound = CallMicrophone::start(sounds)
-            .and_then(|microphone| CallSpeaker::start().map(|speaker| (microphone, speaker)));
-        let stopped = Arc::new(AtomicBool::new(false));
-        let line = Arc::new(Mutex::new(None));
-        let (id, is_stopped, slot) = (meeting.id, Arc::clone(&stopped), Arc::clone(&line));
+        let Some(heard) = sound.way.sound() else {
+            let flow = Arc::new(Mutex::new(Flow::Ended(Ended::Sound)));
+            return Self { id, stopped, flow };
+        };
+        let flow = Arc::new(Mutex::new(Flow::Joining));
+        let (way, tor) = (sound.way.joiner(), Arc::clone(&sound.tor));
+        let (changed, is_stopped, slot) = (
+            Arc::clone(&sound.changed),
+            Arc::clone(&stopped),
+            Arc::clone(&flow),
+        );
         thread::spawn(move || {
-            let Ok(joined) = join(&tor, &meeting) else {
-                return;
-            };
-            let Ok(keys) = call_keys(&meeting.offer, &meeting.answer, meeting.side) else {
-                return;
-            };
-            let mut slot = slot.lock().unwrap_or_else(PoisonError::into_inner);
+            let joined = way.join(&tor, &meeting, heard);
+            let mut flow = lock(&slot);
             if is_stopped.load(Ordering::SeqCst) {
-                joined.close();
                 return;
             }
-            if let Ok((microphone, speaker)) = sound {
-                *slot = Line::start(joined, keys, microphone, speaker).ok();
-            }
+            *flow = joined.map_or(Flow::Ended(Ended::Relay), Flow::Flowing);
+            drop(flow);
+            changed();
+            watch(&slot, &is_stopped, &changed);
         });
-        Self { id, stopped, line }
+        Self { id, stopped, flow }
+    }
+
+    /// Why the sound does not flow, if it does not.
+    fn ended(&self) -> Option<Ended> {
+        match &*lock(&self.flow) {
+            Flow::Joining => None,
+            Flow::Flowing(line) => (!line.is_running()).then_some(Ended::Broken),
+            Flow::Ended(why) => Some(*why),
+        }
+    }
+}
+
+/// Tells the screen when a flowing line stops by itself.
+fn watch(flow: &Mutex<Flow>, stopped: &AtomicBool, changed: &Changed) {
+    loop {
+        thread::sleep(LOOK);
+        if stopped.load(Ordering::SeqCst) {
+            return;
+        }
+        if !matches!(&*lock(flow), Flow::Flowing(line) if line.is_running()) {
+            changed();
+            return;
+        }
     }
 }
 
 impl Drop for Media {
     fn drop(&mut self) {
         self.stopped.store(true, Ordering::SeqCst);
-        drop(
-            self.line
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .take(),
-        );
+        let flow = std::mem::replace(&mut *lock(&self.flow), Flow::Joining);
+        drop(flow);
     }
 }
 
 /// The sound of the one call of this device.
 pub(crate) struct CallSound {
     tor: Arc<Tor>,
-    sounds: Sounds,
+    way: Rc<dyn CallWay>,
+    changed: Changed,
     media: Mutex<Option<Media>>,
+    ended: Mutex<Option<Ended>>,
 }
 
 impl CallSound {
-    pub fn new(tor: Arc<Tor>, sounds: Sounds) -> Self {
-        let media = Mutex::new(None);
-        Self { tor, sounds, media }
+    pub fn new(tor: Arc<Tor>, way: Rc<dyn CallWay>, changed: Changed) -> Self {
+        let (media, ended) = (Mutex::new(None), Mutex::new(None));
+        Self {
+            tor,
+            way,
+            changed,
+            media,
+            ended,
+        }
     }
 
-    /// Starts the sound of a call that runs, and stops it when the call is over.
+    /// Starts the sound of a call that runs, and stops it when the call is over. A call whose sound cannot flow
+    /// is hung up, which tells the other side as any hang-up does.
     pub fn follow(&self, private: &Hosted, public: Option<&Hosted>) {
-        let running = meeting(private).or_else(|| public.and_then(meeting));
-        let mut media = self.media.lock().unwrap_or_else(PoisonError::into_inner);
-        let is_same = |media: &Media| running.as_ref().is_some_and(|it| it.id == media.id);
-        if media.as_ref().is_some_and(is_same) {
+        let running = meeting(private).map(|it| (it, private));
+        let running =
+            running.or_else(|| public.and_then(|device| Some((meeting(device)?, device))));
+        let mut media = lock(&self.media);
+        let Some((meeting, device)) = running else {
+            *media = None;
             return;
+        };
+        let id = meeting.id;
+        if media.as_ref().is_none_or(|media| media.id != id) {
+            *media = None;
+            *media = Some(Media::start(self, meeting));
         }
+        let Some(why) = media.as_ref().and_then(Media::ended) else {
+            return;
+        };
+        // Hanging up tells the screens, which look at the sound again: the lock is let go first.
         *media = None;
-        let tor = Arc::clone(&self.tor);
-        *media = running.map(|meeting| Media::start(tor, &self.sounds, meeting));
+        drop(media);
+        device.act(|client, moment| {
+            if client.running_call().is_some_and(|call| call.id == id) {
+                let _ = client.hang_up(moment);
+            }
+        });
+        *lock(&self.ended) = Some(why);
+    }
+
+    /// Why the last call ended by itself, once.
+    pub fn ended(&self) -> Option<Ended> {
+        lock(&self.ended).take()
     }
 }

@@ -4,7 +4,9 @@
 //! Calls through the screen. See ADR-0069.
 
 use crate::app::{App, ana_and_ben};
+use crate::call_line::CallLine;
 use alkanet_messaging_core::{Phase, Standing};
+use alkanet_messaging_ui::tr;
 
 fn calls(app: &App) -> bool {
     app.runtime.state.chats[0].calls
@@ -34,8 +36,8 @@ fn call(app: &App) -> Option<Phase> {
     app.runtime.state.chats[0].call
 }
 
-#[test]
-fn a_call_rings_is_answered_and_ends_on_both_screens() {
+/// Both allow calls, Ana rings and Ben answers, with the sound that `plan` gives him.
+fn answered(plan: impl Fn(&CallLine)) -> (App, App) {
     let (mut ana, mut ben) = ana_and_ben();
     confirmed(&mut ana);
     confirmed(&mut ben);
@@ -51,12 +53,68 @@ fn a_call_rings_is_answered_and_ends_on_both_screens() {
         ben.runtime.find("microphone-on").is_none(),
         "ringing does not listen"
     );
+    plan(&ben.call_line);
     ben.press("accept-call");
-    assert!(ben.runtime.find("microphone-on").is_some());
-    ana.wait("the answer", |screen| {
+    (ana, ben)
+}
+
+fn running(app: &mut App) {
+    app.wait("the answer", |screen| {
         screen.chats[0].call == Some(Phase::Running)
     });
+}
+
+/// The call is over on this screen, which says why.
+fn ended_for(app: &mut App, why: &str) {
+    app.wait("the end of the call", |screen| {
+        screen.chats[0].call.is_none() && screen.problem.is_some()
+    });
+    assert_eq!(app.problem(), why);
+    assert!(app.runtime.find("microphone-on").is_none());
+}
+
+/// The other side learns of the hang-up as of any other, and is told no reason.
+fn hung_up_for(app: &mut App) {
+    app.wait("the hang-up", |screen| screen.chats[0].call.is_none());
+    assert_eq!(app.problem(), "");
+}
+
+#[test]
+fn a_call_rings_is_answered_and_ends_on_both_screens() {
+    let (mut ana, mut ben) = answered(|_| {});
+    assert!(ben.runtime.find("microphone-on").is_some());
+    running(&mut ana);
+    assert!(ana.call_line.is_flowing());
     ana.press("hang-up");
     assert_eq!(call(&ana), None);
-    ben.wait("the hang-up", |screen| screen.chats[0].call.is_none());
+    hung_up_for(&mut ben);
+    assert_eq!(ana.problem(), "", "a hang-up is no problem");
+}
+
+#[test]
+fn a_call_whose_relay_cannot_be_reached_ends_and_says_why() {
+    let (mut ana, mut ben) = answered(CallLine::without_relay);
+    ended_for(&mut ben, tr!("call.ended-relay"));
+    assert_eq!(ben.call_line.joins(), 1);
+    hung_up_for(&mut ana);
+}
+
+#[test]
+fn a_call_without_microphone_or_speaker_ends_without_joining() {
+    let (mut ana, mut ben) = answered(CallLine::without_sound);
+    ended_for(&mut ben, tr!("call.ended-sound"));
+    assert_eq!(ben.call_line.joins(), 0, "the relay is not joined");
+    hung_up_for(&mut ana);
+}
+
+#[test]
+fn a_call_whose_connection_breaks_ends_and_says_why() {
+    let (mut ana, mut ben) = answered(|_| {});
+    running(&mut ana);
+    let line = ben.call_line.clone();
+    ben.wait("the sound", move |_| line.is_flowing());
+    assert_eq!(ben.problem(), "");
+    ben.call_line.break_line();
+    ended_for(&mut ben, tr!("call.ended-broken"));
+    hung_up_for(&mut ana);
 }

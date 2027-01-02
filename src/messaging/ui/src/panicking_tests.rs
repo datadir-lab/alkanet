@@ -233,4 +233,8 @@ impl crate::calling::Calling for Panicking {
     fn hang_up(&mut self, _: ChatId) {
         unreachable!("the practice used the backend")
     }
+
+    fn call_ended(&mut self) -> Option<String> {
+        None
+    }
 }
