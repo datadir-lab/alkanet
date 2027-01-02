@@ -3,6 +3,7 @@
 
 //! People with real devices and connections.
 
+use crate::process::after_a_quiet_time;
 use alkanet_crypto_core::{Identity, Moment};
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};
 use alkanet_messaging_core::{Client, Names, Profile, Request, Standing, State};
@@ -25,6 +26,8 @@ pub const NAMES: Names<'_> = Names {
 pub struct Person {
     pub device: Device<SignalSessions>,
     news: Receiver<()>,
+    /// How long [`Person::wait`] waits.
+    patience: Duration,
 }
 
 impl Person {
@@ -61,7 +64,13 @@ impl Person {
             }),
         };
         let device = Device::start(client, surroundings);
-        Self { device, news }
+        // What they wait for comes in an envelope, maybe into a mailbox that was quiet.
+        let patience = after_a_quiet_time(mode);
+        Self {
+            device,
+            news,
+            patience,
+        }
     }
 
     /// Accepts an invite of someone, and writes to them at once.
@@ -121,7 +130,12 @@ impl Person {
     pub fn wait(&self, what: &str, reached: impl Fn(&Client<SignalSessions>) -> bool) {
         let start = Instant::now();
         while !self.device.act(|client, _| reached(client)) {
-            assert!(start.elapsed() < Duration::from_secs(180), "{what}");
+            let waited = start.elapsed();
+            assert!(
+                waited < self.patience,
+                "{what}: not within {:?}",
+                self.patience
+            );
             let _ = self.news.recv_timeout(Duration::from_secs(1));
         }
     }

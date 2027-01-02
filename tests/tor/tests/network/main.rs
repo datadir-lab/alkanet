@@ -53,7 +53,10 @@ fn main() -> ExitCode {
         failed.extend(run(AFTERWARDS, &network));
         failed
     };
-    network.stop();
+    if !failed.is_empty() {
+        println!("failed: {}", failed.join(", "));
+    }
+    network.stop(&failed);
     println!("the network is stopped, {} tests failed", failed.len());
     if failed.is_empty() {
         ExitCode::SUCCESS

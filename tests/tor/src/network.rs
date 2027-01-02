@@ -226,16 +226,22 @@ impl Network {
         AUTHORITIES + RELAYS
     }
 
-    /// Stops everything, and checks that nothing is left.
+    /// Stops everything, and checks that nothing is left. A test that failed may have left a program running, so
+    /// the failed tests are named first.
     ///
     /// # Panics
-    /// If something is.
-    pub fn stop(self) {
+    /// If a folder or Tor is left.
+    pub fn stop(self, failed: &[&str]) {
         let (folder, port) = (self.folder.clone(), self.port);
         drop(self);
-        assert!(!folder.exists(), "{} is left", folder.display());
+        let after = if failed.is_empty() {
+            String::new()
+        } else {
+            format!(", after these tests failed: {}", failed.join(", "))
+        };
+        assert!(!folder.exists(), "{} is left{after}", folder.display());
         let answer = TcpStream::connect(("127.0.0.1", port));
-        assert!(answer.is_err(), "Tor still runs");
+        assert!(answer.is_err(), "Tor still runs{after}");
     }
 
     /// Below the ports that systems give to outgoing connections, so that nobody takes it before Tor does.

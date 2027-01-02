@@ -143,6 +143,12 @@ impl Program {
         found.into_iter().flatten().collect()
     }
 
+    /// Everything that it said so far and no wait wanted, for the message of a failure.
+    pub fn said(&mut self) -> String {
+        self.seen.extend(self.lines.try_iter());
+        self.seen.join("\n  ")
+    }
+
     /// Waits for a certain line.
     ///
     /// # Panics
