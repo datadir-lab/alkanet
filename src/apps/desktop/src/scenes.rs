@@ -4,6 +4,7 @@
 //! Screens with pretended people, for pictures: `--snap screen.png --scene chat`.
 
 use crate::call_scenes;
+use crate::checking_scenes::{self as checking, practice};
 use crate::pretended::{Pretended, chat_id, suggested};
 use crate::pretended_album::own_face;
 use crate::pretended_notes::keychain;
@@ -32,15 +33,13 @@ pub const SCENES: &[Scene] = &[
         chat(screen);
         screen.panel = Panel::HowToCheck;
     }),
-    ("check", |screen| {
-        chat(screen);
-        screen.set_own_code("0123456789".repeat(3));
-        screen.panel = Panel::Check(Way::Call);
-    }),
+    ("practice-start", practice::start),
+    ("practice-check", practice::check),
+    ("practice-same", practice::same),
+    ("practice-different", practice::different),
+    ("check", |screen| checking::check(screen, Way::Call)),
     ("check-together", |screen| {
-        chat(screen);
-        screen.set_own_code("0123456789".repeat(3));
-        screen.panel = Panel::Check(Way::Together);
+        checking::check(screen, Way::Together);
     }),
     ("different", |screen| {
         chat(screen);

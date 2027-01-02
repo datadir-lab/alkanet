@@ -41,18 +41,27 @@ pub fn picture(code: &str) -> Option<(u32, Vec<u8>)> {
     Some((u32::try_from(side).ok()?, rgba))
 }
 
+/// Our code, and its picture that the other person scans.
+#[derive(Default)]
+pub struct OwnCode {
+    pub digits: String,
+    pub picture: Pixels,
+}
+
 impl Screen {
     /// Keeps our code, and makes its picture once for the screen instead of in every frame.
     pub fn set_own_code(&mut self, code: String) {
         let picture = picture(&code).map(|(side, rgba)| Pixels::from_rgba(side, side, rgba));
-        self.own_scan = picture.unwrap_or_default();
-        self.own_code = code;
+        self.own_code = OwnCode {
+            digits: code,
+            picture: picture.unwrap_or_default(),
+        };
     }
 }
 
 /// The picture, with a line that says what it is for. Nothing if it could not be made.
 pub fn scan_code(screen: &Screen, name: &str, theme: &Theme) -> Option<El> {
-    let (side, _) = screen.own_scan.size();
+    let (side, _) = screen.own_code.picture.size();
     let side = f32::from(u16::try_from(side).ok().filter(|side| *side > 0)?) / 2.0;
     let shown = col()
         .key("scan-code")
@@ -60,7 +69,7 @@ pub fn scan_code(screen: &Screen, name: &str, theme: &Theme) -> Option<El> {
         .label(tr!("check.scan.label"))
         .w(side)
         .h(side)
-        .pixels_fit(&screen.own_scan, SurfaceFit::Fit);
+        .pixels_fit(&screen.own_code.picture, SurfaceFit::Fit);
     let words = note(tr!("check.scan.text", name = name), theme);
     Some(col().gap(8.0).child(shown).child(words))
 }

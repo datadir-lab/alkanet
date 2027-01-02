@@ -31,6 +31,7 @@ mod noting;
 mod opening;
 mod parts;
 mod pictures;
+mod practising;
 mod public;
 mod scan_code;
 mod screen;
@@ -60,7 +61,9 @@ pub use locking::{Hiding, Locking};
 pub use noting::{Noting, Purpose};
 pub use opening::{Once, Opening};
 pub use pictures::{Album, Look, Size};
+pub use practising::{Practice, Step};
 pub use public::{Public, Visible};
+pub use scan_code::OwnCode;
 pub use screen::{Panel, Screen};
 pub use searching::Wanted;
 pub use sharing::Sharing;
@@ -77,7 +80,7 @@ pub fn view(screen: &Screen, cx: &mut Cx<Screen>) -> El {
             .h_full()
             .fill(theme.bg)
             .child(side::view(screen, &theme))
-            .child(area::view(screen, &theme));
+            .child(area::view(screen, cx.window_size().0, &theme));
         locking::watched(all)
     } else {
         start::view(screen, cx.window_size(), &theme)

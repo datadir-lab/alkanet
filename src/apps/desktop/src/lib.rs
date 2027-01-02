@@ -11,6 +11,8 @@ mod calling;
 mod capture;
 #[cfg(test)]
 mod capture_tests;
+#[cfg(any(test, feature = "tools"))]
+mod checking_scenes;
 pub mod decoding;
 mod errors;
 #[cfg(test)]
