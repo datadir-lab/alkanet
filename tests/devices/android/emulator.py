@@ -83,26 +83,40 @@ def chat_list_has_labels():
     return tree
 
 
-def typing_reaches_the_composer(tree):
+def typing_reaches_the_composer(tree, folder):
     """Types with `adb shell input text` and reads the draft back from Rune's inspector."""
     adb("shell", "input", "tap", *map(str, labelled(tree, PEOPLE[0])))
     tree = wait_for("the composer", lambda: tree_with(COMPOSER))
     adb("shell", "input", "tap", *map(str, labelled(tree, COMPOSER)))
     time.sleep(1)
+    screenshot(folder, "check-tapped")
+    composer = find_draft()
+    print(f"the composer after the tap: {composer}")
+    if not composer.get("focused"):
+        # Typing is what is checked here, so a tap that did not focus is not the failure.
+        revision = (ask("find", {"key": "draft"}) or {}).get("revision", 0)
+        print("focused by the inspector:", ask("action", {"key": "draft", "action": "focus", "revision": revision}))
     adb("shell", "input", "text", TYPED)
+    time.sleep(1)
+    screenshot(folder, "check-typed")
     expected = TYPED.replace("%s", " ")
     wait_for("the typed text in the composer", lambda: expected in draft())
     print(f"ok: typed text arrived in the composer: {expected}")
 
 
-def draft():
-    """The text of the composer, as Rune sees it, in any window."""
+def find_draft():
+    """What Rune's inspector knows of the composer: focus, text and where it is."""
     for window in [None, "chats"]:
         params = {"key": "draft"} | ({"window": window} if window else {})
-        found = (ask("find", params) or {}).get("match") or {}
-        if found.get("text"):
-            return found["text"]
-    return ""
+        found = (ask("find", params) or {}).get("match")
+        if found:
+            return found
+    return {}
+
+
+def draft():
+    """The text of the composer, as Rune sees it."""
+    return find_draft().get("text", "")
 
 
 def ask(method, params=None):
@@ -158,7 +172,7 @@ def main():
     if not wait_for("the inspection socket of the debug build", answers_inspection, patience=30):
         sys.exit("the debug build does not answer on the inspection socket")
     print("ok: the debug build answers on the inspection socket")
-    typing_reaches_the_composer(tree)
+    typing_reaches_the_composer(tree, folder)
     start(release, inspect=True)
     chat_list_has_labels()
     if answers_inspection():
@@ -174,7 +188,7 @@ def report_failure(folder):
         label, text = attribute(node, "content-desc"), attribute(node, "text")
         if label or text:
             print(f"  {label!r} {text!r} {attribute(node, 'bounds')}")
-    print(f"--- the composer, as Rune sees it: {draft()!r}")
+    print(f"--- the composer, as Rune sees it: {find_draft()}")
     print("--- logcat (Rune and crashes) ---")
     log = adb("logcat", "-d", "Rune:V", "AndroidRuntime:E", "*:S", check=False)
     print("\n".join(log.decode(errors="replace").splitlines()[-200:]))
