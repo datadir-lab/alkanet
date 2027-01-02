@@ -153,6 +153,7 @@ impl<S: Sessions> Client<S> {
             address: invite.address,
         };
         let mut contact = Contact::new(tidy(names.theirs), self.mode, destination, who);
+        contact.met = moment.now;
         contact.told = Some(tidy(names.ours));
         self.contacts.insert(owner, contact);
         self.unsaved.mark(Part::Contact(owner));

@@ -77,6 +77,9 @@ fn an_exchanged_account_is_noticed_even_if_it_fits_the_device() {
 /// Nobody loses a contact by updating. Unused invites from before had no end, and stop working.
 /// What a contact says about device lists, with no lines: their list, when ours was shown, and the count.
 const LISTS: usize = 8 + 8 + 8 + 8;
+/// What own devices share about a chat, which came last: when we met, four empty versions, nothing unshared, no
+/// read, early or reading IDs.
+const SHARED: usize = 8 + 4 * 2 + 1 + 8 + 8 + 8;
 /// Everything else that was added to a contact since then.
 const BEFORE_LISTS: usize =
     4 + 4 + 1 + (1 + 8 + 4) + (1 + 4 + 8) + (1 + 8 + 8) + 1 + 8 + 1 + (1 + 1 + 8) + PICTURES;
@@ -92,8 +95,8 @@ fn contacts_from_before_people_had_to_agree_stay_contacts() {
             let added = match (place.key[0], place.chat) {
                 // An empty name, no keys, no check, no receipts that wait, no names with a time, no introductions,
                 // no answer that we wait for, how many messages we have seen, no labels, no wishes, no pictures,
-                // nothing about device lists and no calls.
-                (3, Some(_)) => BEFORE_LISTS + LISTS + 1,
+                // nothing about device lists, no calls and nothing that own devices share.
+                (3, Some(_)) => BEFORE_LISTS + LISTS + 1 + SHARED,
                 // The end, the name, whether it is spoiled, and who introduced them.
                 (5, None) => 8 + 4 + "Eve".len() + 1 + 1,
                 _ => 0,
@@ -120,9 +123,10 @@ fn contacts_and_profiles_from_before_pictures_have_none() {
     ana.restart(|saved| {
         for (place, value) in saved {
             let added = match (place.key[0], place.chat) {
-                // The pictures, and nothing about device lists or calls, which came later.
-                (3, Some(_)) => PICTURES + LISTS + 1,
-                (1, None) => 8 + 4,
+                // The pictures, and nothing about device lists, calls or own devices, which came later.
+                (3, Some(_)) => PICTURES + LISTS + 1 + SHARED,
+                // The picture, no deleted chats and nothing that waits for own devices.
+                (1, None) => 8 + 4 + 8 + 8,
                 _ => 0,
             };
             value.truncate(value.len() - added);
@@ -137,4 +141,26 @@ fn contacts_and_profiles_from_before_pictures_have_none() {
         (ana.client.picture(), ana.client.picture_version()),
         (None, 0)
     );
+}
+
+/// A chat saved before own devices shared its state reads with empty versions, and still shares from then on.
+#[test]
+fn contacts_saved_before_own_devices_shared_them_read_with_empty_versions() {
+    let (mut ana, _) = ana_and_ben();
+    ana.client.mark_read(BEN).unwrap();
+    ana.restart(|saved| {
+        for (place, value) in saved {
+            let added = match (place.key[0], place.chat) {
+                (3, Some(_)) => SHARED,
+                (1, None) => 8 + 8,
+                _ => 0,
+            };
+            value.truncate(value.len() - added);
+        }
+    });
+    assert_eq!(ana.standing(BEN), Some(Standing::Confirmed));
+    assert_eq!(ana.client.contacts()[&BEN].unread(), 0);
+    ana.client.name_contact(BEN, "Benjamin").unwrap();
+    ana.restart(|_| {});
+    assert_eq!(ana.client.contacts()[&BEN].name, "Benjamin");
 }

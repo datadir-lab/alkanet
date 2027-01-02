@@ -9,8 +9,11 @@ use crate::contact::{Contact, Outgoing};
 use crate::devices::outgoing_part;
 use crate::mailbox::Mailbox;
 use crate::noted::Notes;
+use crate::profile::write_markers;
 use crate::records::{self, Changes, Part, Place, Records};
 use crate::searching::Search;
+use crate::syncing::Marker;
+use crate::unsent::write_unsent;
 use alkanet_crypto_core::{CryptoError, Identity, Sessions};
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::sync::Arc;
@@ -137,13 +140,29 @@ impl<S: Sessions> Client<S> {
     /// # Errors
     /// If there is no such contact.
     pub fn forget(&mut self, contact: Identity) -> Result<(), CommandError> {
-        let known = self.contacts.remove(&contact);
-        known.ok_or(CommandError::UnknownContact)?;
+        if !self.contacts.contains_key(&contact) {
+            return Err(CommandError::UnknownContact);
+        }
+        self.drop_chat(contact);
+        // Our other devices are told with the next work, and delete it too.
+        self.deleted.retain(|marker| marker.chat != contact);
+        self.deleted.push(Marker {
+            chat: contact,
+            at: None,
+        });
+        self.unsaved.mark(Part::Profile);
+        Ok(())
+    }
+
+    /// Deletes the chat here, without telling anyone.
+    pub(crate) fn drop_chat(&mut self, contact: Identity) {
+        self.contacts.remove(&contact);
         self.mailboxes
             .retain(|mailbox| mailbox.owner != Some(contact));
         self.sessions.forget(contact);
         self.unsaved.forget(contact);
-        Ok(())
+        // If we meet them again, our other devices are told again.
+        self.told.retain(|(chat, _)| *chat != contact);
     }
 
     fn parts(&self) -> Vec<Part> {
@@ -202,7 +221,9 @@ impl<S: Sessions> Client<S> {
             Part::Profile => {
                 let writer = self.profile.write(self.mode, self.own.id());
                 let writer = writer.byte(self.is_public.into());
-                Some(self.portrait.write(writer.byte(self.habits.number())))
+                let writer = self.portrait.write(writer.byte(self.habits.number()));
+                let writer = write_markers(writer, &self.deleted);
+                Some(write_unsent(writer, &self.unsent))
             }
             Part::Keys => Some(records::write().sized(&self.sessions.save()?)),
             Part::Account => {

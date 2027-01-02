@@ -44,10 +44,13 @@ mod restoring;
 mod saving;
 mod searching;
 mod sending;
+mod syncing;
 mod telling;
 #[cfg(feature = "test-bed-devices")]
 mod test_bed;
 mod unpacking;
+mod unsent;
+mod versions;
 mod waking;
 mod who;
 mod work;

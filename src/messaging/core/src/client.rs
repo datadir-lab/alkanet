@@ -14,10 +14,12 @@ use crate::portraits::Portrait;
 use crate::records::Part;
 use crate::saving::Unsaved;
 use crate::searching::Search;
+use crate::syncing::Marker;
+use crate::versions::Kind;
 use crate::who::Standing;
 use crate::work::Running;
 use alkanet_crypto_core::{CryptoError, Identity, Moment, Sessions};
-use alkanet_envelope_core::{Body, EventId, FormatError};
+use alkanet_envelope_core::{Between, Body, EventId, FormatError};
 use alkanet_identity_core::Own;
 use alkanet_routes_core::Mode;
 use alloc::collections::{BTreeMap, BTreeSet};
@@ -100,6 +102,12 @@ pub struct Client<S: Sessions> {
     pub(crate) offered: BTreeSet<Identity>,
     /// Which own device we told about which chat since the start.
     pub(crate) told: BTreeSet<(Identity, Identity)>,
+    /// Chats that we deleted, so that our other devices do not bring them back. See `syncing.rs`.
+    pub(crate) deleted: Vec<Marker>,
+    /// Events about chats that wait for an own device, see `unsent.rs`.
+    pub(crate) unsent: Vec<(Identity, Between)>,
+    /// When to try sealing them again after a failure. Not saved.
+    pub(crate) unsent_retry_at: u64,
 }
 
 impl<S: Sessions> Client<S> {
@@ -133,6 +141,9 @@ impl<S: Sessions> Client<S> {
             own_devices: BTreeMap::new(),
             offered: BTreeSet::new(),
             told: BTreeSet::new(),
+            deleted: Vec::new(),
+            unsent: Vec::new(),
+            unsent_retry_at: 0,
         }
     }
 
@@ -230,10 +241,19 @@ impl<S: Sessions> Client<S> {
     /// # Errors
     /// If there is no such contact.
     pub fn set_mode(&mut self, with: Identity, mode: Mode) -> Result<(), CommandError> {
-        let contact = self
-            .contacts
-            .get_mut(&with)
-            .ok_or(CommandError::UnknownContact)?;
+        if !self.contacts.contains_key(&with) {
+            return Err(CommandError::UnknownContact);
+        }
+        self.apply_mode(with, mode);
+        self.changed(with, Kind::Mode);
+        Ok(())
+    }
+
+    /// Changes the mode, here or from another own device. A stricter one also applies to waiting messages.
+    pub(crate) fn apply_mode(&mut self, with: Identity, mode: Mode) {
+        let Some(contact) = self.contacts.get_mut(&with) else {
+            return;
+        };
         contact.mode = mode;
         self.unsaved.mark(Part::Contact(with));
         for (device, outbox) in contact.outboxes(with) {
@@ -241,6 +261,5 @@ impl<S: Sessions> Client<S> {
             let waiting = outbox.iter().map(|(sealed, _)| sealed.number);
             waiting.for_each(|number| self.unsaved.mark(outgoing_part((with, device), number)));
         }
-        Ok(())
     }
 }
