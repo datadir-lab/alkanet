@@ -9,6 +9,7 @@ use alkanet_envelope_core::{
     AccountPart, Between, Body, Event, EventId, FormatError, Joining, Known, Lists,
     MAX_CONTACT_ACCOUNT, MAX_JOINED, MAX_JOINED_CONTACT, MAX_NAME, split,
 };
+use std::fmt::Write;
 
 const OF: EventId = EventId([9; 16]);
 
@@ -157,5 +158,8 @@ fn a_contact_that_fits_one_event_is_encoded_as_before() {
 const BEFORE: &str = "01c03f2570a8fd297701eb304873105d2a2146fa5de4d10aa1133b9db4953c8e";
 
 fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+    bytes.iter().fold(String::new(), |mut text, byte| {
+        let _ = write!(text, "{byte:02x}");
+        text
+    })
 }

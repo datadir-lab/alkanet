@@ -54,7 +54,7 @@ impl<S: Sessions> Client<S> {
         }
     }
     /// Handles an event from one of our own listed devices. A contact too large for one event arrives in parts.
-    pub(crate) fn from_own_device(
+    pub(crate) fn own_device_sent(
         &mut self,
         from: Identity,
         event: Event,

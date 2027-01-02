@@ -71,7 +71,7 @@ impl<S: Sessions> Client<S> {
     ) {
         self.unsaved.mark(Part::Session(owner));
         if self.own_listed().contains(&owner) {
-            return self.from_own_device(owner, event, moment);
+            return self.own_device_sent(owner, event, moment);
         }
         let listed = match self.contacts.get(&chat).map(|contact| &contact.who) {
             Some(Who::Known(account)) => account.devices(moment.now).contains(&owner),

@@ -56,15 +56,14 @@ impl Joinings {
             self.drop_at(index);
         }
         let same = |whole: &Whole| whole.from == from && whole.joining.of() == part.of;
-        let index = match self.0.iter().position(same) {
-            Some(index) => index,
-            None => {
-                // From a contact or a stranger, a newer whole replaces the older one.
-                if sender != Sender::Own {
-                    self.0.retain(|whole| whole.from != from);
-                }
-                self.start((from, sender), &part, now)
+        let index = if let Some(index) = self.0.iter().position(same) {
+            index
+        } else {
+            // From a contact or a stranger, a newer whole replaces the older one.
+            if sender != Sender::Own {
+                self.0.retain(|whole| whole.from != from);
             }
+            self.start((from, sender), &part, now)
         };
         let added = self.0[index].joining.add(part);
         match added {
