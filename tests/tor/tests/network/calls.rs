@@ -41,6 +41,15 @@ pub fn a_call_crosses_tor_and_reports_its_delay(network: &Network) {
         let ben = scope.spawn(|| join(&tor, &onion, token, b"ben"));
         let ana = join(&tor, &onion, token, b"ana");
         let ben = ben.join().expect("Ben does not panic");
+        let (ana, ben) = match (ana, ben) {
+            (Ok(ana), Ok(ben)) => (ana, ben),
+            (Err(error), _) | (_, Err(error)) => {
+                panic!(
+                    "{error}. The Tor program of this test said:\n  {}",
+                    program.said()
+                )
+            }
+        };
         // Both sides send all the time, also in silence, as the app does: the relay ends a call whose side is
         // quiet for longer than it waits for a read.
         let ben_speaks = ben.try_clone().expect("it can be shared");
@@ -72,19 +81,28 @@ fn forward(service: Service, relay: String) {
     });
 }
 
-fn join(tor: &Tor, relay: &str, token: Token, lane: &[u8]) -> TcpStream {
+/// Joins the call through Tor, or says why not within the patience of the network.
+fn join(tor: &Tor, relay: &str, token: Token, lane: &[u8]) -> Result<TcpStream, String> {
     let service = alkanet_routes_core::call_address(relay).expect("the relay has an onion address");
     let relay_key = RelayKey(key(relay).expect("the key is valid"));
     let request = Request::Meet { token }.encode();
     let (sealed, answer_key) = Requests
         .seal_request(relay_key, &request, &mut SystemRandom)
         .expect("it seals");
-    // A new onion service takes a moment until Tor can reach it.
+    // A new client of Tor takes a moment until it can reach an onion service.
     let began = Instant::now();
+    let mut tries = 0;
     let (connection, answer) = loop {
+        tries += 1;
         match tor.join_call(service, lane, &sealed) {
             Ok(joined) => break joined,
-            Err(error) => assert!(began.elapsed() < PATIENCE, "Tor joins the call: {error}"),
+            Err(error) if began.elapsed() >= PATIENCE => {
+                let took = began.elapsed().as_secs();
+                return Err(format!(
+                    "Tor did not join the call in {tries} tries and {took} s: {error}"
+                ));
+            }
+            Err(_) => {}
         }
         thread::park_timeout(Duration::from_secs(1));
     };
@@ -92,7 +110,7 @@ fn join(tor: &Tor, relay: &str, token: Token, lane: &[u8]) -> TcpStream {
         .open_answer(&answer_key, &answer)
         .expect("it opens");
     assert_eq!(Response::decode(&answer), Ok(Response::Met));
-    connection
+    Ok(connection)
 }
 
 /// Sends a frame every 20 ms, and notes when each one arrives. Returns the delay of each.

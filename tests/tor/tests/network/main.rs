@@ -53,7 +53,14 @@ fn main() -> ExitCode {
         failed.extend(run(AFTERWARDS, &network));
         failed
     };
-    network.stop();
+    if !failed.is_empty() {
+        println!("failed: {}", failed.join(", "));
+        println!(
+            "The Tor program of the onion services said:\n{}",
+            network.services_said()
+        );
+    }
+    network.stop(&failed);
     println!("the network is stopped, {} tests failed", failed.len());
     if failed.is_empty() {
         ExitCode::SUCCESS

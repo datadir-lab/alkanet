@@ -58,6 +58,7 @@ mod waking;
 mod who;
 mod work;
 
+pub use answers::longest_pause;
 pub use attachments::{Attachment, MAX_ATTACHMENT};
 pub use calling::Phase;
 pub use checking::{Check, Compared, SCAN_MARKER, Way, judge, scan_text};

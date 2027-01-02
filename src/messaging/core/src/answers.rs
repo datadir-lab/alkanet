@@ -27,6 +27,17 @@ const LOOK_AT_LATEST_AFTER_TOR: u64 = 120_000;
 /// A reply may follow, so the pause stays short for a while before it grows.
 const QUICK_AFTER_AN_ENVELOPE: u64 = 300_000;
 
+/// The longest pause between two looks into a quiet mailbox, in milliseconds, with its part by chance
+/// (ADR-0057). An envelope that lands in a quiet mailbox is looked for at the latest this long after the last
+/// empty answer. Tests that wait for such an envelope derive their limit from it.
+#[must_use]
+pub const fn longest_pause(mode: Mode) -> u64 {
+    match mode {
+        Mode::Fast => LOOK_AT_LATEST_AFTER,
+        Mode::Private => 2 * LOOK_AT_LATEST_AFTER_TOR,
+    }
+}
+
 impl<S: Sessions> Client<S> {
     pub(crate) fn mailbox_answered(
         &mut self,
@@ -190,6 +201,27 @@ fn pause_after_empty(mailbox: &mut Mailbox, mode: Mode, now: u64, luck: [u8; 2])
         Mode::Private => {
             let pause = longer(LOOK_AGAIN_AFTER_TOR, LOOK_AT_LATEST_AFTER_TOR);
             pause + u64::from(u16::from_be_bytes(luck)) * pause / u64::from(u16::MAX)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{longest_pause, pause_after_empty};
+    use crate::mailbox::Mailbox;
+    use alkanet_envelope_core::Address;
+    use alkanet_relays_core::Secret;
+    use alkanet_routes_core::Mode;
+
+    #[test]
+    fn no_pause_is_longer_than_the_longest() {
+        for mode in [Mode::Fast, Mode::Private] {
+            let mut mailbox = Mailbox::new(Address([1; 32]), Secret([2; 32]), None, None);
+            let mut longest = 0;
+            for _ in 0..30 {
+                longest = longest.max(pause_after_empty(&mut mailbox, mode, 0, [0xff; 2]));
+            }
+            assert_eq!(longest, longest_pause(mode), "ADR-0057: {mode:?}");
         }
     }
 }
