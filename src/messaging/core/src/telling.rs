@@ -7,6 +7,7 @@ use crate::client::{Client, CommandError};
 use crate::contact::Contact;
 use crate::names::tidy;
 use crate::records::Part;
+use crate::versions::Kind;
 use crate::who::Standing;
 use alkanet_crypto_core::{Identity, Moment, Sessions};
 use alkanet_envelope_core::{Body, FormatError, Reader, Writer};
@@ -25,7 +26,7 @@ impl<S: Sessions> Client<S> {
     pub fn name_contact(&mut self, with: Identity, name: &str) -> Result<(), CommandError> {
         let contact = self.contacts.get_mut(&with);
         contact.ok_or(CommandError::UnknownContact)?.name = tidy(name);
-        self.unsaved.mark(Part::Contact(with));
+        self.changed(with, Kind::Name);
         Ok(())
     }
 

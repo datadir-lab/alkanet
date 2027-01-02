@@ -19,6 +19,8 @@ The only place with cryptographic code. Everything else uses the interface in `c
 - `sha256` in `adapters/signal`: to compare a file with a known hash.
 - `Vault`: seals what is saved, with a separate key for each `Drawer`.
 - `adapters/vault`: `PassphraseVault`, which a passphrase opens.
+- `FrameSealer`, `FrameOpener` and `Side`: the frames of one call. `adapters/calls` has them, with one key for each
+  direction ([ADR-0069](../../docs/adr/0069-calls-go-through-tor-with-a-constant-size.md)).
 - `Random` and `Moment`: randomness and time, passed in so that simulations can be repeated.
 
 ## Rules
@@ -37,4 +39,5 @@ The only place with cryptographic code. Everything else uses the interface in `c
 `adapters/signal/tests/sessions.rs`: `cargo test --package alkanet-crypto-signal`.
 `adapters/signal/tests/signatures.rs` attacks signatures, and checks one that another implementation made.
 `adapters/signal/tests/requests.rs` attacks requests on their way to a relay.
+`adapters/calls/tests/frames.rs` attacks the frames of a call.
 `adapters/vault/tests/vault.rs` also opens data that another implementation sealed.

@@ -133,11 +133,26 @@ impl Contact {
             .number(shown_at)
             .number(self.lines.len() as u64);
         let lines = self.lines.iter();
-        let writer = lines.fold(writer, |writer, line| {
+        lines.fold(writer, |writer, line| {
             line.change.write(writer.number(line.at))
-        });
+        })
+    }
+
+    /// Which list of ours they named. It comes last in the record of a contact.
+    pub(crate) fn write_yours(&self, writer: Writer) -> Writer {
         let yours = self.following.yours;
         writer.number(yours.term).number(yours.number)
+    }
+
+    /// Reads what [`Contact::write_yours`] wrote. Contacts saved before do not say it.
+    pub(crate) fn read_yours(&mut self, value: &mut Reader<'_>) -> Result<(), FormatError> {
+        if !value.is_empty() {
+            self.following.yours = Known {
+                term: value.number()?,
+                number: value.number()?,
+            };
+        }
+        Ok(())
     }
 
     /// Reads what [`Contact::write_lists`] wrote. Contacts saved before have nothing.
@@ -161,13 +176,6 @@ impl Contact {
                 at,
                 change: Change::read(value)?,
             });
-        }
-        // Contacts saved before do not say which list of ours they have.
-        if !value.is_empty() {
-            self.following.yours = Known {
-                term: value.number()?,
-                number: value.number()?,
-            };
         }
         Ok(())
     }

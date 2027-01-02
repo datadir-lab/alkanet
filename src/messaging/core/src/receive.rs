@@ -12,7 +12,7 @@ use crate::noted::Notes;
 use crate::records::Part;
 use crate::who::{Standing, Who};
 use alkanet_crypto_core::{CryptoError, Identity, Moment, Sessions};
-use alkanet_envelope_core::{About, Address, Body, Envelope, Event, EventId};
+use alkanet_envelope_core::{About, Address, Between, Body, Envelope, Event, EventId};
 use alloc::string::String;
 use alloc::vec::Vec;
 
@@ -94,7 +94,11 @@ impl<S: Sessions> Client<S> {
             self.heard_lists(chat, lists, moment);
         }
         match event.body {
-            Body::Between(between) => self.device_invite(owner, *between, moment),
+            Body::Between(between) if matches!(*between, Between::Invite { .. }) => {
+                self.device_invite(owner, *between, moment);
+            }
+            // Only our own devices may change or delete our chats.
+            Body::Between(_) => self.unreadable(Some(chat)),
             _ => self.unpack(address, chat, event, moment),
         }
     }
@@ -160,6 +164,23 @@ impl<S: Sessions> Client<S> {
         }
     }
 
+    /// Pieces of pictures and voices, calls, and pictures of the author. Gives back any other body.
+    fn about_the_chat(
+        &mut self,
+        from: Identity,
+        body: Body,
+        at: u64,
+        moment: &mut Moment<'_>,
+    ) -> Option<Body> {
+        match Piece::read(body, at) {
+            Ok(piece) => self.piece_arrived(from, piece, moment),
+            Err(Body::Call(signal)) => self.signalled(from, &signal, at, moment.now),
+            Err(Body::Portrait(picture)) => self.portrait_arrived(from, picture, at),
+            Err(body) => return Some(body),
+        }
+        None
+    }
+
     pub(crate) fn happened(
         &mut self,
         address: Address,
@@ -180,15 +201,13 @@ impl<S: Sessions> Client<S> {
         if !contact.seen.insert(event.id) {
             return;
         }
-        let body = match Piece::read(body, event.at) {
-            Ok(piece) => return self.piece_arrived(from, piece, moment),
-            Err(body) => body,
+        let Some(body) = self.about_the_chat(from, body, event.at, moment) else {
+            return;
         };
         let (text, answers) = match body {
             Body::Delivered(ids) => return self.confirmed(from, ids),
             Body::Timer(life) => return self.wished(from, life, event.at),
             Body::Name(name) => return self.renamed(from, &name, event.at),
-            Body::Portrait(picture) => return self.portrait_arrived(from, picture, event.at),
             Body::Suggest {
                 number,
                 name,
@@ -206,6 +225,8 @@ impl<S: Sessions> Client<S> {
             Body::Hello { .. }
             | Body::Account(_)
             | Body::Piece { .. }
+            | Body::Call(_)
+            | Body::Portrait(_)
             | Body::Brief { .. }
             | Body::Once(_)
             | Body::Forwarded(_)

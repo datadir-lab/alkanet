@@ -6,7 +6,7 @@
 use crate::chats::Chat;
 use crate::parts::{heading, note, quiet_button, section, warning};
 use crate::screen::{Panel, Screen};
-use crate::{checking, faces, fading, introducing, sorting, telling, tr};
+use crate::{calling, checking, faces, fading, introducing, sorting, telling, tr};
 use alkanet_messaging_core::Standing;
 use alkanet_routes_core::Mode;
 use rune::tok::Theme;
@@ -59,6 +59,7 @@ pub fn view(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     area.child(who)
         .child(safety(screen, chat, theme))
         .child(connection(chat, theme))
+        .child(calling::switch(chat, theme))
         .child(telling::tell(screen, chat, theme))
         .child(faces::give(screen, chat, theme))
         .child(receipts(chat, theme))
