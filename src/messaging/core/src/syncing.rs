@@ -190,16 +190,10 @@ impl<S: Sessions> Client<S> {
                 self.unsaved.mark(Part::Contact(*chat));
             }
         }
-        let own = self.own_listed().into_iter();
-        let own: Vec<Identity> = own
-            .filter(|it| self.destination_of(*it).is_some())
-            .collect();
-        for between in telling {
-            for device in &own {
-                // If this fails, that device keeps the old state until the next change.
-                let _ = self.send_between(*device, between.clone(), moment);
-            }
+        for between in &telling {
+            self.queue_own(between);
         }
+        self.send_unsent(moment);
     }
 
     /// When [`Client::share_chats`] has something to do.
@@ -214,7 +208,7 @@ impl<S: Sessions> Client<S> {
             let read = !shared.reading.is_empty();
             read.then(|| shared.told_at.map_or(0, |at| at + READ_PAUSE))
         });
-        markers.chain(contacts).min()
+        markers.chain(contacts).chain(self.first_unsent()).min()
     }
 }
 

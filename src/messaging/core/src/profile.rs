@@ -8,7 +8,9 @@ use crate::habits::Habits;
 use crate::portraits::Portrait;
 use crate::records;
 use crate::syncing::Marker;
+use crate::unsent::read_unsent;
 use alkanet_crypto_core::{Identity, PublicKey, Sessions};
+use alkanet_envelope_core::Between;
 use alkanet_envelope_core::{FormatError, Reader, Writer};
 use alkanet_routes_core::Mode;
 use alloc::vec::Vec;
@@ -21,6 +23,7 @@ pub(crate) struct Device {
     habits: Habits,
     portrait: Portrait,
     deleted: Vec<Marker>,
+    unsent: Vec<(Identity, Between)>,
 }
 
 impl Device {
@@ -29,6 +32,7 @@ impl Device {
         client.habits = self.habits;
         client.portrait = self.portrait;
         client.deleted = self.deleted;
+        client.unsent = self.unsent;
     }
 }
 
@@ -59,6 +63,7 @@ impl Profile {
         let habits = if value.is_empty() { 0 } else { value.byte()? };
         let portrait = Portrait::read(&mut value)?;
         let deleted = read_markers(&mut value)?;
+        let unsent = read_unsent(&mut value)?;
         value.end()?;
         let habits = Habits::from_number(habits)?;
         let device = Device {
@@ -66,6 +71,7 @@ impl Profile {
             habits,
             portrait,
             deleted,
+            unsent,
         };
         Ok((profile, mode, Some(account), device))
     }

@@ -13,6 +13,7 @@ use crate::profile::write_markers;
 use crate::records::{self, Changes, Part, Place, Records};
 use crate::searching::Search;
 use crate::syncing::Marker;
+use crate::unsent::write_unsent;
 use alkanet_crypto_core::{CryptoError, Identity, Sessions};
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::sync::Arc;
@@ -221,7 +222,8 @@ impl<S: Sessions> Client<S> {
                 let writer = self.profile.write(self.mode, self.own.id());
                 let writer = writer.byte(self.is_public.into());
                 let writer = self.portrait.write(writer.byte(self.habits.number()));
-                Some(write_markers(writer, &self.deleted))
+                let writer = write_markers(writer, &self.deleted);
+                Some(write_unsent(writer, &self.unsent))
             }
             Part::Keys => Some(records::write().sized(&self.sessions.save()?)),
             Part::Account => {

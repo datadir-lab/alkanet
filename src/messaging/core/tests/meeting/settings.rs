@@ -4,15 +4,19 @@
 //! The settings of a chat reach every own device, and a stricter mode from another device also holds what waits
 //! (spec about several devices, section 5, and ADR-0013).
 
+use crate::devices::travel;
 use crate::people::*;
 use crate::plain;
+use crate::plain::Plain;
 use crate::syncing::{World, mode, once};
+use alkanet_crypto_core::Identity;
 use alkanet_envelope_core::{Body, Envelope};
-use alkanet_messaging_core::{Label, State};
+use alkanet_messaging_core::{Client, Label, State};
 use alkanet_relays_core::{Request, Response};
 use alkanet_routes_core::Mode::{self, Fast, Private};
 
 const DAY: u64 = 24 * 3_600_000;
+const TABLET: Identity = Identity([23; 33]);
 
 #[test]
 fn names_labels_and_receipts_reach_every_own_device() {
@@ -115,4 +119,33 @@ fn a_stricter_mode_from_another_device_also_holds_waiting_messages() {
     let states = world.laptop.client.contacts()[&BEN].messages.iter();
     let waiting = states.filter(|message| message.state == State::Waiting);
     assert_eq!(waiting.count(), 1, "it waits for Tor");
+}
+
+/// A device that is listed before it has a session with us gets what changed once it has one, also after a restart.
+#[test]
+fn a_device_without_a_session_yet_gets_what_changed_later() {
+    let mut world = World::new();
+    let mut tablet = Someone::new(TABLET);
+    let account = world.ana.client.account_proof().account().cloned();
+    let request = tablet
+        .client
+        .join_request(&account.expect("it is set"), &mut tablet.random);
+    world
+        .ana
+        .act(|client, moment| client.add_device(request, moment))
+        .expect("it works");
+    world.ana.client.set_mode(BEN, Private).expect("it works");
+    world.ana.exchange(Vec::new());
+    world.ana.restart(|_| {});
+    let proof = world.ana.client.account_proof().clone();
+    let profile = tablet.client.profile().clone();
+    tablet.client = Client::member(Plain(TABLET), proof, profile, Fast).expect("it works");
+    let offer = tablet.act(|client, moment| client.offer_own_device(ANA, moment));
+    world
+        .ana
+        .act(|client, moment| client.take_own_offer(offer.expect("it works"), moment))
+        .expect("it works");
+    let World { ana, laptop, ben } = &mut world;
+    travel(&mut [ana, laptop, ben, &mut tablet], 12, once);
+    assert_eq!(tablet.client.contacts()[&BEN].mode, Private);
 }

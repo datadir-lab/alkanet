@@ -19,7 +19,7 @@ use crate::versions::Kind;
 use crate::who::Standing;
 use crate::work::Running;
 use alkanet_crypto_core::{CryptoError, Identity, Moment, Sessions};
-use alkanet_envelope_core::{Body, EventId, FormatError};
+use alkanet_envelope_core::{Between, Body, EventId, FormatError};
 use alkanet_identity_core::Own;
 use alkanet_routes_core::Mode;
 use alloc::collections::{BTreeMap, BTreeSet};
@@ -104,6 +104,10 @@ pub struct Client<S: Sessions> {
     pub(crate) told: BTreeSet<(Identity, Identity)>,
     /// Chats that we deleted, so that our other devices do not bring them back. See `syncing.rs`.
     pub(crate) deleted: Vec<Marker>,
+    /// Events about chats that wait for an own device, see `unsent.rs`.
+    pub(crate) unsent: Vec<(Identity, Between)>,
+    /// When to try sealing them again after a failure. Not saved.
+    pub(crate) unsent_retry_at: u64,
 }
 
 impl<S: Sessions> Client<S> {
@@ -138,6 +142,8 @@ impl<S: Sessions> Client<S> {
             offered: BTreeSet::new(),
             told: BTreeSet::new(),
             deleted: Vec::new(),
+            unsent: Vec::new(),
+            unsent_retry_at: 0,
         }
     }
 
