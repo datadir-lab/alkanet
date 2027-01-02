@@ -4,7 +4,7 @@
 //! A narrow window, such as a phone, shows one screen at a time. See ADR-0039.
 
 use crate::pretended::{Pretended, chat_id};
-use crate::scenes::chat;
+use crate::scene_start::chat;
 use alkanet_messaging_ui::{Backend, Panel, Refusal, Screen, Start, on_key, view};
 use rune::{Env, Key, KeyEvent, Runtime};
 use std::sync::Arc;
@@ -215,4 +215,41 @@ fn nothing_to_press_is_under_the_system_bars_or_the_keyboard() {
     settle(&mut runtime);
     let draft = rect(&runtime, "draft").expect("the field is shown");
     assert!(is_inside(draft, (24.0, HEIGHT - 300.0), 411.0), "{draft:?}");
+}
+
+/// Otherwise the phone shows a page that points to a list that is not there.
+#[test]
+fn marking_a_chat_unread_on_a_phone_shows_the_list() {
+    let mut screen = Screen::new(Box::new(|_| Ok(Box::new(Pretended::default()))), false, 12);
+    chat(&mut screen);
+    let mut runtime = window(screen, (411.0, 2400.0));
+    let first = contact(&runtime, 1);
+    press(&mut runtime, &first);
+    press(&mut runtime, "about");
+    press(&mut runtime, "mark-unread");
+    assert!(rect(&runtime, "contacts").is_some(), "the list is shown");
+    assert!(rect(&runtime, "away").is_none());
+    assert!(!escape(&mut runtime), "Back on the list leaves the app");
+}
+
+#[test]
+fn the_list_keeps_its_place_after_a_chat() {
+    let size = (320.0, 300.0);
+    let mut screen = Screen::new(Box::new(|_| Ok(Box::new(Pretended::default()))), false, 12);
+    chat(&mut screen);
+    let mut runtime = window(screen, size);
+    let [x, y, w, h] = rect(&runtime, "contacts").expect("the list is shown");
+    runtime.wheel(x + w / 2.0, y + h / 2.0, -120.0);
+    settle(&mut runtime);
+    let place = runtime.scroll_offset_f64("contacts").expect("it scrolls");
+    assert!(place.1 > 10.0, "the list scrolled: {place:?}");
+    let last = if rect(&runtime, "contact-5").is_some() {
+        "contact-5"
+    } else {
+        "contact-4"
+    };
+    press(&mut runtime, last);
+    assert!(rect(&runtime, "contacts").is_none(), "the chat is shown");
+    press(&mut runtime, "back");
+    assert_eq!(runtime.scroll_offset_f64("contacts"), Some(place));
 }

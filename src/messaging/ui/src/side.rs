@@ -54,7 +54,11 @@ fn list(screen: &Screen, draw: impl Fn(usize, &Chat) -> El, theme: &Theme) -> El
     if has_archive {
         chats = chats.child(archive(screen, theme));
     }
-    chats.scroll(ScrollSpec::default()).grow(1.0).min_h(0.0)
+    chats
+        .scroll(ScrollSpec::default())
+        .on_scroll_offset_state(|screen: &mut Screen, at, tx| screen.list_scrolled(at, tx))
+        .grow(1.0)
+        .min_h(0.0)
 }
 
 /// Leads to the archived chats, and back.

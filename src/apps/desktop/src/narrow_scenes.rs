@@ -5,7 +5,8 @@
 //! `--snap screen.png --scene chat-narrow --size 360x780`.
 
 use crate::pretended::chat_id;
-use crate::scenes::{Scene, chat};
+use crate::scene_start::chat;
+use crate::scenes::Scene;
 use alkanet_messaging_ui::{Panel, Screen};
 
 /// Added to [`crate::scenes::SCENES`] when the window is made.

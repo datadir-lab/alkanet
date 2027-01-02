@@ -9,7 +9,7 @@ use crate::screen::{Attention, Panel, Screen};
 use crate::signs::BACK;
 use crate::{ChatId, tr};
 use rune::tok::Theme;
-use rune::{Cx, El, Key, KeyEvent, TextEdit, Tx};
+use rune::{Cx, El, Key, KeyEvent, ScrollPos, TextEdit, Tx};
 use std::cell::Cell;
 
 /// Narrower windows show one screen at a time. Material's limit for compact windows. The desktop
@@ -25,6 +25,8 @@ pub(crate) struct Seen {
     width: Cell<Option<f32>>,
     /// Whether the main area is shown instead of the list.
     is_area: Cell<bool>,
+    /// How far the list was scrolled, and whether it has to go there again.
+    list_at: Cell<(f32, bool)>,
 }
 
 impl Default for Seen {
@@ -33,6 +35,7 @@ impl Default for Seen {
             attention: Attention::Here,
             width: Cell::default(),
             is_area: Cell::default(),
+            list_at: Cell::default(),
         }
     }
 }
@@ -44,8 +47,9 @@ impl Screen {
     }
 
     /// Whether a narrow window shows the list.
+    /// Nothing else is shown without an open chat, so a closed chat leads to the list.
     pub(crate) fn is_listed(&self) -> bool {
-        self.is_narrow() && !self.seen.is_area.get()
+        self.is_narrow() && (!self.seen.is_area.get() || self.panel == Panel::Away)
     }
 
     /// Whether the person can see the main area. Not before the window was laid out.
@@ -70,6 +74,20 @@ impl Screen {
 
     pub(crate) fn show_list(&mut self) {
         self.seen.is_area.set(false);
+        let (at, _) = self.seen.list_at.get();
+        self.seen.list_at.set((at, true));
+    }
+
+    /// The list scrolled, or was drawn again: it goes back to where it was.
+    pub(crate) fn list_scrolled(&self, at: ScrollPos, tx: &mut Tx) {
+        match self.seen.list_at.get() {
+            (was, true) => {
+                self.seen.list_at.set((was, false));
+                tx.scroll_to("contacts", 0.0, was);
+            }
+            _ => self.seen.list_at.set((at.offset[1], false)),
+        }
+        tx.live_only();
     }
 
     /// What pressing a chat in the list does.
