@@ -146,6 +146,11 @@ impl<S: Sessions> Client<S> {
         if let Some((contact, change)) = self.contacts.get_mut(&from).zip(line) {
             contact.add_line(moment.now, change);
         }
+        if let Ok(Learned::News(news)) = &result {
+            news.removed
+                .iter()
+                .for_each(|device| self.forget_device(from, *device));
+        }
         match result {
             Err(Refused::Invalid) => self.unreadable(Some(from)),
             // They may have shown it before our app knew accounts. Ours may be new to them as well.

@@ -207,7 +207,8 @@ impl<S: Sessions> Client<S> {
             Part::Keys => Some(records::write().sized(&self.sessions.save()?)),
             Part::Account => {
                 let own = self.own.save();
-                Some(records::write().sized(&own.main).sized(&own.proof))
+                let writer = records::write().sized(&own.main).sized(&own.proof);
+                Some(writer.byte(self.removed.into()))
             }
             Part::Recovery => Some(records::write().sized(&self.own.save().recovery)),
             Part::Contact(_) => contact.map(Contact::write),

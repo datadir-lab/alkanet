@@ -38,6 +38,7 @@ mod reading;
 mod receipts;
 mod receive;
 mod records;
+mod removing;
 mod restoring;
 mod saving;
 mod searching;

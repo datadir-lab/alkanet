@@ -62,16 +62,31 @@ impl<S: Sessions> Client<S> {
     ) {
         self.unsaved.mark(Part::Session(owner));
         if self.own_listed().contains(&owner) {
-            if let Body::Between(between) = event.body {
-                self.own_event(owner, (event.id, event.at), *between, moment);
+            match event.body {
+                Body::Between(between) => {
+                    self.own_event(owner, (event.id, event.at), *between, moment);
+                }
+                Body::Account(shown) => self.own_list_shown(&shown, moment.now),
+                _ => {}
             }
             return;
         }
+        if self.own_devices.contains_key(&owner) {
+            // An own device that the main device removed.
+            return;
+        }
+        // Once we know their account, the device that names the chat counts only while it is listed.
         let listed = match self.contacts.get(&chat).map(|contact| &contact.who) {
+            Some(Who::Known(account)) if owner == chat => account
+                .proof()
+                .list
+                .devices
+                .iter()
+                .any(|it| it.identity == owner),
             Some(Who::Known(account)) => account.devices(moment.now).contains(&owner),
-            _ => false,
+            _ => owner == chat,
         };
-        if owner != chat && !listed {
+        if !listed {
             // A device that the contact's list does not name, or no longer names.
             return self.unreadable(Some(chat));
         }

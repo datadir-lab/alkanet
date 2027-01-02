@@ -75,8 +75,9 @@ fn an_exchanged_account_is_noticed_even_if_it_fits_the_device() {
 }
 
 /// Nobody loses a contact by updating. Unused invites from before had no end, and stop working.
-/// What a contact says about device lists, with no lines: their list, when ours was shown, and the count.
-const LISTS: usize = 8 + 8 + 8 + 8;
+/// What a contact says about device lists, with no lines: their list, when ours was shown, the count, and ours
+/// that they named.
+const LISTS: usize = 8 + 8 + 8 + 8 + 8 + 8;
 /// Everything else that was added to a contact since then.
 const BEFORE_LISTS: usize =
     4 + 4 + 1 + (1 + 8 + 4) + (1 + 4 + 8) + (1 + 8 + 8) + 1 + 8 + 1 + (1 + 1 + 8) + PICTURES;

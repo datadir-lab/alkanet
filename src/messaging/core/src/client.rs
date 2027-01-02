@@ -69,6 +69,8 @@ pub enum CommandError {
     NotPossible,
     /// Something is wrong with the account of this contact, see [`Standing::Blocked`].
     Blocked,
+    /// The main device removed this device from the account.
+    Removed,
     Encryption(CryptoError),
 }
 
@@ -106,6 +108,8 @@ pub struct Client<S: Sessions> {
     pub(crate) offered: BTreeSet<Identity>,
     /// Which own device we told about which chat since the start.
     pub(crate) told: BTreeSet<(Identity, Identity)>,
+    /// The main device removed this device, see `removing.rs`.
+    pub(crate) removed: bool,
 }
 
 impl<S: Sessions> Client<S> {
@@ -138,6 +142,7 @@ impl<S: Sessions> Client<S> {
             own_devices: BTreeMap::new(),
             offered: BTreeSet::new(),
             told: BTreeSet::new(),
+            removed: false,
         }
     }
 
@@ -162,7 +167,8 @@ impl<S: Sessions> Client<S> {
             let mut allowed = routes.iter().filter(|route| route.satisfies(contact.mode));
             allowed.any(|route| address(relay, *route).is_some())
         };
-        if !leads_to(&contact.destination.relay) {
+        let mut lanes = contact.lanes(with).filter_map(|lane| lane.destination);
+        if !lanes.any(|destination| leads_to(&destination.relay)) {
             Some(Obstacle::TheirRelay)
         } else if !leads_to(&self.profile.relay) {
             Some(Obstacle::OurRelay)

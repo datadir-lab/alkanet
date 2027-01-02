@@ -12,7 +12,6 @@ use crate::who::{NOBODY, Who};
 use alkanet_crypto_core::{Identity, Moment, Sessions};
 use alkanet_envelope_core::{FormatError, Known, Lists, Reader, Writer};
 use alkanet_identity_core::News;
-use alloc::vec::Vec;
 
 /// How often a contact who names an older list of ours is shown the new one, in milliseconds. A hostile contact
 /// cannot make us send our proof, about 16 KB, again and again.
@@ -89,6 +88,8 @@ pub(crate) struct Following {
     pub(crate) theirs: Known,
     /// When we last showed them our list because they named an older one.
     pub(crate) shown_at: Option<u64>,
+    /// The newest list of ours that they named, to count who has it. What they claim, not proof.
+    pub(crate) yours: Known,
 }
 
 /// Lines kept per chat. The oldest go first.
@@ -132,9 +133,11 @@ impl Contact {
             .number(shown_at)
             .number(self.lines.len() as u64);
         let lines = self.lines.iter();
-        lines.fold(writer, |writer, line| {
+        let writer = lines.fold(writer, |writer, line| {
             line.change.write(writer.number(line.at))
-        })
+        });
+        let yours = self.following.yours;
+        writer.number(yours.term).number(yours.number)
     }
 
     /// Reads what [`Contact::write_lists`] wrote. Contacts saved before have nothing.
@@ -158,6 +161,13 @@ impl Contact {
                 at,
                 change: Change::read(value)?,
             });
+        }
+        // Contacts saved before do not say which list of ours they have.
+        if !value.is_empty() {
+            self.following.yours = Known {
+                term: value.number()?,
+                number: value.number()?,
+            };
         }
         Ok(())
     }
@@ -186,6 +196,10 @@ impl<S: Sessions> Client<S> {
             contact.following.theirs = lists.mine;
             self.unsaved.mark(Part::Contact(from));
         }
+        if lists.yours > contact.following.yours {
+            contact.following.yours = lists.yours;
+            self.unsaved.mark(Part::Contact(from));
+        }
         let due = contact
             .following
             .shown_at
@@ -201,17 +215,9 @@ impl<S: Sessions> Client<S> {
     /// Signs our list again if it is a week old, and shows it to every contact who knows our account. Done at
     /// every start, see [`Client::restore`].
     pub fn renew(&mut self, moment: &mut Moment<'_>) {
-        if !self.own.renew(moment.again()) {
-            return;
-        }
-        self.unsaved.mark(Part::Account);
-        let known = self.contacts.iter().filter(|(_, contact)| {
-            matches!(contact.who, Who::Known(_)) && contact.request.is_none()
-        });
-        let contacts: Vec<Identity> = known.map(|(with, _)| *with).collect();
-        for contact in contacts {
-            // A contact who misses it is shown it again when they name the old one.
-            let _ = self.show_account(contact, &NOBODY, &[], moment);
+        let before = self.own_listed();
+        if self.own.renew(moment.again()) {
+            self.show_new_list(&before, moment);
         }
     }
 

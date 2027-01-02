@@ -51,7 +51,7 @@ fn chats_from_before_there_were_labels_have_none() {
         for (place, value) in saved {
             let is_contact = place.key[0] == 3;
             // The labels, the wishes, the pictures and nothing about device lists.
-            let added = 1 + (1 + 1 + 8) + (1 + 8 + 8 + 1) + 32;
+            let added = 1 + (1 + 1 + 8) + (1 + 8 + 8 + 1) + 32 + 16;
             value.truncate(value.len() - if is_contact { added } else { 0 });
         }
     });
