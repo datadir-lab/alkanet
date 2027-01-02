@@ -85,6 +85,16 @@ fn key(repository: &Path) -> Option<String> {
 fn git(repository: &Path, args: &[&str], index: Option<&Path>) -> Option<String> {
     let mut command = Command::new("git");
     command.args(args).current_dir(repository);
+    // A Git hook sets these for its own repository. The folder alone says which repository is meant.
+    for name in [
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "GIT_COMMON_DIR",
+        "GIT_PREFIX",
+    ] {
+        command.env_remove(name);
+    }
     if let Some(index) = index {
         command.env("GIT_INDEX_FILE", index);
     }
