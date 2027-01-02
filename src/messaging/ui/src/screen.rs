@@ -58,6 +58,9 @@ pub enum Panel {
     Replace,
     /// The question whether to give up the public address.
     GiveUp,
+    /// The form for another relay, and the question whether to move there (ADR-0073).
+    Relay,
+    MoveRelay,
     /// Settings for the open contact.
     About,
     /// The question whether to delete the open chat.

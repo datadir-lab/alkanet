@@ -27,6 +27,12 @@ impl Changing for Panicking {
     }
 }
 
+impl crate::Relaying for Panicking {
+    fn move_relay(&mut self, _: &str) -> Result<(), String> {
+        unreachable!("the practice used the backend")
+    }
+}
+
 impl Locking for Panicking {
     fn habits(&self) -> Habits {
         unreachable!("the practice used the backend")

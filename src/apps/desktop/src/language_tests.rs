@@ -19,6 +19,7 @@ fn of_people() -> Vec<String> {
         "Lena from the choir",
         "somewhere",
         "relay.example:4600",
+        crate::pretended_relaying::DIRECT,
         "alkanet:pretended",
         "alkanet-public:pretended",
     ];
