@@ -107,3 +107,33 @@ impl Unlocking for Panicking {
         unreachable!("the practice used the backend")
     }
 }
+
+impl crate::updates::Updating for Panicking {
+    fn updates(&self) -> Vec<crate::updates::Shown> {
+        Vec::new()
+    }
+
+    fn audience(&self) -> Vec<ChatId> {
+        Vec::new()
+    }
+
+    fn set_audience(&mut self, _: ChatId, _: bool) -> Result<(), String> {
+        unreachable!("the practice used the backend")
+    }
+
+    fn post(&mut self, _: &str) -> Result<(), String> {
+        unreachable!("the practice used the backend")
+    }
+
+    fn post_chosen(&mut self) -> Result<(), String> {
+        unreachable!("the practice used the backend")
+    }
+
+    fn take_back_update(&mut self, _: alkanet_envelope_core::EventId) -> Result<(), String> {
+        unreachable!("the practice used the backend")
+    }
+
+    fn hide_updates(&mut self, _: ChatId, _: bool) -> Result<(), String> {
+        unreachable!("the practice used the backend")
+    }
+}

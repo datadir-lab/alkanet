@@ -62,6 +62,18 @@ impl Contact {
         self.wishes.write(writer)
     }
 
+    /// Whether we chose them for our updates, and whether we hide theirs. After the pictures, so records from
+    /// before updates still read.
+    pub(crate) fn write_updates(&self, writer: Writer) -> Writer {
+        writer.byte(u8::from(self.updates.chosen) | u8::from(self.updates.hidden) << 1)
+    }
+
+    pub(crate) fn read_updates(&mut self, value: &mut Reader<'_>) -> Result<(), FormatError> {
+        let updates = if value.is_empty() { 0 } else { value.byte()? };
+        (self.updates.chosen, self.updates.hidden) = (updates & 1 != 0, updates & 2 != 0);
+        Ok(())
+    }
+
     pub(crate) fn read_ours(&mut self, value: &mut Reader<'_>) -> Result<(), FormatError> {
         self.asked = !value.is_empty() && value.byte()? == 1;
         // Nothing is new after an update that starts to count.

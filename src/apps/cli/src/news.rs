@@ -48,11 +48,7 @@ impl News {
                 if known.get(index) == Some(&message.state) {
                     continue;
                 }
-                let text = said(message);
-                lines.push(match message.state {
-                    State::Received => format!("from {name}: {text}"),
-                    state => format!("to {name} ({}): {text}", describe(state)),
-                });
+                lines.extend(line(&name, message));
             }
             *known = contact
                 .messages
@@ -62,6 +58,22 @@ impl News {
         }
         lines
     }
+}
+
+/// What to print about a message. Updates are not part of the chat (ADR-0066), so they say what they are, and one
+/// that is gone says nothing.
+fn line(name: &str, message: &Message) -> Option<String> {
+    let text = said(message);
+    let is_update = message.notes.update.is_some();
+    if is_update && message.notes.is_gone {
+        return None;
+    }
+    Some(match (message.state, is_update) {
+        (State::Received, false) => format!("from {name}: {text}"),
+        (State::Received, true) => format!("update from {name}: {text}"),
+        (state, false) => format!("to {name} ({}): {text}", describe(state)),
+        (state, true) => format!("update to {name} ({}): {text}", describe(state)),
+    })
 }
 
 fn said(message: &Message) -> String {
@@ -124,7 +136,36 @@ fn printable(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::printable;
+    use super::{line, printable};
+    use alkanet_envelope_core::EventId;
+    use alkanet_messaging_core::{Message, Notes, State};
+
+    fn message(state: State, update: Option<EventId>, is_gone: bool) -> Message {
+        Message {
+            id: EventId([1; 16]),
+            at: 1,
+            text: "tomatoes".to_owned(),
+            attachment: None,
+            notes: Notes {
+                update,
+                is_gone,
+                ..Notes::default()
+            },
+            state,
+        }
+    }
+
+    #[test]
+    fn updates_are_printed_as_updates_and_not_as_chat_messages() {
+        let update = Some(EventId([2; 16]));
+        let theirs = line("Ben", &message(State::Received, update, false));
+        assert_eq!(theirs.as_deref(), Some("update from Ben: tomatoes"));
+        let ours = line("Ben", &message(State::Sent, update, false)).unwrap();
+        assert!(ours.starts_with("update to Ben ("), "{ours}");
+        assert_eq!(line("Ben", &message(State::Received, update, true)), None);
+        let chat = line("Ben", &message(State::Received, None, false));
+        assert_eq!(chat.as_deref(), Some("from Ben: tomatoes"));
+    }
 
     #[test]
     fn others_cannot_control_the_terminal() {

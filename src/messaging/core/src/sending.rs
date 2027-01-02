@@ -74,7 +74,7 @@ impl<S: Sessions> Client<S> {
 
 /// The devices of a contact that get an event: each listed one that we can reach. After 35 days without a new
 /// list, only the main device (`Account::devices`).
-fn recipients(chat: Identity, contact: &Contact, now: u64) -> Vec<Identity> {
+pub(crate) fn recipients(chat: Identity, contact: &Contact, now: u64) -> Vec<Identity> {
     let listed = match &contact.who {
         Who::Known(account) => Some(account.devices(now)),
         _ => None,

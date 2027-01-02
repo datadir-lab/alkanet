@@ -28,6 +28,7 @@ pub enum Input {
     Search,
     Spot,
     Position,
+    Update,
 }
 
 /// What a field says about itself. Empty texts are not shown.
@@ -42,7 +43,7 @@ pub struct Words {
 }
 
 impl Input {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::Name,
         Self::Relay,
         Self::Passphrase,
@@ -60,6 +61,7 @@ impl Input {
         Self::Search,
         Self::Spot,
         Self::Position,
+        Self::Update,
     ];
 
     /// Finds the field on the screen.
@@ -83,6 +85,7 @@ impl Input {
             Self::Search => "search",
             Self::Spot => "spot",
             Self::Position => "position",
+            Self::Update => "update-text",
         }
     }
 
@@ -102,6 +105,7 @@ impl Input {
             Self::PublicName => tr!("public.name.hint"),
             Self::Spot => tr!("spot.hint"),
             Self::Position => tr!("position.hint"),
+            Self::Update => tr!("update-text.hint"),
             Self::PracticeCode => tr!("practice.code.hint"),
             Self::Passphrase | Self::Repeated | Self::Current | Self::Code | Self::Search => "",
         };
@@ -117,6 +121,7 @@ impl Input {
                 Self::Relay => tr!("relay.example"),
                 Self::Invite => tr!("invite-text.example"),
                 Self::Position => tr!("position.example"),
+                Self::Update => tr!("update-text.example"),
                 _ => "",
             },
             tip: match self {
@@ -124,6 +129,7 @@ impl Input {
                 Self::Passphrase if screen.asks_new() => tr!("passphrase.tip"),
                 Self::Own => tr!("own.tip"),
                 Self::Position => tr!("position.tip"),
+                Self::Update => tr!("update-text.tip"),
                 _ => "",
             },
         }
@@ -150,6 +156,7 @@ impl Input {
             Self::Search => tr!("find.label"),
             Self::Spot => tr!("spot.label"),
             Self::Position => tr!("position.label"),
+            Self::Update => tr!("update-text.label"),
         };
         label.to_owned()
     }
@@ -168,6 +175,7 @@ impl Screen {
             Input::Search => &mut self.finding.text,
             Input::Spot => &mut self.sharing.spot,
             Input::Position => &mut self.sharing.position,
+            Input::Update => &mut self.sharing.posting.text,
             Input::First => &mut self.first_name,
             Input::Second => &mut self.second_name,
             Input::PracticeCode => &mut self.practice_code,
@@ -188,6 +196,7 @@ impl Screen {
             Input::Search => &self.finding.text,
             Input::Spot => &self.sharing.spot,
             Input::Position => &self.sharing.position,
+            Input::Update => &self.sharing.posting.text,
             Input::First => &self.first_name,
             Input::Second => &self.second_name,
             Input::PracticeCode => &self.practice_code,

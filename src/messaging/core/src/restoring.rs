@@ -21,7 +21,6 @@ use alkanet_crypto_core::{CryptoError, Identity, Moment, PublicKey, Sessions};
 use alkanet_envelope_core::{Address, EventId, FormatError, Reader, Writer};
 use alkanet_identity_core::{Own, SavedAccount};
 use alkanet_relays_core::Secret;
-use alkanet_routes_core::Mode;
 use alloc::vec::Vec;
 
 /// What was saved is damaged, or from a newer version.
@@ -80,6 +79,7 @@ impl<S: Sessions> Client<S> {
             Some(_) => client.saved(),
             None => client.show_new_account(&mut moment)?,
         }
+        client.erase_ended(moment.now); // Before anything is shown (ADR-0045, ADR-0066).
         client.renew(&mut moment);
         Ok(Some(client))
     }
@@ -182,7 +182,7 @@ impl Contact {
         let writer = self.receipts.write(Check::write(self.check, writer));
         let writer = self.write_introductions(self.write_told(writer));
         let writer = self.write_lists(self.write_portraits(self.write_ours(writer)));
-        self.write_shared(writer.byte(self.calls.into()))
+        self.write_updates(self.write_shared(writer.byte(self.calls.into())))
     }
 
     fn read(value: &mut Reader<'_>) -> Result<Self, FormatError> {
@@ -214,6 +214,7 @@ impl Contact {
         contact.read_lists(value)?;
         contact.calls = !value.is_empty() && value.byte()? == 1;
         contact.read_shared(value)?;
+        contact.read_updates(value)?;
         Ok(contact)
     }
 
@@ -249,34 +250,5 @@ impl Message {
             attachment: Attachment::read(value)?,
             notes: Notes::default(),
         })
-    }
-}
-
-impl Outgoing {
-    pub(crate) fn write(&self, mode: Mode) -> Writer {
-        records::write()
-            .byte(records::mode_number(mode))
-            .fixed(&self.id.0)
-            .sized(&self.envelope)
-            .fixed(&self.of.0)
-    }
-
-    pub(crate) fn read(number: u64, value: &mut Reader<'_>) -> Result<(Self, Mode), FormatError> {
-        let mode = records::read_mode(value)?;
-        let id = EventId(value.fixed()?);
-        let envelope = value.sized()?.to_vec();
-        // Before there were pictures, every event stood for itself.
-        let of = if value.is_empty() {
-            id
-        } else {
-            EventId(value.fixed()?)
-        };
-        let sealed = Self {
-            number,
-            id,
-            of,
-            envelope,
-        };
-        Ok((sealed, mode))
     }
 }

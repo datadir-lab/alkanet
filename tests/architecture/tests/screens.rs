@@ -9,12 +9,13 @@ use architecture_tests::text::{keys, texts_in_code};
 
 const LANGUAGES: &str = "src/messaging/ui/locales/app";
 /// Files without texts for people, although they look like it.
-const EXCEPTIONS: [&str; 3] = [
+const EXCEPTIONS: [&str; 4] = [
     // Names of folders.
     "src/apps/desktop/src/folder.rs",
     // Pretended people for pictures.
     "src/apps/desktop/src/scenes.rs",
     "src/apps/desktop/src/pretended.rs",
+    "src/apps/desktop/src/pretended_updates.rs",
 ];
 
 fn screens() -> Vec<(String, String)> {

@@ -40,6 +40,8 @@ mod pretended_calls;
 #[cfg(any(test, feature = "tools"))]
 mod pretended_notes;
 #[cfg(any(test, feature = "tools"))]
+mod pretended_updates;
+#[cfg(any(test, feature = "tools"))]
 mod pretended_voice;
 mod route;
 mod running;
@@ -55,6 +57,7 @@ mod scenes_copied;
 pub mod sound;
 #[cfg(any(test, feature = "tools"))]
 mod start_scenes;
+mod updates;
 mod voice;
 mod voice_lines;
 #[cfg(test)]

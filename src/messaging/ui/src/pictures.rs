@@ -232,6 +232,22 @@ pub fn in_chat(
     }
 }
 
+/// The picture of an update, which is in no open chat.
+pub fn of_update(screen: &Screen, (chat, message): &(ChatId, Message), theme: &Theme) -> El {
+    let is_whole = message
+        .attachment
+        .as_ref()
+        .is_some_and(Attachment::is_whole);
+    let backend = screen.backend.as_ref().filter(|_| is_whole);
+    match backend.map_or(Look::Soon, |backend| {
+        backend.look(*chat, message, Size::InChat)
+    }) {
+        Look::Ready(pixels) => framed(&pixels, (WIDEST, HIGHEST)),
+        Look::Soon => waiting(tr!("picture.opening"), theme),
+        Look::Never(_) => waiting(tr!("picture.never"), theme),
+    }
+}
+
 fn look(screen: &Screen, message: &Message, size: Size) -> Look {
     match (&screen.backend, screen.open) {
         (Some(backend), Some(chat)) => backend.look(chat, message, size),

@@ -93,6 +93,7 @@ A test keeps this list complete.
 | [0062](0062-we-choose-who-sees-our-picture.md) | We choose who sees our picture | Accepted |
 | [0064](0064-decoders-of-untrusted-bytes-are-fuzzed.md) | Decoders of untrusted bytes are fuzzed | Accepted |
 | [0065](0065-the-window-stays-out-of-screenshots.md) | The window stays out of screenshots | Accepted |
+| [0066](0066-updates-go-to-each-contact-alone.md) | Updates go to each contact alone | Accepted |
 | [0067](0067-a-new-account-can-use-the-relay-of-its-invite.md) | A new account can use the relay of its invite | Accepted |
 | [0068](0068-the-recovery-phrase-is-12-words-from-the-eff-list.md) | The recovery phrase is 12 words from the EFF list | Proposed |
 | [0069](0069-calls-go-through-tor-with-a-constant-size.md) | Calls go through Tor, with frames of one size at one pace | Accepted |

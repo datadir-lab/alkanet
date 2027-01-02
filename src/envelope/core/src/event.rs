@@ -12,10 +12,8 @@ use crate::envelope::Address;
 use crate::life::{self, Life};
 use crate::lists::{self, Lists};
 use crate::pieces::{check_piece, read_piece};
-use crate::{call, forwarded, newer, once, padding, portrait};
-use alloc::boxed::Box;
-use alloc::string::String;
-use alloc::vec::Vec;
+use crate::{call, forwarded, newer, once, padding, portrait, update};
+use alloc::{boxed::Box, string::String, vec::Vec};
 
 pub const TEXT: u8 = 1;
 const DELIVERED: u8 = 2;
@@ -131,6 +129,8 @@ pub enum Body {
     Call(Vec<u8>),
     /// The picture of the author, a JPEG, for this contact only. Empty if they should forget it (ADR-0062).
     Portrait(Vec<u8>),
+    /// A text or a piece of a picture for chosen contacts, which stays one day.
+    Update(Box<Self>),
     /// Between the devices of accounts with more than one device.
     Between(Box<Between>),
     /// A part of a hello or an account too large for one event.
@@ -225,6 +225,7 @@ pub fn content(body: &Body) -> Result<(u8, Vec<u8>), FormatError> {
         Body::Forwarded(body) => forwarded::write(body)?,
         Body::Call(signal) => call::write(signal)?,
         Body::Portrait(picture) => portrait::write(picture)?,
+        Body::Update(body) => update::write(body)?,
         Body::Between(between) => devices::write(between)?,
         Body::AccountPart(part) => account_parts::write(part)?,
         Body::Unknown { .. } => return Err(FormatError::Invalid),

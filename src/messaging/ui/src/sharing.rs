@@ -21,6 +21,8 @@ pub struct Sharing {
     pub is_open: bool,
     pub spot: TextEdit,
     pub position: TextEdit,
+    /// The update that we write, and what the Updates page shows.
+    pub posting: crate::updates::Posting,
 }
 
 impl Screen {

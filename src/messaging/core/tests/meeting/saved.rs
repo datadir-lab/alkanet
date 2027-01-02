@@ -95,8 +95,8 @@ fn contacts_from_before_people_had_to_agree_stay_contacts() {
             let added = match (place.key[0], place.chat) {
                 // An empty name, no keys, no check, no receipts that wait, no names with a time, no introductions,
                 // no answer that we wait for, how many messages we have seen, no labels, no wishes, no pictures,
-                // nothing about device lists, no calls and nothing that own devices share.
-                (3, Some(_)) => BEFORE_LISTS + LISTS + 1 + SHARED,
+                // nothing about device lists, no calls, nothing that own devices share and nothing about updates.
+                (3, Some(_)) => BEFORE_LISTS + LISTS + 1 + SHARED + 1,
                 // The end, the name, whether it is spoiled, and who introduced them.
                 (5, None) => 8 + 4 + "Eve".len() + 1 + 1,
                 _ => 0,
@@ -123,8 +123,8 @@ fn contacts_and_profiles_from_before_pictures_have_none() {
     ana.restart(|saved| {
         for (place, value) in saved {
             let added = match (place.key[0], place.chat) {
-                // The pictures, and nothing about device lists, calls or own devices, which came later.
-                (3, Some(_)) => PICTURES + LISTS + 1 + SHARED,
+                // The pictures, and nothing about device lists, calls, own devices or updates, which came later.
+                (3, Some(_)) => PICTURES + LISTS + 1 + SHARED + 1,
                 // The picture, no deleted chats and nothing that waits for own devices.
                 (1, None) => 8 + 4 + 8 + 8,
                 _ => 0,
@@ -151,7 +151,8 @@ fn contacts_saved_before_own_devices_shared_them_read_with_empty_versions() {
     ana.restart(|saved| {
         for (place, value) in saved {
             let added = match (place.key[0], place.chat) {
-                (3, Some(_)) => SHARED,
+                // And nothing about updates, which came later.
+                (3, Some(_)) => SHARED + 1,
                 (1, None) => 8 + 8,
                 _ => 0,
             };

@@ -241,9 +241,8 @@ impl<S: Sessions> Client<S> {
             | Body::Brief { .. }
             | Body::Once(_)
             | Body::Forwarded(_)
-            | Body::Between(_) => {
-                return;
-            }
+            | Body::Update(_)
+            | Body::Between(_) => return,
         };
         self.said(from, (event.id, event.at), (text, answers), moment);
     }

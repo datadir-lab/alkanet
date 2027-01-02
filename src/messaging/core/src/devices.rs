@@ -119,11 +119,11 @@ impl Contact {
         &mut self,
         (chat, device): (Identity, Identity),
         [id, of]: [EventId; 2],
-        envelope: Vec<u8>,
+        (envelope, after): (Vec<u8>, u64),
     ) -> Option<u64> {
         let mode: Mode = self.mode;
         let (outbox, _) = self.lane_mut(chat, device)?;
-        Some(push(outbox, mode, [id, of], envelope))
+        Some(push(outbox, mode, [id, of], (envelope, after)))
     }
 }
 
@@ -132,7 +132,7 @@ fn push(
     outbox: &mut Queue<Outgoing>,
     mode: Mode,
     [id, of]: [EventId; 2],
-    envelope: Vec<u8>,
+    (envelope, after): (Vec<u8>, u64),
 ) -> u64 {
     let last = outbox.iter().last();
     let number = last.map_or(0, |(sealed, _)| sealed.number + 1);
@@ -141,6 +141,7 @@ fn push(
         id,
         of,
         envelope,
+        after,
     };
     outbox.push(sealed, mode);
     number
@@ -217,6 +218,17 @@ impl<S: Sessions> Client<S> {
         ids: [EventId; 2],
         moment: &mut Moment<'_>,
     ) -> Result<(), CommandError> {
+        self.seal_held(device, event, (ids, 0), moment)
+    }
+
+    /// The same, but it is not sent before `after`, by our clock.
+    pub(crate) fn seal_held(
+        &mut self,
+        device: Identity,
+        event: &[u8],
+        (ids, after): ([EventId; 2], u64),
+        moment: &mut Moment<'_>,
+    ) -> Result<(), CommandError> {
         let destination = self.destination_of(device);
         let destination = destination.ok_or(CommandError::UnknownContact)?;
         self.unsaved.mark(Part::Session(device));
@@ -228,13 +240,13 @@ impl<S: Sessions> Client<S> {
         let envelope = envelope.encode()?;
         let me = self.me();
         let part = if let Some(peer) = self.own_devices.get_mut(&device) {
-            let number = push(&mut peer.outbox, self.mode, ids, envelope);
+            let number = push(&mut peer.outbox, self.mode, ids, (envelope, after));
             Part::PeerOutgoing(me, device, number)
         } else {
             let chat = self.chat_of(device).ok_or(CommandError::UnknownContact)?;
             let contact = self.contacts.get_mut(&chat);
             let contact = contact.ok_or(CommandError::UnknownContact)?;
-            let number = contact.queue_for((chat, device), ids, envelope);
+            let number = contact.queue_for((chat, device), ids, (envelope, after));
             outgoing_part((chat, device), number.ok_or(CommandError::UnknownContact)?)
         };
         self.unsaved.mark(part);

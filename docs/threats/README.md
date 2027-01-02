@@ -180,6 +180,13 @@ From [first contact in practice](../research/13-first-contact.md).
 | T168 | Open the chats with a copy of the disk and a copy of the keychain | The slot is tied to the key file and its passphrase, and needs the file and the entry together. A new passphrase or turning it off makes old copies useless for the current key file | Not solved: accepted, opt-in and warned (ADR-0070). Tests: `a_wrong_key_another_file_or_a_damaged_slot_open_nothing`, `a_slot_from_before_a_passphrase_change_opens_nothing` |
 | T169 | Make the app read the keychain after it locked | The keychain is read only when the app starts | Tested: `a_locked_app_never_reads_the_keychain` |
 | T166 | Open the chats with an old copy of the key file and a passphrase that was changed | Every chat gets a new key, and the chats move to a new database. Old blocks on the disk survive (ADR-0059) | Tested: `an_old_key_file_opens_nothing_after_a_new_passphrase`, `a_power_failure_during_a_change_keeps_everything_under_one_passphrase` |
+| T188 | Learn from an update who else got it | Each contact gets a copy of their own, with nothing about the others in it | Tested: `no_copy_says_who_else_got_it`, `an_update_reaches_the_chosen_and_nobody_else` |
+| T189 | Match the copies of one update by their IDs | Every copy, and every piece of its picture, has new IDs | Tested: `no_copy_says_who_else_got_it` |
+| T190 | Link the recipients of an update by when envelopes reach their mailboxes | Each copy leaves after its own random wait of 1 to 5 minutes | Not solved: a relay that watches for longer can still link mailboxes that often get envelopes in the same minutes. The wait (`copies_leave_at_their_own_random_times`) only makes it harder |
+| T191 | Keep an update longer with a false time of writing | It ends a day after it arrived at the latest | Tested: `it_ends_a_day_after_it_arrived_even_if_the_author_says_later` |
+| T192 | Send updates before being accepted | They are dropped, and such a contact cannot be chosen | Tested: `whoever_was_not_accepted_cannot_get_or_send_updates` |
+| T193 | Learn who looked at an update | Nothing is sent when it is shown. Only "delivered", if allowed, as for messages | Tested: `looking_at_an_update_sends_nothing`, `the_author_sees_how_many_got_it_and_never_who_looked` |
+| T194 | Keep an update by forwarding, answering or changing it | Each is refused, also when it arrives | Tested: `an_update_cannot_be_forwarded_answered_reacted_to_or_changed`, `a_forged_change_or_reaction_to_an_update_changes_nothing` |
 
 ## Starting from an invite
 

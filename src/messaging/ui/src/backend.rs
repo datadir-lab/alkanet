@@ -16,13 +16,14 @@ use crate::pictures::Album;
 use crate::public::Public;
 use crate::searching::Wanted;
 use crate::sound::Voice;
+use crate::updates::Updating;
 use alkanet_envelope_core::Address;
 use alkanet_messaging_core::{Compared, Names, Suggestion, Way};
 use alkanet_routes_core::Mode;
 
 /// The running client. Errors are sentences for people.
 pub trait Backend:
-    Album + Calling + Changing + Locking + Noting + Opening + Unlocking + Voice
+    Album + Calling + Changing + Locking + Noting + Opening + Unlocking + Updating + Voice
 {
     fn chats(&self) -> Vec<Chat>;
 

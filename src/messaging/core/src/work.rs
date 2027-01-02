@@ -269,7 +269,8 @@ impl<S: Sessions> Client<S> {
             };
             let relay = &destination.relay;
             let routes = leading_to(relay, routes);
-            let Some((message, mode)) = lane.outbox.next_allowed(&routes) else {
+            let ready = |sealed: &crate::contact::Outgoing| sealed.after == 0 || take(sealed.after);
+            let Some((message, mode)) = lane.outbox.next_ready(&routes, ready) else {
                 continue;
             };
             let job = Job::Message(lane.device, message.id);

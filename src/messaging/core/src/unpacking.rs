@@ -13,6 +13,7 @@ struct Wraps {
     life: Option<Life>,
     is_once: bool,
     is_forwarded: bool,
+    is_update: bool,
 }
 
 /// The format does not allow the same one twice, so this ends.
@@ -32,6 +33,10 @@ fn unwrap(mut body: Body) -> (Wraps, Body) {
                 wraps.is_forwarded = true;
                 *body
             }
+            Body::Update(body) => {
+                wraps.is_update = true;
+                *body
+            }
             body => return (wraps, body),
         };
     }
@@ -46,6 +51,9 @@ impl<S: Sessions> Client<S> {
         moment: &mut Moment<'_>,
     ) {
         let (wraps, body) = unwrap(event.body);
+        if wraps.is_update && !self.wants_update(from) {
+            return;
+        }
         // A part is never wrapped. A whole goes on as if it had arrived in one event.
         let Some(body) = self.joined(from, body, moment.now) else {
             return;
@@ -54,7 +62,11 @@ impl<S: Sessions> Client<S> {
             Body::Piece { of, .. } => *of,
             _ => event.id,
         };
+        let at = event.at;
         self.happened(address, from, Event { body, ..event }, moment);
+        if wraps.is_update {
+            self.limit_update(from, of, at, moment.now);
+        }
         if wraps.is_once {
             self.limit_to_once(from, of);
         }

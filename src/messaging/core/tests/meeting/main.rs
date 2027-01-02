@@ -35,6 +35,7 @@ mod strangers;
 mod syncing;
 mod takedown;
 mod telling;
+mod updates;
 
 use crate::people::*;
 use crate::plain::Counter;

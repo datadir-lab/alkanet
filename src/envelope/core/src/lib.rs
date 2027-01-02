@@ -27,6 +27,7 @@ mod pieces;
 mod place;
 mod portrait;
 mod syncing;
+mod update;
 
 pub use about::{About, MAX_REACTION};
 pub use account_parts::{

@@ -57,6 +57,10 @@ pub enum CommandError {
     NotPossible,
     /// Something is wrong with the account of this contact, see [`Standing::Blocked`].
     Blocked,
+    /// Nobody is chosen to get updates, see [`Client::choose`].
+    NobodyChosen,
+    /// More than [`crate::MAX_CHOSEN`] people.
+    TooMany,
     /// Our account changed so often that its card does not fit on a public address.
     TooManyChanges,
     Encryption(CryptoError),

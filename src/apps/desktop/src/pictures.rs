@@ -185,6 +185,18 @@ pub(crate) fn for_screen(pixels: &Pixels) -> rune::Pixels {
     rune::Pixels::from_rgba(pixels.width(), pixels.height(), rgba.collect())
 }
 
+impl Running {
+    /// The chosen picture, once it is ready and without what it said about its origin.
+    pub(crate) fn chosen_bytes(&self) -> Option<Vec<u8>> {
+        let kept = open(&self.pictures.shelf);
+        let chosen = kept
+            .chosen
+            .as_ref()
+            .filter(|chosen| !chosen.encoded.is_empty());
+        chosen.map(|chosen| chosen.encoded.clone())
+    }
+}
+
 impl Album for Running {
     fn look(&self, chat: ChatId, message: &Message, size: Size) -> Look {
         let key = (chat, message.id.0, size);

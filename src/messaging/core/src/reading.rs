@@ -23,6 +23,7 @@ impl Contact {
     fn is_unread(&self, message: &Message) -> bool {
         message.state == State::Received
             && message.notes.ends_at != 1
+            && message.notes.update.is_none()
             && !self.shared.read_ids.contains(&message.id)
     }
 

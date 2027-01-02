@@ -14,10 +14,11 @@ use crate::lists::{Following, Line};
 use crate::noted::Notes;
 use crate::portraits::Given;
 use crate::receipts::Receipts;
+use crate::records;
 use crate::syncing::Shared;
 use crate::who::{Standing, Who};
 use alkanet_crypto_core::{Identity, PublicKey};
-use alkanet_envelope_core::{Address, EventId};
+use alkanet_envelope_core::{Address, EventId, FormatError, Reader, Writer};
 use alkanet_routes_core::{Mode, Queue};
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;
@@ -66,6 +67,17 @@ pub struct Outgoing {
     /// The message that this is a part of. Its own ID if it is all of it.
     pub of: EventId,
     pub envelope: Vec<u8>,
+    /// Not sent before this time, by our clock. 0 if at once.
+    pub after: u64,
+}
+
+/// What we chose about the updates of one contact (ADR-0066).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct UpdateChoice {
+    /// They get our updates.
+    pub chosen: bool,
+    /// We do not want their updates.
+    pub hidden: bool,
 }
 
 #[derive(Debug)]
@@ -117,6 +129,8 @@ pub struct Contact {
     pub(crate) outbox: Queue<Outgoing>,
     pub(crate) seen: BTreeSet<EventId>,
     pub(crate) next_try: u64,
+    /// What we chose about updates with them. Nobody is told.
+    pub updates: UpdateChoice,
     /// The other devices of this contact, by identity. See `devices.rs`.
     pub(crate) peers: BTreeMap<Identity, Peer>,
     /// When we met them, by the clock of the device that met them. 0 if saved before we kept it.
@@ -158,6 +172,7 @@ impl Contact {
             outbox: Queue::default(),
             seen: BTreeSet::new(),
             next_try: 0,
+            updates: UpdateChoice::default(),
             peers: BTreeMap::new(),
             met: 0,
             shared: Shared::default(),
@@ -219,5 +234,40 @@ impl Contact {
         }
         self.messages.push(message);
         self.messages.len() as u64 - 1
+    }
+}
+
+impl Outgoing {
+    pub(crate) fn write(&self, mode: Mode) -> Writer {
+        records::write()
+            .byte(records::mode_number(mode))
+            .fixed(&self.id.0)
+            .sized(&self.envelope)
+            .fixed(&self.of.0)
+            .number(self.after)
+    }
+
+    pub(crate) fn read(number: u64, value: &mut Reader<'_>) -> Result<(Self, Mode), FormatError> {
+        let mode = records::read_mode(value)?;
+        let id = EventId(value.fixed()?);
+        let envelope = value.sized()?.to_vec();
+        // Before there were pictures, every event stood for itself.
+        let of = if value.is_empty() {
+            id
+        } else {
+            EventId(value.fixed()?)
+        };
+        // Before updates, every event left at once.
+        let after = if value.is_empty() { 0 } else { value.number()? };
+        Ok((
+            Self {
+                number,
+                id,
+                of,
+                envelope,
+                after,
+            },
+            mode,
+        ))
     }
 }

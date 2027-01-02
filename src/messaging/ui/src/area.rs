@@ -9,7 +9,7 @@ use crate::parts::{note, problem};
 use crate::screen::{Panel, Screen};
 use crate::{
     about, changing, chat, checking, forms, forwarding, introducing, invites, new_chat, opening,
-    pictures, practising, public, sharing, telling, tr,
+    pictures, posting, practising, public, sharing, telling, tr,
 };
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::Standing;
@@ -28,6 +28,7 @@ pub fn view(screen: &Screen, width: f32, theme: &Theme) -> El {
             new_chat::view(body, screen, theme)
         }
         (Panel::Away, _) => body.child(note(tr!("sort.away"), theme).key("away")),
+        (Panel::Updates | Panel::Audience, _) => posting::page(body, screen, theme),
         (Panel::Invite, _) => invites::invite(body, screen, theme),
         (Panel::NewInvite(invite), _) => invites::new_invite(body, invite, theme),
         (Panel::Me, _) => telling::me(body, screen, theme),
@@ -117,6 +118,8 @@ impl Panel {
                 | Self::Public
                 | Self::Replace
                 | Self::GiveUp
+                | Self::Updates
+                | Self::Audience
                 | Self::Practice(_)
         )
     }
@@ -130,6 +133,7 @@ impl Panel {
             Self::HowToCheck | Self::Introduce | Self::Delete | Self::Direct => Self::About,
             Self::Check(_) | Self::Different(_) => Self::HowToCheck,
             Self::IntroduceTo(_) => Self::Introduce,
+            Self::Audience => Self::Updates,
             Self::Practice(practice) => practice.origin(),
             _ => Self::Chat,
         }

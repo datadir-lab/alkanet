@@ -29,7 +29,8 @@ impl Message {
     pub fn is_forwardable(&self) -> bool {
         let is_whole = self.attachment.as_ref().is_none_or(Attachment::is_whole);
         let may_stay = self.is_ours() || self.notes.ends_at == 0;
-        is_whole && may_stay && !self.notes.is_gone && !self.notes.is_once
+        let is_plain = !self.notes.is_once && self.notes.update.is_none();
+        is_whole && may_stay && !self.notes.is_gone && is_plain
     }
 
     #[must_use]

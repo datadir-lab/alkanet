@@ -78,7 +78,7 @@ fn attached(text: &str) -> Option<Attachment> {
     Attachment::whole(media, b"pretended")
 }
 
-fn message((chat, index): (u8, u8), age: u64, (text, state): &(&str, State)) -> Message {
+pub fn message((chat, index): (u8, u8), age: u64, (text, state): &(&str, State)) -> Message {
     Message {
         id: EventId([index; 16]),
         at: (NOW - age) * 60_000,
@@ -100,6 +100,7 @@ pub struct Pretended {
     pub face_choice: Option<FaceChoice>,
     pub recording: Option<Draft>,
     pub playing: Option<Playing>,
+    pub stage: crate::pretended_updates::Stage,
     pub change: Option<Change>,
     /// Calls with Ana, and her call.
     pub calls: crate::pretended_calls::Calls,

@@ -49,6 +49,7 @@ The rules themselves, by topic, are in the guides beside this file; `AGENTS.md` 
 | Only authors change or delete their messages, and a reaction is no text | ADR-0043 | `tests/architecture/tests/notes.rs` |
 | Nobody is told how we search and sort our chats | ADR-0044 | `tests/architecture/tests/order.rs` |
 | Nobody can make the messages of another person stay longer | ADR-0045 | `tests/architecture/tests/fading.rs` |
+| Updates go to each chosen contact alone, and stay one day | ADR-0066 | `tests/architecture/tests/updates.rs` |
 | What opens once is erased before it is shown | ADR-0046 | `tests/architecture/tests/once.rs` |
 | Forwarding does not say from whom | ADR-0047 | `tests/architecture/tests/forwarding.rs` |
 | No map is asked about a place, and contacts are asked before they are shared | ADR-0048 | `tests/architecture/tests/sharing.rs` |
