@@ -49,6 +49,7 @@ mod unpacking;
 mod waking;
 mod who;
 mod work;
+mod written;
 
 pub use attachments::{Attachment, MAX_ATTACHMENT};
 pub use checking::{Check, Compared, SCAN_MARKER, Way, judge, scan_text};

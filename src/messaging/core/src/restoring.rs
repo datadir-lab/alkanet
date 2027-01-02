@@ -17,7 +17,7 @@ use crate::searching::Search;
 use crate::who::{NOBODY, Who};
 use alkanet_crypto_core::{CryptoError, Identity, Moment, PublicKey, Sessions};
 use alkanet_envelope_core::{Address, EventId, FormatError, Reader, Writer};
-use alkanet_identity_core::{Own, SavedAccount};
+use alkanet_identity_core::{Own, Phrase, SavedAccount};
 use alkanet_relays_core::Secret;
 use alkanet_routes_core::Mode;
 use alloc::vec::Vec;
@@ -59,7 +59,11 @@ impl<S: Sessions> Client<S> {
                 [get(Part::Account)?, get(Part::Recovery)?],
                 &sessions,
             )?,
-            None => Own::create(&sessions, moment.again()),
+            None => Own::create(
+                Phrase::create(&mut *moment.random, &sessions),
+                &sessions,
+                moment.again(),
+            ),
         };
         let mut client = Self::with(sessions, own, profile, mode);
         Device::put(device, &mut client);
@@ -78,6 +82,7 @@ impl<S: Sessions> Client<S> {
             Some(_) => client.saved(),
             None => client.show_new_account(&mut moment)?,
         }
+        client.move_to_phrase(&mut moment);
         client.renew(&mut moment);
         Ok(Some(client))
     }
@@ -149,15 +154,16 @@ fn own<S: Sessions>(
     [rest, recovery]: [&Vec<u8>; 2],
     sessions: &S,
 ) -> Result<Own<S::Key>, Damaged> {
-    let (mut rest, mut recovery) = (records::read(rest)?, records::read(recovery)?);
+    let mut rest = records::read(rest)?;
+    let (recovery, phrase) = crate::written::read(records::read(recovery)?)?;
     let saved = SavedAccount {
         main: rest.sized()?,
         proof: rest.sized()?,
-        recovery: recovery.sized()?,
+        recovery,
+        phrase,
     };
     rest.end()?;
-    recovery.end()?;
-    let own = Own::restore(&saved, sessions.identity())?;
+    let own = Own::restore(&saved, sessions.identity(), sessions)?;
     if own.id() == account {
         Ok(own)
     } else {

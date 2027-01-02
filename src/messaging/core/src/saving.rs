@@ -209,7 +209,7 @@ impl<S: Sessions> Client<S> {
                 let own = self.own.save();
                 Some(records::write().sized(&own.main).sized(&own.proof))
             }
-            Part::Recovery => Some(records::write().sized(&self.own.save().recovery)),
+            Part::Recovery => Some(crate::written::write(&self.own.save())),
             Part::Contact(_) => contact.map(Contact::write),
             Part::Session(chat) => match self.sessions.save_session(chat) {
                 Ok(session) => Some(records::write().sized(&session)),

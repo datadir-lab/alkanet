@@ -49,7 +49,7 @@ fn restore(saved: &SavedAccount<Vec<u8>>) -> Own<Key> {
         main: &saved.main[..],
         proof: &saved.proof[..],
     };
-    Own::restore(&saved, PHONE.identity(), &Checker).unwrap()
+    Own::restore(&saved, PHONE.identity(), &Checker).expect("it was saved")
 }
 
 #[test]
@@ -73,7 +73,7 @@ fn right_words_delete_the_phrase_and_the_recovery_key() {
     assert!(own.ask(&mut source(4)).is_none());
     let saved = own.save();
     assert!(saved.recovery.is_empty() && saved.phrase.is_empty());
-    assert!(!saved.main.is_empty());
+    assert_ne!(saved.main.len(), 0, "the main key stays");
     let restored = restore(&saved);
     assert!(restored.is_main() && restored.pending().is_none());
     assert_eq!(restored.proof(), own.proof());
@@ -129,7 +129,9 @@ fn the_positions_are_different_and_random() {
         let asked = own.ask(&mut source(seed + 1_000)).unwrap();
         assert!(asked.iter().all(|position| (1..=12).contains(position)));
         assert!(asked[0] != asked[1] && asked[1] != asked[2] && asked[0] != asked[2]);
-        asked.iter().for_each(|position| seen[*position] += 1);
+        for position in asked {
+            seen[position] += 1;
+        }
     }
     // Each position is expected 150 times.
     assert!(
@@ -181,6 +183,17 @@ fn an_old_account_moves_to_a_phrase_in_a_new_term() {
     let news = ben.learn(own.proof().clone(), NOW + 1, &Checker).unwrap();
     assert!(news.phrase_replaced && !news.main_replaced);
     assert!(news.added.is_empty() && news.removed.is_empty());
+}
+
+#[test]
+fn a_moved_account_saves_only_its_phrase_and_moves_once() {
+    let mut own = old_account();
+    let phrase = Phrase::create(&mut source(11), &Checker);
+    let moment = Moment {
+        now: NOW + 1,
+        random: &mut source(12),
+    };
+    assert!(own.migrate(phrase, moment));
     let saved = own.save();
     assert!(saved.recovery.is_empty() && saved.phrase.len() == 16);
     assert_eq!(restore(&saved).proof(), own.proof());
@@ -239,6 +252,6 @@ fn old_account_with_laptop() -> Own<Key> {
         },
         &Checker,
     )
-    .unwrap();
-    Own::member(own.proof().clone(), LAPTOP.identity()).unwrap()
+    .expect("the laptop joined");
+    Own::member(own.proof().clone(), LAPTOP.identity()).expect("the laptop is listed")
 }

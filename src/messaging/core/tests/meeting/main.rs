@@ -29,6 +29,7 @@ mod saved;
 mod strangers;
 mod takedown;
 mod telling;
+mod written;
 
 use crate::people::*;
 use crate::plain::Counter;

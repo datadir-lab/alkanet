@@ -5,8 +5,8 @@
 //! if Curve25519 was broken. Only account keys cannot be pretended.
 
 use alkanet_crypto_core::{
-    AccountKey, AnswerKey, CryptoError, Identity, IdentitySigner, Moment, PublicKey, Random,
-    RelayKey, RequestSealer, Sessions, Signer, Verifier,
+    AccountKey, AnswerKey, CryptoError, Identity, IdentitySigner, Moment, PHRASE_SECRET,
+    PhraseCheck, PhraseKey, PublicKey, Random, RelayKey, RequestSealer, Sessions, Signer, Verifier,
 };
 
 /// Counts up, so that every key, address and event ID differs.
@@ -48,6 +48,16 @@ impl AccountKey for Key {
 
     fn restore(saved: &[u8]) -> Result<Self, CryptoError> {
         saved.try_into().map(Self).map_err(|_| CryptoError::Invalid)
+    }
+}
+
+/// The first 8 bytes of the phrase, marked so that a phrase key never equals a random one.
+impl PhraseKey for Key {
+    fn from_phrase(secret: &[u8; PHRASE_SECRET]) -> Self {
+        let mut bytes = [0; 8];
+        bytes.copy_from_slice(&secret[..8]);
+        bytes[0] ^= 0x80;
+        Self(bytes)
     }
 }
 
@@ -107,6 +117,16 @@ pub fn request(sealed: &[u8]) -> alkanet_relays_core::Request {
 /// What a relay answers to this request.
 pub fn answer(sealed: &[u8], response: &alkanet_relays_core::Response) -> Vec<u8> {
     [&sealed[..32], &response.encode()].concat()
+}
+
+/// A stand-in for SHA-256: any change to the bytes changes it.
+impl PhraseCheck for Plain {
+    fn check(&self, secret: &[u8; PHRASE_SECRET]) -> u32 {
+        let mixed = secret.iter().fold(0x811c_9dc5_u32, |hash, byte| {
+            (hash ^ u32::from(*byte)).wrapping_mul(0x0100_0193)
+        });
+        mixed >> 5
+    }
 }
 
 impl Sessions for Plain {

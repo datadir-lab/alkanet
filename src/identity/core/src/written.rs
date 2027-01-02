@@ -104,6 +104,9 @@ impl<K: PhraseKey> Own<K> {
     /// key, with the same main key, and the list again for that term. The account and its safety code stay the
     /// same. Returns whether it did; only a main device with a random recovery key does.
     pub fn migrate(&mut self, phrase: Phrase, moment: Moment<'_>) -> bool {
+        let Some((term, number)) = self.next_term() else {
+            return false;
+        };
         let id = self.id().clone();
         let Role::Main {
             recovery: Recovery::Random(old),
@@ -113,15 +116,6 @@ impl<K: PhraseKey> Own<K> {
             return false;
         };
         let Moment { now, random } = moment;
-        let (Some(last), Some(number)) = (
-            self.proof.terms.last(),
-            self.proof.list.issue.number.checked_add(1),
-        ) else {
-            return false;
-        };
-        let Some(term) = last.number.checked_add(1) else {
-            return false;
-        };
         let key: K = phrase.key();
         let named = Named {
             recovery: key.public(),
@@ -134,9 +128,8 @@ impl<K: PhraseKey> Own<K> {
             at: now,
         };
         let devices = self.proof.list.devices.clone();
-        let list = DeviceList::sign(&id, issue, devices, main, random);
+        self.proof.list = DeviceList::sign(&id, issue, devices, main, random);
         self.proof.terms.push(signed);
-        self.proof.list = list;
         if let Role::Main { recovery, .. } = &mut self.role {
             *recovery = Recovery::Phrase {
                 phrase,
@@ -145,6 +138,12 @@ impl<K: PhraseKey> Own<K> {
             };
         }
         true
+    }
+
+    /// The numbers of the next term and of its first list.
+    fn next_term(&self) -> Option<(u64, u64)> {
+        let term = self.proof.terms.last()?.number.checked_add(1)?;
+        Some((term, self.proof.list.issue.number.checked_add(1)?))
     }
 }
 
