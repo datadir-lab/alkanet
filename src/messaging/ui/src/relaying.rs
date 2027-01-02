@@ -91,7 +91,7 @@ pub fn summary(screen: &Screen, theme: &Theme) -> El {
     };
     let change = quiet_button("change-relay", tr!("relay.change"), theme);
     let mut part = section(tr!("relay.title"), theme)
-        .child(note(tr!("relay.now", relay = backend.relay()), theme).key("our-relay"));
+        .child(note(tr!("relay.now", relay = shown(&backend.relay())), theme).key("our-relay"));
     if let Some(moving) = backend.moving() {
         let all = moving.moved + moving.waiting.len();
         let line = tr!("relay.moving", moved = moving.moved, all = all);
@@ -152,9 +152,14 @@ fn reach(screen: &Screen) -> Option<&'static str> {
     }
 }
 
+/// A relay as people read it: its addresses, without the long key after `#`.
+fn shown(relay: &str) -> &str {
+    relay.split('#').next().unwrap_or(relay)
+}
+
 /// The question whether to move, with what every contact learns.
 pub fn confirm(area: El, screen: &Screen, theme: &Theme) -> El {
-    let relay = screen.relay.text.trim();
+    let relay = shown(screen.relay.text.trim());
     let confirm = button("move-relay", tr!("relay.move")).on_press(Screen::move_relay);
     area.child(heading(tr!("relay.confirm.title"), theme))
         .child(note(tr!("relay.confirm.to", relay = relay), theme))

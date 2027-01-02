@@ -33,7 +33,8 @@ impl Relaying for Pretended {
 
     fn moving(&self) -> Option<Moving> {
         let chats = self.chats();
-        let waiting = chats.iter().rev().take(2).map(|chat| chat.name.clone());
+        let named = chats.iter().filter(|chat| !chat.name.is_empty());
+        let waiting = named.skip(2).take(2).map(|chat| chat.name.clone());
         (STAGE.get() == Stage::Moving).then(|| Moving {
             moved: 3,
             waiting: waiting.collect(),
