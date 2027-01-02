@@ -87,6 +87,7 @@ pub struct Screen {
     pub found: Option<EventId>,
     /// Whether there are saved chats to unlock.
     pub locked: bool,
+    pub starting: crate::joining::Starting,
     pub habits: Habits,
     /// When someone used the app the last time, in seconds since 1970.
     pub used_at: u64,
@@ -103,61 +104,6 @@ pub struct Screen {
 }
 
 impl Screen {
-    /// `locked` says whether there are saved chats that need their passphrase. `shortest` is the fewest characters of a new one.
-    #[must_use]
-    pub fn new(connect: Connect, locked: bool, shortest: usize) -> Self {
-        Self {
-            name: TextEdit::default(),
-            relay: TextEdit::default(),
-            passphrase: SecretInput::empty().single_line(),
-            repeated: SecretInput::empty().single_line(),
-            current: SecretInput::empty().single_line(),
-            change: None,
-            draft: TextEdit::default(),
-            guest_name: TextEdit::default(),
-            contact_name: TextEdit::default(),
-            own_name: TextEdit::default(),
-            first_name: TextEdit::default(),
-            second_name: TextEdit::default(),
-            public_name: TextEdit::default(),
-            public: None,
-            taking_down: 0,
-            wanted: Vec::new(),
-            invite: TextEdit::default(),
-            invites: Vec::new(),
-            code: TextEdit::default(),
-            practice_code: TextEdit::default(),
-            own_code: crate::scan_code::OwnCode::default(),
-            revealed: None,
-            panel: Panel::Chat,
-            problem: None,
-            tried: false,
-            refused: None,
-            tip: None,
-            unsaved: None,
-            tor_missing: false,
-            looks: 0,
-            recording: None,
-            playing: None,
-            marked: None,
-            purpose: None,
-            once: Once::default(),
-            sharing: Sharing::default(),
-            finding: Finding::default(),
-            found: None,
-            locked,
-            habits: Habits::default(),
-            used_at: 0,
-            me: String::new(),
-            chats: Vec::new(),
-            open: None,
-            shortest,
-            seen: crate::narrow::Seen::default(),
-            connect,
-            backend: None,
-        }
-    }
-
     #[must_use]
     pub fn is_connected(&self) -> bool {
         self.backend.is_some()

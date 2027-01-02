@@ -172,8 +172,20 @@ pub trait Backend:
 /// matters.
 pub struct Start<'a> {
     pub name: &'a str,
+    /// Empty when the account starts from an invite.
     pub relay: &'a str,
     pub passphrase: &'a str,
+    /// An invite or a public address. The new account then uses its relay and asks its author at once. See
+    /// ADR-0067.
+    pub invite: Option<Joining<'a>>,
+}
+
+/// An invite or a public address that a new account starts from.
+#[derive(Clone, Copy, Debug)]
+pub struct Joining<'a> {
+    pub invite: &'a str,
+    /// What we call its author.
+    pub inviter: &'a str,
 }
 
 /// Why the chats were not opened, as a sentence for people.
@@ -181,6 +193,8 @@ pub struct Start<'a> {
 pub enum Refusal {
     /// Another passphrase could work.
     Passphrase(String),
+    /// The invite or address does not work, and nothing was created.
+    Invite(String),
     Other(String),
 }
 

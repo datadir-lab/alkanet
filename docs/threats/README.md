@@ -188,6 +188,16 @@ From [first contact in practice](../research/13-first-contact.md).
 | T193 | Learn who looked at an update | Nothing is sent when it is shown. Only "delivered", if allowed, as for messages | Tested: `looking_at_an_update_sends_nothing`, `the_author_sees_how_many_got_it_and_never_who_looked` |
 | T194 | Keep an update by forwarding, answering or changing it | Each is refused, also when it arrives | Tested: `an_update_cannot_be_forwarded_answered_reacted_to_or_changed`, `a_forged_change_or_reaction_to_an_update_changes_nothing` |
 
+## Starting from an invite
+
+| ID | Attack | Defence | State |
+|---|---|---|---|
+| T200 | Collect the IP addresses of newcomers at a relay that invites pass on | Before the account exists, a note says whose relay it is, and that it sees the IP address unless it has an onion address. An onion relay means Tor | Tested: `a_newcomer_starts_from_an_invite_without_a_relay` |
+| T201 | Become the one relay of a whole circle of friends, to watch or block it | No relay is built in, and typing another relay stays one press away. Changing the relay later is not possible yet | Planned: #116 |
+| T202 | Compare at one shared relay when both sides of a chat drop off and fetch | Sealed twice and separate mailboxes (T63). Times are not hidden yet (T75) | Planned: #113 |
+| T203 | Leave a half-made account behind with a damaged or expired invite | The invite is tried before anything is saved | Tested: `a_damaged_or_expired_invite_creates_no_account` |
+| T204 | Send someone an invite to a relay that the attacker runs | The note names whose relay it is. The relay learns addresses and times, never content | Not solved: whoever we trust with an invite also chooses our first relay |
+
 ## Groups
 
 Rules tested here means the exam in `tests/groups`, on the model of `docs/specs/2026-12-31-group-membership-rules.md`. The
