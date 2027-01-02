@@ -6,12 +6,13 @@
 use crate::attachments::Attachment;
 use crate::chains::Chains;
 use crate::checking::Check;
-use crate::client::{Client, Profile};
+use crate::client::Client;
 use crate::contact::{Contact, Destination, Message, Outgoing, State};
 use crate::listing::Listing;
 use crate::mailbox::{Mailbox, Offer};
 use crate::noted::Notes;
 use crate::profile::Device;
+use crate::profile::Profile;
 use crate::receipts::Receipts;
 use crate::records::{self, Part, Records};
 use crate::searching::Search;

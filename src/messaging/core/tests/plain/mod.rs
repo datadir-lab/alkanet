@@ -31,6 +31,32 @@ impl Random for Counter {
     }
 }
 
+/// How long a signature of an account key is with both methods (ADR-0024).
+const SIGNATURE: usize = 5_357;
+
+thread_local! {
+    static REAL_SIZES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// From now on in this test, account keys sign as long as real ones, so that accounts are as large as real ones.
+#[allow(
+    dead_code,
+    reason = "only some test programs need accounts of real size"
+)]
+pub fn real_sizes() {
+    REAL_SIZES.with(|real| real.set(true));
+}
+
+/// What an account key signs: the key and the statement, filled up to the length of a real signature if asked.
+fn signature(by: &[u8], statement: &[u8]) -> Vec<u8> {
+    let mut signature = [by, statement].concat();
+    if REAL_SIZES.with(std::cell::Cell::get) {
+        let length = signature.len().max(SIGNATURE);
+        signature.resize(length, 0);
+    }
+    signature
+}
+
 /// An account key whose signature repeats the statement.
 pub struct Key([u8; 8]);
 
@@ -40,7 +66,7 @@ impl Signer for Key {
     }
 
     fn sign(&self, statement: &[u8], _: &mut dyn Random) -> Vec<u8> {
-        [&self.0, statement].concat()
+        signature(&self.0, statement)
     }
 }
 
@@ -117,8 +143,8 @@ impl Hasher for Plain {
 }
 
 impl Verifier for Plain {
-    fn is_signed(&self, by: &PublicKey, statement: &[u8], signature: &[u8]) -> bool {
-        signature == [&by.0, statement].concat()
+    fn is_signed(&self, by: &PublicKey, statement: &[u8], signed: &[u8]) -> bool {
+        signed == signature(&by.0, statement)
     }
 
     fn is_signed_by_identity(&self, by: Identity, statement: &[u8], signature: &[u8]) -> bool {
