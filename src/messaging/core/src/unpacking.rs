@@ -54,6 +54,10 @@ impl<S: Sessions> Client<S> {
         if wraps.is_update && !self.wants_update(from) {
             return;
         }
+        // A part is never wrapped. A whole goes on as if it had arrived in one event.
+        let Some(body) = self.joined(from, body, moment.now) else {
+            return;
+        };
         let of = match &body {
             Body::Piece { of, .. } => *of,
             _ => event.id,

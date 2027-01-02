@@ -101,8 +101,8 @@ fn an_older_version_sees_an_update_as_unknown_with_nothing_to_show() {
     let encoded = event(update(Body::Text("hi".to_owned()))).encode().unwrap();
     let start = 4 + 1 + 16 + 8;
     let mut older = encoded;
-    // What an older version knows: kind 28 stands for any kind it has never heard of.
-    older[start] = 28;
+    // What an older version knows: kind 29 stands for any kind it has never heard of.
+    older[start] = 29;
     let body = Event::decode(&older).unwrap().body;
     assert_eq!(
         body,

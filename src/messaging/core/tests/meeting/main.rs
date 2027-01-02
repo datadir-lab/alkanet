@@ -19,6 +19,7 @@ mod lists;
 mod memory;
 mod notes;
 mod once;
+mod parts;
 mod people;
 #[path = "../plain/mod.rs"]
 mod plain;

@@ -17,7 +17,7 @@ use std::sync::Mutex;
 
 const AUTHORITIES: usize = 3;
 const RELAYS: usize = 6;
-const SERVICES: usize = 6;
+const SERVICES: usize = 7;
 const READY: &str = "Bootstrapped 100%";
 
 /// Stops everything when it is dropped. If this process is killed instead, each Tor notices it and stops itself.

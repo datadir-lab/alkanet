@@ -4,24 +4,22 @@
 //! What was said or done. Only members of a chat see events.
 
 use crate::about::About;
+use crate::account_parts::{self, AccountPart};
 use crate::bytes::{FormatError, Reader, Writer, utf8};
-use crate::call;
 use crate::chain::Chain;
 use crate::devices::{self, Between};
 use crate::envelope::Address;
 use crate::life::{self, Life};
 use crate::lists::{self, Lists};
 use crate::pieces::{check_piece, read_piece};
-use crate::{forwarded, newer, once, padding, portrait, update};
-use alloc::boxed::Box;
-use alloc::string::String;
-use alloc::vec::Vec;
+use crate::{call, forwarded, newer, once, padding, portrait, update};
+use alloc::{boxed::Box, string::String, vec::Vec};
 
 pub const TEXT: u8 = 1;
 const DELIVERED: u8 = 2;
 /// 3 was a first message without an account.
-const HELLO: u8 = 4;
-const ACCOUNT: u8 = 5;
+pub const HELLO: u8 = 4;
+pub const ACCOUNT: u8 = 5;
 const NAME: u8 = 6;
 const SUGGEST: u8 = 7;
 const AGREE: u8 = 8;
@@ -135,6 +133,8 @@ pub enum Body {
     Update(Box<Self>),
     /// Between the devices of accounts with more than one device.
     Between(Box<Between>),
+    /// A part of a hello or an account too large for one event.
+    AccountPart(AccountPart),
     /// From a newer version. The sender wrote the fallback text for this case.
     Unknown {
         fallback: String,
@@ -227,6 +227,7 @@ pub fn content(body: &Body) -> Result<(u8, Vec<u8>), FormatError> {
         Body::Portrait(picture) => portrait::write(picture)?,
         Body::Update(body) => update::write(body)?,
         Body::Between(between) => devices::write(between)?,
+        Body::AccountPart(part) => account_parts::write(part)?,
         Body::Unknown { .. } => return Err(FormatError::Invalid),
     })
 }
