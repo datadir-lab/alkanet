@@ -11,8 +11,6 @@ use core::fmt;
 /// Bytes of one frame of a call: a counter, 20 ms of sound and a tag. Every frame has this size.
 pub const CALL_FRAME: usize = 188;
 /// How long a token waits for the other side, in milliseconds: as long as a call may ring.
-/// In milliseconds. Frames are counted over this long, so that a second of Tor holding them back does not end a call.
-pub const PACE_WINDOW: u64 = 5_000;
 pub const MEET_WAIT: u64 = 300_000;
 
 /// Lets two connections meet once. The caller chose it at random and sent it inside the chat.
@@ -32,9 +30,13 @@ pub struct CallLimits {
     pub calls: usize,
     /// The longest call in milliseconds.
     pub longest: u64,
-    /// Frames that one side may send in a second, on average over [`PACE_WINDOW`]. The pace is 50; the rest allows
-    /// for Tor, which can hold frames back and deliver them together.
+    /// Frames that one side may send in a second on average. The pace is 50; the rest allows for Tor, which can
+    /// hold frames back and deliver them together. Each side has a bucket that fills at this rate, holds at most
+    /// [`burst_frames`](Self::burst_frames), and starts full when the call meets; each frame takes one.
     pub frames_per_second: u32,
+    /// The most frames one side may send at once: 10 seconds at [`frames_per_second`](Self::frames_per_second), so
+    /// that a few seconds of Tor holding frames back do not end a call, and a quiet side cannot save up more.
+    pub burst_frames: u32,
 }
 
 impl Default for CallLimits {
@@ -43,6 +45,7 @@ impl Default for CallLimits {
             calls: 200,
             longest: 4 * 3_600_000,
             frames_per_second: 75,
+            burst_frames: 750,
         }
     }
 }
@@ -71,8 +74,40 @@ pub enum Joined {
 #[derive(Debug)]
 struct Call {
     since: u64,
-    /// Since when each leg counts frames, and how many.
-    counts: [(u64, u32); 2],
+    /// The pace bucket of each leg.
+    buckets: [Bucket; 2],
+}
+
+/// Frames that one leg may still send, in thousandths of a frame, so that every millisecond adds its share.
+#[derive(Clone, Copy, Debug)]
+struct Bucket {
+    level: u64,
+    /// The newest time seen. A clock that steps back adds nothing.
+    at: u64,
+}
+
+impl Bucket {
+    fn full(limits: CallLimits, now: u64) -> Self {
+        Self {
+            level: u64::from(limits.burst_frames) * 1_000,
+            at: now,
+        }
+    }
+
+    /// Takes one frame at `now`, if there is one.
+    fn take(&mut self, limits: CallLimits, now: u64) -> bool {
+        let added = now
+            .saturating_sub(self.at)
+            .saturating_mul(u64::from(limits.frames_per_second));
+        let most = u64::from(limits.burst_frames) * 1_000;
+        self.level = self.level.saturating_add(added).min(most);
+        self.at = self.at.max(now);
+        let taken = self.level >= 1_000;
+        if taken {
+            self.level -= 1_000;
+        }
+        taken
+    }
 }
 
 /// The calls of a relay. Only in memory: nothing about them is written or logged.
@@ -105,8 +140,14 @@ impl Meetings {
         if let Some((meeting, _)) = self.waiting.remove(&token) {
             let forget_at = now + self.limits.longest;
             self.used.insert(token, forget_at);
-            let counts = [(now, 0); 2];
-            self.running.insert(meeting, Call { since: now, counts });
+            let buckets = [Bucket::full(self.limits, now); 2];
+            self.running.insert(
+                meeting,
+                Call {
+                    since: now,
+                    buckets,
+                },
+            );
             return Joined::Met { meeting };
         }
         if self.waiting.len() + self.running.len() >= self.limits.calls {
@@ -131,13 +172,8 @@ impl Meetings {
         if now.saturating_sub(call.since) >= limits.longest {
             return Err(Refusal::Expired);
         }
-        let (since, count) = &mut call.counts[usize::from(leg == Leg::Second)];
-        if now.saturating_sub(*since) >= PACE_WINDOW {
-            (*since, *count) = (now, 0);
-        }
-        *count += 1;
-        let seconds = u32::try_from(PACE_WINDOW / 1_000).unwrap_or(u32::MAX);
-        (*count <= limits.frames_per_second.saturating_mul(seconds))
+        call.buckets[usize::from(leg == Leg::Second)]
+            .take(limits, now)
             .then_some(())
             .ok_or(Refusal::Full)
     }

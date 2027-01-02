@@ -2,8 +2,8 @@
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
 //! Enforces ADR-0069 with the real Tor: both sides of a call reach the relay at its onion address, each on its own
-//! lane, and frames of one size cross it. A measurement: it runs only with `--ignored`, and prints how long a frame
-//! takes from one side to the other.
+//! lane, and frames of one size cross it at the pace the relay allows. It also prints how long a frame takes from one
+//! side to the other.
 
 use alkanet_crypto_core::{RelayKey, RequestSealer};
 use alkanet_crypto_signal::{Requests, SystemRandom};
@@ -41,7 +41,14 @@ pub fn a_call_crosses_tor_and_reports_its_delay(network: &Network) {
         let ben = scope.spawn(|| join(&tor, &onion, token, b"ben"));
         let ana = join(&tor, &onion, token, b"ana");
         let ben = ben.join().expect("Ben does not panic");
-        report(talk(ana, ben.try_clone().expect("it can be shared")));
+        // Both sides send all the time, also in silence, as the app does: the relay ends a call whose side is
+        // quiet for longer than it waits for a read.
+        let ben_speaks = ben.try_clone().expect("it can be shared");
+        let ana_hears = ana.try_clone().expect("it can be shared");
+        let back = scope.spawn(move || talk(ben_speaks, ana_hears));
+        let mut delays = talk(ana, ben.try_clone().expect("it can be shared"));
+        delays.extend(back.join().expect("Ben's side does not panic"));
+        report(delays);
         ben
     });
     let _ = ben.shutdown(Shutdown::Both);
