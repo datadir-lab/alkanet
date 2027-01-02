@@ -76,6 +76,36 @@ Seen by relays and everyone else who carries it. At most 80,000 bytes.
 | Expiry in milliseconds since 1970 | 8 |
 | Sealed message | sized |
 
+## Group members
+
+The member list of a group ([ADR-0056](../adr/0056-small-groups-send-one-copy-to-each-member.md)) is a list of
+signed changes, each naming the changes it follows. No message carries it yet; later parts send it to members. A
+key is 1 byte of length (1 to 255) and the key. Numbers are big-endian.
+
+| Field of a list | Bytes |
+|---|---|
+| Version, `1` | 1 |
+| Number of changes, at most 1,024 | 2 |
+| Changes | sized |
+
+| Field of a change | Bytes |
+|---|---|
+| Group ID | 16 |
+| Change ID, chosen by its author | 16 |
+| Kind: `0` create, `1` invite, `2` agree, `3` remove, `4` leave | 1 |
+| Invite: key of the invited person, role (`0` owner, `1` admin, `2` moderator, `3` member) | sized |
+| Agree: key of the inviting author, ID of the invite | sized |
+| Remove: key of the removed member | sized |
+| Number of parents, at most 32 | 1 |
+| Each parent: key of its author, its change ID, in ascending order | sized |
+| Number of signatures, 1 to 3 | 1 |
+| Each signature: key, 2 bytes of length (1 to 8,192), the signature | sized |
+
+The author signs first; other signers follow in ascending order of their keys, each once. Every signer signs
+`alkanet group change 1`, the change up to its signatures, and the key of the author. A change is named by its
+author and its ID. Anything out of order, out of range, or with bytes left over is rejected, so that a list has one
+form. The decoder is fuzzed with the target `members`.
+
 ## What a carrier can learn
 
 - The address, which stays the same for one contact in one direction. Single-use tags are planned in
@@ -85,13 +115,13 @@ Seen by relays and everyone else who carries it. At most 80,000 bytes.
 
 ## Fuzzing
 
-Envelopes and events come from anyone, so their decoders are fuzzed (ADR-0064). For any bytes, decoding
+Envelopes, events and group member lists come from anyone, so their decoders are fuzzed (ADR-0064). For any bytes, decoding
 must not panic, hang or allocate much more than its input, and what decodes must encode to the same bytes.
 An event must also encode to a size class. Only an event from a newer version may fail to encode.
 
 - `cargo test --package fuzz-checks` runs these checks on the vectors, every truncation and one-byte change
   of them, and seeded random bytes. The gate runs it on every pull request.
-- `cargo xtask fuzz envelope --seconds 600` or `cargo xtask fuzz event` runs libFuzzer, 60 seconds by
+- `cargo xtask fuzz envelope --seconds 600`, `cargo xtask fuzz event` or `cargo xtask fuzz members` runs libFuzzer, 60 seconds by
   default. It needs rustup, the nightly pinned in `tests/fuzz/rust-toolchain.toml`, `cargo-fuzz` and a C++
   compiler, and runs on Linux for now.
 - The seeds in `tests/fuzz/corpus/<target>` are the bytes of the vectors. New inputs stay in

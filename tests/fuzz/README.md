@@ -7,7 +7,7 @@ messages with two encodings before someone else does (ADR-0064).
 
 ## Public interface
 
-- `checks`, the crate `fuzz-checks`: `envelope(bytes)` and `event(bytes)` panic if something does not hold.
+- `checks`, the crate `fuzz-checks`: `envelope(bytes)`, `event(bytes)` and `members(bytes)` panic if something does not hold.
   Its stable test runs them on every pull request.
 - `fuzz_targets`: one libFuzzer target per check, in a workspace of its own with the nightly pinned in
   `rust-toolchain.toml`.
@@ -17,7 +17,8 @@ messages with two encodings before someone else does (ADR-0064).
 
 ## Rules
 
-- Every public `decode` in `src/envelope/core` has a target, a check and seeds.
+- Every public `decode` in `src/envelope/core`, and `decode_list` in `src/groups/core`, has a target, a check and
+  seeds.
 - Targets only call a check, so that the stable test and the fuzzer test the same thing.
 - The nightly is a dated one, never plain `nightly`. The rest of the repository keeps the pin of ADR-0053.
 - Seeds and saved inputs hold no real messages, contacts or keys.
@@ -25,5 +26,6 @@ messages with two encodings before someone else does (ADR-0064).
 
 ## Tests
 
-`cargo test --package fuzz-checks`, and on Linux `cargo xtask fuzz envelope` and `cargo xtask fuzz event`.
+`cargo test --package fuzz-checks`, and on Linux `cargo xtask fuzz envelope`, `cargo xtask fuzz event` and
+`cargo xtask fuzz members`.
 See `docs/protocol/message-format.md`.

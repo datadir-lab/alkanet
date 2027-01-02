@@ -184,10 +184,10 @@ From [first contact in practice](../research/13-first-contact.md).
 
 | ID | Attack | Defence | State |
 |---|---|---|---|
-| T160 | Send different messages to different members | Each message names the last ones its author saw, and the others see a note | Planned: #35 |
-| T161 | Put someone into a group without asking | People are invited and agree first | Planned: #35 |
-| T162 | Remove a member and have them add others during a split | Removal wins, and additions by a removed member do not count | Planned: #36 |
-| T163 | Take over a group by removing the other owners | Removing an owner needs two other owners | Planned: #36 |
+| T160 | Send different messages to different members | Each message names the last ones its author saw, and the others see a note | Rules tested: `different_messages_to_different_people_are_noticed`, `lost_messages_are_no_note` |
+| T161 | Put someone into a group without asking | People are invited and agree first | Rules tested: `nobody_joins_without_agreeing`, `every_client_checks_every_change_to_the_members` |
+| T162 | Remove a member and have them add others during a split | Removal wins, and additions by a removed member do not count | Rules tested: `removal_wins_after_a_split`, `a_replayed_change_changes_nothing` |
+| T163 | Take over a group by removing the other owners | Removing an owner needs two other owners | Rules tested: `removing_an_owner_needs_two_other_owners` |
 | T164 | Learn who belongs to a group from the files they fetch | Separate IDs and keys for each member, unused IDs, another relay over Tor | Not solved: a relay still sees how often and when a file is fetched |
 | T165 | Learn from how often we look, when we were active or whom we wrote to | Only the mailbox that got an envelope speeds up. Writing, opening or reading speeds up no look. Pauses vary by chance (ADR-0057) | Tested: `only_the_mailbox_with_an_envelope_speeds_up`, `nothing_that_ana_does_speeds_up_her_looks`, `private_pauses_vary_by_chance_at_every_step` |
 | T181 | A relay or a contact's device passes on keys of a device that the account does not list, to join a chat | A device invite counts only if its keys belong to a device in the signed list of the account it claims, whoever passed it on, and only the lower identity starts | Rules tested: `an_invite_with_keys_of_a_device_that_is_not_listed_is_refused`, `an_event_from_a_device_that_is_not_listed_is_not_shown` |
