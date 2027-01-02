@@ -5,7 +5,9 @@
 
 use crate::people::*;
 use alkanet_crypto_core::{IdentitySigner, Moment, Random, Signer};
-use alkanet_identity_core::{Account, Device, NotAdded, Own, RENEW_AFTER, Refused, SavedAccount};
+use alkanet_identity_core::{
+    Account, Device, Learned, NotAdded, Own, RENEW_AFTER, Refused, SavedAccount,
+};
 
 /// Gives a different key to every account that it creates.
 struct Counting(u8);
@@ -122,9 +124,8 @@ fn a_second_device_takes_only_newer_lists_of_its_own_account() {
     let mut laptop = Own::<Key>::member(own.proof().clone(), LAPTOP.identity()).unwrap();
     let old = laptop.proof().clone();
     add(&mut own, Key(10)).unwrap();
-    laptop
-        .learn(own.proof().clone(), LAPTOP.identity(), NOW, &Checker)
-        .unwrap();
+    let learned = laptop.learn(own.proof().clone(), LAPTOP.identity(), NOW, &Checker);
+    assert_eq!(learned, Ok(Learned::Kept));
     assert_eq!(laptop.proof(), own.proof());
     let refused = laptop.learn(old, LAPTOP.identity(), NOW, &Checker);
     assert_eq!(refused, Err(Refused::Old));

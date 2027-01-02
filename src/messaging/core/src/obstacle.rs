@@ -26,7 +26,8 @@ impl<S: Sessions> Client<S> {
             let mut allowed = routes.iter().filter(|route| route.satisfies(contact.mode));
             allowed.any(|route| address(relay, *route).is_some())
         };
-        if !leads_to(&contact.destination.relay) {
+        let mut lanes = contact.lanes(with).filter_map(|lane| lane.destination);
+        if !lanes.any(|destination| leads_to(&destination.relay)) {
             Some(Obstacle::TheirRelay)
         } else if !leads_to(&self.profile.relay) {
             Some(Obstacle::OurRelay)

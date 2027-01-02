@@ -19,7 +19,8 @@ pub fn explain(error: CommandError) -> String {
         CommandError::Unconfirmed => {
             tr!("check.too-early")
         }
-        CommandError::NotPossible => tr!("error.not-possible"),
+        // Only the test bed removes devices so far. Its own sentence comes with the screens for it.
+        CommandError::NotPossible | CommandError::Removed => tr!("error.not-possible"),
         CommandError::Blocked => tr!("error.blocked"),
         CommandError::TooLong => tr!("error.too-long"),
         CommandError::Encryption(_) => tr!("error.encryption"),

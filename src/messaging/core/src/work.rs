@@ -86,6 +86,7 @@ impl<S: Sessions> Client<S> {
         self.send_due_receipts(&mut moment);
         self.renew_keys(&mut moment);
         self.meet_devices(&mut moment);
+        self.drop_gone_devices();
         self.share_chats(&mut moment);
         if self.unsaved.sessions() > sessions {
             // Something was sealed just now. It leaves once it is saved: after a crash, the session would seal
@@ -160,7 +161,9 @@ impl<S: Sessions> Client<S> {
     /// make it.
     pub(crate) fn planned(&self, routes: &[Mode], take: &mut impl FnMut(u64) -> bool) -> Vec<Due> {
         let mut found = self.due_mailboxes(routes, take);
-        found.extend(self.due_messages(routes, take));
+        if !self.removed {
+            found.extend(self.due_messages(routes, take));
+        }
         found.extend(self.due_searches(routes, take));
         found
     }

@@ -121,7 +121,7 @@ impl<S: Sessions> Client<S> {
     /// Offers a session to every listed device that has none with us, if ours is the higher identity. Runs with
     /// every round of work, and tells our own devices about contacts that they may not know.
     pub(crate) fn meet_devices(&mut self, moment: &mut Moment<'_>) {
-        if self.own_listed().is_empty() {
+        if self.own_listed().is_empty() || self.removed {
             return;
         }
         let me = self.me();
@@ -130,7 +130,8 @@ impl<S: Sessions> Client<S> {
             if let Who::Known(account) = &contact.who
                 && contact.request.is_none()
             {
-                wanted.extend(account.devices(moment.now).into_iter().chain([*chat]));
+                let chat = Some(*chat).filter(|chat| account.key_of(*chat).is_some());
+                wanted.extend(account.devices(moment.now).into_iter().chain(chat));
             }
         }
         for device in wanted {

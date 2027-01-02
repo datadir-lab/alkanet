@@ -28,6 +28,7 @@ impl<S: Sessions> Client<S> {
         body: Body,
         moment: &mut Moment<'_>,
     ) -> Result<EventId, CommandError> {
+        self.check_listed()?;
         let lists = self.lists_for(to);
         let contact = self.contacts.get(&to).ok_or(CommandError::UnknownContact)?;
         contact.check_agreed()?;

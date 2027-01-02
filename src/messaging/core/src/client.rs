@@ -64,6 +64,8 @@ pub enum CommandError {
     NotPossible,
     /// Something is wrong with the account of this contact, see [`Standing::Blocked`].
     Blocked,
+    /// The main device removed this device from the account.
+    Removed,
     Encryption(CryptoError),
 }
 
@@ -103,6 +105,8 @@ pub struct Client<S: Sessions> {
     pub(crate) offered: BTreeSet<Identity>,
     /// Which own device we told about which chat since the start.
     pub(crate) told: BTreeSet<(Identity, Identity)>,
+    /// The main device removed this device, see `removing.rs`.
+    pub(crate) removed: bool,
     /// Chats that we deleted, so that our other devices do not bring them back. See `syncing.rs`.
     pub(crate) deleted: Vec<Marker>,
     /// Events about chats that wait for an own device, see `unsent.rs`.
@@ -144,6 +148,7 @@ impl<S: Sessions> Client<S> {
             own_devices: BTreeMap::new(),
             offered: BTreeSet::new(),
             told: BTreeSet::new(),
+            removed: false,
             deleted: Vec::new(),
             unsent: Vec::new(),
             unsent_retry_at: 0,

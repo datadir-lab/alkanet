@@ -50,9 +50,9 @@ fn chats_from_before_there_were_labels_have_none() {
     ana.restart(|saved| {
         for (place, value) in saved {
             let is_contact = place.key[0] == 3;
-            // The labels, the wishes, the pictures, nothing about device lists, no calls and nothing that own
-            // devices share.
-            let added = 1 + (1 + 1 + 8) + (1 + 8 + 8 + 1) + 32 + 1 + 41;
+            // The labels, the wishes, the pictures, nothing about device lists, no calls, nothing that own
+            // devices share, and not which list of ours the contact named.
+            let added = 1 + (1 + 1 + 8) + (1 + 8 + 8 + 1) + 32 + 1 + 41 + 16;
             value.truncate(value.len() - if is_contact { added } else { 0 });
         }
     });

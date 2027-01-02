@@ -27,6 +27,7 @@ mod pretending;
 mod public;
 mod reading;
 mod receipts;
+mod removing;
 mod repeating;
 mod saved;
 mod settings;

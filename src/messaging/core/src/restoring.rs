@@ -54,15 +54,16 @@ impl<S: Sessions> Client<S> {
         let mut keys = records::read(get(Part::Keys)?)?;
         let sessions = S::restore(keys.sized()?)?;
         keys.end()?;
-        let own = match &account {
+        let (own, removed) = match &account {
             Some(account) => own(
                 account,
                 [get(Part::Account)?, get(Part::Recovery)?],
                 &sessions,
             )?,
-            None => Own::create(&sessions, moment.again()),
+            None => (Own::create(&sessions, moment.again()), false),
         };
         let mut client = Self::with(sessions, own, profile, mode);
+        client.removed = removed;
         Device::put(device, &mut client);
         for (place, value) in saved {
             match Part::at(place)? {
@@ -151,18 +152,20 @@ fn own<S: Sessions>(
     account: &PublicKey,
     [rest, recovery]: [&Vec<u8>; 2],
     sessions: &S,
-) -> Result<Own<S::Key>, Damaged> {
+) -> Result<(Own<S::Key>, bool), Damaged> {
     let (mut rest, mut recovery) = (records::read(rest)?, records::read(recovery)?);
     let saved = SavedAccount {
         main: rest.sized()?,
         proof: rest.sized()?,
         recovery: recovery.sized()?,
     };
+    // Accounts saved before say nothing about being removed.
+    let removed = !rest.is_empty() && rest.byte()? == 1;
     rest.end()?;
     recovery.end()?;
     let own = Own::restore(&saved, sessions.identity())?;
     if own.id() == account {
-        Ok(own)
+        Ok((own, removed))
     } else {
         Err(Damaged)
     }
@@ -181,7 +184,7 @@ impl Contact {
         let writer = self.receipts.write(Check::write(self.check, writer));
         let writer = self.write_introductions(self.write_told(writer));
         let writer = self.write_lists(self.write_portraits(self.write_ours(writer)));
-        self.write_shared(writer.byte(self.calls.into()))
+        self.write_yours(self.write_shared(writer.byte(self.calls.into())))
     }
 
     fn read(value: &mut Reader<'_>) -> Result<Self, FormatError> {
@@ -213,6 +216,7 @@ impl Contact {
         contact.read_lists(value)?;
         contact.calls = !value.is_empty() && value.byte()? == 1;
         contact.read_shared(value)?;
+        contact.read_yours(value)?;
         Ok(contact)
     }
 

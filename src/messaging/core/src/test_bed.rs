@@ -7,12 +7,10 @@
 
 use crate::client::{Client, CommandError, Profile};
 use crate::records::Part;
-use crate::who::{NOBODY, Who};
 use alkanet_crypto_core::{AccountKey, Identity, Moment, PublicKey, Random, Sessions};
 use alkanet_envelope_core::Between;
-use alkanet_identity_core::{Device, NotAdded, Own, Proof};
+use alkanet_identity_core::{Device, NotAdded, NotRemoved, Own, Proof};
 use alkanet_routes_core::Mode;
-use alloc::vec::Vec;
 
 impl<S: Sessions> Client<S> {
     /// This device agrees to join `account`.
@@ -26,15 +24,34 @@ impl<S: Sessions> Client<S> {
     /// # Errors
     /// See [`NotAdded`].
     pub fn add_device(&mut self, device: Device, mut moment: Moment<'_>) -> Result<(), NotAdded> {
+        let before = self.own_listed();
         self.own.add(device, moment.again(), &self.sessions)?;
-        self.unsaved.mark(Part::Account);
-        let known = self.contacts.iter().filter(|(_, contact)| {
-            matches!(contact.who, Who::Known(_)) && contact.request.is_none()
-        });
-        let contacts: Vec<Identity> = known.map(|(with, _)| *with).collect();
-        for contact in contacts {
-            let _ = self.show_account(contact, &NOBODY, &[], &mut moment);
+        self.show_new_list(&before, &mut moment);
+        Ok(())
+    }
+
+    /// The main device removes another device, and shows the new list to its contacts and own devices, the
+    /// removed one included. Until a contact has it, the removed device still gets what they write.
+    ///
+    /// # Errors
+    /// See [`NotRemoved`].
+    pub fn remove_device(
+        &mut self,
+        device: Identity,
+        mut moment: Moment<'_>,
+    ) -> Result<(), NotRemoved> {
+        let before = self.own_listed();
+        self.own.remove(device, moment.again())?;
+        // What waited for it does not leave any more, but the new list does.
+        if let Some(peer) = self.own_devices.get_mut(&device) {
+            let me = self.sessions.identity();
+            for (sealed, _) in core::mem::take(&mut peer.outbox).iter() {
+                self.unsaved
+                    .mark(Part::PeerOutgoing(me, device, sealed.number));
+            }
         }
+        self.show_new_list(&before, &mut moment);
+        self.forget_keys(device);
         Ok(())
     }
 
