@@ -85,6 +85,7 @@ pub fn public(device: &Hosted) -> Option<Public> {
         address: open.public.to_text(),
         visible: match open {
             _ if open.refused => Visible::Never,
+            _ if open.too_large => Visible::TooLarge,
             _ if open.shown => Visible::Now,
             _ => Visible::Soon,
         },

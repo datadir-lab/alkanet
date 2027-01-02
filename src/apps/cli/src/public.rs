@@ -8,7 +8,9 @@ use crate::obey::said;
 use alkanet_crypto_core::Identity;
 use alkanet_crypto_signal::SignalSessions;
 use alkanet_identity_core::PublicAddress;
-use alkanet_messaging_core::{Client, CommandError, Names, Searched, Standing, Trouble};
+use alkanet_messaging_core::{
+    Client, CommandError, Names, OpenAddress, Searched, Standing, Trouble,
+};
 use alkanet_messaging_driver::Device;
 
 pub const HELP: &str = "  public on|new|off|show    open a public address, replace it, give it up, or show it. It needs an
@@ -126,12 +128,22 @@ fn show(device: &Device<SignalSessions>) -> String {
     let Some(open) = device.act(|client, _| client.public_address()) else {
         return "you have no public address".to_owned();
     };
-    let state = match (open.shown, open.refused) {
-        (true, _) => "people find you",
-        (_, true) => "your relay is too old for public addresses",
+    format!(
+        "public address ({}) {}",
+        state(&open),
+        open.public.to_text()
+    )
+}
+
+fn state(open: &OpenAddress) -> &'static str {
+    match open {
+        _ if open.too_large => {
+            "your account has changed too often to fit on a public address. Share an invite instead"
+        }
+        _ if open.shown => "people find you",
+        _ if open.refused => "your relay is too old for public addresses",
         _ => "not at your relay yet",
-    };
-    format!("public address ({state}) {}", open.public.to_text())
+    }
 }
 
 fn ask(device: &Device<SignalSessions>, address: &str, names: Names<'_>) -> String {
@@ -193,7 +205,33 @@ fn not_opened(error: CommandError) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::Public;
+    use super::{Public, state};
+    use alkanet_crypto_core::PublicKey;
+    use alkanet_envelope_core::Address;
+    use alkanet_identity_core::PublicAddress;
+    use alkanet_messaging_core::OpenAddress;
+
+    #[test]
+    fn names_an_address_too_large_for_a_relay() {
+        let public = PublicAddress {
+            relay: "relay.example:4600".to_owned(),
+            address: Address([1; 32]),
+            account: PublicKey(vec![2; 8]),
+        };
+        let open = OpenAddress {
+            public,
+            shown: false,
+            refused: false,
+            too_large: true,
+        };
+        let said = "your account has changed too often to fit on a public address. Share an invite instead";
+        assert_eq!(state(&open), said);
+        let fits = OpenAddress {
+            too_large: false,
+            ..open
+        };
+        assert_eq!(state(&fits), "not at your relay yet");
+    }
 
     #[test]
     fn understands_every_command() {

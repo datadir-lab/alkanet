@@ -5,6 +5,7 @@
 
 use crate::language_tests::screen_for;
 use crate::scenes::SCENES;
+use alkanet_messaging_ui::tr;
 
 const SMALLEST: (f32, f32) = (640.0, 420.0);
 
@@ -28,4 +29,16 @@ fn warnings_are_visible_without_pressing_anything() {
             .is_some_and(|(x, y)| (0.0..SMALLEST.0).contains(&x) && (0.0..SMALLEST.1).contains(&y));
         assert!(is_visible, "`{name}` hides `{key}`: {place:?}");
     }
+}
+
+#[test]
+fn a_public_address_too_large_for_a_relay_is_warned_about() {
+    let (_, scene) = crate::public_scenes::SCENES[0];
+    let screen = screen_for(scene, SMALLEST);
+    let place = screen.find("public-state");
+    let is_visible = place.is_some_and(|(x, y)| x < SMALLEST.0 && y < SMALLEST.1);
+    assert!(is_visible, "the state is hidden: {place:?}");
+    let said = tr!("public.too-large");
+    let mut texts = screen.elements().into_iter().filter_map(|one| one.text);
+    assert!(texts.any(|text| text == said), "it says why");
 }

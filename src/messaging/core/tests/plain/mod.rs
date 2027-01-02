@@ -8,6 +8,8 @@
 //! second message with a key that was opened before is `Repeated`, whatever it holds. Whoever copies a device
 //! copies the numbers too.
 
+pub mod signatures;
+
 use alkanet_crypto_core::{
     AccountKey, AnswerKey, CryptoError, Hasher, Identity, IdentitySigner, Moment, PublicKey,
     Random, RelayKey, RequestSealer, Secret, Sessions, Signer, Verifier,
@@ -66,6 +68,7 @@ impl Signer for Key {
     }
 
     fn sign(&self, statement: &[u8], _: &mut dyn Random) -> Vec<u8> {
+        signatures::count();
         signature(&self.0, statement)
     }
 }

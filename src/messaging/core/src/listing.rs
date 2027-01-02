@@ -4,7 +4,7 @@
 //! The keys and the card of a public address, and how long they are kept. See ADR-0038.
 
 use crate::mailbox::Mailbox;
-use alkanet_envelope_core::{FormatError, Reader, Writer};
+use alkanet_envelope_core::{FormatError, Known, Reader, Writer};
 use alkanet_relays_core::Request as RelayRequest;
 use alloc::vec::Vec;
 
@@ -34,6 +34,9 @@ pub struct Listing {
     pub shown: bool,
     /// Whether the relay does not take cards.
     pub refused: bool,
+    /// The state of our account whose card was too large for a relay. Not saved: after a restart, one signature
+    /// finds it again.
+    pub too_large: Option<Known>,
 }
 
 impl Listing {
@@ -47,6 +50,13 @@ impl Listing {
             return Some(Vec::new());
         }
         self.card.clone().filter(|_| !self.shown)
+    }
+
+    /// Whether a card has to be signed for the relay, while our account is in the state `own`. A card that did not
+    /// fit is signed again only once the account changed.
+    pub fn needs_card(&self, own: Known) -> bool {
+        let known_too_large = self.too_large == Some(own);
+        self.card.is_none() && !self.shown && !self.is_given_up() && !known_too_large
     }
 
     pub fn is_due(&self, now: u64) -> bool {
