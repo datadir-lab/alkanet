@@ -24,6 +24,8 @@ ADRs: before a change to the architecture, read the ADR it touches in `docs/adr/
 `docs/adr/README.md`). An accepted ADR names its tests in `tests/`, and those tests cite it. Adding or
 changing an ADR means adding or changing its tests in the same pull request.
 
-Always: run `cargo xtask gate push` before saying that work is done, and report what it printed.
+Always: run `cargo test --package <crate>` for each crate you changed before you push. The pre-push hook
+runs `cargo xtask gate push`; do not run it by hand right before `git push`. Work is done when the checks
+of its pull request are green; report what the hook printed.
 Never: tool, session or co-author attribution by a tool; skipping hooks; weakening a check or editing a
 test only to make it pass.

@@ -99,3 +99,4 @@ A test keeps this list complete.
 | [0070](0070-the-keychain-can-open-the-chats.md) | The keychain can open the chats | Accepted |
 | [0071](0071-the-driver-sleeps-until-the-client-next-has-work.md) | The driver sleeps until the client next has work | Accepted |
 | [0072](0072-notice-a-copied-device-by-numbered-events.md) | Notice a copied device by numbered events | Accepted |
+| [0074](0074-the-push-hook-runs-the-fast-checks-ci-runs-all-of-them.md) | The push hook runs the fast checks, CI runs all of them | Accepted |
