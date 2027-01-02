@@ -6,6 +6,7 @@
 mod command;
 mod introducing;
 mod joining;
+mod moving;
 mod naming;
 mod news;
 mod obey;

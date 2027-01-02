@@ -49,6 +49,7 @@ pub fn obey(device: &Device<SignalSessions>, command: &Command) -> String {
         Command::Naming(naming) => naming.obey(device),
         Command::Introducing(introducing) => introducing.obey(device),
         Command::Public(public) => public.obey(device),
+        Command::Moving(moving) => moving.obey(device),
         Command::Receipts { name, allowed } => with_contact(device, name, |identity| {
             let changed = device.act(|client, _| client.set_receipts(identity, *allowed));
             let word = if *allowed { "on" } else { "off" };
@@ -58,11 +59,6 @@ pub fn obey(device: &Device<SignalSessions>, command: &Command) -> String {
             let deleted = device.act(|client, _| client.forget(identity));
             said(deleted, format!("deleted {name}"))
         }),
-        Command::Relay { relay } => {
-            let moved = device.act(|client, moment| client.move_relay(relay, moment));
-            said(moved, format!("relay {relay}"))
-        }
-        Command::Moves => moves(device),
         Command::Quit => String::new(),
     }
 }
@@ -76,23 +72,6 @@ fn accept(device: &Device<SignalSessions>, invite: &str, names: Names<'_>) -> St
         device.act(|client, moment| client.accept(&invite, names, moment)),
         done,
     )
-}
-
-/// Says which contacts still write to an old relay after a move.
-fn moves(device: &Device<SignalSessions>) -> String {
-    device.act(|client, _| {
-        let Some(moves) = client.moves() else {
-            return "moved all contacts".to_owned();
-        };
-        let name = |identity: &Identity| client.contacts()[identity].name.clone();
-        let waiting: Vec<String> = moves.waiting.iter().map(name).collect();
-        let all = moves.moved.len() + moves.waiting.len();
-        let moved = moves.moved.len();
-        format!(
-            "moved {moved} of {all} contacts, waiting for: {}",
-            waiting.join(", ")
-        )
-    })
 }
 
 pub fn said<T>(result: Result<T, CommandError>, done: String) -> String {
