@@ -9,7 +9,7 @@ use crate::screen::{Panel, Screen};
 use crate::signs::BACK;
 use crate::{
     about, changing, chat, checking, forms, forwarding, introducing, invites, new_chat, opening,
-    pictures, public, sharing, telling, tr,
+    pictures, practising, public, sharing, telling, tr,
 };
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::Standing;
@@ -19,7 +19,8 @@ use rune::{El, ScrollSpec, col, row};
 /// Longer lines are hard to read.
 const WIDTH: f32 = 480.0;
 
-pub fn view(screen: &Screen, theme: &Theme) -> El {
+/// `width` is the width of the window.
+pub fn view(screen: &Screen, width: f32, theme: &Theme) -> El {
     let area = col().grow(1.0).h_full().min_w(0.0);
     let body = col().w_full().max_w(WIDTH).gap(14.0);
     let body = match (&screen.panel, screen.open_chat()) {
@@ -35,6 +36,7 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
         (Panel::Replace, _) => public::replace(body, theme),
         (Panel::GiveUp, _) => public::give_up(body, theme),
         (Panel::UseInvite, _) => invites::use_invite(body, screen, theme),
+        (Panel::Practice(practice), _) => practising::view(body, screen, *practice, width, theme),
         (Panel::HowToCheck, Some(chat)) => checking::how(body, chat, theme),
         (Panel::Check(way), Some(chat)) => checking::check(body, screen, chat, *way, theme),
         (Panel::Different(way), Some(chat)) => checking::different(body, chat, *way, theme),
@@ -59,10 +61,7 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
         (_, Some(chat)) => return chat::view(area, screen, chat, theme),
         (_, None) => body.child(note(tr!("new.first"), theme)),
     };
-    let body = match problem(screen) {
-        Some(problem) => body.child(problem),
-        None => body,
-    };
+    let body = body.children(problem(screen));
     area.child(page(screen, body, theme))
 }
 
@@ -118,6 +117,7 @@ impl Panel {
                 | Self::Public
                 | Self::Replace
                 | Self::GiveUp
+                | Self::Practice(_)
         )
     }
 
@@ -130,6 +130,7 @@ impl Panel {
             Self::HowToCheck | Self::Introduce | Self::Delete | Self::Direct => Self::About,
             Self::Check(_) | Self::Different(_) => Self::HowToCheck,
             Self::IntroduceTo(_) => Self::Introduce,
+            Self::Practice(practice) => practice.origin(),
             _ => Self::Chat,
         }
     }

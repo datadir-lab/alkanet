@@ -20,7 +20,7 @@ use crate::sharing::Sharing;
 use crate::sound::{Draft, Playing};
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::{Habits, Message, Suggestion, Way};
-use rune::{Pixels, SecretInput, TextEdit};
+use rune::{SecretInput, TextEdit};
 
 /// What the main area shows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -43,6 +43,7 @@ pub enum Panel {
     Check(Way),
     /// The codes were different.
     Different(Way),
+    Practice(crate::practising::Practice),
     /// Our own name, and who knows it.
     Me,
     /// The question to whom we introduce the open contact.
@@ -116,9 +117,8 @@ pub struct Screen {
     pub invites: Vec<Unused>,
     /// The code that the open contact told us.
     pub code: TextEdit,
-    pub own_code: String,
-    /// The picture of `own_code` that the other person scans.
-    pub own_scan: Pixels,
+    pub practice_code: TextEdit,
+    pub own_code: crate::scan_code::OwnCode,
     /// The stranger whose own name is shown.
     pub revealed: Option<ChatId>,
     pub panel: Panel,

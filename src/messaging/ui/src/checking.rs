@@ -49,6 +49,11 @@ impl Screen {
             return;
         };
         let entered = self.code.text.clone();
+        // Before the backend: practice digits must never lead to the warning about someone in between.
+        if crate::practising::is_practice_code(&entered) {
+            self.refuse(Input::Code, tr!("code.practice").to_owned(), tx);
+            return;
+        }
         let Some(compared) = self.attempt(|backend| backend.compare(with, &entered, way)) else {
             return;
         };
@@ -122,6 +127,12 @@ pub fn how(area: El, chat: &Chat, theme: &Theme) -> El {
                 .child(way("call", tr!("check.how.call"), Way::Call))
                 .child(done(tr!("check.how.later"), theme)),
         )
+        .child(
+            row().child(
+                quiet_button("practise", tr!("check.how.practise"), theme)
+                    .on_press(|screen: &mut Screen| screen.practise(true)),
+            ),
+        )
 }
 
 pub fn check(area: El, screen: &Screen, chat: &Chat, way: Way, theme: &Theme) -> El {
@@ -140,7 +151,7 @@ pub fn check(area: El, screen: &Screen, chat: &Chat, way: Way, theme: &Theme) ->
     area.children(picture.flatten())
         .child(note(tr!("check.own"), theme))
         .child(
-            text(in_groups(&screen.own_code))
+            text(in_groups(&screen.own_code.digits))
                 .key("own-code")
                 .font(type_::TITLE.lh(24.0))
                 .color(theme.text)
@@ -170,7 +181,7 @@ pub fn different(area: El, chat: &Chat, way: Way, theme: &Theme) -> El {
         )
 }
 
-fn in_groups(code: &str) -> String {
+pub(crate) fn in_groups(code: &str) -> String {
     let groups = code.as_bytes().chunks(5).map(String::from_utf8_lossy);
     groups.collect::<Vec<_>>().join("  ")
 }

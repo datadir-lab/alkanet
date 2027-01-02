@@ -91,7 +91,7 @@ impl Screen {
             Input::Guest => tr!("guest.missing"),
             Input::Contact => tr!("contact.missing"),
             Input::Invite => tr!("invite-text.missing"),
-            Input::Code => tr!("code.incomplete"),
+            Input::Code | Input::PracticeCode => tr!("code.incomplete"),
             Input::First | Input::Second => tr!("introduce.missing"),
             Input::Position => tr!("position.missing"),
             Input::Own | Input::PublicName | Input::Search | Input::Spot => return None,

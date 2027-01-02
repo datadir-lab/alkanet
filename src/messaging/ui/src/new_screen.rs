@@ -10,7 +10,7 @@ use crate::opening::Once;
 use crate::screen::{Attention, Panel, Screen};
 use crate::sharing::Sharing;
 use alkanet_messaging_core::Habits;
-use rune::{Pixels, SecretInput, TextEdit};
+use rune::{SecretInput, TextEdit};
 
 impl Screen {
     /// `locked` says whether there are saved chats that need their passphrase. `shortest` is the fewest characters of a new one.
@@ -37,8 +37,8 @@ impl Screen {
             invite: TextEdit::default(),
             invites: Vec::new(),
             code: TextEdit::default(),
-            own_code: String::new(),
-            own_scan: Pixels::new(),
+            practice_code: TextEdit::default(),
+            own_code: crate::scan_code::OwnCode::default(),
             revealed: None,
             panel: Panel::Chat,
             problem: None,
