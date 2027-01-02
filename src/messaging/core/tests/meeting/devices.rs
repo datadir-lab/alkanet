@@ -28,7 +28,7 @@ pub fn second_device(main: &mut Someone, identity: Identity) -> Someone {
         .expect("it works");
     let proof = main.client.account_proof().clone();
     let profile = device.client.profile().clone();
-    device.client = Client::member(Plain(identity), proof, profile, Fast).expect("it works");
+    device.client = Client::member(Plain::new(identity), proof, profile, Fast).expect("it works");
     let offer = device.act(|client, moment| client.offer_own_device(main.client.me(), moment));
     main.act(|client, moment| {
         client.take_own_offer(offer.expect("the test bed sets it up"), moment)

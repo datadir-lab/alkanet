@@ -100,13 +100,21 @@ impl<S: Sessions> Client<S> {
         moment: &mut Moment<'_>,
     ) -> Result<EventId, CommandError> {
         let id = EventId(moment.bytes());
+        let (account, lists) = if self.own_listed().contains(&device) {
+            (None, Some(self.own_lists()))
+        } else {
+            let chat = self.chat_of(device);
+            (chat, chat.and_then(|chat| self.lists_for(chat)))
+        };
         let event = Event {
             id,
             at: moment.now,
-            lists: None,
+            lists,
+            chain: None,
             body: Body::Between(Box::new(between)),
         };
-        self.seal_for(device, &event.encode()?, [id, id], moment)?;
+        let encoded = self.numbered(account, event)?;
+        self.seal_for(device, &encoded, [id, id], moment)?;
         Ok(id)
     }
 
