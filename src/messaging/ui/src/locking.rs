@@ -73,9 +73,9 @@ impl Screen {
         }
         let none = Box::new(|_: &crate::Start<'_>| Err(Refusal::Other(String::new())));
         let connect = mem::replace(&mut self.connect, none);
-        let attention = self.attention;
+        let attention = self.seen.attention;
         *self = Self::new(connect, true, self.shortest);
-        self.attention = attention;
+        self.seen.attention = attention;
     }
 
     /// Locks if nobody used the app for long enough. Returns the seconds until then, if it can happen.
@@ -162,6 +162,7 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
     capture(section, screen, theme)
         .child(note(tr!("change.short"), theme))
         .child(row().child(open_button(theme)))
+        .child(crate::keychain::settings(screen, theme))
 }
 
 /// Whether screenshots and screen sharing may show the window. See ADR-0065.

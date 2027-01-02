@@ -78,6 +78,8 @@ Three layers:
 - Removal changes the keys. The app shows who has not yet seen it.
 - New members do not see older messages unless someone shares them.
 - First target is about 100 members, to be measured. Larger communities may need a different scheme.
+- The rules for adding, removing, promoting and demoting, and for changes that cross during a split:
+  [group membership rules](2026-12-31-group-membership-rules.md).
 
 ## 6. Relays
 

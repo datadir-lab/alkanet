@@ -78,6 +78,8 @@ fn mailbox(request: &[u8]) -> Vec<u8> {
         | Request::Next { address, .. }
         | Request::Show { address, .. }
         | Request::Look { address } => address.0.to_vec(),
+        // Each call has a lane of its own.
+        Request::Meet { token } => token.0.to_vec(),
         Request::Drop { envelope } => {
             let envelope = alkanet_envelope_core::Envelope::decode(&envelope);
             envelope.expect("envelopes are valid").to.0.to_vec()

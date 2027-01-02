@@ -17,6 +17,12 @@ fn rect(app: &App, key: &str) -> Option<[f32; 4]> {
     found.map(|element| element.rect)
 }
 
+/// The form for people who know a relay, which is one press away.
+fn with_relay(mut app: App) -> App {
+    app.press("with-relay");
+    app
+}
+
 fn focused(app: &App) -> Option<String> {
     let elements = app.runtime.elements();
     elements.into_iter().find(|element| element.focused)?.key
@@ -24,7 +30,7 @@ fn focused(app: &App) -> Option<String> {
 
 #[test]
 fn every_empty_field_is_explained_right_below_it() {
-    let mut app = App::open(Folder::new());
+    let mut app = with_relay(App::open(Folder::new()));
     app.draw();
     for field in FIRST {
         assert_eq!(
@@ -45,7 +51,7 @@ fn every_empty_field_is_explained_right_below_it() {
 
 #[test]
 fn the_first_wrong_field_is_ready_for_typing() {
-    let mut app = App::open(Folder::new());
+    let mut app = with_relay(App::open(Folder::new()));
     app.fill("name", "Ana");
     app.press("start");
     assert_eq!(focused(&app).as_deref(), Some("relay"));
@@ -56,7 +62,7 @@ fn the_first_wrong_field_is_ready_for_typing() {
 
 #[test]
 fn a_problem_goes_away_as_soon_as_it_is_fixed() {
-    let mut app = App::open(Folder::new());
+    let mut app = with_relay(App::open(Folder::new()));
     app.press("start");
     app.fill("name", "A");
     assert_eq!(app.runtime.state.problem_of(Input::Name), None);
@@ -67,7 +73,7 @@ fn a_problem_goes_away_as_soon_as_it_is_fixed() {
 
 #[test]
 fn explanations_open_and_close_without_a_pointer() {
-    let mut app = App::open(Folder::new());
+    let mut app = with_relay(App::open(Folder::new()));
     app.press("help-relay");
     assert_eq!(app.runtime.state.tip, Some(Input::Relay));
     app.runtime.key(KeyEvent::from(Key::Escape));
@@ -83,7 +89,7 @@ fn explanations_open_and_close_without_a_pointer() {
 
 #[test]
 fn a_passphrase_can_be_looked_at() {
-    let mut app = App::open(Folder::new());
+    let mut app = with_relay(App::open(Folder::new()));
     app.fill("passphrase", PASSPHRASE);
     app.press("reveal-passphrase");
     let screen = &app.runtime.state;
@@ -101,7 +107,7 @@ fn the_first_screen_fits_small_and_large_windows() {
         (920.0, 620.0),
         (2560.0, 1400.0),
     ] {
-        let mut app = App::open_with(Folder::new(), window);
+        let mut app = with_relay(App::open_with(Folder::new(), window));
         app.press("start");
         let [_, top, ..] = rect(&app, "name").unwrap();
         assert!(

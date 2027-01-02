@@ -7,9 +7,13 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const NAMES: [&str; 3] = ["pre-commit", "commit-msg", "pre-push"];
+
+/// Tells apart the scratch folders of tests that start in the same clock tick of one process.
+static NEXT: AtomicUsize = AtomicUsize::new(0);
 
 /// A temporary folder with a clone and a fake global config. Removed when dropped.
 struct Scratch {
@@ -22,8 +26,11 @@ impl Scratch {
             .duration_since(UNIX_EPOCH)
             .expect("the scratch clone works")
             .as_nanos();
-        let root = std::env::temp_dir().join(format!("xtask-hooks-{}-{nanos}", std::process::id()));
-        fs::create_dir_all(root.join("clone")).expect("the scratch clone works");
+        let n = NEXT.fetch_add(1, Ordering::Relaxed);
+        let root =
+            std::env::temp_dir().join(format!("xtask-hooks-{}-{nanos}-{n}", std::process::id()));
+        fs::create_dir(&root).expect("the scratch folder is new");
+        fs::create_dir(root.join("clone")).expect("the scratch clone works");
         let mut config = String::new();
         if global_hooks {
             fs::create_dir_all(root.join("global-hooks")).expect("the scratch clone works");
@@ -46,7 +53,13 @@ impl Scratch {
         }
         fs::write(root.join("global.config"), config).expect("the scratch clone works");
         let scratch = Scratch { root };
-        assert!(scratch.git(&["init", "--quiet"]).status.success());
+        let output = scratch.git(&["init", "--quiet"]);
+        assert!(
+            output.status.success(),
+            "git init failed: {}\n{}",
+            output.status,
+            String::from_utf8_lossy(&output.stderr)
+        );
         scratch
     }
 

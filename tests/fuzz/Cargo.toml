@@ -1,0 +1,57 @@
+# The fuzz targets. A workspace of its own, because cargo-fuzz needs a nightly and libFuzzer, which the
+# gate does not build. See ADR-0064 and `docs/protocol/message-format.md`.
+
+[package]
+name = "fuzz-tests"
+description = "Fuzz targets for the decoders of untrusted bytes."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+members = ["."]
+# The checks belong to the main workspace, which tests them on every pull request.
+exclude = ["checks"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+repository = "https://github.com/datadir-lab/alkanet"
+publish = false
+
+# `checks` inherits these when this workspace builds it, so they match the root `Cargo.toml`.
+[workspace.dependencies]
+alkanet-envelope-core = { path = "../../src/envelope/core", version = "0.0.0" }
+test-support = { path = "../support", version = "0.0.0" }
+
+# `fuzz_target!` exports a function with `no_mangle`, so `unsafe_code` cannot be forbidden here.
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+
+[lints]
+workspace = true
+
+[dependencies]
+fuzz-checks = { path = "checks" }
+libfuzzer-sys = "0.4.10"
+
+[[bin]]
+name = "envelope"
+path = "fuzz_targets/envelope.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "event"
+path = "fuzz_targets/event.rs"
+test = false
+doc = false
+bench = false

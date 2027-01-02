@@ -12,7 +12,8 @@ One-to-one chats: contacts, messages, and the work needed to deliver them.
 - `Client::open_address`, `close_address` and `public_address`: our own public address, only in an account without
   private chats. `search`, `searches` and `stop_search`: people at theirs. `Contact::asked`: they have not accepted us.
 - `Client::due` and `Client::answer`: how an app moves messages. It sends each `Request` over the route it
-  names, and passes back the answer, or `None`. Calling `due` regularly also repeats what failed.
+  names, and passes back the answer, or `None`. Calling `due` regularly also repeats what failed. `Client::next_due`
+  says when `due` may have something to do again; before then it does nothing.
 - `Client::changes` and `Client::saved`: what to save. `Client::restore` brings a client back.
 - `Client::forget`: deletes a chat.
 - `Client::obstacle`: why nothing can get through in the mode of a chat.
@@ -24,6 +25,9 @@ One-to-one chats: contacts, messages, and the work needed to deliver them.
 - `Store`: where changes are saved. `adapters/disk`: `Disk`, a folder on the disk. `share` and `split` let the private
   and the public account use one, and each sees only its own records.
 - `Contact`, `Message` and `State`: what to show.
+- `Client::allow_calls`, `start_call`, `accept_call`, `hang_up`, `current_call` with its `Phase`, and `running_call`:
+  voice calls, whose offers and answers travel in the chat
+  ([ADR-0069](../../docs/adr/0069-calls-go-through-tor-with-a-constant-size.md)).
 - `ui`: the chat screens. `Screen` holds what is shown, and an app gives it a `Backend`.
 - `adapters/driver`: `Device` does that work in the background, with threads and a real clock.
 
@@ -47,6 +51,8 @@ One-to-one chats: contacts, messages, and the work needed to deliver them.
 - A contact is confirmed only after their account was checked. Nothing is sent to a blocked one
   ([ADR-0025](../../docs/adr/0025-people-sign-how-they-met.md)).
 - A damaged or forged envelope is counted and skipped. It never blocks the ones behind it.
+- Calls are off for each contact until the person allows them. Only a confirmed contact can ring, only with an offer
+  younger than 5 minutes, and ringing or declining sends nothing back.
 
 ## Tests
 

@@ -19,24 +19,79 @@ A pull request description has exactly two sections, containing only bullet poin
 
 - What could go wrong, or \"None\"";
 
-/// Checks the pull request that CI describes in environment variables.
+/// The title, description, milestone and assignees of a pull request.
+struct State {
+    title: String,
+    body: String,
+    milestone: String,
+    assignees: String,
+}
+
+/// Asks GitHub for the pull request as it is now, one field per line and the description last.
+const NOW: &str = "[.title, (.milestone.title // \"\"), ([.assignees[].login] | join(\" \")), (.body // \"\")] | join(\"\\n\")";
+
+impl State {
+    /// The state from the event, which can be older than the pull request: several events arrive in
+    /// the same second, and every run finishes (see `.github/workflows/pull-request.yml`).
+    fn from_event() -> Result<Self, String> {
+        Ok(Self {
+            title: variable("PR_TITLE")?,
+            body: variable("PR_BODY")?,
+            milestone: variable("PR_MILESTONE")?,
+            assignees: variable("PR_ASSIGNEES")?,
+        })
+    }
+
+    /// The state now, so every run checks the same pull request whatever event started it.
+    fn current() -> Result<Self, String> {
+        let Ok(number) = variable("PR_NUMBER") else {
+            return Self::from_event();
+        };
+        let answer = issues::gh(&[
+            "pr",
+            "view",
+            &number,
+            "--json",
+            "title,milestone,assignees,body",
+            "--jq",
+            NOW,
+        ])?;
+        Ok(Self::parse(&answer))
+    }
+
+    /// `gh` trims its answer, so empty fields at the end are missing; they count as empty, and the
+    /// checks below say what is wrong.
+    fn parse(answer: &str) -> Self {
+        let mut parts = answer.splitn(4, '\n');
+        let mut next = || parts.next().unwrap_or_default().to_owned();
+        Self {
+            title: next(),
+            milestone: next(),
+            assignees: next(),
+            body: next(),
+        }
+    }
+}
+
+/// Checks the pull request that CI names in environment variables.
 pub fn check_environment() -> Result<(), String> {
+    let state = State::current()?;
     // The issue key of the maintainers' tracker is optional, so outside contributors can leave it out.
-    commit::check_title(&variable("PR_TITLE")?, false)?;
+    commit::check_title(&state.title, false)?;
     history::check_pull_request()?;
     // Dependency bots write their own descriptions and cannot be assigned.
     if variable("PR_AUTHOR_TYPE")? == "Bot" {
         return Ok(());
     }
-    let body = variable("PR_BODY")?;
+    let body = state.body;
     check_body(&body)?;
     signoff::check_environment()?;
     if variable("PR_FROM_FORK")? == "true" {
         // GitHub does not let outside contributors assign themselves or set a milestone.
         return issues::check(&body, None);
     }
-    issues::check(&body, Some(&variable("PR_MILESTONE")?))?;
-    check_assignee(&variable("PR_AUTHOR")?, &variable("PR_ASSIGNEES")?)
+    issues::check(&body, Some(&state.milestone))?;
+    check_assignee(&variable("PR_AUTHOR")?, &state.assignees)
 }
 
 fn check_assignee(author: &str, assignees: &str) -> Result<(), String> {
@@ -84,7 +139,32 @@ fn belongs(line: &str, bullets_before: usize) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{check_assignee, check_body};
+    use super::{State, check_assignee, check_body};
+
+    #[test]
+    fn reads_the_current_state() {
+        let state = State::parse("ci: a title\n1. Foundation\nana bo\n## Changes\n\n- One");
+        assert_eq!(state.title, "ci: a title");
+        assert_eq!(state.milestone, "1. Foundation");
+        assert_eq!(state.assignees, "ana bo");
+        assert_eq!(state.body, "## Changes\n\n- One");
+    }
+
+    #[test]
+    fn missing_fields_at_the_end_are_empty() {
+        // What `gh` prints, trimmed, for a pull request without milestone, assignee or description.
+        for answer in [
+            "ci: a title",
+            "ci: a title\n1. Foundation",
+            "ci: a title\n\nana",
+        ] {
+            let state = State::parse(answer);
+            assert_eq!(state.title, "ci: a title");
+            assert_eq!(state.body, "", "{answer}");
+            assert!(check_body(&state.body).is_err(), "{answer}");
+        }
+        assert_eq!(State::parse("ci: a title\n1. Foundation").assignees, "");
+    }
 
     #[test]
     fn accepts_the_two_sections() {

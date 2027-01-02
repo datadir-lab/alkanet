@@ -7,10 +7,16 @@
 
 extern crate alloc;
 
+mod calls;
+mod hash;
+mod phrase;
 mod requests;
 mod signatures;
 mod vault;
 
+pub use calls::{CALL_SECRET, FRAME_TAG, FrameOpener, FrameSealer, Side};
+pub use hash::sha256;
+pub use phrase::{PHRASE_SECRET, PhraseCheck, PhraseKey};
 pub use requests::{AnswerKey, RelayKey, RequestSealer};
 pub use signatures::{AccountKey, IdentitySigner, PublicKey, Signer, Verifier};
 pub use vault::{Drawer, Vault};
@@ -73,11 +79,17 @@ pub enum CryptoError {
     ShortPassphrase,
 }
 
+/// A hash for chains of events (ADR-0072). Every adapter uses SHA-256, so that all devices agree on it.
+pub trait Hasher {
+    /// SHA-256 over `label` and then `bytes`.
+    fn hash(&self, label: &[u8], bytes: &[u8]) -> [u8; 32];
+}
+
 /// Encrypted sessions between two devices.
 ///
 /// Opening a message changes the session, so each message can be opened once. Implementations keep the
 /// session unchanged when they return an error.
-pub trait Sessions: IdentitySigner + Verifier + RequestSealer {
+pub trait Sessions: IdentitySigner + Verifier + RequestSealer + Hasher {
     /// The keys that fit this [`Verifier`].
     type Key: AccountKey;
 

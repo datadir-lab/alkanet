@@ -4,16 +4,15 @@
 //! What was said or done. Only members of a chat see events.
 
 use crate::about::About;
+use crate::account_parts::{self, AccountPart};
 use crate::bytes::{FormatError, Reader, Writer, utf8};
+use crate::chain::Chain;
+use crate::devices::{self, Between};
 use crate::envelope::Address;
-use crate::forwarded;
 use crate::life::{self, Life};
 use crate::lists::{self, Lists};
-use crate::newer;
-use crate::once;
-use crate::padding;
 use crate::pieces::{check_piece, read_piece};
-use crate::portrait;
+use crate::{call, forwarded, newer, once, padding, portrait};
 use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -21,8 +20,8 @@ use alloc::vec::Vec;
 pub const TEXT: u8 = 1;
 const DELIVERED: u8 = 2;
 /// 3 was a first message without an account.
-const HELLO: u8 = 4;
-const ACCOUNT: u8 = 5;
+pub const HELLO: u8 = 4;
+pub const ACCOUNT: u8 = 5;
 const NAME: u8 = 6;
 const SUGGEST: u8 = 7;
 const AGREE: u8 = 8;
@@ -71,6 +70,8 @@ pub struct Event {
     pub at: u64,
     /// `None` until both sides know each other's account, and in events from older versions.
     pub lists: Option<Lists>,
+    /// Where it stands in its author's chain to the reader's account (ADR-0072). Only with `lists`.
+    pub chain: Option<Chain>,
     pub body: Body,
 }
 
@@ -126,8 +127,14 @@ pub enum Body {
     Once(Box<Self>),
     /// A text or piece that someone else wrote.
     Forwarded(Box<Self>),
+    /// An offer, answer or hang-up of a call. `src/calls` defines the bytes.
+    Call(Vec<u8>),
     /// The picture of the author, a JPEG, for this contact only. Empty if they should forget it (ADR-0062).
     Portrait(Vec<u8>),
+    /// Between the devices of accounts with more than one device.
+    Between(Box<Between>),
+    /// A part of a hello or an account too large for one event.
+    AccountPart(AccountPart),
     /// From a newer version. The sender wrote the fallback text for this case.
     Unknown {
         fallback: String,
@@ -138,11 +145,13 @@ impl Event {
     /// Encodes and pads the event, ready to be encrypted.
     ///
     /// # Errors
-    /// If the text is too long, or the event is of a kind that only newer versions can write.
+    /// If the text is too long, the event is of a kind that only newer versions can write, or it has a chain
+    /// without lists.
     pub fn encode(&self) -> Result<Vec<u8>, FormatError> {
         let (kind, content) = content(&self.body)?;
-        let event = Writer::new().byte(lists::version(self.lists));
-        let event = lists::write(event.fixed(&self.id.0).number(self.at), self.lists);
+        let event = Writer::new().byte(lists::version(self.lists, self.chain)?);
+        let event = event.fixed(&self.id.0).number(self.at);
+        let event = lists::write(event, self.lists, self.chain);
         let event = event.byte(kind).sized(b"").sized(&content);
         padding::pad(&event.finish(), portrait::smallest_class(kind))
     }
@@ -150,21 +159,23 @@ impl Event {
     /// # Errors
     /// If the bytes are not exactly one padded event.
     pub fn decode(padded: &[u8]) -> Result<Self, FormatError> {
-        let mut reader = Reader::new(padding::unpad(padded)?);
-        let (id, at, lists) = lists::read_start(&mut reader)?;
+        let event = padding::unpad(padded)?;
+        let mut reader = Reader::new(event);
+        let (id, at, lists, chain) = lists::read_start(&mut reader)?;
         let kind = reader.byte()?;
-        if padded.len() < portrait::smallest_class(kind) {
-            // Every event has one form.
-            return Err(FormatError::Invalid);
-        }
         let fallback = reader.text()?;
         let content = reader.sized()?;
         reader.end()?;
+        // Every event has one form: the size that `pad` gives it, never a larger one.
+        if padding::class(event.len(), portrait::smallest_class(kind)) != Ok(padded.len()) {
+            return Err(FormatError::Invalid);
+        }
         let body = decode_body(kind, fallback, content)?;
         Ok(Self {
             id,
             at,
             lists,
+            chain,
             body,
         })
     }
@@ -212,7 +223,10 @@ pub fn content(body: &Body) -> Result<(u8, Vec<u8>), FormatError> {
         Body::Brief { life, body } => life::write_brief(*life, body)?,
         Body::Once(body) => once::write(body)?,
         Body::Forwarded(body) => forwarded::write(body)?,
+        Body::Call(signal) => call::write(signal)?,
         Body::Portrait(picture) => portrait::write(picture)?,
+        Body::Between(between) => devices::write(between)?,
+        Body::AccountPart(part) => account_parts::write(part)?,
         Body::Unknown { .. } => return Err(FormatError::Invalid),
     })
 }

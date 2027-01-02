@@ -3,6 +3,7 @@
 
 //! Runs the private account, and a second one if there is a public address. See ADR-0038.
 
+use crate::call_media::CallSound;
 use crate::errors::explain;
 use crate::passphrase::Passphrase;
 use crate::pictures::Pictures;
@@ -35,13 +36,16 @@ pub struct Running {
     pub(crate) pictures: Pictures,
     pub(crate) voices: Voices,
     pub(crate) passphrase: Passphrase,
+    pub(crate) system: crate::keychain::System,
     /// What was erased, and is still looked at, with its bytes.
     pub(crate) opened: Option<(ChatId, Message, Arc<[u8]>)>,
+    pub(crate) call: CallSound,
 }
 
 impl Running {
     pub fn start(opened: Opened, tor: Arc<Tor>, equipment: Equipment, changed: &Changed) -> Self {
         let pictures = Pictures::start(equipment.helper, Arc::clone(changed));
+        let call = CallSound::new(Arc::clone(&tor), equipment.sounds.clone());
         let voices = Voices::new(equipment.sounds, Arc::clone(changed));
         let passphrase = Passphrase::new(Arc::clone(changed));
         let changed = Arc::clone(changed);
@@ -67,21 +71,16 @@ impl Running {
             pictures,
             voices,
             passphrase,
+            system: opened.system.refreshed(),
             opened: None,
+            call,
         }
     }
 }
 
 impl Backend for Running {
     fn chats(&self) -> Vec<Chat> {
-        let public = self.public.as_ref();
-        let of_public = public.map_or_default(accounts::names);
-        let mut chats = accounts::chats(&self.private, Account::Private, &of_public);
-        if let Some(public) = public {
-            let of_private = accounts::names(&self.private);
-            chats.extend(accounts::chats(public, Account::Public, &of_private));
-        }
-        chats
+        self.all_chats()
     }
 
     fn name(&self, account: Account) -> String {

@@ -4,13 +4,15 @@ name: Pull request
 on:
   pull_request:
     types: [opened, edited, reopened, synchronize, assigned, unassigned, milestoned, demilestoned, closed]
+  # The merge queue needs every required check on its merge commit. The pull request was checked above.
+  merge_group:
 
 permissions:
   contents: read
 
-concurrency:
-  group: pull-request-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+# No concurrency group: every run finishes. Opening a pull request with an assignee and a milestone
+# sends several events in the same second, and a cancelled `pull request rules` check counts as
+# missing, so it blocks the merge although every other check is green. A run takes about a minute.
 
 env:
   GH_REPO: ${{ github.repository }}
@@ -21,12 +23,14 @@ env:
 jobs:
   rules:
     name: pull request rules
-    if: github.event.pull_request.state == 'open'
+    # Skipped in the merge queue, which GitHub counts as passed: there is no pull request to read.
+    if: github.event_name == 'pull_request' && github.event.pull_request.state == 'open'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
       issues: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -34,7 +38,10 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install
       - name: Check the pull request
+        # Title, description, milestone and assignees are read again from GitHub, because a run can
+        # start for an older event than the newest change.
         env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_MILESTONE: ${{ github.event.pull_request.milestone.title }}
           PR_AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
@@ -48,7 +55,8 @@ jobs:
     name: linked issues
     # Workflows from forks and bots cannot write to issues.
     if: >-
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
       && github.event.pull_request.user.type != 'Bot'
     runs-on: ubuntu-latest
     timeout-minutes: 10

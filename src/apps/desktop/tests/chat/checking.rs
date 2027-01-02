@@ -19,7 +19,7 @@ fn start(app: &mut App, way: &str) -> String {
     app.press("about");
     app.press("check");
     app.press(way);
-    app.runtime.state.own_code.clone()
+    app.runtime.state.own_code.digits.clone()
 }
 
 fn enter(app: &mut App, code: &str) {

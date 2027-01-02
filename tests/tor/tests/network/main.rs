@@ -5,6 +5,7 @@
 //!
 //! One network starts, all tests run on it, and it is stopped, also when a test fails.
 
+mod calls;
 mod chats;
 mod killed;
 mod measurements;
@@ -30,6 +31,7 @@ const TOGETHER: &[Test] = &[
     test!(safety::tor_refuses_everything_but_onion_services),
     test!(own::our_own_tor_starts_when_needed_survives_a_crash_and_stops_with_us),
     test!(killed::tor_stops_when_its_owner_is_killed),
+    test!(calls::a_call_crosses_tor_and_reports_its_delay),
 ];
 
 /// Measurements, not checks. They run instead of the tests, and only with `--ignored`.

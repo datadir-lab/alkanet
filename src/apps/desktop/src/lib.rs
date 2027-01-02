@@ -4,16 +4,29 @@
 //! Connects the chat screens to a running client.
 
 mod accounts;
+mod call_media;
+#[cfg(any(test, feature = "tools"))]
+mod call_scenes;
+mod calling;
 mod capture;
 #[cfg(test)]
 mod capture_tests;
+#[cfg(any(test, feature = "tools"))]
+mod checking_scenes;
 pub mod decoding;
 mod errors;
+#[cfg(test)]
+mod face_tests;
 mod faces;
 mod folder;
 mod habits;
+mod keychain;
 #[cfg(test)]
 mod language_tests;
+#[cfg(any(test, feature = "tools"))]
+mod narrow_scenes;
+#[cfg(test)]
+mod narrow_tests;
 mod notes;
 mod opening;
 mod passphrase;
@@ -23,6 +36,8 @@ mod pretended;
 #[cfg(any(test, feature = "tools"))]
 mod pretended_album;
 #[cfg(any(test, feature = "tools"))]
+mod pretended_calls;
+#[cfg(any(test, feature = "tools"))]
 mod pretended_notes;
 #[cfg(any(test, feature = "tools"))]
 mod pretended_voice;
@@ -30,10 +45,16 @@ mod route;
 mod running;
 mod saved;
 #[cfg(any(test, feature = "tools"))]
+mod scene_start;
+#[cfg(any(test, feature = "tools"))]
 mod scenes;
 #[cfg(any(test, feature = "tools"))]
 mod scenes_capture;
+#[cfg(any(test, feature = "tools"))]
+mod scenes_copied;
 pub mod sound;
+#[cfg(any(test, feature = "tools"))]
+mod start_scenes;
 mod voice;
 mod voice_lines;
 #[cfg(test)]
@@ -41,13 +62,16 @@ mod warning_tests;
 
 pub use folder::usual as usual_folder;
 
+use crate::keychain::System;
 use crate::running::Running;
 use crate::sound::Sounds;
+use alkanet_crypto_keychain::Keychain;
 use alkanet_crypto_vault::MIN_PASSPHRASE;
 use alkanet_messaging_ui::{Backend, Refusal, Screen, Start, tr};
 use alkanet_pictures_helper::Helper;
 use rune::{App, AppSpec, Tx, WakeKey};
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
@@ -60,6 +84,8 @@ pub struct Equipment {
     /// Decodes pictures.
     pub helper: Option<Helper>,
     pub sounds: Sounds,
+    /// Opens the chats when the app starts, if the person turned it on. See ADR-0070.
+    pub keychain: Option<Keychain>,
 }
 
 /// A screen whose client uses a direct route, and saves everything in `folder`.
@@ -68,16 +94,26 @@ pub fn screen(changed: Changed, folder: PathBuf, equipment: Equipment) -> Screen
     let locked = alkanet_messaging_disk::exists(&folder);
     // It goes on while the app is locked, because two of them cannot use one folder.
     let tor = Arc::new(route::tor(&folder));
-    let connect = move |start: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
-        let opened = saved::open(&folder, start)?;
-        Ok(Box::new(Running::start(
-            opened,
-            Arc::clone(&tor),
-            equipment.clone(),
-            &changed,
-        )))
+    let system = System::new(folder.clone(), equipment.keychain.clone());
+    let run = Rc::new(move |opened| -> Box<dyn Backend> {
+        let (equipment, tor) = (equipment.clone(), Arc::clone(&tor));
+        Box::new(Running::start(opened, tor, equipment, &changed))
+    });
+    let first = locked
+        .then(|| saved::open_with_system(&folder, &system))
+        .flatten();
+    let connect = {
+        let run = Rc::clone(&run);
+        move |start: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
+            Ok(run(saved::open(&folder, start, &system)?))
+        }
     };
-    Screen::new(Box::new(connect), locked, MIN_PASSPHRASE)
+    let mut screen = Screen::new(Box::new(connect), locked, MIN_PASSPHRASE);
+    // Only here, when the app starts. After a lock, only the passphrase opens the chats (ADR-0049).
+    if let Some(opened) = first {
+        screen.open_with(opened.map(|opened| run(opened)));
+    }
+    screen
 }
 
 fn poll(screen: &mut Screen, _: f64, tx: &mut Tx) -> bool {
@@ -105,6 +141,7 @@ pub fn run(folder: PathBuf) {
     let equipment = Equipment {
         helper: pictures::helper(),
         sounds: Sounds::of_this_device(),
+        keychain: Keychain::of_this_computer(),
     };
     alkanet_messaging_ui::words::use_system_language();
     window(screen(changed, folder, equipment)).run();
@@ -120,6 +157,7 @@ fn window(screen: Screen) -> App<Screen> {
         #[cfg(feature = "tools")]
         scenes: scenes_capture::all(),
         min_size: Some((640.0, 420.0)),
+        on_key: Some(alkanet_messaging_ui::on_key),
         ..AppSpec::without_init(tr!("app.name"), (920.0, 620.0), alkanet_messaging_ui::view)
     }
     .with_state(screen)

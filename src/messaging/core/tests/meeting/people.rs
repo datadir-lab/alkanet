@@ -3,15 +3,17 @@
 
 //! People whose messages are not encrypted, so that tests can change them on the way.
 
+pub use crate::plain::event_bytes;
 use crate::plain::{self, Counter, Key, Plain};
 use alkanet_crypto_core::{AccountKey, Identity, Moment, PublicKey};
-use alkanet_envelope_core::{Body, Envelope, Event, EventId, Reader};
+use alkanet_envelope_core::{Body, Chain, Envelope, Event, EventId, Reader};
 use alkanet_identity_core::{Invite, Proof};
 use alkanet_messaging_core::{
     Changes, Client, CommandError, Names, Place, Profile, Records, Standing, State,
 };
 use alkanet_relays_core::{Request, Response};
 use alkanet_routes_core::Mode::Fast;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 pub const ANA: Identity = Identity([1; 33]);
 pub const BEN: Identity = Identity([2; 33]);
@@ -40,7 +42,7 @@ impl Someone {
             now: 1,
             random: &mut random,
         };
-        let client = Client::new(Plain(identity), profile, Fast, moment);
+        let client = Client::new(Plain::new(identity), profile, Fast, moment);
         Self {
             client,
             random,
@@ -90,6 +92,25 @@ impl Someone {
         for _ in 0..incoming.len() + 6 {
             self.now += 60_000;
             sent.extend(self.ask_relays(&mut incoming));
+        }
+        sent
+    }
+
+    /// The same, with `step` milliseconds between looks, until everything arrived or `rounds` are over.
+    pub fn exchange_every(
+        &mut self,
+        mut incoming: Vec<Envelope>,
+        step: u64,
+        rounds: usize,
+    ) -> Vec<Envelope> {
+        let mut sent = Vec::new();
+        for _ in 0..rounds {
+            self.now += step;
+            let waiting = !incoming.is_empty();
+            sent.extend(self.ask_relays(&mut incoming));
+            if !waiting && incoming.is_empty() {
+                break;
+            }
         }
         sent
     }
@@ -232,10 +253,20 @@ pub fn meet(host: &mut Someone, guest: &mut Someone, host_id: Identity) {
     guest.exchange(answer);
 }
 
+/// How many events were forged, so that each gets a number of its own.
+static FORGED: AtomicU64 = AtomicU64::new(1);
+
 /// Changes what is inside an envelope, and who it seems to come from.
 pub fn forge(envelope: &Envelope, from: Identity, to: &Envelope, body: Body) -> Envelope {
-    let mut event = Event::decode(&envelope.sealed[33..]).expect("nothing is encrypted here");
+    let mut event =
+        Event::decode(event_bytes(&envelope.sealed)).expect("nothing is encrypted here");
     event.body = body;
+    // Far ahead in the chain, as if the events around it were lost, so that only what a test is about is noticed.
+    // Each forged event has a number of its own, with gaps between them (ADR-0072).
+    event.chain = event.chain.map(|_| Chain {
+        number: 1_000_000 + FORGED.fetch_add(1, Ordering::Relaxed) * 1_000,
+        previous: [0xAB; 32],
+    });
     let event = event.encode().expect("small enough");
     Envelope {
         sealed: [&from.0, event.as_slice()].concat(),
@@ -244,7 +275,7 @@ pub fn forge(envelope: &Envelope, from: Identity, to: &Envelope, body: Body) -> 
 }
 
 pub fn body(envelope: &Envelope) -> Body {
-    let event = Event::decode(&envelope.sealed[33..]);
+    let event = Event::decode(event_bytes(&envelope.sealed));
     event.expect("nothing is encrypted here").body
 }
 

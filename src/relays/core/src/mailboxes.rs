@@ -113,6 +113,8 @@ impl Mailboxes {
                 let card = card.ok_or(Refusal::NoAccess)?.content.clone();
                 Ok(Response::Card { card })
             }
+            // The relay program hands calls to `Meetings`; they never reach a mailbox.
+            Request::Meet { .. } => Err(Refusal::Malformed),
         }
     }
 

@@ -11,6 +11,7 @@ fn event(body: Body) -> Event {
         id: EventId([1; 16]),
         at: 1_766_700_000_000,
         lists: None,
+        chain: None,
         body,
     }
 }
@@ -77,6 +78,7 @@ fn every_kind_survives_a_round_trip() {
         },
         picture(0, 1, 1),
         picture(MAX_PARTS - 1, MAX_PARTS, MAX_PIECE),
+        Body::Call([1; 81].to_vec()),
     ] {
         let event = event(body);
         assert_eq!(Event::decode(&event.encode().unwrap()), Ok(event));
@@ -105,7 +107,7 @@ fn rejects_what_it_should() {
     let hidden_fallback = with_fallback(1, 1, "hidden", b"hi");
     let named = [&[0; 19][..], &[1, b'a', 0, 0, 0, 0]].concat();
     for (bytes, error) in [
-        (raw(3, 1, b"hi"), FormatError::UnknownVersion(3)),
+        (raw(4, 1, b"hi"), FormatError::UnknownVersion(4)),
         (raw(1, 1, &[0xFF]), FormatError::Invalid),
         (hidden_fallback, FormatError::Invalid),
         (raw(1, 2, &[0; 15]), FormatError::WrongLength),
@@ -151,7 +153,30 @@ fn what_is_said_about_a_message_has_limits() {
         id: EventId([1; 16]),
         at: 5,
         lists: None,
+        chain: None,
         body: long,
     };
     assert_eq!(event.encode(), Err(FormatError::TooLarge));
+}
+
+#[test]
+fn a_call_message_is_short_and_never_empty() {
+    assert!(event(Body::Call([1; 128].to_vec())).encode().is_ok());
+    let long = event(Body::Call([1; 129].to_vec())).encode();
+    assert_eq!(long, Err(FormatError::TooLarge));
+    let empty = event(Body::Call(alloc::vec::Vec::new())).encode();
+    assert_eq!(empty, Err(FormatError::Invalid));
+}
+
+#[test]
+fn a_call_message_looks_like_a_short_text_to_a_relay() {
+    let offer = event(Body::Call([1; 81].to_vec()))
+        .encode()
+        .expect("it encodes");
+    let text = event(Body::Text("See you at the gate".into())).encode();
+    assert_eq!(offer.len(), text.expect("it encodes").len());
+    assert_eq!(
+        Event::decode(&offer).map(|event| event.body),
+        Ok(Body::Call([1; 81].to_vec()))
+    );
 }

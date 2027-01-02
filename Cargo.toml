@@ -4,7 +4,11 @@ members = [
     "src/apps/cli",
     "src/apps/desktop",
     "src/apps/relay",
+    "src/calls/adapters/line",
+    "src/calls/core",
+    "src/crypto/adapters/calls",
     "src/crypto/adapters/signal",
+    "src/crypto/adapters/keychain",
     "src/crypto/adapters/vault",
     "src/crypto/core",
     "src/envelope/core",
@@ -23,10 +27,14 @@ members = [
     "src/voice/core",
     "tests/architecture",
     "tests/e2e",
+    "tests/fuzz/checks",
+    "tests/groups",
     "tests/support",
     "tests/tor",
     "xtask",
 ]
+# Its own workspace, with a nightly. See ADR-0064.
+exclude = ["tests/fuzz"]
 
 [workspace.package]
 version = "0.0.0"
@@ -36,7 +44,11 @@ repository = "https://github.com/datadir-lab/alkanet"
 publish = false
 
 [workspace.dependencies]
+alkanet-calls-line = { path = "src/calls/adapters/line", version = "0.0.0" }
+alkanet-calls-core = { path = "src/calls/core", version = "0.0.0" }
+alkanet-crypto-calls = { path = "src/crypto/adapters/calls", version = "0.0.0" }
 alkanet-crypto-core = { path = "src/crypto/core", version = "0.0.0" }
+alkanet-crypto-keychain = { path = "src/crypto/adapters/keychain", version = "0.0.0" }
 alkanet-crypto-signal = { path = "src/crypto/adapters/signal", version = "0.0.0" }
 alkanet-crypto-vault = { path = "src/crypto/adapters/vault", version = "0.0.0" }
 alkanet-envelope-core = { path = "src/envelope/core", version = "0.0.0" }
@@ -60,6 +72,15 @@ aes-gcm-siv = "0.12.1"
 argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "zeroize"] }
 async-trait = "0.1.79"
 getrandom = "0.4.4"
+# HKDF for the keys of the recovery phrase, see ADR-0068. Already used by Signal's library.
+hkdf = "0.13.0"
+# The keychain of each system, see ADR-0070. Pinned, because these crates still change often.
+keyring-core = "=1.1.1"
+# Its `keychain` feature is the login keychain, which iCloud does not copy.
+apple-native-keyring-store = { version = "=1.0.3", default-features = false, features = ["keychain"] }
+windows-native-keyring-store = "=1.1.0"
+# Builds its own libdbus, so that no system package is needed.
+dbus-secret-service-keyring-store = { version = "=1.1.0", features = ["crypto-rust", "vendored"] }
 landlock = "0.4.8"
 libc = "0.2.192"
 libproc = "0.15.0"

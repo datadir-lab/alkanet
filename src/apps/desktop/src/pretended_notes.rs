@@ -6,10 +6,14 @@
 use crate::pretended::{AGES, NOW, Pretended};
 use alkanet_envelope_core::{EventId, Life};
 use alkanet_messaging_core::Change as ListChange;
+use alkanet_messaging_core::Given;
 use alkanet_messaging_core::{
     Habits, Label, Labels, Line, Message, Notes, Origin, Pause, Standing, Wishes,
 };
-use alkanet_messaging_ui::{Change, Changing, Chat, ChatId, Locking, Noting, Opening};
+use alkanet_messaging_ui::{
+    Block, Change, Changing, Chat, ChatId, Copies, Locking, Noting, Opening, Refusal, SystemUnlock,
+    Unlocking,
+};
 
 /// The chat with Omar has things that open once.
 pub fn notes(chat: u8, index: u8) -> Notes {
@@ -157,4 +161,78 @@ pub fn news(number: u8) -> Vec<Line> {
         },
     };
     Vec::from_iter((number == 5).then_some(line))
+}
+
+impl Unlocking for Pretended {
+    fn system_unlock(&self) -> SystemUnlock {
+        self.system
+    }
+
+    fn turn_on_system_unlock(&mut self, _: &str) -> Result<(), Refusal> {
+        Ok(())
+    }
+
+    fn turn_off_system_unlock(&mut self) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+/// The keychain in each state, for pictures. See ADR-0070.
+#[cfg(any(test, feature = "tools"))]
+pub mod keychain {
+    use crate::pretended::{Pretended, chat_id};
+    use crate::scenes::pretend;
+    use alkanet_messaging_ui::{Backend, Panel, Refusal, Screen, Start, SystemUnlock, tr};
+
+    fn me(screen: &mut Screen, system: SystemUnlock, panel: Panel) {
+        let connect = Box::new(move |_: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
+            Ok(Box::new(Pretended {
+                system,
+                ..Pretended::default()
+            }))
+        });
+        *screen = Screen::new(connect, true, 12);
+        let _ = screen.enter();
+        screen.open = Some(chat_id(1));
+        screen.refresh();
+        screen.panel = panel;
+    }
+
+    pub fn off(screen: &mut Screen) {
+        me(screen, SystemUnlock::Off, Panel::Me);
+    }
+
+    pub fn on(screen: &mut Screen) {
+        me(screen, SystemUnlock::On, Panel::Me);
+    }
+
+    pub fn missing(screen: &mut Screen) {
+        me(screen, SystemUnlock::Unavailable, Panel::Me);
+    }
+
+    pub fn ask(screen: &mut Screen) {
+        me(screen, SystemUnlock::Off, Panel::SystemUnlock);
+    }
+
+    /// The first screen after the keychain did not open the chats.
+    pub fn failed(screen: &mut Screen) {
+        pretend(screen, true);
+        screen.problem = Some(tr!("keychain.failed").to_owned());
+    }
+}
+
+/// Which of our pictures a pretended contact has.
+pub const fn given(number: u8) -> Given {
+    match number {
+        1 | 5 => Given::Picture(2),
+        2 => Given::Unknown,
+        _ => Given::Nothing,
+    }
+}
+
+/// With `copied`, a copy of that device of ours wrote to Ben, and a copy of one of Chidi's devices blocks his chat.
+pub fn copies(copied: Option<&str>, number: u8) -> Copies {
+    let block = [Block::Conflict, Block::Copy][usize::from(copied.is_some() && number == 2)];
+    let own = Vec::from_iter(copied.filter(|_| number == 1).map(str::to_owned));
+    Copies { block, own }
 }

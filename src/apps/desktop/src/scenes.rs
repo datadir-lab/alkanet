@@ -3,13 +3,22 @@
 
 //! Screens with pretended people, for pictures: `--snap screen.png --scene chat`.
 
+use crate::call_scenes;
+use crate::checking_scenes::{self as checking, practice};
 use crate::pretended::{Pretended, chat_id, suggested};
+use crate::pretended_album::own_face;
+use crate::pretended_notes::keychain;
+use crate::scene_start::{chat, entered};
+use crate::scenes_copied::{copied, copied_unblock};
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::Way;
 use alkanet_messaging_ui::words::WORDS;
-use alkanet_messaging_ui::{Backend, Change, Input, Panel, Purpose, Refusal, Screen, Start};
+use alkanet_messaging_ui::{Backend, Change, Panel, Purpose, Refusal, Screen, Start};
 use rune::SecretInput;
 use std::path::Path;
+
+/// What someone types who got an invite from Ana: their name, the invite, Ana's name and a passphrase.
+pub const INVITED: [&str; 4] = ["Ben", "alkanet:pretended", "Ana", "seven quiet lanterns"];
 
 /// A name, and how to get from an empty screen to the scene.
 pub type Scene = (&'static str, fn(&mut Screen));
@@ -23,20 +32,21 @@ pub const SCENES: &[Scene] = &[
         screen.open = Some(chat_id(2));
         screen.panel = Panel::Unblock;
     }),
+    ("copied", |screen| copied(screen, 2)),
+    ("copied-unblock", copied_unblock),
+    ("own-copied", |screen| copied(screen, 1)),
     ("unconfirmed", |screen| open(screen, 3)),
     ("how-to-check", |screen| {
         chat(screen);
         screen.panel = Panel::HowToCheck;
     }),
-    ("check", |screen| {
-        chat(screen);
-        screen.set_own_code("0123456789".repeat(3));
-        screen.panel = Panel::Check(Way::Call);
-    }),
+    ("practice-start", practice::start),
+    ("practice-check", practice::check),
+    ("practice-same", practice::same),
+    ("practice-different", practice::different),
+    ("check", |screen| checking::check(screen, Way::Call)),
     ("check-together", |screen| {
-        chat(screen);
-        screen.set_own_code("0123456789".repeat(3));
-        screen.panel = Panel::Check(Way::Together);
+        checking::check(screen, Way::Together);
     }),
     ("different", |screen| {
         chat(screen);
@@ -51,14 +61,8 @@ pub const SCENES: &[Scene] = &[
         screen.name = rune::TextEdit::new("Ana");
         screen.panel = Panel::Me;
     }),
-    ("me-no-picture", |screen| {
-        entered(screen, || Pretended {
-            has_no_face: true,
-            ..Pretended::default()
-        });
-        screen.name = rune::TextEdit::new("Ana");
-        screen.panel = Panel::Me;
-    }),
+    ("me-no-picture", own_face::none),
+    ("me-picture-trouble", own_face::trouble),
     ("about", |screen| {
         chat(screen);
         screen.own_name = rune::TextEdit::new("Ana");
@@ -143,10 +147,7 @@ pub const SCENES: &[Scene] = &[
         screen.panel = Panel::Delete;
     }),
     ("new", |screen| pretend(screen, false)),
-    ("new-tip", |screen| {
-        pretend(screen, false);
-        screen.tip = Some(Input::Relay);
-    }),
+    ("new-tip", crate::start_scenes::tip),
     ("new-problems", |screen| {
         pretend(screen, false);
         screen.relay = rune::TextEdit::new("relay.example:4600");
@@ -159,7 +160,15 @@ pub const SCENES: &[Scene] = &[
         let longer = WORDS.find_locale("en-XA");
         WORDS.set_locale(longer.unwrap_or_default());
     }),
+    ("new-relay", crate::start_scenes::with_relay),
+    ("new-invite", crate::start_scenes::invite),
+    ("new-expired", crate::start_scenes::expired),
     ("locked", |screen| pretend(screen, true)),
+    ("keychain-off", keychain::off),
+    ("keychain-on", keychain::on),
+    ("keychain-missing", keychain::missing),
+    ("keychain-ask", keychain::ask),
+    ("keychain-failed", keychain::failed),
     ("request", |screen| {
         chat(screen);
         screen.open = Some(chat_id(4));
@@ -216,6 +225,11 @@ pub const SCENES: &[Scene] = &[
     ("passphrase-done", |screen| {
         changing(screen, Some(Change::Done));
     }),
+    ("call-incoming", call_scenes::incoming),
+    ("call-outgoing", call_scenes::outgoing),
+    ("call-running", call_scenes::running),
+    ("call-no-tor", call_scenes::no_tor),
+    ("call-switch", call_scenes::switch),
     ("use-invite", |screen| {
         chat(screen);
         screen.own_name = rune::TextEdit::new("Ana");
@@ -224,7 +238,7 @@ pub const SCENES: &[Scene] = &[
     }),
 ];
 
-fn pretend(screen: &mut Screen, locked: bool) {
+pub fn pretend(screen: &mut Screen, locked: bool) {
     *screen = pretended(locked, false);
 }
 
@@ -238,25 +252,17 @@ fn pretended(locked: bool, is_alone: bool) -> Screen {
     Screen::new(connect, locked, 12)
 }
 
-/// A locked app with this pretended backend, opened with the passphrase.
-fn entered(screen: &mut Screen, make: impl Fn() -> Pretended + 'static) {
-    let connect = Box::new(move |_: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
-        Ok(Box::new(make()))
-    });
-    *screen = Screen::new(connect, true, 12);
-    let _ = screen.enter();
+/// Our own page, with what this backend pretends.
+pub fn me_with(screen: &mut Screen, make: impl Fn() -> Pretended + 'static) {
+    entered(screen, make);
+    screen.name = rune::TextEdit::new("Ana");
+    screen.panel = Panel::Me;
 }
 
 /// The chats, with this one open.
 fn open(screen: &mut Screen, number: u8) {
     chat(screen);
     screen.open = Some(chat_id(number));
-}
-
-fn chat(screen: &mut Screen) {
-    entered(screen, Pretended::default);
-    screen.open = Some(chat_id(1));
-    screen.refresh();
 }
 
 /// A recording for the first chat, which is still made or is being heard.

@@ -91,4 +91,11 @@ A test keeps this list complete.
 | [0060](0060-a-hung-test-program-is-stopped-and-named.md) | A hung test program is stopped and named | Accepted |
 | [0061](0061-the-picture-decoder-is-locked-in-on-windows.md) | The picture decoder is locked in on Windows | Accepted |
 | [0062](0062-we-choose-who-sees-our-picture.md) | We choose who sees our picture | Accepted |
+| [0064](0064-decoders-of-untrusted-bytes-are-fuzzed.md) | Decoders of untrusted bytes are fuzzed | Accepted |
 | [0065](0065-the-window-stays-out-of-screenshots.md) | The window stays out of screenshots | Accepted |
+| [0067](0067-a-new-account-can-use-the-relay-of-its-invite.md) | A new account can use the relay of its invite | Accepted |
+| [0068](0068-the-recovery-phrase-is-12-words-from-the-eff-list.md) | The recovery phrase is 12 words from the EFF list | Proposed |
+| [0069](0069-calls-go-through-tor-with-a-constant-size.md) | Calls go through Tor, with frames of one size at one pace | Accepted |
+| [0070](0070-the-keychain-can-open-the-chats.md) | The keychain can open the chats | Accepted |
+| [0071](0071-the-driver-sleeps-until-the-client-next-has-work.md) | The driver sleeps until the client next has work | Accepted |
+| [0072](0072-notice-a-copied-device-by-numbered-events.md) | Notice a copied device by numbered events | Accepted |

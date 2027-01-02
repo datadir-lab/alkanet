@@ -20,7 +20,7 @@ use crate::sharing::Sharing;
 use crate::sound::{Draft, Playing};
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::{Habits, Message, Suggestion, Way};
-use rune::{Pixels, SecretInput, TextEdit};
+use rune::{SecretInput, TextEdit};
 
 /// What the main area shows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -43,6 +43,7 @@ pub enum Panel {
     Check(Way),
     /// The codes were different.
     Different(Way),
+    Practice(crate::practising::Practice),
     /// Our own name, and who knows it.
     Me,
     /// The question to whom we introduce the open contact.
@@ -77,6 +78,8 @@ pub enum Panel {
     Place(ChatId),
     /// The form for a new passphrase, and how its change goes.
     NewPassphrase,
+    /// The passphrase that lets the keychain open the chats.
+    SystemUnlock,
 }
 
 /// Which window has the focus.
@@ -114,9 +117,8 @@ pub struct Screen {
     pub invites: Vec<Unused>,
     /// The code that the open contact told us.
     pub code: TextEdit,
-    pub own_code: String,
-    /// The picture of `own_code` that the other person scans.
-    pub own_scan: Pixels,
+    pub practice_code: TextEdit,
+    pub own_code: crate::scan_code::OwnCode,
     /// The stranger whose own name is shown.
     pub revealed: Option<ChatId>,
     pub panel: Panel,
@@ -144,76 +146,23 @@ pub struct Screen {
     pub found: Option<EventId>,
     /// Whether there are saved chats to unlock.
     pub locked: bool,
+    pub starting: crate::joining::Starting,
     pub habits: Habits,
     /// When someone used the app the last time, in seconds since 1970.
     pub used_at: u64,
     /// Our own name.
     pub me: String,
-    pub(crate) attention: Attention,
     pub chats: Vec<Chat>,
     pub open: Option<ChatId>,
     /// The fewest characters of a new passphrase.
     pub(crate) shortest: usize,
+    /// What the person can see.
+    pub(crate) seen: crate::narrow::Seen,
     pub(crate) connect: Connect,
     pub(crate) backend: Option<Box<dyn Backend>>,
 }
 
 impl Screen {
-    /// `locked` says whether there are saved chats that need their passphrase. `shortest` is the fewest characters of a new one.
-    #[must_use]
-    pub fn new(connect: Connect, locked: bool, shortest: usize) -> Self {
-        Self {
-            name: TextEdit::default(),
-            relay: TextEdit::default(),
-            passphrase: SecretInput::empty().single_line(),
-            repeated: SecretInput::empty().single_line(),
-            current: SecretInput::empty().single_line(),
-            change: None,
-            draft: TextEdit::default(),
-            guest_name: TextEdit::default(),
-            contact_name: TextEdit::default(),
-            own_name: TextEdit::default(),
-            first_name: TextEdit::default(),
-            second_name: TextEdit::default(),
-            public_name: TextEdit::default(),
-            public: None,
-            taking_down: 0,
-            wanted: Vec::new(),
-            invite: TextEdit::default(),
-            invites: Vec::new(),
-            code: TextEdit::default(),
-            own_code: String::new(),
-            own_scan: Pixels::new(),
-            revealed: None,
-            panel: Panel::Chat,
-            problem: None,
-            tried: false,
-            refused: None,
-            tip: None,
-            unsaved: None,
-            tor_missing: false,
-            looks: 0,
-            recording: None,
-            playing: None,
-            marked: None,
-            purpose: None,
-            once: Once::default(),
-            sharing: Sharing::default(),
-            finding: Finding::default(),
-            found: None,
-            locked,
-            habits: Habits::default(),
-            used_at: 0,
-            me: String::new(),
-            attention: Attention::Here,
-            chats: Vec::new(),
-            open: None,
-            shortest,
-            connect,
-            backend: None,
-        }
-    }
-
     #[must_use]
     pub fn is_connected(&self) -> bool {
         self.backend.is_some()
@@ -278,21 +227,10 @@ impl Screen {
             _ => {}
         }
         self.panel = panel;
+        self.show_area();
         self.sharing = Sharing::default();
         self.problem = None;
         self.tried = false;
         self.tip = None;
-    }
-
-    pub(crate) fn show_chat(&mut self, with: ChatId) {
-        if self.open.replace(with) != Some(with) {
-            // What was typed for one person must not end up with another.
-            self.contact_name = TextEdit::default();
-            self.forget_marks();
-        }
-        self.found = None;
-        self.show(Panel::Chat);
-        self.hush();
-        self.look();
     }
 }

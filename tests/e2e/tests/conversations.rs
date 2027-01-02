@@ -122,22 +122,47 @@ fn a_relay_that_forgot_everything_is_set_up_again() {
     });
 }
 
+/// What relays read is sealed and looks random. A secret of `n` bytes matches random bytes at one position with a
+/// chance of 1 in 2^(8n): for 3 bytes that is 1 in 16.7 million, so about 80 KB of recorded bytes and two short
+/// names failed about 1 run in 100. At 8 bytes the chance is 1 in 2^64, so every secret searched for is at least
+/// 8 bytes long. The names are still the profile names of these two people.
 #[test]
 fn relays_never_see_who_talks_or_what_they_say() {
-    let (mut world, ana, ben) = ana_and_ben(3, Conditions::PERFECT);
+    const SHORTEST: usize = 8;
+    let names = ["Ana Quillfeather", "Ben Marrowdale"];
+    let mut world = World::new(3, Conditions::PERFECT);
+    let relays = (world.add_relay(), world.add_relay());
+    let ana = world.add_person(names[0], relays.0);
+    let ben = world.add_person(names[1], relays.1);
+    world.introduce(ana, ben);
     world.write(ana, ben, "meet at the old mill");
     world.run_until("Ben has it", |world| world.states(ana, ben) == [Delivered]);
     let identities = [world.person(ana).me(), world.person(ben).me()];
-    let mut hidden: Vec<&[u8]> = vec![b"meet at the old mill", b"old mill", b"Ana", b"Ben"];
+    let mut hidden: Vec<&[u8]> = vec![b"meet at the old mill", b"old mill"];
+    hidden.extend(names.iter().map(|name| name.as_bytes()));
     hidden.extend(identities.iter().map(|identity| &identity.0[1..]));
-    let read = world.read_by_relays.concat();
-    assert!(read.len() > 1_000, "something was recorded");
-    for secret in hidden {
+    for secret in &hidden {
         assert!(
-            !read.windows(secret.len()).any(|part| part == secret),
-            "{secret:?}"
+            secret.len() >= SHORTEST,
+            "{secret:?} is shorter than {SHORTEST} bytes and could match random bytes by chance"
         );
     }
+    let read = world.read_by_relays.concat();
+    assert!(read.len() > 1_000, "something was recorded");
+    for secret in &hidden {
+        assert!(!contains(&read, secret), "{secret:?}");
+    }
+    // The search can fail: a name placed among the recorded bytes is found.
+    let mut leaked = read.clone();
+    leaked.splice(leaked.len() / 2..leaked.len() / 2, names[1].bytes());
+    assert!(
+        contains(&leaked, names[1].as_bytes()),
+        "the search finds a leak"
+    );
+}
+
+fn contains(bytes: &[u8], secret: &[u8]) -> bool {
+    bytes.windows(secret.len()).any(|part| part == secret)
 }
 
 /// The secret of a mailbox would let them fetch and delete messages.

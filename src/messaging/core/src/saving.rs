@@ -5,11 +5,15 @@
 
 use crate::attachments::Attachment;
 use crate::client::{Client, CommandError};
-use crate::contact::Contact;
+use crate::contact::{Contact, Outgoing};
+use crate::devices::outgoing_part;
 use crate::mailbox::Mailbox;
 use crate::noted::Notes;
+use crate::profile::write_markers;
 use crate::records::{self, Changes, Part, Place, Records};
 use crate::searching::Search;
+use crate::syncing::Marker;
+use crate::unsent::write_unsent;
 use alkanet_crypto_core::{CryptoError, Identity, Sessions};
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::sync::Arc;
@@ -25,8 +29,22 @@ pub struct Unsaved {
 }
 
 impl Unsaved {
+    /// How many sessions changed: each sealed or opened message changes one.
+    pub fn sessions(&self) -> usize {
+        self.parts
+            .iter()
+            .filter(|part| matches!(part, Part::Session(_)))
+            .count()
+    }
+
     pub fn mark(&mut self, part: Part) {
         self.parts.insert(part);
+        // Every contact and every device has its chains (ADR-0072), saved from the moment it exists.
+        match part {
+            Part::Contact(chat) => self.parts.insert(Part::Chains(Some(chat))),
+            Part::Keys => self.parts.insert(Part::Chains(None)),
+            _ => false,
+        };
     }
 
     /// Marks a new piece, and keeps its bytes until it is saved.
@@ -136,23 +154,56 @@ impl<S: Sessions> Client<S> {
     /// # Errors
     /// If there is no such contact.
     pub fn forget(&mut self, contact: Identity) -> Result<(), CommandError> {
-        let known = self.contacts.remove(&contact);
-        known.ok_or(CommandError::UnknownContact)?;
+        if !self.contacts.contains_key(&contact) {
+            return Err(CommandError::UnknownContact);
+        }
+        self.drop_chat(contact);
+        // Our other devices are told with the next work, and delete it too.
+        self.deleted.retain(|marker| marker.chat != contact);
+        self.deleted.push(Marker {
+            chat: contact,
+            at: None,
+        });
+        self.unsaved.mark(Part::Profile);
+        Ok(())
+    }
+
+    /// Deletes the chat here, without telling anyone.
+    pub(crate) fn drop_chat(&mut self, contact: Identity) {
+        self.contacts.remove(&contact);
         self.mailboxes
             .retain(|mailbox| mailbox.owner != Some(contact));
         self.sessions.forget(contact);
         self.unsaved.forget(contact);
-        Ok(())
+        // If we meet them again, our other devices are told again.
+        self.told.retain(|(chat, _)| *chat != contact);
     }
 
     fn parts(&self) -> Vec<Part> {
-        let mut parts = [Part::Profile, Part::Keys, Part::Account, Part::Recovery].to_vec();
+        let mut parts = [
+            Part::Profile,
+            Part::Keys,
+            Part::Account,
+            Part::Recovery,
+            Part::Chains(None),
+        ]
+        .to_vec();
         let mailboxes = self.mailboxes.iter();
         parts.extend(mailboxes.map(Mailbox::part));
         let searches = self.searches.iter();
         parts.extend(searches.map(|search| Part::Search(search.public.address)));
+        let me = self.me();
+        for (device, peer) in &self.own_devices {
+            parts.extend([Part::Peer(me, *device), Part::Session(*device)]);
+            let waiting = peer.outbox.iter();
+            parts.extend(waiting.map(|(sealed, _)| Part::PeerOutgoing(me, *device, sealed.number)));
+        }
         for (chat, contact) in &self.contacts {
-            parts.extend([Part::Contact(*chat), Part::Session(*chat)]);
+            parts.extend([
+                Part::Contact(*chat),
+                Part::Session(*chat),
+                Part::Chains(Some(*chat)),
+            ]);
             for (at, message) in (0..).zip(&contact.messages) {
                 parts.push(Part::Message(*chat, at));
                 let pieces = message.attachment.iter().flat_map(Attachment::numbers);
@@ -161,8 +212,16 @@ impl<S: Sessions> Client<S> {
                 parts.extend(is_noted.then_some(Part::Notes(*chat, at)));
             }
             parts.extend(contact.portrait.map(|_| Part::Portrait(*chat)));
-            let waiting = contact.outbox.iter();
-            parts.extend(waiting.map(|(sealed, _)| Part::Outgoing(*chat, sealed.number)));
+            for lane in contact.lanes(*chat) {
+                if lane.device != *chat {
+                    parts.extend([Part::Peer(*chat, lane.device), Part::Session(lane.device)]);
+                }
+                let waiting = lane.outbox.iter();
+                let part = |(sealed, _): &(Outgoing, _)| {
+                    outgoing_part((*chat, lane.device), sealed.number)
+                };
+                parts.extend(waiting.map(part));
+            }
         }
         parts
     }
@@ -187,7 +246,9 @@ impl<S: Sessions> Client<S> {
             Part::Profile => {
                 let writer = self.profile.write(self.mode, self.own.id());
                 let writer = writer.byte(self.is_public.into());
-                Some(self.portrait.write(writer.byte(self.habits.number())))
+                let writer = self.portrait.write(writer.byte(self.habits.number()));
+                let writer = write_markers(writer, &self.deleted);
+                Some(write_unsent(writer, &self.unsent))
             }
             Part::Keys => Some(records::write().sized(&self.sessions.save()?)),
             Part::Account => {
@@ -196,6 +257,8 @@ impl<S: Sessions> Client<S> {
             }
             Part::Recovery => Some(records::write().sized(&self.own.save().recovery)),
             Part::Contact(_) => contact.map(Contact::write),
+            Part::Chains(None) => Some(self.own_chains.write(records::write())),
+            Part::Chains(Some(_)) => contact.map(|contact| contact.chains.write(records::write())),
             Part::Session(chat) => match self.sessions.save_session(chat) {
                 Ok(session) => Some(records::write().sized(&session)),
                 Err(CryptoError::NoSession) => None,
@@ -219,6 +282,7 @@ impl<S: Sessions> Client<S> {
             Part::Piece(..) | Part::Portrait(_) => self
                 .kept_bytes(part)
                 .map(|piece| records::write().sized(piece)),
+            Part::Peer(..) | Part::PeerOutgoing(..) => self.peer_value(part),
             Part::Outgoing(_, number) => contact.and_then(|contact| {
                 let mut waiting = contact.outbox.iter();
                 let wanted = waiting.find(|(sealed, _)| sealed.number == number);

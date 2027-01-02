@@ -14,11 +14,16 @@ use crate::who::Who;
 use alkanet_crypto_core::{Identity, Moment, PublicKey, Sessions};
 use alkanet_envelope_core::{Address, Body};
 use alkanet_identity_core::{PublicAddress, Shown};
+use alkanet_relays_core::MAX_MESSAGE;
 use alloc::string::String;
 use alloc::vec::Vec;
 
 /// How many people can wait for an answer. The requests of others wait at the relay.
 const MAX_REQUESTS: usize = 20;
+
+/// The longest card that fits one message to a relay. The request around it and its sealing need less than 200
+/// bytes. Larger cards would need parts, which relays do not know yet.
+const MAX_CARD: usize = MAX_MESSAGE - 200;
 
 /// Our public address, and how it is doing.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,13 +39,23 @@ impl<S: Sessions> Client<S> {
     /// Opens a public address. An older one is given up, and people whom we accepted there stay contacts.
     ///
     /// # Errors
-    /// If this account has private chats, or keys cannot be created.
+    /// If this account has private chats, its card would not fit on a relay, or keys cannot be created.
     pub fn open_address(&mut self, mut moment: Moment<'_>) -> Result<PublicAddress, CommandError> {
         let is_new = self.contacts.is_empty() && self.mailboxes.is_empty();
         if !(self.is_public || is_new && self.searches.is_empty()) {
             return Err(CommandError::NotSeparate);
         }
         let keys = self.sessions.publish_reusable_keys(moment.again())?;
+        let shown = Shown {
+            address: Address([0; 32]),
+            at: moment.now,
+            keys: keys.clone(),
+        };
+        let card = self.own.card(shown, moment.random);
+        if card.is_some_and(|card| card.encode().len() > MAX_CARD) {
+            self.sessions.withdraw_keys(&keys);
+            return Err(CommandError::TooManyChanges);
+        }
         self.close_address();
         self.is_public = true;
         let address = self.open_mailbox(None, None, &mut moment);
@@ -142,7 +157,12 @@ impl<S: Sessions> Client<S> {
                     at: now,
                     keys: latest.keys.clone(),
                 };
-                listing.card = Some(self.own.card(shown, moment.random).encode());
+                let card = self
+                    .own
+                    .card(shown, moment.random)
+                    .map(|card| card.encode());
+                // Kept down rather than sent broken. Opening the address again says why.
+                listing.card = card.filter(|card| card.len() <= MAX_CARD);
             }
         }
         self.delete_old_keys(now, None);
@@ -211,6 +231,7 @@ impl<S: Sessions> Client<S> {
             return true;
         }
         let mut contact = Contact::new(String::new(), self.mode, hello.to, who);
+        contact.met = moment.now;
         (contact.claimed, contact.request) = (claimed, Some(keys.clone()));
         self.contacts.insert(from, contact);
         true
