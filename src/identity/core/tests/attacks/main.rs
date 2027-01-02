@@ -12,3 +12,4 @@ mod people;
 mod phrase;
 mod random;
 mod recovery;
+mod removing;

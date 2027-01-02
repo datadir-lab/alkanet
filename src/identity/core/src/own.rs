@@ -3,49 +3,32 @@
 
 //! Our own account, on its main device or on one of its other devices.
 
-use crate::account::{Account, Refused};
 use crate::card::{Card, Shown};
 use crate::device::Device;
 use crate::meeting::Introduction;
-use crate::statement::{DeviceList, Issue, MAX_DEVICES, Named, Proof, Term};
+use crate::statement::{DeviceList, Issue, Named, Proof, Term};
 use alkanet_crypto_core::{
-    AccountKey, CryptoError, Identity, IdentitySigner, Moment, PublicKey, Random, Verifier,
+    AccountKey, CryptoError, Identity, IdentitySigner, Moment, PublicKey, Random,
 };
 use alkanet_envelope_core::Known;
 
-/// How old our newest list may get, in milliseconds, before the main device signs it again. Contacts stop
-/// trusting a list after [`crate::LIST_COUNTS_FOR`], so a weekly one keeps them sure that nobody hides a newer one.
-pub const RENEW_AFTER: u64 = 7 * 24 * 3_600_000;
 use alloc::vec;
 use alloc::vec::Vec;
 
 /// The private keys of an account, if this is its main device, and the proof that others need.
 pub struct Own<K> {
-    role: Role<K>,
-    proof: Proof,
+    pub(crate) role: Role<K>,
+    pub(crate) proof: Proof,
 }
 
 /// Only the main device holds the keys that sign. Another device of the account can never sign a list.
-enum Role<K> {
+pub(crate) enum Role<K> {
     Main {
         /// Stays on this device until it can be written down, see the spec about several devices.
         recovery: K,
         main: K,
     },
     Member,
-}
-
-/// Why the main device did not add a device.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NotAdded {
-    /// Only the main device signs lists.
-    NotMain,
-    /// The list has [`MAX_DEVICES`] already.
-    Full,
-    /// The device, or its key, is listed already.
-    Twice,
-    /// The device did not sign that it joins this account.
-    NotSigned,
 }
 
 /// An account as bytes. The keys are private, and only a [`alkanet_crypto_core::Vault`] may keep them.
@@ -107,65 +90,6 @@ impl<K: AccountKey> Own<K> {
         &self.proof
     }
 
-    /// Adds a device that signed [`Device::join`] for this account, with the next list number.
-    ///
-    /// # Errors
-    /// See [`NotAdded`]. The list stays the same.
-    pub fn add(
-        &mut self,
-        device: Device,
-        moment: Moment<'_>,
-        verifier: &impl Verifier,
-    ) -> Result<(), NotAdded> {
-        let Role::Main { main, .. } = &self.role else {
-            return Err(NotAdded::NotMain);
-        };
-        let Moment { now, random } = moment;
-        let list = &self.proof.list;
-        if list.devices.len() >= MAX_DEVICES {
-            return Err(NotAdded::Full);
-        }
-        let same = |listed: &Device| listed.identity == device.identity || listed.key == device.key;
-        if list.devices.iter().any(same) {
-            return Err(NotAdded::Twice);
-        }
-        let id = self.id().clone();
-        if !device.agreed(&id, verifier) {
-            return Err(NotAdded::NotSigned);
-        }
-        let number = list.issue.number.checked_add(1).ok_or(NotAdded::Full)?;
-        let issue = Issue {
-            number,
-            at: now,
-            ..list.issue
-        };
-        let mut devices = list.devices.clone();
-        devices.push(device);
-        self.proof.list = DeviceList::sign(&id, issue, devices, main, random);
-        Ok(())
-    }
-
-    /// Takes a newer list that the main device signed, on another own device.
-    ///
-    /// # Errors
-    /// If it is not valid, not newer, or no longer names `device`. What we know stays the same.
-    pub fn learn(
-        &mut self,
-        proof: Proof,
-        device: Identity,
-        now: u64,
-        verifier: &impl Verifier,
-    ) -> Result<(), Refused> {
-        let id = self.id().clone();
-        let mut account = Account::meet(id, self.proof.clone(), now, verifier)?;
-        account.learn(proof, now, verifier)?;
-        if !account.proof().list.has(device) {
-            return Err(Refused::Invalid);
-        }
-        self.proof = account.proof().clone();
-        Ok(())
-    }
-
     /// # Panics
     /// Never, because an account is created with a term, and restored only with one.
     pub fn id(&self) -> &PublicKey {
@@ -196,7 +120,7 @@ impl<K: AccountKey> Own<K> {
         Some(Card::sign(self.proof.clone(), shown, main, random))
     }
 
-    const fn main(&self) -> Option<&K> {
+    pub(crate) const fn main(&self) -> Option<&K> {
         match &self.role {
             Role::Main { main, .. } => Some(main),
             Role::Member => None,
@@ -206,31 +130,6 @@ impl<K: AccountKey> Own<K> {
     /// Our newest list, as events name it.
     pub const fn known(&self) -> Known {
         self.proof.known()
-    }
-
-    /// Signs the list again with the same devices and the next number, if it is [`RENEW_AFTER`] old. Returns
-    /// whether it did, so that contacts can be shown the new one. Only the main device holds the key for it.
-    pub fn renew(&mut self, moment: Moment<'_>) -> bool {
-        let Role::Main { main, .. } = &self.role else {
-            return false;
-        };
-        let Moment { now, random } = moment;
-        let issue = self.proof.list.issue;
-        if now < issue.at.saturating_add(RENEW_AFTER) {
-            return false;
-        }
-        let Some(number) = issue.number.checked_add(1) else {
-            return false;
-        };
-        let issue = Issue {
-            number,
-            at: now,
-            ..issue
-        };
-        let devices = self.proof.list.devices.clone();
-        let id = self.id().clone();
-        self.proof.list = DeviceList::sign(&id, issue, devices, main, random);
-        true
     }
 
     /// Another own device saves no keys: `recovery` and `main` are empty.
