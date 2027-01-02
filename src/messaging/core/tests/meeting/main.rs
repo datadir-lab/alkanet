@@ -8,6 +8,7 @@ mod blocked;
 mod board;
 mod calls;
 mod checking;
+mod deleting;
 mod devices;
 mod fading;
 mod forwarding;
@@ -27,7 +28,9 @@ mod reading;
 mod receipts;
 mod repeating;
 mod saved;
+mod settings;
 mod strangers;
+mod syncing;
 mod takedown;
 mod telling;
 

@@ -85,6 +85,7 @@ impl<S: Sessions> Client<S> {
         self.send_due_receipts(&mut moment);
         self.renew_keys(&mut moment);
         self.meet_devices(&mut moment);
+        self.share_chats(&mut moment);
         let Moment { now, random } = moment;
         self.running.retain(|_, running| running.until > now);
         let found = self.planned(routes, &mut |at| at <= now);

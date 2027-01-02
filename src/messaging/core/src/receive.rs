@@ -12,7 +12,7 @@ use crate::noted::Notes;
 use crate::records::Part;
 use crate::who::{Standing, Who};
 use alkanet_crypto_core::{CryptoError, Identity, Moment, Sessions};
-use alkanet_envelope_core::{About, Address, Body, Envelope, Event, EventId};
+use alkanet_envelope_core::{About, Address, Between, Body, Envelope, Event, EventId};
 use alloc::string::String;
 use alloc::vec::Vec;
 
@@ -79,7 +79,11 @@ impl<S: Sessions> Client<S> {
             self.heard_lists(chat, lists, moment);
         }
         match event.body {
-            Body::Between(between) => self.device_invite(owner, *between, moment),
+            Body::Between(between) if matches!(*between, Between::Invite { .. }) => {
+                self.device_invite(owner, *between, moment);
+            }
+            // Only our own devices may change or delete our chats.
+            Body::Between(_) => self.unreadable(Some(chat)),
             _ => self.unpack(address, chat, event, moment),
         }
     }
