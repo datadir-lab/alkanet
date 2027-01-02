@@ -50,7 +50,7 @@ pub enum Job {
     Message(Identity, EventId),
 }
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct Running {
     job: Job,
     mode: Mode,

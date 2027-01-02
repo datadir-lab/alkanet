@@ -11,6 +11,7 @@ mod calls;
 mod hash;
 mod phrase;
 mod requests;
+mod secret;
 mod signatures;
 mod vault;
 
@@ -18,6 +19,7 @@ pub use calls::{CALL_SECRET, FRAME_TAG, FrameOpener, FrameSealer, Side};
 pub use hash::sha256;
 pub use phrase::{PHRASE_SECRET, PhraseCheck, PhraseKey};
 pub use requests::{AnswerKey, RelayKey, RequestSealer};
+pub use secret::Secret;
 pub use signatures::{AccountKey, IdentitySigner, PublicKey, Signer, Verifier};
 pub use vault::{Drawer, Vault};
 
@@ -158,7 +160,7 @@ pub trait Sessions: IdentitySigner + Verifier + RequestSealer + Hasher {
     ///
     /// # Errors
     /// If they cannot be written as bytes.
-    fn save(&self) -> Result<Vec<u8>, CryptoError>;
+    fn save(&self) -> Result<Secret, CryptoError>;
 
     /// Reads what [`Sessions::save`] wrote.
     ///
@@ -172,7 +174,7 @@ pub trait Sessions: IdentitySigner + Verifier + RequestSealer + Hasher {
     ///
     /// # Errors
     /// If there is no session with this person.
-    fn save_session(&self, with: Identity) -> Result<Vec<u8>, CryptoError>;
+    fn save_session(&self, with: Identity) -> Result<Secret, CryptoError>;
 
     /// Reads what [`Sessions::save_session`] wrote.
     ///

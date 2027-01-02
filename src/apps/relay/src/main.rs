@@ -33,7 +33,7 @@ fn main() -> ExitCode {
         [command] if command == "new-key" => {
             println!(
                 "{}",
-                write_key(*RelayIdentity::create(&mut SystemRandom).save())
+                write_key(&RelayIdentity::create(&mut SystemRandom).save())
             );
             return ExitCode::SUCCESS;
         }

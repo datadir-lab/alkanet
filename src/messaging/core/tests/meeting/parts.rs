@@ -54,8 +54,14 @@ pub fn grow(someone: &mut Someone, terms: u64, devices: u8) {
     let list = DeviceList::sign(&id, issue, list, &main, random);
     let proof = Proof { terms: all, list };
     let account = Writer::new().byte(saved[&place(8)][0]);
-    let account = account.sized(&main.save()).sized(&proof.encode()).finish();
-    let recovery = Writer::new().byte(1).sized(&recovery.save()).finish();
+    let account = account
+        .sized(main.save().expose())
+        .sized(&proof.encode())
+        .finish();
+    let recovery = Writer::new()
+        .byte(1)
+        .sized(recovery.save().expose())
+        .finish();
     someone.restart(|records| {
         records.insert(place(8), account);
         records.insert(place(9), recovery);

@@ -52,7 +52,7 @@ impl Scene {
 
     fn restart(&mut self) {
         let saved = self.ana.save().expect("keys can be saved");
-        self.ana = SignalSessions::restore(&saved).expect("we wrote it");
+        self.ana = SignalSessions::restore(saved.expose()).expect("we wrote it");
     }
 }
 
@@ -91,7 +91,7 @@ fn reusable_keys_start_no_second_session_in_a_chat() {
     let mut scene = Scene::new(3);
     let (ben, hello) = scene.stranger();
     assert!(scene.open(None, &hello).is_ok());
-    let mut eve = SignalSessions::restore(&ben.save().unwrap()).unwrap();
+    let mut eve = SignalSessions::restore(ben.save().unwrap().expose()).unwrap();
     eve.start(&scene.keys, moment(&mut scene.random)).unwrap();
     let forged = eve.seal(scene.ana.identity(), b"it is me", moment(&mut scene.random));
     let forged = forged.unwrap();
@@ -118,6 +118,7 @@ fn damaged_reusable_keys_are_refused() {
     let (_, hello) = scene.stranger();
     scene.open(None, &hello).unwrap();
     let saved = scene.ana.save().unwrap();
+    let saved = saved.expose();
     for cut in [1, 20, 40, 60] {
         assert!(SignalSessions::restore(&saved[..saved.len() - cut]).is_err());
     }

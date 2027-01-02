@@ -128,7 +128,7 @@ impl<S: Sessions> Client<S> {
         self.sessions.forget(from);
         if let Ok(before) = before {
             // We wrote it a moment ago. If it cannot be read, there is no session, and nothing is sent.
-            let _ = self.sessions.restore_session(from, &before);
+            let _ = self.sessions.restore_session(from, before.expose());
         }
         false
     }

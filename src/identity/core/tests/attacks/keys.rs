@@ -4,7 +4,7 @@
 //! Pretended signatures. `tests/e2e/tests/attacks` runs the same attacks with real ones.
 
 use alkanet_crypto_core::{
-    AccountKey, CryptoError, Identity, IdentitySigner, PublicKey, Random, Signer, Verifier,
+    AccountKey, CryptoError, Identity, IdentitySigner, PublicKey, Random, Secret, Signer, Verifier,
 };
 
 /// How much the attacks try. Real signatures are much slower.
@@ -48,8 +48,8 @@ impl AccountKey for Key {
         Self(byte[0])
     }
 
-    fn save(&self) -> Vec<u8> {
-        vec![self.0]
+    fn save(&self) -> Secret {
+        Secret::new(vec![self.0])
     }
 
     fn restore(saved: &[u8]) -> Result<Self, CryptoError> {

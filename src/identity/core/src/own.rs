@@ -9,7 +9,7 @@ use crate::device::Device;
 use crate::meeting::Introduction;
 use crate::statement::{DeviceList, Issue, MAX_DEVICES, Named, Proof, Term};
 use alkanet_crypto_core::{
-    AccountKey, CryptoError, Identity, IdentitySigner, Moment, PublicKey, Random, Verifier,
+    AccountKey, CryptoError, Identity, IdentitySigner, Moment, PublicKey, Random, Secret, Verifier,
 };
 use alkanet_envelope_core::Known;
 
@@ -49,10 +49,10 @@ pub enum NotAdded {
 }
 
 /// An account as bytes. The keys are private, and only a [`alkanet_crypto_core::Vault`] may keep them.
-pub struct SavedAccount<T> {
-    pub recovery: T,
-    pub main: T,
-    pub proof: T,
+pub struct SavedAccount<K, P = K> {
+    pub recovery: K,
+    pub main: K,
+    pub proof: P,
 }
 
 impl<K: AccountKey> Own<K> {
@@ -234,10 +234,10 @@ impl<K: AccountKey> Own<K> {
     }
 
     /// Another own device saves no keys: `recovery` and `main` are empty.
-    pub fn save(&self) -> SavedAccount<Vec<u8>> {
+    pub fn save(&self) -> SavedAccount<Secret, Vec<u8>> {
         let (recovery, main) = match &self.role {
             Role::Main { recovery, main } => (recovery.save(), main.save()),
-            Role::Member => (Vec::new(), Vec::new()),
+            Role::Member => (Secret::new(Vec::new()), Secret::new(Vec::new())),
         };
         SavedAccount {
             recovery,

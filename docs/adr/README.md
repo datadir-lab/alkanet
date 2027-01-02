@@ -91,6 +91,7 @@ A test keeps this list complete.
 | [0060](0060-a-hung-test-program-is-stopped-and-named.md) | A hung test program is stopped and named | Accepted |
 | [0061](0061-the-picture-decoder-is-locked-in-on-windows.md) | The picture decoder is locked in on Windows | Accepted |
 | [0062](0062-we-choose-who-sees-our-picture.md) | We choose who sees our picture | Accepted |
+| [0063](0063-secrets-cannot-be-copied-or-printed.md) | Secrets cannot be copied or printed | Accepted |
 | [0064](0064-decoders-of-untrusted-bytes-are-fuzzed.md) | Decoders of untrusted bytes are fuzzed | Accepted |
 | [0065](0065-the-window-stays-out-of-screenshots.md) | The window stays out of screenshots | Accepted |
 | [0067](0067-a-new-account-can-use-the-relay-of-its-invite.md) | A new account can use the relay of its invite | Accepted |

@@ -129,11 +129,11 @@ fn a_changed_or_cut_signature_is_refused() {
 #[test]
 fn a_saved_key_is_the_same_key() {
     let key = SigningKey::create(&mut Numbers(1));
-    let restored = SigningKey::restore(&key.save()).unwrap();
+    let restored = SigningKey::restore(key.save().expose()).unwrap();
     assert_eq!(restored.public(), key.public());
     let signature = restored.sign(STATEMENT, &mut Numbers(9));
     assert!(Signatures.is_signed(&key.public(), STATEMENT, &signature));
-    assert!(SigningKey::restore(&key.save()[1..]).is_err());
+    assert!(SigningKey::restore(&key.save().expose()[1..]).is_err());
 }
 
 #[test]

@@ -41,7 +41,7 @@ fn a_relay_reads_a_request_and_we_read_its_answer() {
 fn nobody_on_the_way_can_read_or_change_a_request() {
     let relay = relay();
     let (sealed, key) = ask(&relay);
-    for secret in [REQUEST, &key.0] {
+    for secret in [REQUEST, key.expose()] {
         let shown = |part: &[u8]| secret.windows(8).any(|secret| secret == part);
         assert!(!sealed.windows(8).any(shown));
     }
@@ -97,6 +97,6 @@ fn weak_relay_keys_are_refused() {
     one[0] = 1;
     for weak in [[0; 32], one] {
         let sealed = Requests.seal_request(RelayKey(weak), REQUEST, &mut SystemRandom);
-        assert_eq!(sealed, Err(CryptoError::Invalid));
+        assert_eq!(sealed.err(), Some(CryptoError::Invalid));
     }
 }
