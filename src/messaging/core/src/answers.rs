@@ -35,6 +35,10 @@ impl<S: Sessions> Client<S> {
         mut moment: Moment<'_>,
     ) {
         let now = moment.now;
+        // An old mailbox after a move, which its device does not use any more.
+        if matches!(response, Some(Response::Empty)) && self.moving_emptied(address) {
+            return;
+        }
         let Some(mailbox) = self
             .mailboxes
             .iter_mut()
@@ -66,6 +70,7 @@ impl<S: Sessions> Client<S> {
                 mailbox.quick_until = now + QUICK_AFTER_AN_ENVELOPE;
                 mailbox.done = Some(number);
                 self.receive(address, &envelope, moment);
+                self.moving_arrived(address);
             }
             Some(Response::Refused(Refusal::NoAccess)) => {
                 // The relay lost the mailbox, for example in a restart.

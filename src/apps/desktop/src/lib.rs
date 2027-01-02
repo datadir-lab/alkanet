@@ -40,7 +40,12 @@ mod pretended_calls;
 #[cfg(any(test, feature = "tools"))]
 mod pretended_notes;
 #[cfg(any(test, feature = "tools"))]
+mod pretended_relaying;
+#[cfg(any(test, feature = "tools"))]
 mod pretended_voice;
+mod relaying;
+#[cfg(test)]
+mod relaying_tests;
 mod route;
 mod running;
 mod saved;

@@ -9,7 +9,7 @@ use crate::fields::field;
 use crate::inputs::Input;
 use crate::parts::{button, heading, note, quiet_button, section};
 use crate::screen::{Panel, Screen};
-use crate::{faces, locking, public, tr};
+use crate::{faces, locking, public, relaying, tr};
 use rune::tok::Theme;
 use rune::{El, TextEdit, Tx, col, row};
 
@@ -83,6 +83,7 @@ pub fn me(area: El, screen: &Screen, theme: &Theme) -> El {
         .child(note(tr!("me.text"), theme))
         .child(field(screen, Input::Name, theme))
         .child(row().child(save))
+        .child(relaying::summary(screen, theme))
         .child(faces::choose(screen, theme))
         .child(locking::view(screen, theme))
         .child(public::summary(screen, theme))

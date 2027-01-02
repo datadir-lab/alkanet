@@ -92,7 +92,7 @@ impl<S: Sessions> Client<S> {
         }
         match event.body {
             Body::Between(between) if matches!(*between, Between::Invite { .. }) => {
-                self.device_invite(owner, *between, moment);
+                self.device_invite((owner, event.at), *between, moment);
             }
             // Only our own devices may change or delete our chats.
             Body::Between(_) => self.unreadable(Some(chat)),
@@ -111,16 +111,14 @@ impl<S: Sessions> Client<S> {
         };
         self.unsaved.mark(Part::Keys);
         self.unsaved.mark(Part::Session(from));
-        let body = Event::decode(&event).map(|event| event.body);
+        let (at, body) = Event::decode(&event).map_or((0, None), |it| (it.at, Some(it.body)));
         // The first part of a hello keeps the session, so that the other parts can be opened.
-        let body = body
-            .ok()
-            .and_then(|body| self.joined(from, body, moment.now));
+        let body = body.and_then(|body| self.joined(from, body, moment.now));
         if body.is_none() && self.joinings.waits_for(from) && !self.contacts.contains_key(&from) {
             return true;
         }
         if let Some(Ok(hello)) = body.map(Hello::read)
-            && self.introduced(address, from, hello, moment)
+            && self.introduced(address, (from, at), hello, moment)
         {
             // A new session is a new start, for example after they deleted the chat and came back. A relay may
             // send this first message again, which must say nothing.
@@ -199,7 +197,7 @@ impl<S: Sessions> Client<S> {
         event: Event,
         moment: &mut Moment<'_>,
     ) {
-        let Some(body) = self.introductions(address, from, event.body, moment) else {
+        let Some(body) = self.introductions(address, (from, event.at), event.body, moment) else {
             return;
         };
         let Some(contact) = self.contacts.get_mut(&from) else {
@@ -252,13 +250,13 @@ impl<S: Sessions> Client<S> {
     fn introductions(
         &mut self,
         address: Address,
-        from: Identity,
+        (from, at): (Identity, u64),
         body: Body,
         moment: &mut Moment<'_>,
     ) -> Option<Body> {
         match Hello::read(body) {
             Ok(hello) => {
-                self.introduced(address, from, hello, moment);
+                self.introduced(address, (from, at), hello, moment);
                 None
             }
             Err(Body::Account(account)) => {

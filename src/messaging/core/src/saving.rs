@@ -173,6 +173,7 @@ impl<S: Sessions> Client<S> {
         self.contacts.remove(&contact);
         self.mailboxes
             .retain(|mailbox| mailbox.owner != Some(contact));
+        self.moving_forget(contact);
         self.sessions.forget(contact);
         self.unsaved.forget(contact);
         // If we meet them again, our other devices are told again.
@@ -186,6 +187,7 @@ impl<S: Sessions> Client<S> {
             Part::Account,
             Part::Recovery,
             Part::Chains(None),
+            Part::Moving,
         ]
         .to_vec();
         let mailboxes = self.mailboxes.iter();
@@ -268,6 +270,7 @@ impl<S: Sessions> Client<S> {
                 let mut mailboxes = self.mailboxes.iter();
                 mailboxes.find(|one| one.part() == part).map(Mailbox::write)
             }
+            Part::Moving => self.moving.write(),
             Part::Search(address) => {
                 let mut searches = self.searches.iter();
                 let wanted = searches.find(|search| search.public.address == address);

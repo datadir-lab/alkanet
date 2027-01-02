@@ -62,7 +62,7 @@ impl<S: Sessions> Client<S> {
         moment: &mut Moment<'_>,
     ) {
         match between {
-            Between::Invite { .. } => self.device_invite(from, between, moment),
+            Between::Invite { .. } => self.device_invite((from, at), between, moment),
             Between::OwnCopy { chat, body } => self.copied(Identity(chat), (id, at), *body),
             Between::ContactAdded {
                 chat,

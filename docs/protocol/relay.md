@@ -34,6 +34,12 @@ Every request and response starts with the version, `1`, and its kind, one byte 
 
 - A card is replaced by the next one, and deleted after 14 days by default. Relays do not check cards.
 
+## Moving to another relay
+
+A client that moves to another relay (ADR-0073) uses nothing new here. It opens a mailbox at the new relay with
+`Open` for each device that writes to it, and tells that device only after `Done`. It keeps asking for `Next` at
+the old mailbox until an envelope arrived in the new one and the old one answered `Empty`. Then it stops.
+
 ## Public addresses
 
 See [ADR-0038](../adr/0038-public-addresses-show-weekly-keys.md). The reference is `src/identity/core/src/public.rs` and

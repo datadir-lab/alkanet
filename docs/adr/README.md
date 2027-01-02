@@ -99,3 +99,4 @@ A test keeps this list complete.
 | [0070](0070-the-keychain-can-open-the-chats.md) | The keychain can open the chats | Accepted |
 | [0071](0071-the-driver-sleeps-until-the-client-next-has-work.md) | The driver sleeps until the client next has work | Accepted |
 | [0072](0072-notice-a-copied-device-by-numbered-events.md) | Notice a copied device by numbered events | Accepted |
+| [0073](0073-move-to-another-relay-inside-the-chats.md) | Move to another relay inside the chats | Proposed |

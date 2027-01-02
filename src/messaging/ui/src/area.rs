@@ -9,7 +9,7 @@ use crate::parts::{note, problem};
 use crate::screen::{Panel, Screen};
 use crate::{
     about, changing, chat, checking, forms, forwarding, introducing, invites, new_chat, opening,
-    pictures, practising, public, sharing, telling, tr,
+    pictures, practising, public, relaying, sharing, telling, tr,
 };
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::Standing;
@@ -35,6 +35,8 @@ pub fn view(screen: &Screen, width: f32, theme: &Theme) -> El {
         (Panel::Public, _) => public::view(body, screen, theme),
         (Panel::Replace, _) => public::replace(body, theme),
         (Panel::GiveUp, _) => public::give_up(body, theme),
+        (Panel::Relay, _) => relaying::form(body, screen, theme),
+        (Panel::MoveRelay, _) => relaying::confirm(body, screen, theme),
         (Panel::UseInvite, _) => invites::use_invite(body, screen, theme),
         (Panel::Practice(practice), _) => practising::view(body, screen, *practice, width, theme),
         (Panel::HowToCheck, Some(chat)) => checking::how(body, chat, theme),
@@ -117,6 +119,8 @@ impl Panel {
                 | Self::Public
                 | Self::Replace
                 | Self::GiveUp
+                | Self::Relay
+                | Self::MoveRelay
                 | Self::Practice(_)
         )
     }
@@ -125,7 +129,8 @@ impl Panel {
     const fn before(&self) -> Self {
         match self {
             Self::Invite | Self::UseInvite => Self::New,
-            Self::Public | Self::NewPassphrase | Self::SystemUnlock => Self::Me,
+            Self::Public | Self::NewPassphrase | Self::SystemUnlock | Self::Relay => Self::Me,
+            Self::MoveRelay => Self::Relay,
             Self::Replace | Self::GiveUp => Self::Public,
             Self::HowToCheck | Self::Introduce | Self::Delete | Self::Direct => Self::About,
             Self::Check(_) | Self::Different(_) => Self::HowToCheck,

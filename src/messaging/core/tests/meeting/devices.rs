@@ -59,19 +59,19 @@ pub fn chat(someone: &Someone, with: Identity) -> Vec<&str> {
 }
 
 /// Everything arrives once, in order.
-fn once(envelopes: Vec<Envelope>) -> Vec<Envelope> {
+pub fn once(envelopes: Vec<Envelope>) -> Vec<Envelope> {
     envelopes
 }
 
-struct World {
-    ana: Someone,
-    ana_laptop: Someone,
-    ben: Someone,
-    ben_laptop: Someone,
+pub struct World {
+    pub ana: Someone,
+    pub ana_laptop: Someone,
+    pub ben: Someone,
+    pub ben_laptop: Someone,
 }
 
 impl World {
-    fn new() -> Self {
+    pub fn new() -> Self {
         let (mut ana, mut ben) = (Someone::new(ANA), Someone::new(BEN));
         let ana_laptop = second_device(&mut ana, ANA_LAPTOP);
         let ben_laptop = second_device(&mut ben, BEN_LAPTOP);
@@ -91,7 +91,7 @@ impl World {
         world
     }
 
-    fn travel(&mut self, rounds: usize, relay: impl Fn(Vec<Envelope>) -> Vec<Envelope>) {
+    pub fn travel(&mut self, rounds: usize, relay: impl Fn(Vec<Envelope>) -> Vec<Envelope>) {
         let Self {
             ana,
             ana_laptop,
@@ -102,7 +102,7 @@ impl World {
     }
 
     /// What each device shows in the chat with the other person, sorted.
-    fn chats(&self) -> [Vec<&str>; 4] {
+    pub fn chats(&self) -> [Vec<&str>; 4] {
         let sorted = |mut texts: Vec<&'static str>| {
             texts.sort_unstable();
             texts
@@ -117,7 +117,7 @@ impl World {
         ]
     }
 
-    fn write_from_every_device(&mut self) {
+    pub fn write_from_every_device(&mut self) {
         self.ana.write(BEN, "from Ana's phone").expect("it works");
         self.ana_laptop
             .write(BEN, "from Ana's laptop")
@@ -133,7 +133,7 @@ fn leak(text: &str) -> &'static str {
     Box::leak(text.to_owned().into_boxed_str())
 }
 
-const ALL: [&str; 4] = [
+pub const ALL: [&str; 4] = [
     "from Ana's laptop",
     "from Ana's phone",
     "from Ben's laptop",

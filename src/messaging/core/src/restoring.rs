@@ -10,6 +10,7 @@ use crate::client::Client;
 use crate::contact::{Contact, Destination, Message, Outgoing, State};
 use crate::listing::Listing;
 use crate::mailbox::{Mailbox, Offer};
+use crate::moves::Moving;
 use crate::noted::Notes;
 use crate::profile::Device;
 use crate::profile::Profile;
@@ -73,6 +74,7 @@ impl<S: Sessions> Client<S> {
                 part => client.add(part, records::read(value)?)?,
             }
         }
+        client.place_mailboxes();
         for contact in client.contacts.values_mut() {
             contact.read = contact.read.min(contact.messages.len());
         }
@@ -116,16 +118,19 @@ impl<S: Sessions> Client<S> {
                     Some(_) => None,
                     None => Some(Offer::read(&mut value)?),
                 };
-                let mailbox = Mailbox::new(address, secret, owner, offer);
+                let at = (address, self.profile.relay.clone());
+                let mailbox = Mailbox::new(at, secret, owner, offer);
                 self.mailboxes.push(mailbox);
             }
             Part::Public(address) => {
                 let secret = Secret(value.fixed()?);
-                let mut mailbox = Mailbox::new(address, secret, None, None);
+                let at = (address, self.profile.relay.clone());
+                let mut mailbox = Mailbox::new(at, secret, None, None);
                 mailbox.listing = Some(Listing::read(&mut value)?);
                 self.mailboxes.push(mailbox);
             }
             Part::Search(_) => self.searches.push(Search::read(&mut value)?),
+            Part::Moving => self.moving = Moving::read(&mut value)?,
             Part::Message(chat, position) => {
                 let message = Message::read(&mut value)?;
                 self.known(chat)?.add(position, message)?;

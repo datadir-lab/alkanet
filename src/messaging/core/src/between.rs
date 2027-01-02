@@ -175,7 +175,7 @@ impl<S: Sessions> Client<S> {
     /// Handles an invite from `from`: for us, or to pass on.
     pub(crate) fn device_invite(
         &mut self,
-        from: Identity,
+        (from, at): (Identity, u64),
         invite: Between,
         moment: &mut Moment<'_>,
     ) {
@@ -209,7 +209,8 @@ impl<S: Sessions> Client<S> {
         let destination = Destination { relay, address };
         if keys.is_empty() {
             // The answer on the session that we offered: it comes from the device whose mailbox it used.
-            if self.is_listed(&account, from, moment.now) {
+            // Later, it says that the device moved. Only newer news counts (`moving.rs`).
+            if self.is_listed(&account, from, moment.now) && self.is_newer_destination(from, at) {
                 self.set_destination(from, destination);
             }
             return;

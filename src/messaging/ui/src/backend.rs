@@ -14,6 +14,7 @@ use crate::noting::Noting;
 use crate::opening::Opening;
 use crate::pictures::Album;
 use crate::public::Public;
+use crate::relaying::Relaying;
 use crate::searching::Wanted;
 use crate::sound::Voice;
 use alkanet_envelope_core::Address;
@@ -22,7 +23,7 @@ use alkanet_routes_core::Mode;
 
 /// The running client. Errors are sentences for people.
 pub trait Backend:
-    Album + Calling + Changing + Locking + Noting + Opening + Unlocking + Voice
+    Album + Calling + Changing + Locking + Noting + Opening + Relaying + Unlocking + Voice
 {
     fn chats(&self) -> Vec<Chat>;
 

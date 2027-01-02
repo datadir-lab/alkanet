@@ -4,6 +4,7 @@
 //! What a person can type.
 
 use crate::introducing::Introducing;
+use crate::moving::Moving;
 use crate::naming::Naming;
 use crate::public::Public;
 use alkanet_messaging_core::Way;
@@ -70,6 +71,7 @@ pub enum Command {
     Naming(Naming),
     Introducing(Introducing),
     Public(Public),
+    Moving(Moving),
     Receipts {
         name: String,
         allowed: bool,
@@ -125,12 +127,12 @@ impl Command {
                 };
                 Some(Self::Mode { name, mode })
             }
-            _ if name.is_empty() || !other.is_empty() => None,
+            _ if (name.is_empty() && word != "moves") || !other.is_empty() => None,
             "invite" => Some(Self::Invite { name }),
             "withdraw" => Some(Self::Withdraw { name }),
             "allow" => Some(Self::Allow { name }),
             "delete" => Some(Self::Delete { name }),
-            _ => None,
+            _ => Moving::parse(word, rest).map(Self::Moving),
         }
     }
 }

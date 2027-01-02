@@ -230,8 +230,8 @@ impl<S: Sessions> Client<S> {
         moment: &mut Moment<'_>,
     ) -> Address {
         let (address, secret) = (Address(moment.bytes()), Secret(moment.bytes()));
-        self.mailboxes
-            .push(Mailbox::new(address, secret, owner, offer));
+        let at = (address, self.profile.relay.clone());
+        self.mailboxes.push(Mailbox::new(at, secret, owner, offer));
         self.unsaved.mark(Part::Mailbox(owner, address));
         address
     }
