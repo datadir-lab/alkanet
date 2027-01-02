@@ -211,6 +211,7 @@ group code that uses these rules comes with #35 and #36.
 | T185 | Sign a change after being removed that refers to the state before | A change that a removal had not seen is void | Rules tested: `a_backdated_change_by_a_removed_admin_is_void` |
 | T186 | Steal one owner device, make two puppet owners and remove the real ones | Making an owner needs two owners when there are two or more | Rules tested: `one_owner_alone_cannot_make_puppet_owners` |
 | T187 | Forge, change or send again a change to the members | Every signature and every right is checked against what the change had seen; a change counts once | Rules tested: `forged_changed_and_replayed_changes_are_refused` |
+| T188 | A view-once or disappearing message that we sent stays on another of our own devices, longer than on the device that sent it, or readable there | A view-once copy keeps only its placeholder, never its bytes, and cannot be opened. A disappearing copy ends at the earlier of when it was written and when it arrived, plus its time, so a device that was away shows nothing that ended and a wrong clock cannot extend it. Copies send the contact no receipt | Rules tested: `a_view_once_picture_leaves_no_bytes_on_the_other_device`, `a_disappearing_message_ends_on_the_other_device_when_it_ends_here`, `a_disappearing_message_that_ended_while_the_device_was_away_is_never_shown`, `a_fast_clock_on_the_phone_gives_no_more_time`, `pictures_and_recordings_show_on_the_other_device_without_receipts` |
 
 ## Calls
 

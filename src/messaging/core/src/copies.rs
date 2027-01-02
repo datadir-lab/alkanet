@@ -5,8 +5,7 @@
 //! every device shows our sent messages in the right chat, once. The state of chats is in `syncing.rs`.
 
 use crate::client::Client;
-use crate::contact::{Contact, Destination, Message, State};
-use crate::noted::Notes;
+use crate::contact::{Contact, Destination};
 use crate::records::Part;
 use crate::who::Who;
 use alkanet_crypto_core::{Identity, Moment, Sessions};
@@ -79,7 +78,9 @@ impl<S: Sessions> Client<S> {
     ) {
         match between {
             Between::Invite { .. } => self.device_invite(from, between, moment),
-            Between::OwnCopy { chat, body } => self.copied(Identity(chat), (id, at), *body),
+            Between::OwnCopy { chat, body } => {
+                self.copied(Identity(chat), (id, at), *body, moment.now);
+            }
             Between::ContactAdded {
                 chat,
                 name,
@@ -113,27 +114,6 @@ impl<S: Sessions> Client<S> {
         contact.met = met;
         self.contacts.insert(chat, contact);
         self.unsaved.mark(Part::Contact(chat));
-    }
-    /// What we wrote on another device, shown here once, as sent by us.
-    fn copied(&mut self, chat: Identity, (id, at): (EventId, u64), body: Body) {
-        let Some(contact) = self.contacts.get_mut(&chat) else {
-            return;
-        };
-        if !contact.seen.insert(id) {
-            return;
-        }
-        let Body::Text(text) = body else {
-            return;
-        };
-        let message = Message {
-            id,
-            at,
-            text,
-            attachment: None,
-            notes: Notes::default(),
-            state: State::Sent,
-        };
-        let _ = self.append(chat, message);
     }
     /// The copy of an event for our own devices, if it is of a kind that they show.
     pub(crate) fn own_copy(&self, chat: Identity, body: &Body) -> Option<Body> {

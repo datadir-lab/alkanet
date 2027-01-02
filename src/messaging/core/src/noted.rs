@@ -15,6 +15,10 @@ pub struct Notes {
     pub answers: Option<EventId>,
     /// Our reaction, or empty.
     pub ours: String,
+    /// When one of our devices reacted, by its clock. 0 if saved before we kept it.
+    pub ours_at: u64,
+    /// The event of that reaction. Of two with the same time, the higher one counts on every device.
+    pub ours_event: [u8; 16],
     /// The reaction of the contact, or empty.
     pub theirs: String,
     /// When they reacted, by their clock.
@@ -45,6 +49,10 @@ impl Notes {
             0 => writer,
             ends_at => writer.number(ends_at),
         };
+        let writer = match self.ours_at {
+            0 => writer,
+            at => writer.number(at).fixed(&self.ours_event),
+        };
         match self.answers {
             Some(answers) => writer.fixed(&answers.0),
             None => writer,
@@ -59,15 +67,23 @@ impl Notes {
             ends,
             self.is_once,
             self.origin == Origin::Forwarded,
+            self.ours_at != 0,
         ]
         .map(u8::from);
-        signs[0] | signs[1] << 1 | signs[2] << 2 | signs[3] << 3 | signs[4] << 4
+        let low = signs[0] | signs[1] << 1 | signs[2] << 2 | signs[3] << 3;
+        low | signs[4] << 4 | signs[5] << 5
     }
 
     pub(crate) fn read(value: &mut Reader<'_>) -> Result<Self, FormatError> {
         let (ours, theirs) = (value.text()?, value.text()?);
         let (theirs_at, changed_at) = (value.number()?, value.number()?);
         let is = value.byte()?;
+        let ends_at = if is & 4 == 0 { 0 } else { value.number()? };
+        let (ours_at, ours_event) = if is & 32 == 0 {
+            (0, [0; 16])
+        } else {
+            (value.number()?, value.fixed()?)
+        };
         Ok(Self {
             ours,
             theirs,
@@ -81,7 +97,9 @@ impl Notes {
             } else {
                 Origin::Forwarded
             },
-            ends_at: if is & 4 == 0 { 0 } else { value.number()? },
+            ends_at,
+            ours_at,
+            ours_event,
             answers: if value.is_empty() {
                 None
             } else {

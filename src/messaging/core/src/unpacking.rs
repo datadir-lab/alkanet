@@ -9,14 +9,14 @@ use alkanet_envelope_core::{Address, Body, Event, Life};
 
 /// What was around a message.
 #[derive(Default)]
-struct Wraps {
-    life: Option<Life>,
-    is_once: bool,
-    is_forwarded: bool,
+pub struct Wraps {
+    pub life: Option<Life>,
+    pub is_once: bool,
+    pub is_forwarded: bool,
 }
 
 /// The format does not allow the same one twice, so this ends.
-fn unwrap(mut body: Body) -> (Wraps, Body) {
+pub fn unwrap(mut body: Body) -> (Wraps, Body) {
     let mut wraps = Wraps::default();
     loop {
         body = match body {
@@ -68,5 +68,6 @@ impl<S: Sessions> Client<S> {
         if let Some(life) = wraps.life {
             self.limit(from, of, life, moment.now);
         }
+        self.noted_early(from, of);
     }
 }

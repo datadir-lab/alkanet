@@ -6,6 +6,7 @@
 
 use crate::client::Client;
 use crate::contact::Contact;
+use crate::early::EarlyNote;
 use crate::labels::Labels;
 use crate::receipts::Receipts;
 use crate::records::Part;
@@ -39,6 +40,8 @@ pub struct Shared {
     pub(crate) early: BTreeMap<EventId, u64>,
     /// Read here, for our other devices.
     pub(crate) reading: Vec<EventId>,
+    /// What our other devices said about messages that did not arrive here yet. See `early.rs`.
+    pub(crate) early_notes: Vec<EarlyNote>,
     /// When we last told them what we read. Not saved: after a start, we tell them at once.
     pub(crate) told_at: Option<u64>,
 }
