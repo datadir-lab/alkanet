@@ -29,6 +29,8 @@ Confidence (high, medium, low) is given for conclusions, not for each fact.
 
 ## 1. The elliptic-curve news, and what it changes
 
+Where it would hit our code, Tor and our dependencies, updated: [15-curve-exposure.md](15-curve-exposure.md).
+
 ### What is established
 
 | Date (2026) | Event | Source |
