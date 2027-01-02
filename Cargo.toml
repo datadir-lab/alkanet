@@ -28,6 +28,7 @@ members = [
     "tests/architecture",
     "tests/e2e",
     "tests/fuzz/checks",
+    "tests/groups",
     "tests/support",
     "tests/tor",
     "xtask",
