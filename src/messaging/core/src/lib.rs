@@ -65,6 +65,7 @@ pub use calling::Phase;
 pub use checking::{Check, Compared, SCAN_MARKER, Way, judge, scan_text};
 pub use client::{Client, CommandError};
 pub use contact::{Contact, Message, State};
+pub use early::{EARLY_NOTES_FOR, MAX_EARLY_NOTES};
 pub use fading::Wishes;
 pub use forwarding::{MAX_FORWARDS, Origin};
 pub use habits::{Habits, Pause};

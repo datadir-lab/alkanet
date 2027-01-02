@@ -10,7 +10,7 @@ use crate::people::*;
 use crate::syncing::World;
 use alkanet_envelope_core::{About, Between, Body, Envelope, EventId, Life, Media};
 
-fn react(someone: &mut Someone, of: EventId, sign: &str) {
+pub fn react(someone: &mut Someone, of: EventId, sign: &str) {
     let with = if someone.client.me() == BEN { ANA } else { BEN };
     let done = someone.act(|client, moment| client.react(with, of, sign, moment));
     done.expect("it works");

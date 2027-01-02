@@ -239,13 +239,16 @@ fn a_disappearing_message_ends_on_the_other_device_when_it_ends_here() {
     for relay in RELAYS {
         let mut world = World::new();
         let id = brief(&mut world, Life::Week);
-        travel(&mut world, relay);
+        let sent = world.ana.exchange(Vec::new());
+        // Both clocks agree, so that only the rule is measured, not the test bed's clocks.
+        world.laptop.now = world.ana.now;
+        world.laptop.exchange(relay(sent));
         let (here, there) = (
             shown(&world.ana, id).notes.ends_at,
             shown(&world.laptop, id).notes.ends_at,
         );
         assert!(there != 0 && there <= here, "never later than on the phone");
-        assert!(here - there < 60 * 60_000, "within the time of the trip");
+        assert!(here - there < 1_000, "within a second of the phone");
         let end = there;
         world.laptop.now = end;
         world.laptop.exchange(Vec::new());
