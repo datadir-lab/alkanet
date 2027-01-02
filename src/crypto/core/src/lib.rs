@@ -8,12 +8,14 @@
 extern crate alloc;
 
 mod calls;
+mod hash;
 mod phrase;
 mod requests;
 mod signatures;
 mod vault;
 
 pub use calls::{CALL_SECRET, FRAME_TAG, FrameOpener, FrameSealer, Side};
+pub use hash::sha256;
 pub use phrase::{PHRASE_SECRET, PhraseCheck, PhraseKey};
 pub use requests::{AnswerKey, RelayKey, RequestSealer};
 pub use signatures::{AccountKey, IdentitySigner, PublicKey, Signer, Verifier};

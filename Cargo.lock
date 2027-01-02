@@ -149,6 +149,9 @@ dependencies = [
 [[package]]
 name = "alkanet-crypto-core"
 version = "0.0.0"
+dependencies = [
+ "sha2 0.11.3",
+]
 
 [[package]]
 name = "alkanet-crypto-keychain"
@@ -194,6 +197,9 @@ dependencies = [
 [[package]]
 name = "alkanet-envelope-core"
 version = "0.0.0"
+dependencies = [
+ "alkanet-crypto-core",
+]
 
 [[package]]
 name = "alkanet-identity-core"

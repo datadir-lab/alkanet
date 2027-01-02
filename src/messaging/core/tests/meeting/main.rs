@@ -11,6 +11,7 @@ mod checking;
 mod copied;
 mod deleting;
 mod devices;
+mod early_notes;
 mod fading;
 mod forwarding;
 mod introducing;
@@ -21,6 +22,7 @@ mod notes;
 mod once;
 mod own_copies;
 mod own_notes;
+mod parts;
 mod people;
 #[path = "../plain/mod.rs"]
 mod plain;

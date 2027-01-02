@@ -164,7 +164,7 @@ impl<S: Sessions> Client<S> {
             reply_to: self.open_mailbox(Some(owner), None, &mut moment),
             account: own.encode(),
         };
-        self.send(owner, hello, &mut moment)?;
+        self.send_whole(owner, &hello, &mut moment)?;
         Ok(owner)
     }
 

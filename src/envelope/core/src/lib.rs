@@ -10,6 +10,7 @@ extern crate alloc;
 extern crate std;
 
 mod about;
+mod account_parts;
 mod bytes;
 mod call;
 mod chain;
@@ -28,6 +29,9 @@ mod portrait;
 mod syncing;
 
 pub use about::{About, MAX_REACTION};
+pub use account_parts::{
+    AccountPart, Joining, MAX_ACCOUNT_PART, MAX_ACCOUNT_PARTS, MAX_JOINED, split,
+};
 pub use bytes::{FormatError, Reader, Writer};
 pub use chain::{Chain, FIRST, LABEL, unpadded};
 pub use devices::{Between, MAX_HOPS};

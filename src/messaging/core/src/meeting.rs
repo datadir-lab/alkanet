@@ -195,6 +195,6 @@ impl<S: Sessions> Client<S> {
             return Err(CommandError::NotPossible);
         };
         let body = Body::Account(introduction.encode());
-        self.send(with, body, moment).map(drop)
+        self.send_whole(with, &body, moment).map(drop)
     }
 }
