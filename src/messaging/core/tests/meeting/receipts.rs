@@ -91,8 +91,8 @@ fn receipts_for_one_and_for_many_messages_have_the_same_size() {
         sent.map(|envelope| envelope.sealed.len())
             .collect::<Vec<_>>()
     };
-    assert_eq!(sizes(1), sizes(10));
-    assert_eq!(sizes(11).len(), 2);
+    assert_eq!(sizes(1), sizes(9));
+    assert_eq!(sizes(10).len(), 2);
 }
 
 #[test]

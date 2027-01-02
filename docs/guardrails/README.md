@@ -32,6 +32,7 @@ The rules themselves, by topic, are in the guides beside this file; `AGENTS.md` 
 | Texts of screens can be translated | ADR-0034 | `tests/architecture/tests/screens.rs`, a test in `src/apps/desktop` |
 | Forms use the one field that explains what is wrong | ADR-0035 | `tests/architecture/tests/screens.rs` |
 | Checks say how long they take, stay below five minutes, and test what a change can break | ADR-0033 | `cargo xtask gate`, `tests/architecture/tests/repository.rs`, tests in `xtask` |
+| The push hook runs the fast checks and the secret scan, skips what passed on the same files, and uses a fixed number of cores; CI runs every check | ADR-0074 | `tests/architecture/tests/repository.rs`, tests in `xtask` |
 | A test program that hangs is stopped after six minutes and named; the test relay cannot block or stop | ADR-0060 | `tests/architecture/tests/repository.rs`, tests in `xtask` and `src/apps/desktop` |
 | An introduction needs both people, and is no check | ADR-0037 | `tests/architecture/tests/meeting.rs`, which requires tests in `src/messaging/core` |
 | A public address leads only to its owner, and lets nobody in | ADR-0038 | `tests/architecture/tests/meeting.rs`, which requires tests in `src` |
@@ -73,8 +74,10 @@ The rules themselves, by topic, are in the guides beside this file; `AGENTS.md` 
 | The toolchain is pinned to an exact version | ADR-0053 | `tests/architecture/tests/toolchain.rs`, `cargo xtask toolchain` |
 | Groups have at most 20 members and send one copy to each; no group protocol before measurements | ADR-0056 | `tests/architecture/tests/groups.rs`, which requires tests in `src/groups` once it exists |
 | Looks slow down while a mailbox is empty; only an envelope in that mailbox speeds it up, and private pauses vary by chance | ADR-0057 | `tests/e2e/tests/looking.rs` |
+| A new account can start from an invite, at its relay, and a bad invite leaves no account | ADR-0067 | `tests/architecture/tests/joining.rs`, which requires tests in `src/apps/desktop` and `tests/e2e` |
 | Only allowed contacts can ring, ringing says nothing, call frames have one size and pace, and calls use only Tor | ADR-0069 | `tests/architecture/tests/calls.rs` |
 | The driver sleeps until the client next has work, between 50 ms and 30 s; a command, an answer or the drop wakes it at once | ADR-0071 | `tests/e2e/tests/sleeping.rs` |
+| A device that runs twice is noticed by numbered events; a fork blocks the contact's chat until the person unblocks it | ADR-0072 | `tests/architecture/tests/chains.rs` |
 | Every ADR has a valid status on line 3 and is in the index; architecture tests are neither empty nor ignored | ADR-0001 | `tests/architecture/tests/decisions.rs` |
 | Dependency licences and sources | | `cargo-deny`, configured in `deny.toml` |
 | Workflows are valid and safe | | `actionlint`, `zizmor` |

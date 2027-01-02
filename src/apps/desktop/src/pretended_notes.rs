@@ -6,11 +6,13 @@
 use crate::pretended::{AGES, NOW, Pretended};
 use alkanet_envelope_core::{EventId, Life};
 use alkanet_messaging_core::Change as ListChange;
+use alkanet_messaging_core::Given;
 use alkanet_messaging_core::{
     Habits, Label, Labels, Line, Message, Notes, Origin, Pause, Standing, Wishes,
 };
 use alkanet_messaging_ui::{
-    Change, Changing, Chat, ChatId, Locking, Noting, Opening, Refusal, SystemUnlock, Unlocking,
+    Block, Change, Changing, Chat, ChatId, Copies, Locking, Noting, Opening, Refusal, SystemUnlock,
+    Unlocking,
 };
 
 /// The chat with Omar has things that open once.
@@ -217,4 +219,20 @@ pub mod keychain {
         pretend(screen, true);
         screen.problem = Some(tr!("keychain.failed").to_owned());
     }
+}
+
+/// Which of our pictures a pretended contact has.
+pub const fn given(number: u8) -> Given {
+    match number {
+        1 | 5 => Given::Picture(2),
+        2 => Given::Unknown,
+        _ => Given::Nothing,
+    }
+}
+
+/// With `copied`, a copy of that device of ours wrote to Ben, and a copy of one of Chidi's devices blocks his chat.
+pub fn copies(copied: Option<&str>, number: u8) -> Copies {
+    let block = [Block::Conflict, Block::Copy][usize::from(copied.is_some() && number == 2)];
+    let own = Vec::from_iter(copied.filter(|_| number == 1).map(str::to_owned));
+    Copies { block, own }
 }

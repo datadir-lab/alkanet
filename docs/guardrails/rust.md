@@ -41,7 +41,7 @@
 
 | Command | Does |
 |---|---|
-| `cargo xtask gate push` | everything CI runs |
+| `cargo xtask gate push` | the fast checks (pre-push hook); CI runs everything |
 | `cargo test --package <crate>` | the tests of one crate |
 | `cargo run --package alkanet-apps-desktop` | the desktop app |
 | `cargo xtask tor` | gets the pinned Tor program for tests |

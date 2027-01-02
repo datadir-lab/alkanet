@@ -46,6 +46,14 @@ impl<S: Sessions> Client<S> {
         moment: &mut Moment<'_>,
     ) {
         let (wraps, body) = unwrap(event.body);
+        // A part is never wrapped. A whole goes on as if it had arrived in one event.
+        let Some(body) = self.joined(from, body, moment.now) else {
+            return;
+        };
+        // Only our own devices may tell us about contacts, also in parts.
+        if matches!(body, Body::Between(_)) {
+            return self.unreadable(Some(from));
+        }
         let of = match &body {
             Body::Piece { of, .. } => *of,
             _ => event.id,

@@ -14,6 +14,7 @@ fn start(folder: std::sync::Arc<Folder>) -> App {
     let mut app = App::open(folder);
     app.runtime
         .update(|screen, _| screen.relay = TextEdit::default());
+    app.press("with-relay");
     app.fill("name", "Ana");
     app.fill("relay", &nowhere());
     app.fill("passphrase", PASSPHRASE);

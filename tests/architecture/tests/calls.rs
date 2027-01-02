@@ -7,7 +7,7 @@ use architecture_tests::boundary::missing_tests;
 use architecture_tests::source::files;
 
 /// The rules of calls, and the attacks on their frames.
-const REQUIRED: [&str; 20] = [
+const REQUIRED: [&str; 21] = [
     "a_stranger_cannot_ring",
     "calls_are_off_until_allowed",
     "ringing_tells_the_caller_nothing",
@@ -20,6 +20,7 @@ const REQUIRED: [&str; 20] = [
     "a_token_expires_after_five_minutes_without_an_answer",
     "the_relay_forwards_only_frames_of_one_size",
     "a_call_cannot_go_faster_than_the_pace",
+    "a_call_survives_tor_holding_frames_back_for_three_seconds",
     "the_relay_holds_a_limited_number_of_calls",
     "someone_who_is_not_a_contact_cannot_ring",
     "calls_with_a_contact_are_off_until_allowed",

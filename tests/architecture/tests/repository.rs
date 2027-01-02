@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! Enforces ADR-0002, ADR-0003, ADR-0005, ADR-0010, ADR-0033 and ADR-0060.
+//! Enforces ADR-0002, ADR-0003, ADR-0005, ADR-0010, ADR-0033, ADR-0060 and ADR-0074.
 
 use architecture_tests::boundary::missing_tests;
 use architecture_tests::plugin::is_permissive;
@@ -86,6 +86,40 @@ fn hung_test_programs_are_stopped_and_named() {
         missing.is_empty(),
         "ADR-0060: the desktop tests lack {missing:?}"
     );
+}
+
+#[test]
+fn push_runs_the_fast_checks_and_ci_runs_all() {
+    let steps = read("xtask/src/gate/steps.rs");
+    let (_, push) = steps
+        .split_once("const PUSH: &[Step] = &[")
+        .expect("ADR-0074: the gate has no list of push steps");
+    let (push, _) = push.split_once("];").expect("ADR-0074: the push list ends");
+    for moved in ["Step::Build", "Step::Vulnerabilities"] {
+        assert!(!push.contains(moved), "ADR-0074: push runs {moved}");
+    }
+    for kept in ["Step::Secrets", "Step::Format", "Step::Lint", "Step::Test"] {
+        assert!(push.contains(kept), "ADR-0074: push lacks {kept}");
+    }
+    assert!(
+        steps.contains("\"push\" => Some(PUSH.to_vec())"),
+        "ADR-0074: `gate push` does not use the push list"
+    );
+    let ci = read(".github/workflows/ci.yml");
+    for gate in ["checks", "policy"] {
+        let command = format!("cargo xtask gate {gate}");
+        assert!(ci.contains(&command), "ADR-0074: CI lacks `{command}`");
+    }
+    let required = [
+        "push_steps_all_run_in_ci",
+        "lint_of_some_crates_keeps_the_flags",
+        "only_a_pass_is_remembered_and_then_skipped",
+        "any_change_runs_the_step_again",
+        "ci_ignores_the_record",
+        "local_runs_get_fixed_workers_and_ci_keeps_its_own",
+    ];
+    let missing = missing_tests(&files("xtask/src", ".rs"), &required);
+    assert!(missing.is_empty(), "ADR-0074: xtask lacks {missing:?}");
 }
 
 #[test]

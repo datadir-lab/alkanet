@@ -15,6 +15,7 @@ pub fn explain(error: CommandError) -> String {
         CommandError::NotAllowed => tr!("error.not-allowed"),
         CommandError::NotAccepted => tr!("error.not-accepted"),
         CommandError::NotSeparate => tr!("error.not-separate"),
+        CommandError::TooManyChanges => tr!("error.too-many-changes"),
         CommandError::BadInvite => tr!("error.bad-invite"),
         CommandError::Unconfirmed => {
             tr!("check.too-early")

@@ -153,6 +153,7 @@ impl<S: Sessions> Client<S> {
             address: invite.address,
         };
         let mut contact = Contact::new(tidy(names.theirs), self.mode, destination, who);
+        contact.met = moment.now;
         contact.told = Some(tidy(names.ours));
         self.contacts.insert(owner, contact);
         self.unsaved.mark(Part::Contact(owner));
@@ -163,7 +164,7 @@ impl<S: Sessions> Client<S> {
             reply_to: self.open_mailbox(Some(owner), None, &mut moment),
             account: own.encode(),
         };
-        self.send(owner, hello, &mut moment)?;
+        self.send_whole(owner, &hello, &mut moment)?;
         Ok(owner)
     }
 

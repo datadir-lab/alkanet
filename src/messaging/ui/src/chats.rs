@@ -57,6 +57,27 @@ pub struct Chat {
     /// News about their account, shown between the messages.
     pub lines: Vec<Line>,
     pub devices: Devices,
+    /// Devices that seem to run twice (ADR-0072).
+    pub copies: Copies,
+}
+
+/// Devices that seem to run twice, for example because someone copied one (ADR-0072).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Copies {
+    /// Why the chat is blocked, if it is.
+    pub block: Block,
+    /// Our own devices that seem to run twice and wrote to this chat, by a short name.
+    pub own: Vec<String>,
+}
+
+/// Why a blocked chat is blocked.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Block {
+    /// Two different versions of their account exist.
+    #[default]
+    Conflict,
+    /// One of their devices seems to run twice, for example because someone copied it (ADR-0072).
+    Copy,
 }
 
 /// What we know is missing about a contact's list of devices.
@@ -133,9 +154,9 @@ pub fn ago(minutes: u64) -> String {
 impl Screen {
     /// Messages in the open chat are not new any more, if the person can see them.
     pub(crate) fn look(&mut self) {
-        let open = self
-            .open
-            .filter(|_| self.panel == Panel::Chat && self.attention == Attention::Here);
+        let open = self.open.filter(|_| {
+            self.panel == Panel::Chat && self.seen.attention == Attention::Here && self.sees_area()
+        });
         let chat = self.chats.iter_mut().find(|chat| Some(chat.with) == open);
         let (Some(chat), Some(backend)) = (chat, &mut self.backend) else {
             return;
@@ -149,7 +170,7 @@ impl Screen {
 
     /// The window got the focus, or lost it.
     pub fn set_focused(&mut self, focused: bool) {
-        self.attention = if focused {
+        self.seen.attention = if focused {
             Attention::Here
         } else {
             Attention::Elsewhere

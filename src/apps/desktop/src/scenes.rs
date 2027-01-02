@@ -9,12 +9,16 @@ use crate::pretended::{Pretended, chat_id, suggested};
 use crate::pretended_album::own_face;
 use crate::pretended_notes::keychain;
 use crate::scene_start::{chat, entered};
+use crate::scenes_copied::{copied, copied_unblock};
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::Way;
 use alkanet_messaging_ui::words::WORDS;
-use alkanet_messaging_ui::{Backend, Change, Input, Panel, Purpose, Refusal, Screen, Start};
+use alkanet_messaging_ui::{Backend, Change, Panel, Purpose, Refusal, Screen, Start};
 use rune::SecretInput;
 use std::path::Path;
+
+/// What someone types who got an invite from Ana: their name, the invite, Ana's name and a passphrase.
+pub const INVITED: [&str; 4] = ["Ben", "alkanet:pretended", "Ana", "seven quiet lanterns"];
 
 /// A name, and how to get from an empty screen to the scene.
 pub type Scene = (&'static str, fn(&mut Screen));
@@ -28,6 +32,9 @@ pub const SCENES: &[Scene] = &[
         screen.open = Some(chat_id(2));
         screen.panel = Panel::Unblock;
     }),
+    ("copied", |screen| copied(screen, 2)),
+    ("copied-unblock", copied_unblock),
+    ("own-copied", |screen| copied(screen, 1)),
     ("unconfirmed", |screen| open(screen, 3)),
     ("how-to-check", |screen| {
         chat(screen);
@@ -140,10 +147,7 @@ pub const SCENES: &[Scene] = &[
         screen.panel = Panel::Delete;
     }),
     ("new", |screen| pretend(screen, false)),
-    ("new-tip", |screen| {
-        pretend(screen, false);
-        screen.tip = Some(Input::Relay);
-    }),
+    ("new-tip", crate::start_scenes::tip),
     ("new-problems", |screen| {
         pretend(screen, false);
         screen.relay = rune::TextEdit::new("relay.example:4600");
@@ -156,6 +160,9 @@ pub const SCENES: &[Scene] = &[
         let longer = WORDS.find_locale("en-XA");
         WORDS.set_locale(longer.unwrap_or_default());
     }),
+    ("new-relay", crate::start_scenes::with_relay),
+    ("new-invite", crate::start_scenes::invite),
+    ("new-expired", crate::start_scenes::expired),
     ("locked", |screen| pretend(screen, true)),
     ("keychain-off", keychain::off),
     ("keychain-on", keychain::on),

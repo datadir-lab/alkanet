@@ -3,7 +3,7 @@
 
 //! What replaces a conversation for a moment: questions before something that cannot be undone.
 
-use crate::chats::Chat;
+use crate::chats::{Block, Chat};
 use crate::parts::{button, heading, note, quiet_button};
 use crate::screen::{Panel, Screen};
 use crate::tr;
@@ -53,7 +53,11 @@ pub fn delete(area: El, chat: &Chat, theme: &Theme) -> El {
 
 /// No way to skip the question next time: the warning must not become easy to wave away.
 pub fn unblock(area: El, chat: &Chat, theme: &Theme) -> El {
-    let explanation = tr!("unblock.text", name = chat.name);
+    let explanation = if chat.copies.block == Block::Copy {
+        tr!("unblock.copied", name = chat.name).to_string()
+    } else {
+        tr!("unblock.text", name = chat.name).to_string()
+    };
     let confirm = button("confirm-unblock", tr!("unblock.button")).on_press(Screen::unblock);
     area.child(heading(tr!("unblock.title", name = chat.name), theme))
         .child(note(explanation, theme))

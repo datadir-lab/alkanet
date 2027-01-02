@@ -14,13 +14,16 @@ use std::path::Path;
 
 type Opened = (Box<dyn Store + Send>, Client<SignalSessions>);
 
-/// Opens the chats in a folder, or creates them. Without a folder, nothing is saved.
-pub fn open(folder: Option<&Path>, profile: Profile) -> Result<Opened, OpenError> {
-    let new = || {
-        let mode = Mode::for_relay(&profile.relay);
-        let sessions = SignalSessions::new(&mut SystemRandom);
-        Client::new(sessions, profile, mode, now(&mut SystemRandom))
-    };
+/// A client with a new identity.
+pub fn new(profile: Profile) -> Client<SignalSessions> {
+    let mode = Mode::for_relay(&profile.relay);
+    let sessions = SignalSessions::new(&mut SystemRandom);
+    Client::new(sessions, profile, mode, now(&mut SystemRandom))
+}
+
+/// Opens the chats in a folder, or creates them with `fresh`. Without a folder, nothing is saved.
+pub fn open(folder: Option<&Path>, fresh: Client<SignalSessions>) -> Result<Opened, OpenError> {
+    let new = || fresh;
     let Some(folder) = folder else {
         return Ok((Box::new(Nowhere::default()), new()));
     };

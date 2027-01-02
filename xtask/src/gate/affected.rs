@@ -53,6 +53,17 @@ impl Affected {
         }
     }
 
+    /// The names of the crates that a change can affect and those that always run, or `None` for all crates.
+    pub fn packages(&self) -> Option<Vec<String>> {
+        let Self::Only(folders) = self else {
+            return None;
+        };
+        let folders = folders.iter().map(String::as_str).chain(ALWAYS);
+        folders
+            .map(|folder| member(folder).map(|found| found.name))
+            .collect()
+    }
+
     pub fn no_code(&self) -> bool {
         matches!(self, Self::Only(folders) if folders.is_empty())
     }
@@ -246,6 +257,20 @@ mod tests {
         assert!(affected.includes(Path::new("/x/tests/architecture")));
         assert!(affected.includes(Path::new("/x/xtask")));
         assert!(!affected.includes(Path::new("/x/tests/e2e")));
+    }
+
+    #[test]
+    fn lint_names_the_affected_crates() {
+        std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/..")).unwrap();
+        let folders = ["tests/e2e".to_owned()].into_iter().collect();
+        let names = Affected::Only(folders).packages().unwrap();
+        assert!(names.contains(&"xtask".to_owned()), "{names:?}");
+        assert!(
+            names.contains(&"architecture-tests".to_owned()),
+            "{names:?}"
+        );
+        assert_eq!(names.len(), 3, "{names:?}");
+        assert_eq!(Affected::Everything("asked for").packages(), None);
     }
 
     #[test]

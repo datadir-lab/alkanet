@@ -4,13 +4,15 @@
 //! Brings a client back from what was saved.
 
 use crate::attachments::Attachment;
+use crate::chains::Chains;
 use crate::checking::Check;
-use crate::client::{Client, Profile};
+use crate::client::Client;
 use crate::contact::{Contact, Destination, Message, Outgoing, State};
 use crate::listing::Listing;
 use crate::mailbox::{Mailbox, Offer};
 use crate::noted::Notes;
 use crate::profile::Device;
+use crate::profile::Profile;
 use crate::receipts::Receipts;
 use crate::records::{self, Part, Records};
 use crate::searching::Search;
@@ -106,6 +108,8 @@ impl<S: Sessions> Client<S> {
                 self.contacts.insert(chat, Contact::read(&mut value)?);
             }
             Part::Session(chat) => self.sessions.restore_session(chat, value.sized()?)?,
+            Part::Chains(None) => self.own_chains = Chains::read(&mut value)?,
+            Part::Chains(Some(chat)) => self.known(chat)?.chains = Chains::read(&mut value)?,
             Part::Mailbox(owner, address) => {
                 let secret = Secret(value.fixed()?);
                 let offer = match owner {
@@ -178,7 +182,7 @@ impl Contact {
         let writer = self.receipts.write(Check::write(self.check, writer));
         let writer = self.write_introductions(self.write_told(writer));
         let writer = self.write_lists(self.write_portraits(self.write_ours(writer)));
-        writer.byte(self.calls.into())
+        self.write_shared(writer.byte(self.calls.into()))
     }
 
     fn read(value: &mut Reader<'_>) -> Result<Self, FormatError> {
@@ -209,6 +213,7 @@ impl Contact {
         contact.read_portraits(value)?;
         contact.read_lists(value)?;
         contact.calls = !value.is_empty() && value.byte()? == 1;
+        contact.read_shared(value)?;
         Ok(contact)
     }
 

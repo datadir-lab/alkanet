@@ -99,14 +99,33 @@ impl<S: Sessions> Client<S> {
         between: Between,
         moment: &mut Moment<'_>,
     ) -> Result<EventId, CommandError> {
+        self.send_to_device(device, None, Body::Between(Box::new(between)), moment)
+    }
+
+    /// Sends an event to one device, which belongs to the whole `of` or stands for itself.
+    pub(crate) fn send_to_device(
+        &mut self,
+        device: Identity,
+        of: Option<EventId>,
+        body: Body,
+        moment: &mut Moment<'_>,
+    ) -> Result<EventId, CommandError> {
         let id = EventId(moment.bytes());
+        let (account, lists) = if self.own_listed().contains(&device) {
+            (None, Some(self.own_lists()))
+        } else {
+            let chat = self.chat_of(device);
+            (chat, chat.and_then(|chat| self.lists_for(chat)))
+        };
         let event = Event {
             id,
             at: moment.now,
-            lists: None,
-            body: Body::Between(Box::new(between)),
+            lists,
+            chain: None,
+            body,
         };
-        self.seal_for(device, &event.encode()?, [id, id], moment)?;
+        let encoded = self.numbered(account, event)?;
+        self.seal_for(device, &encoded, [id, of.unwrap_or(id)], moment)?;
         Ok(id)
     }
 

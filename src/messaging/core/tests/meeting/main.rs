@@ -8,6 +8,8 @@ mod blocked;
 mod board;
 mod calls;
 mod checking;
+mod copied;
+mod deleting;
 mod devices;
 mod fading;
 mod forwarding;
@@ -17,6 +19,8 @@ mod lists;
 mod memory;
 mod notes;
 mod once;
+mod own_parts;
+mod parts;
 mod people;
 #[path = "../plain/mod.rs"]
 mod plain;
@@ -27,7 +31,9 @@ mod reading;
 mod receipts;
 mod repeating;
 mod saved;
+mod settings;
 mod strangers;
+mod syncing;
 mod takedown;
 mod telling;
 
