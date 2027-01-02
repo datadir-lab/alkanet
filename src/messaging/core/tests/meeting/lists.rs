@@ -32,7 +32,7 @@ fn every_event_names_the_lists_that_its_author_knows() {
     let (mut ana, mut ben) = ana_and_ben();
     ben.write(ANA, "hi").unwrap();
     let sent = ben.exchange(Vec::new());
-    let event = Event::decode(&sent[0].sealed[33..]).unwrap();
+    let event = Event::decode(event_bytes(&sent[0].sealed)).unwrap();
     let lists = event.lists.expect("Ben knows Ana's account");
     assert_eq!(lists.yours, Known { term: 1, number: 1 });
     assert_eq!(lists.mine, Known { term: 1, number: 1 });
@@ -112,7 +112,7 @@ fn a_far_higher_number_alone_changes_nothing() {
     let (mut ana, mut ben) = ana_and_ben();
     ana.write(BEN, "anything").unwrap();
     let sent = ana.exchange(Vec::new());
-    let mut event = Event::decode(&sent[0].sealed[33..]).unwrap();
+    let mut event = Event::decode(event_bytes(&sent[0].sealed)).unwrap();
     let mut lists = event.lists.unwrap();
     lists.mine = Known {
         term: u64::MAX,

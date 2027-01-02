@@ -6,6 +6,7 @@
 use crate::client::{Client, CommandError};
 use crate::contact::Contact;
 use crate::records::Part;
+use crate::versions::Kind;
 use crate::who::Standing;
 use alkanet_crypto_core::{Identity, Moment, Sessions};
 use alkanet_envelope_core::{Body, EventId, FormatError, Reader, Writer};
@@ -15,8 +16,8 @@ use alloc::vec::Vec;
 const PAUSE: u64 = 60_000;
 /// And up to this much longer, by chance.
 const LUCK: u64 = 240_000;
-/// One event with this many IDs is as long as one with a single ID.
-const TOGETHER: usize = 10;
+/// One event with this many IDs is as long as one with a single ID. Nine, since events carry a chain (ADR-0072).
+const TOGETHER: usize = 9;
 
 /// What we owe a contact.
 #[derive(Debug)]
@@ -81,6 +82,16 @@ impl Contact {
     }
 }
 
+impl Receipts {
+    /// Nothing waits, and they are told from now on, or not.
+    pub(crate) fn allowing(allowed: bool) -> Self {
+        Self {
+            allowed,
+            ..Self::default()
+        }
+    }
+}
+
 impl<S: Sessions> Client<S> {
     /// Chooses whether a contact is told that messages arrived. They are not told about this choice.
     ///
@@ -89,11 +100,8 @@ impl<S: Sessions> Client<S> {
     pub fn set_receipts(&mut self, with: Identity, allowed: bool) -> Result<(), CommandError> {
         let contact = self.contacts.get_mut(&with);
         let contact = contact.ok_or(CommandError::UnknownContact)?;
-        contact.receipts = Receipts {
-            allowed,
-            ..Receipts::default()
-        };
-        self.unsaved.mark(Part::Contact(with));
+        contact.receipts = Receipts::allowing(allowed);
+        self.changed(with, Kind::Receipts);
         Ok(())
     }
 

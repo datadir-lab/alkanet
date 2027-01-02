@@ -12,6 +12,7 @@ extern crate std;
 mod about;
 mod bytes;
 mod call;
+mod chain;
 mod devices;
 mod envelope;
 mod event;
@@ -24,10 +25,12 @@ mod padding;
 mod pieces;
 mod place;
 mod portrait;
+mod syncing;
 mod update;
 
 pub use about::{About, MAX_REACTION};
 pub use bytes::{FormatError, Reader, Writer};
+pub use chain::{Chain, FIRST, LABEL, unpadded};
 pub use devices::{Between, MAX_HOPS};
 pub use envelope::{Address, Envelope, MAX_ENVELOPE};
 pub use event::{
@@ -37,3 +40,4 @@ pub use life::Life;
 pub use lists::{Known, Lists};
 pub use place::{Place, Position};
 pub use portrait::MAX_PORTRAIT;
+pub use syncing::{MAX_READ, MAX_VERSION, Setting};

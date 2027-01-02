@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
-//! How we keep our chats in order. It stays on this device, and nobody is told. See ADR-0044.
+//! How we keep our chats in order. Our own devices are told; contacts are not. See ADR-0044.
 
 use crate::client::{Client, CommandError};
 use crate::contact::Contact;
 use crate::fading::Wishes;
 use crate::records::Part;
+use crate::versions::Kind;
 use crate::who::Standing;
 use alkanet_crypto_core::{Identity, Sessions};
 use alkanet_envelope_core::{EventId, FormatError, Reader, Writer};
@@ -32,6 +33,15 @@ impl Labels {
     #[must_use]
     pub const fn has(self, label: Label) -> bool {
         self.0 & label as u8 != 0
+    }
+
+    /// As saved and shared. Unknown bits are dropped.
+    pub(crate) const fn from_number(number: u8) -> Self {
+        Self(number & 15)
+    }
+
+    pub(crate) const fn number(self) -> u8 {
+        self.0
     }
 
     #[must_use]
@@ -92,7 +102,7 @@ impl<S: Sessions> Client<S> {
             return Err(CommandError::NotPossible);
         }
         contact.labels = contact.labels.with(label, on);
-        self.unsaved.mark(Part::Contact(with));
+        self.changed(with, Kind::Labels);
         Ok(())
     }
 

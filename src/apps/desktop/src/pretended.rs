@@ -6,7 +6,7 @@
 use alkanet_crypto_core::Identity;
 use alkanet_envelope_core::{Address, EventId, Media};
 use alkanet_messaging_core::{
-    Attachment, Compared, Doubt, Given, Message, Names, Obstacle, State, Suggestion, Trouble, Way,
+    Attachment, Compared, Doubt, Message, Names, Obstacle, State, Suggestion, Trouble, Way,
 };
 use alkanet_messaging_ui::{
     Account, Backend, Change, Chat, ChatId, Devices, Draft, FaceChoice, Look, Playing, Public,
@@ -107,6 +107,10 @@ pub struct Pretended {
     /// Whether screenshots may show the window.
     pub allows_capture: bool,
     pub system: alkanet_messaging_ui::SystemUnlock,
+    /// How often a chat was marked as read.
+    pub read: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    /// Our device whose copy wrote to Ben; Chidi's chat is then blocked by a copy, not a conflict (ADR-0072).
+    pub copied: Option<&'static str>,
 }
 
 impl Backend for Pretended {
@@ -134,11 +138,7 @@ impl Backend for Pretended {
             suggestions: Vec::from_iter((number == 1).then(|| suggested(""))),
             told: (number != 2)
                 .then(|| if matches!(number, 1 | 3) { "Ana" } else { "" }.to_owned()),
-            given_picture: match number {
-                1 | 5 => Given::Picture(2),
-                2 => Given::Unknown,
-                _ => Given::Nothing,
-            },
+            given_picture: crate::pretended_notes::given(number),
             portrait: matches!(number, 1 | 5).then_some(1),
             asked: number == 6,
             checked: None,
@@ -146,6 +146,7 @@ impl Backend for Pretended {
             obstacle: (number == 3).then_some(Obstacle::TheirRelay),
             lines: crate::pretended_notes::news(number),
             devices: Devices::Known,
+            copies: crate::pretended_notes::copies(self.copied, number),
             standing: crate::pretended_notes::standing(number),
         };
         if self.is_alone {
@@ -241,7 +242,9 @@ impl Backend for Pretended {
         Ok(())
     }
 
-    fn mark_read(&mut self, _: ChatId) {}
+    fn mark_read(&mut self, _: ChatId) {
+        self.read.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
 
     fn code(&self, _: Account) -> Result<String, String> {
         Ok("0123456789".repeat(3))

@@ -19,7 +19,8 @@ const WIDTH: f32 = 280.0;
 
 pub fn view(screen: &Screen, theme: &Theme) -> El {
     let draw = |index, chat: &Chat| {
-        let is_open = screen.panel == Panel::Chat && screen.open == Some(chat.with);
+        let is_open =
+            screen.panel == Panel::Chat && screen.open == Some(chat.with) && !screen.is_narrow();
         let face = screen.face_of(chat, 42.0);
         contact(index, chat, (is_open, screen.habits), face, theme)
     };
@@ -28,9 +29,12 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
     } else {
         list(screen, draw, theme)
     };
-    col()
-        .w(WIDTH)
-        .h_full()
+    let side = if screen.is_narrow() {
+        col().w_full()
+    } else {
+        col().w(WIDTH)
+    };
+    side.h_full()
         .padding(10.0)
         .gap(10.0)
         .fill(theme.card)
@@ -51,7 +55,11 @@ fn list(screen: &Screen, draw: impl Fn(usize, &Chat) -> El, theme: &Theme) -> El
     if has_archive {
         chats = chats.child(archive(screen, theme));
     }
-    chats.scroll(ScrollSpec::default()).grow(1.0).min_h(0.0)
+    chats
+        .scroll(ScrollSpec::default())
+        .on_scroll_offset_state(|screen: &mut Screen, at, tx| screen.list_scrolled(at, tx))
+        .grow(1.0)
+        .min_h(0.0)
 }
 
 /// Leads to the archived chats, and back.

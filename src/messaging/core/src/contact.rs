@@ -4,6 +4,7 @@
 //! A person we can write to, and what was said.
 
 use crate::attachments::Attachment;
+use crate::chains::Chains;
 use crate::checking::Check;
 use crate::devices::Peer;
 use crate::fading::Wishes;
@@ -14,6 +15,7 @@ use crate::noted::Notes;
 use crate::portraits::Given;
 use crate::receipts::Receipts;
 use crate::records;
+use crate::syncing::Shared;
 use crate::who::{Standing, Who};
 use alkanet_crypto_core::{Identity, PublicKey};
 use alkanet_envelope_core::{Address, EventId, FormatError, Reader, Writer};
@@ -131,6 +133,12 @@ pub struct Contact {
     pub updates: UpdateChoice,
     /// The other devices of this contact, by identity. See `devices.rs`.
     pub(crate) peers: BTreeMap<Identity, Peer>,
+    /// When we met them, by the clock of the device that met them. 0 if saved before we kept it.
+    pub(crate) met: u64,
+    /// What our own devices share about this chat. See `syncing.rs`.
+    pub(crate) shared: Shared,
+    /// The numbered events with this account (ADR-0072).
+    pub(crate) chains: Chains,
 }
 
 impl Contact {
@@ -166,6 +174,9 @@ impl Contact {
             next_try: 0,
             updates: UpdateChoice::default(),
             peers: BTreeMap::new(),
+            met: 0,
+            shared: Shared::default(),
+            chains: Chains::default(),
         }
     }
 
@@ -175,7 +186,23 @@ impl Contact {
         if self.request.is_some() {
             return Standing::Requested;
         }
+        if self.chains.blocked {
+            return Standing::Blocked;
+        }
         self.who.standing(with)
+    }
+
+    /// Whether one of their devices seems to run twice, for example because someone copied it. The chat is
+    /// blocked until the person asked them in another way (ADR-0072).
+    #[must_use]
+    pub const fn is_copied(&self) -> bool {
+        self.chains.blocked
+    }
+
+    /// Our own devices that seem to run twice, and whose copies wrote to this chat.
+    #[must_use]
+    pub fn own_copied(&self) -> Vec<Identity> {
+        self.chains.own_forked.iter().copied().collect()
     }
 
     /// The account that they have, or claim to have.
@@ -202,6 +229,9 @@ impl Contact {
 
     /// Adds a message to the end, and returns its position.
     pub(crate) fn append(&mut self, message: Message) -> u64 {
+        if message.state == State::Received {
+            self.arrived_read(message.id);
+        }
         self.messages.push(message);
         self.messages.len() as u64 - 1
     }

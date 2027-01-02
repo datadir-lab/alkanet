@@ -2,7 +2,7 @@
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
 //! What our own devices tell each other: contacts that one of them met, and copies of what we wrote, so that
-//! every device shows our sent messages in the right chat, once.
+//! every device shows our sent messages in the right chat, once. The state of chats is in `syncing.rs`.
 
 use crate::client::Client;
 use crate::contact::{Contact, Destination, Message, State};
@@ -10,7 +10,7 @@ use crate::noted::Notes;
 use crate::records::Part;
 use crate::who::Who;
 use alkanet_crypto_core::{Identity, Moment, Sessions};
-use alkanet_envelope_core::{Address, Between, Body, Event, EventId};
+use alkanet_envelope_core::{Address, Between, Body, Chain, Event, EventId};
 use alkanet_identity_core::Account;
 use alloc::boxed::Box;
 use alloc::string::String;
@@ -41,6 +41,7 @@ impl<S: Sessions> Client<S> {
                         chat: chat.0,
                         name,
                         account: account.save(),
+                        met: contact.met,
                     };
                     telling.push((*chat, *device, added));
                 }
@@ -67,19 +68,35 @@ impl<S: Sessions> Client<S> {
                 chat,
                 name,
                 account,
+                met,
+            } => self.contact_added(Identity(chat), name, &account, met),
+            Between::Read { chat, ids } => self.read_elsewhere(Identity(chat), &ids, moment.now),
+            Between::Settings {
+                chat,
+                setting,
+                version,
             } => {
-                let chat = Identity(chat);
-                let Ok(account) = Account::restore(&account) else {
-                    return self.unreadable(None);
-                };
-                if self.contacts.contains_key(&chat) || chat == self.me() {
-                    return;
+                if !self.deleted_since(Identity(chat), at) {
+                    self.settings_from(from, Identity(chat), setting, &version);
                 }
-                let contact = Contact::new(name, self.mode, UNKNOWN, Who::Known(account));
-                self.contacts.insert(chat, contact);
-                self.unsaved.mark(Part::Contact(chat));
             }
+            Between::Forgotten { chat, at } => self.forgotten_from(Identity(chat), at),
         }
+    }
+
+    /// A contact that another own device met, unless we deleted the chat after that meeting.
+    fn contact_added(&mut self, chat: Identity, name: String, account: &[u8], met: u64) {
+        let Ok(account) = Account::restore(account) else {
+            return self.unreadable(None);
+        };
+        let known = self.contacts.contains_key(&chat) || chat == self.me();
+        if known || self.deleted_since(chat, met) {
+            return;
+        }
+        let mut contact = Contact::new(name, self.mode, UNKNOWN, Who::Known(account));
+        contact.met = met;
+        self.contacts.insert(chat, contact);
+        self.unsaved.mark(Part::Contact(chat));
     }
     /// What we wrote on another device, shown here once, as sent by us.
     fn copied(&mut self, chat: Identity, (id, at): (EventId, u64), body: Body) {
@@ -114,7 +131,12 @@ impl<S: Sessions> Client<S> {
         let event = Event {
             id: EventId([0; 16]),
             at: 0,
-            lists: None,
+            // As large as the copy that is sent.
+            lists: Some(self.own_lists()),
+            chain: Some(Chain {
+                number: u64::MAX,
+                previous: [0; 32],
+            }),
             body: Body::Between(Box::new(copy)),
         };
         event.encode().ok().map(|_| event.body)

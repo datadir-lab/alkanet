@@ -7,7 +7,7 @@ mod devices;
 mod ending;
 mod refusing;
 
-use crate::people::{ANA, BEN, EVE, Someone, body, meet};
+use crate::people::{ANA, BEN, EVE, Someone, body, event_bytes, meet};
 use alkanet_crypto_core::Identity;
 use alkanet_envelope_core::{Body, Envelope, Event, EventId};
 use alkanet_messaging_core::{CommandError, Update};
@@ -48,11 +48,14 @@ pub fn shown(of: &Someone) -> Vec<Update> {
 
 /// The same update, with another time of writing.
 pub fn written_at(envelope: &Envelope, at: u64) -> Envelope {
-    let mut event = Event::decode(&envelope.sealed[33..]).expect("nothing is encrypted here");
+    let bytes = event_bytes(&envelope.sealed);
+    let mut event = Event::decode(bytes).expect("nothing is encrypted here");
     event.at = at;
     let event = event.encode().expect("small enough");
+    // The message key at the end stays.
+    let key = &envelope.sealed[33 + bytes.len()..];
     Envelope {
-        sealed: [&envelope.sealed[..33], event.as_slice()].concat(),
+        sealed: [&envelope.sealed[..33], event.as_slice(), key].concat(),
         ..envelope.clone()
     }
 }
@@ -101,7 +104,7 @@ fn no_copy_says_who_else_got_it() {
     let mut ids = Vec::new();
     for envelope in &sent {
         assert_eq!(body(envelope), Body::Update(Box::new(text.clone())));
-        let event = &envelope.sealed[33..];
+        let event = event_bytes(&envelope.sealed);
         let others = sent.iter().filter(|other| other.to != envelope.to);
         for mailbox in others.map(|other| other.to.0) {
             assert!(!event.windows(mailbox.len()).any(|part| part == mailbox));

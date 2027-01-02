@@ -19,6 +19,7 @@ pub fn all() -> &'static [Scene] {
     [
         crate::scenes::SCENES,
         SCENES,
+        crate::narrow_scenes::SCENES,
         crate::pretended_updates::SCENES,
     ]
     .concat()

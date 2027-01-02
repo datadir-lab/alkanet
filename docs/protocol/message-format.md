@@ -1,4 +1,4 @@
-# Message format, versions 1 and 2
+# Message format, versions 1 to 3
 
 Numbers are big-endian. "Sized" means a 4-byte length followed by that many bytes. Whatever does not match
 exactly is rejected. The reference is `src/envelope/core`, and its `tests/vectors.rs` holds examples.
@@ -9,11 +9,13 @@ Seen only by members of a chat.
 
 | Field | Bytes |
 |---|---|
-| Version, `1` or `2` | 1 |
+| Version, `1`, `2` or `3` | 1 |
 | Event ID, random | 16 |
 | Time in milliseconds since 1970, set by the sender | 8 |
-| Version 2 only: the term and list number that the author knows of the reader's account | 8 + 8 |
-| Version 2 only: the term and list number of the author's own newest list | 8 + 8 |
+| Versions 2 and 3: the term and list number that the author knows of the reader's account | 8 + 8 |
+| Versions 2 and 3: the term and list number of the author's own newest list | 8 + 8 |
+| Version 3 only: the number of the event in its chain | 8 |
+| Version 3 only: the hash of the author's event before it in the same chain, or 32 zero bytes | 32 |
 | Kind | 1 |
 | Fallback text for versions that do not know the kind. Empty for the kinds below | sized |
 | Content | sized |
@@ -22,6 +24,17 @@ Version 2 is written to contacts whose account the author knows. Version 1 is wr
 are read. A reader who sees that the author knows an older list of theirs sends its proof again (kind 5), at most
 once a day per contact. A newer number of the author's own list only makes the reader wait for that proof: a
 number alone never changes what anyone knows. Versions before 2 reject version 2 events.
+
+Version 3 adds a chain (ADR-0072) and is written wherever version 2 was: to contacts whose account the author
+knows, and between the devices of one account, which name their own list twice. A chain is one author device to
+one reader account. Its numbers start at 1 and rise by 1 with each event; a retry sends the same sealed bytes, so
+it keeps its number. The hash is SHA-256 over the text `alkanet event chain 1` and then the event without its
+padding (the bytes after the 4-byte length). The reader keeps the hashes of the last 256 numbers of each author
+device, and the first 16 bytes of the SHA-256 of the last 256 envelopes opened from it, after the text `alkanet
+opened envelope 1`. Two hashes for one number, an event that names another hash before it than the one kept, a
+version 1 or 2 event from a device that wrote version 3, or a message key used again with other envelope bytes
+mean that the device runs twice. Gaps never do. Versions before 3 reject version 3 events. A receipt (kind 2) holds
+at most nine IDs, so that it stays in the smallest padding.
 
 | Kind | Content |
 |---|---|
@@ -44,11 +57,14 @@ number alone never changes what anyone knows. Versions before 2 reject version 2
 | 19, picture of the author | A JPEG, 0 to 60,000 bytes, for this contact only. Empty to ask them to forget it. Ignored if a newer one is known. Always padded to 65,536 bytes, and never inside 16, 17 or 18 (ADR-0062) |
 | 20, device invite | The device it is for (33 bytes), how often it was passed on (1 byte, at most 2), the account that the author's device claims (sized), the relay (sized) and mailbox (32 bytes) where the author's device receives from the receiver, then the author's invite keys (sized, empty in the answer on the new session). The receiver starts a session only if the keys belong to a device in the signed list of that account, and only if its own identity is the lower one. A device that is not the receiver passes it on to the device it is for, or to a device of that account with which it has a session |
 | 21, copy for own devices | The chat it belongs to (33 bytes, the device identity met first), the kind (1 byte, only 1, 9 to 18), then the content of that kind. Only from the author's own listed devices. It is shown in that chat as sent by the author, once per event ID |
-| 22, contact added | The chat (33 bytes), the name that the author gave the contact (sized), then the contact's account (sized, what `identity` saves). Only from the author's own listed devices |
+| 22, contact added | The chat (33 bytes), the name that the author gave the contact (sized), the contact's account (sized, what `identity` saves), then when the author met the contact (8 bytes, milliseconds since 1970 by the author's clock). Only from the author's own listed devices. A receiver that deleted the chat later than that ignores it |
 | 23, call | An offer, answer or hang-up of a call, 1 to 128 bytes, see below. Older versions ignore it |
+| 24, read | The chat (33 bytes), the count (8 bytes, at most 256), then that many message IDs (16 bytes each) that the author looked at. Only from the author's own listed devices. The receiver counts them as read, also those that arrive later |
+| 25, settings | The chat (33 bytes), one setting: 1 private mode (1 byte, 0 or 1), 2 the author's name for the contact (sized, at most 400 bytes), 3 the labels (1 byte, as saved) or 4 read receipts allowed (1 byte, 0 or 1), then its version: the count (1 byte, at most 5) and that many pairs of a device identity (33 bytes) and a counter (8 bytes), sorted by identity, each once. Only from the author's own listed devices. The receiver takes a newer version, ignores an older or equal one, and for concurrent ones takes private mode, receipts off, and else the value of the higher device |
+| 26, forgotten | The chat (33 bytes), then when the author deleted it (8 bytes). Only from the author's own listed devices. The receiver deletes the chat too |
 | 27, update | Kind (1 byte, only 1 or 9), then the content of that kind. It stays one day, and each recipient gets a copy of their own with its own IDs (ADR-0066). The fallback text is empty, so older versions show nothing |
 
-Kinds 20 to 22 are sent only to accounts with more than one device, which older versions cannot have.
+Kinds 20 to 22 and 24 to 26 are sent only to accounts with more than one device, which older versions cannot have.
 
 A text is a place if it is `geo:`, the degrees north, a comma and the degrees east, both with exactly five decimals and
 "-" for south and west. One line with a name can be before it. Anything else is an ordinary text.

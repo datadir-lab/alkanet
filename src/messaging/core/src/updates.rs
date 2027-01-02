@@ -175,6 +175,7 @@ impl<S: Sessions> Client<S> {
                 id,
                 at: moment.now,
                 lists: self.lists_for(to),
+                chain: None,
                 body: Body::Update(Box::new(body)),
             };
             self.queue_copy(to, (event, copy), after, moment)?;
@@ -224,9 +225,10 @@ impl<S: Sessions> Client<S> {
         contact.check_agreed()?;
         // Every device of this contact gets the same copy, after the same wait.
         let devices = crate::sending::recipients(to, contact, moment.now);
-        let encoded = event.encode()?;
+        let id = event.id;
+        let encoded = self.numbered(Some(to), event)?;
         for device in devices {
-            self.seal_held(device, &encoded, ([event.id, of], after), moment)?;
+            self.seal_held(device, &encoded, ([id, of], after), moment)?;
         }
         Ok(())
     }
@@ -253,6 +255,7 @@ impl<S: Sessions> Client<S> {
                     id,
                     at: moment.now,
                     lists: self.lists_for(with),
+                    chain: None,
                     body: Body::About { of: copy, what },
                 };
                 let after = self.wait(&mut moment);

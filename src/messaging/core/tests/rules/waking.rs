@@ -159,7 +159,7 @@ fn keys_of_a_public_address_are_renewed_and_deleted_in_time() {
         now,
         random: &mut random,
     };
-    let mut client = Client::new(Plain(BEN), profile, Fast, moment);
+    let mut client = Client::new(Plain::new(BEN), profile, Fast, moment);
     let moment = Moment {
         now,
         random: &mut random,

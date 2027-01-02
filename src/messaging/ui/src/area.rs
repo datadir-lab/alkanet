@@ -4,9 +4,9 @@
 //! The main area: a conversation, or a page about something else.
 
 use crate::chats::Chat;
-use crate::parts::{note, problem, round_button};
+use crate::narrow::back_button;
+use crate::parts::{note, problem};
 use crate::screen::{Panel, Screen};
-use crate::signs::BACK;
 use crate::{
     about, changing, chat, checking, forms, forwarding, introducing, invites, new_chat, opening,
     pictures, posting, practising, public, sharing, telling, tr,
@@ -96,10 +96,10 @@ fn page(screen: &Screen, body: El, theme: &Theme) -> El {
 
 pub fn bar(screen: &Screen, theme: &Theme) -> El {
     let bar = row().w_full().h(56.0).px(12.0).center_y();
-    if matches!(screen.panel, Panel::Chat | Panel::Away) {
+    if !screen.is_narrow() && matches!(screen.panel, Panel::Chat | Panel::Away) {
         bar
     } else {
-        bar.child(round_button("back", &BACK, tr!("button.back"), theme).on_press(Screen::back))
+        bar.child(back_button(theme))
     }
 }
 

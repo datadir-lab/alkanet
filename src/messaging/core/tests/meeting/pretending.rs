@@ -71,7 +71,7 @@ fn second_device(ana: &Someone, invite: &Invite) -> Introduction {
     let random = &mut Counter(7_000);
     let own = Key::create(random);
     let mut devices = proof.list.devices.clone();
-    devices.push(Device::join(&account, &Plain(EVE), &own, random));
+    devices.push(Device::join(&account, &Plain::new(EVE), &own, random));
     let issue = Issue {
         number: 2,
         ..proof.list.issue
