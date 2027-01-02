@@ -11,13 +11,15 @@ use crate::program::{command, fetch, plain, run};
 use crate::service::Service;
 use e2e_tests::process::Program;
 use std::fs::{self, File};
-use std::net::{TcpListener, TcpStream};
+use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 const AUTHORITIES: usize = 3;
 const RELAYS: usize = 6;
 const SERVICES: usize = 7;
+
+mod ending;
 const READY: &str = "Bootstrapped 100%";
 
 /// Stops everything when it is dropped. If this process is killed instead, each Tor notices it and stops itself.
@@ -30,6 +32,8 @@ pub struct Network {
     pub port: u16,
     ports: Mutex<u16>,
     services: Mutex<Vec<Service>>,
+    /// Where the Tor program of the onion services is among `programs`.
+    services_at: usize,
     /// Two runs would slow each other down, so the second one waits.
     _only: File,
 }
@@ -65,6 +69,7 @@ impl Network {
             port: 0,
             ports: Mutex::new(20_000),
             services: Mutex::default(),
+            services_at: 0,
             _only: only,
         };
         network.start_relays();
@@ -126,6 +131,7 @@ impl Network {
         });
         self.services = Mutex::new(named.collect());
         self.port = client.port;
+        self.services_at = self.programs.lock().expect("nobody panics here").len();
         self.keep(services);
         self.keep(people);
     }
@@ -224,24 +230,6 @@ impl Network {
     #[must_use]
     pub const fn size() -> usize {
         AUTHORITIES + RELAYS
-    }
-
-    /// Stops everything, and checks that nothing is left. A test that failed may have left a program running, so
-    /// the failed tests are named first.
-    ///
-    /// # Panics
-    /// If a folder or Tor is left.
-    pub fn stop(self, failed: &[&str]) {
-        let (folder, port) = (self.folder.clone(), self.port);
-        drop(self);
-        let after = if failed.is_empty() {
-            String::new()
-        } else {
-            format!(", after these tests failed: {}", failed.join(", "))
-        };
-        assert!(!folder.exists(), "{} is left{after}", folder.display());
-        let answer = TcpStream::connect(("127.0.0.1", port));
-        assert!(answer.is_err(), "Tor still runs{after}");
     }
 
     /// Below the ports that systems give to outgoing connections, so that nobody takes it before Tor does.

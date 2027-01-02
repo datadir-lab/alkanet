@@ -141,8 +141,9 @@ fn a_due_look_leaves_at_its_moment() {
         "ADR-0071: a look left {} ms early",
         next - sent
     );
-    // The wake-ups between the requests that were answered and this one. Only the first at or after the moment
-    // may send it: the driver slept until then, and did not wait for a later wake-up or its longest sleep.
+    // The wake-ups between the requests that were answered and this one. The first at or after the moment sends
+    // it: the driver slept until then, and did not wait for a later wake-up or its longest sleep. There may be none,
+    // when the driver woke just before the moment and its clock passed it before it looked for work.
     let mut requests = 0;
     let mut after_the_moment = 0;
     for event in seen.events.try_iter() {
@@ -153,8 +154,8 @@ fn a_due_look_leaves_at_its_moment() {
             Event::Woke(_) => {}
         }
     }
-    assert_eq!(
-        after_the_moment, 1,
+    assert!(
+        after_the_moment <= 1,
         "ADR-0071: the look left after {after_the_moment} wake-ups since its moment, not on the first"
     );
     let late = Duration::from_millis(sent - next);
@@ -185,7 +186,8 @@ fn a_command_wakes_the_device_at_once() {
     let sent = seen.sent.recv_timeout(MAX_PAUSE).unwrap();
     let took = Duration::from_millis(sent.saturating_sub(commanded_at));
     assert!(took <= BUSY, "ADR-0071: the first look left after {took:?}");
-    // The first request comes after the wake-up of the command, with no sleep of its own between them.
+    // The first request comes on the wake-up of the command, with no sleep of its own between them. There is no
+    // wake-up at all when the driver was still awake from before and saw the command before it slept (ADR-0071).
     let order: Vec<_> = seen.events.try_iter().collect();
     let first = order
         .iter()
@@ -195,8 +197,8 @@ fn a_command_wakes_the_device_at_once() {
         Event::Sent(_) => false,
     });
     let woken = woken.count();
-    assert_eq!(
-        woken, 1,
+    assert!(
+        woken <= 1,
         "ADR-0071: the first look left after {woken} wake-ups since the command, not on the first"
     );
 }

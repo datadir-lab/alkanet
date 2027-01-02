@@ -129,6 +129,7 @@ impl Person {
     /// If it takes too long.
     pub fn wait(&self, what: &str, reached: impl Fn(&Client<SignalSessions>) -> bool) {
         let start = Instant::now();
+        let mut told = false;
         while !self.device.act(|client, _| reached(client)) {
             let waited = start.elapsed();
             assert!(
@@ -136,6 +137,12 @@ impl Person {
                 "{what}: not within {:?}",
                 self.patience
             );
+            // A test program that hangs is stopped without a message of its own (ADR-0060), so a long wait says
+            // what it waits for while it still can.
+            if !told && waited > self.patience / 2 {
+                println!("still waiting after {} s: {what}", waited.as_secs());
+                told = true;
+            }
             let _ = self.news.recv_timeout(Duration::from_secs(1));
         }
     }

@@ -55,6 +55,10 @@ fn main() -> ExitCode {
     };
     if !failed.is_empty() {
         println!("failed: {}", failed.join(", "));
+        println!(
+            "The Tor program of the onion services said:\n{}",
+            network.services_said()
+        );
     }
     network.stop(&failed);
     println!("the network is stopped, {} tests failed", failed.len());
