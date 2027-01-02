@@ -21,7 +21,8 @@ pub fn names(device: &Hosted) -> Vec<String> {
 /// `elsewhere` has the names in the other account, which strangers could use to mislead us.
 pub fn chats(device: &Hosted, account: Account, elsewhere: &[String]) -> Vec<Chat> {
     let id = |with| ChatId { account, with };
-    device.act(|client, moment| {
+    device.act(|client, mut moment| {
+        let call = client.current_call(moment.again());
         let mut doubts = client.doubts_among(elsewhere);
         let contacts = client.contacts().iter();
         let chat = |(with, contact): (&Identity, &Contact)| Chat {
@@ -41,6 +42,10 @@ pub fn chats(device: &Hosted, account: Account, elsewhere: &[String]) -> Vec<Cha
             }),
             mode: contact.mode,
             receipts: contact.gets_receipts(),
+            calls: contact.calls,
+            call: call
+                .filter(|(them, _)| them == with)
+                .map(|(_, phase)| phase),
             labels: contact.labels,
             wishes: contact.wishes,
             told: contact.told.clone(),
@@ -76,6 +81,19 @@ pub fn public(device: &Hosted) -> Option<Public> {
 }
 
 impl Running {
+    /// The chats of both accounts. The sound of a call starts and ends with it meanwhile.
+    pub(crate) fn all_chats(&self) -> Vec<Chat> {
+        let public = self.public.as_ref();
+        let of_public = public.map_or_default(names);
+        let mut all = chats(&self.private, Account::Private, &of_public);
+        if let Some(public) = public {
+            let of_private = names(&self.private);
+            all.extend(chats(public, Account::Public, &of_private));
+        }
+        self.call.follow(&self.private, public);
+        all
+    }
+
     /// The device that holds this account.
     pub(crate) fn of(&self, account: Account) -> Result<&Hosted, String> {
         match account {

@@ -76,7 +76,7 @@ impl<S: Sessions> Client<S> {
                 }
                 mailbox.next_look = now + RETRY_AFTER;
             }
-            Some(Response::Refused(_) | Response::Card { .. }) | None => {
+            Some(Response::Refused(_) | Response::Card { .. } | Response::Met) | None => {
                 mailbox.next_look = now + RETRY_AFTER;
             }
         }

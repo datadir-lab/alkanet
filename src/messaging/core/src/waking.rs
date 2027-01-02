@@ -22,6 +22,7 @@ impl<S: Sessions> Client<S> {
             self.first_end(),
             self.first_receipts(),
             self.first_keys(),
+            self.first_sharing(),
         ];
         let mut first = timers.into_iter().flatten().min();
         self.planned(routes, &mut |at| {

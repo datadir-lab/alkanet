@@ -6,7 +6,8 @@
 
 use crate::bytes::{FormatError, Reader, Writer};
 use crate::envelope::Address;
-use crate::event::{self, Body, MAX_INVITE, MAX_NAME, PICTURE, TEXT, VOICE};
+use crate::event::{self, Body, EventId, MAX_INVITE, MAX_NAME, PICTURE, TEXT, VOICE};
+use crate::syncing::{self, Setting};
 use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -17,6 +18,12 @@ pub const DEVICE_INVITE: u8 = 20;
 pub const OWN_COPY: u8 = 21;
 /// The author has a new contact, told to the author's own other devices.
 pub const CONTACT_ADDED: u8 = 22;
+/// The author looked at these messages, told to the author's own other devices.
+pub const READ: u8 = 24;
+/// The author changed a setting of a chat, told to the author's own other devices.
+pub const SETTINGS: u8 = 25;
+/// The author deleted a chat, told to the author's own other devices.
+pub const FORGOTTEN: u8 = 26;
 
 /// How often a device invite may be passed on: by our device, then by theirs.
 pub const MAX_HOPS: u8 = 2;
@@ -45,12 +52,23 @@ pub enum Between {
     },
     /// What the author wrote in the chat with `chat`, the identity of the device met first.
     OwnCopy { chat: [u8; 33], body: Box<Body> },
-    /// The author has a new contact. `identity` defines the account bytes.
+    /// The author has a new contact, met at `met` by the author's clock. `identity` defines the account bytes.
     ContactAdded {
         chat: [u8; 33],
         name: String,
         account: Vec<u8>,
+        met: u64,
     },
+    /// The author looked at these messages of the chat, at most [`MAX_READ`].
+    Read { chat: [u8; 33], ids: Vec<EventId> },
+    /// A new value of one setting of the chat, and its version: a counter per own device, sorted by device.
+    Settings {
+        chat: [u8; 33],
+        setting: Setting,
+        version: Vec<([u8; 33], u64)>,
+    },
+    /// The author deleted the chat at `at`, by the author's clock.
+    Forgotten { chat: [u8; 33], at: u64 },
 }
 
 pub fn write(between: &Between) -> Result<(u8, Vec<u8>), FormatError> {
@@ -83,12 +101,16 @@ pub fn write(between: &Between) -> Result<(u8, Vec<u8>), FormatError> {
             chat,
             name,
             account,
+            met,
         } => {
             if name.len() > MAX_NAME || account.len() > MAX_ACCOUNT {
                 return Err(FormatError::TooLarge);
             }
             let content = Writer::new().fixed(chat).sized(name.as_bytes());
-            (CONTACT_ADDED, content.sized(account).finish())
+            (CONTACT_ADDED, content.sized(account).number(*met).finish())
+        }
+        Between::Read { .. } | Between::Settings { .. } | Between::Forgotten { .. } => {
+            syncing::write(between)?
         }
     })
 }
@@ -122,7 +144,9 @@ pub fn read(kind: u8, content: &[u8]) -> Result<Option<Body>, FormatError> {
             chat: reader.fixed()?,
             name: reader.text()?,
             account: reader.sized()?.to_vec(),
+            met: reader.number()?,
         },
+        READ | SETTINGS | FORGOTTEN => syncing::read(kind, &mut reader)?,
         _ => return Ok(None),
     };
     reader.end()?;

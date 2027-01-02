@@ -6,6 +6,7 @@
 use crate::client::{Client, CommandError};
 use crate::contact::Contact;
 use crate::records::Part;
+use crate::versions::Kind;
 use crate::who::Standing;
 use alkanet_crypto_core::{Identity, Moment, Sessions};
 use alkanet_envelope_core::{Body, EventId, FormatError, Reader, Writer};
@@ -81,6 +82,16 @@ impl Contact {
     }
 }
 
+impl Receipts {
+    /// Nothing waits, and they are told from now on, or not.
+    pub(crate) fn allowing(allowed: bool) -> Self {
+        Self {
+            allowed,
+            ..Self::default()
+        }
+    }
+}
+
 impl<S: Sessions> Client<S> {
     /// Chooses whether a contact is told that messages arrived. They are not told about this choice.
     ///
@@ -89,11 +100,8 @@ impl<S: Sessions> Client<S> {
     pub fn set_receipts(&mut self, with: Identity, allowed: bool) -> Result<(), CommandError> {
         let contact = self.contacts.get_mut(&with);
         let contact = contact.ok_or(CommandError::UnknownContact)?;
-        contact.receipts = Receipts {
-            allowed,
-            ..Receipts::default()
-        };
-        self.unsaved.mark(Part::Contact(with));
+        contact.receipts = Receipts::allowing(allowed);
+        self.changed(with, Kind::Receipts);
         Ok(())
     }
 

@@ -82,6 +82,9 @@ dependencies = [
 name = "alkanet-apps-desktop"
 version = "0.0.0"
 dependencies = [
+ "alkanet-calls-core",
+ "alkanet-calls-line",
+ "alkanet-crypto-calls",
  "alkanet-crypto-core",
  "alkanet-crypto-keychain",
  "alkanet-crypto-signal",
@@ -113,6 +116,35 @@ dependencies = [
  "alkanet-relays-core",
  "alkanet-routes-core",
  "alkanet-routes-direct",
+]
+
+[[package]]
+name = "alkanet-calls-core"
+version = "0.0.0"
+dependencies = [
+ "alkanet-crypto-core",
+ "alkanet-voice-core",
+ "zeroize",
+]
+
+[[package]]
+name = "alkanet-calls-line"
+version = "0.0.0"
+dependencies = [
+ "alkanet-calls-core",
+ "alkanet-crypto-core",
+ "alkanet-voice-core",
+]
+
+[[package]]
+name = "alkanet-crypto-calls"
+version = "0.0.0"
+dependencies = [
+ "aes-gcm-siv",
+ "alkanet-crypto-core",
+ "hkdf 0.13.0",
+ "sha2 0.11.3",
+ "zeroize",
 ]
 
 [[package]]
@@ -178,6 +210,7 @@ dependencies = [
 name = "alkanet-messaging-core"
 version = "0.0.0"
 dependencies = [
+ "alkanet-calls-core",
  "alkanet-crypto-core",
  "alkanet-envelope-core",
  "alkanet-identity-core",
@@ -830,6 +863,8 @@ dependencies = [
 name = "e2e-tests"
 version = "0.0.0"
 dependencies = [
+ "alkanet-calls-line",
+ "alkanet-crypto-calls",
  "alkanet-crypto-core",
  "alkanet-crypto-signal",
  "alkanet-crypto-vault",
@@ -842,6 +877,7 @@ dependencies = [
  "alkanet-routes-core",
  "alkanet-routes-direct",
  "alkanet-routes-tor",
+ "alkanet-voice-core",
  "test-support",
 ]
 
@@ -3156,6 +3192,7 @@ dependencies = [
 name = "tor-tests"
 version = "0.0.0"
 dependencies = [
+ "alkanet-crypto-core",
  "alkanet-crypto-signal",
  "alkanet-messaging-core",
  "alkanet-messaging-disk",

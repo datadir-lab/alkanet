@@ -4,6 +4,10 @@
 //! Connects the chat screens to a running client.
 
 mod accounts;
+mod call_media;
+#[cfg(any(test, feature = "tools"))]
+mod call_scenes;
+mod calling;
 mod capture;
 #[cfg(test)]
 mod capture_tests;
@@ -19,6 +23,10 @@ mod habits;
 mod keychain;
 #[cfg(test)]
 mod language_tests;
+#[cfg(any(test, feature = "tools"))]
+mod narrow_scenes;
+#[cfg(test)]
+mod narrow_tests;
 mod notes;
 mod opening;
 mod passphrase;
@@ -28,12 +36,16 @@ mod pretended;
 #[cfg(any(test, feature = "tools"))]
 mod pretended_album;
 #[cfg(any(test, feature = "tools"))]
+mod pretended_calls;
+#[cfg(any(test, feature = "tools"))]
 mod pretended_notes;
 #[cfg(any(test, feature = "tools"))]
 mod pretended_voice;
 mod route;
 mod running;
 mod saved;
+#[cfg(any(test, feature = "tools"))]
+mod scene_start;
 #[cfg(any(test, feature = "tools"))]
 mod scenes;
 #[cfg(any(test, feature = "tools"))]
@@ -141,6 +153,7 @@ fn window(screen: Screen) -> App<Screen> {
         #[cfg(feature = "tools")]
         scenes: scenes_capture::all(),
         min_size: Some((640.0, 420.0)),
+        on_key: Some(alkanet_messaging_ui::on_key),
         ..AppSpec::without_init(tr!("app.name"), (920.0, 620.0), alkanet_messaging_ui::view)
     }
     .with_state(screen)

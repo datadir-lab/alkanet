@@ -216,3 +216,21 @@ impl Noting for Panicking {
         unreachable!("the practice used the backend")
     }
 }
+
+impl crate::calling::Calling for Panicking {
+    fn allow_calls(&mut self, _: ChatId, _: bool) -> Result<(), String> {
+        unreachable!("the practice used the backend")
+    }
+
+    fn start_call(&mut self, _: ChatId) -> Result<(), String> {
+        unreachable!("the practice used the backend")
+    }
+
+    fn accept_call(&mut self, _: ChatId) -> Result<(), String> {
+        unreachable!("the practice used the backend")
+    }
+
+    fn hang_up(&mut self, _: ChatId) {
+        unreachable!("the practice used the backend")
+    }
+}
