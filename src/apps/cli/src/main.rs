@@ -8,6 +8,7 @@ mod introducing;
 mod naming;
 mod news;
 mod obey;
+mod phrase;
 mod public;
 mod route;
 mod saved;
@@ -15,6 +16,8 @@ mod saved;
 use crate::command::Command;
 use crate::news::News;
 use crate::obey::obey;
+use crate::phrase::Guard;
+use crate::saved::Opened;
 use alkanet_crypto_signal::{SignalSessions, SystemRandom};
 use alkanet_messaging_core::{Client, NotSaved, Profile, Store};
 use alkanet_messaging_driver::{Device, Surroundings};
@@ -25,8 +28,9 @@ use std::io::{self, BufRead};
 use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
-use std::sync::mpsc::{Sender, channel};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
+use zeroize::Zeroizing;
 
 const NOTICE: &str = "\
 note: this is a test version that nobody outside has reviewed. Do not rely on it.
@@ -58,10 +62,24 @@ fn main() -> ExitCode {
         relay: relay.clone(),
     };
     match saved::open(folder, profile) {
-        Ok((store, client)) => {
+        Ok(Opened {
+            store,
+            mut client,
+            guard,
+            is_new,
+        }) => {
             println!("opened {}", client.profile().name);
             println!("note: {}", about(Mode::for_relay(&client.profile().relay)));
-            run(store, client, folder);
+            // Without a folder the account is gone at the end, so it needs no phrase on paper.
+            if guard.is_some() && is_new {
+                let mut lines = io::stdin().lock().lines().map_while(Result::ok);
+                let mut next = || lines.next().map(Zeroizing::new);
+                let _ = phrase::show(&mut client, &mut next, &mut io::stdout());
+            }
+            if guard.is_some() && client.phrase_pending() {
+                println!("{}", phrase::REMINDER);
+            }
+            run(store, client, folder, guard.as_ref());
             ExitCode::SUCCESS
         }
         Err(error) => {
@@ -71,7 +89,12 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(store: Box<dyn Store + Send>, client: Client<SignalSessions>, folder: Option<&Path>) {
+fn run(
+    store: Box<dyn Store + Send>,
+    client: Client<SignalSessions>,
+    folder: Option<&Path>,
+    guard: Option<&Guard>,
+) {
     let (sender, inputs) = channel();
     let changed = sender.clone();
     let tor = Arc::new(route::tor(folder));
@@ -90,10 +113,15 @@ fn run(store: Box<dyn Store + Send>, client: Client<SignalSessions>, folder: Opt
     for line in device.act(|client, _| news.since_last(client)) {
         println!("{line}");
     }
-    for input in inputs {
+    for input in &inputs {
         match input {
             Input::Line(line) => match Command::parse(&line) {
                 Some(Command::Quit) => return,
+                Some(Command::Phrase) => {
+                    if !again(&device, guard, &inputs) {
+                        return;
+                    }
+                }
                 Some(command) => println!("{}", obey(&device, &command)),
                 None => println!("{}\n{}", command::HELP, public::HELP),
             },
@@ -128,6 +156,34 @@ fn about_tor(tor: &Tor) -> &'static str {
     } else {
         "error Tor does not run on this computer, so private messages wait"
     }
+}
+
+/// Shows the phrase again after the passphrase. Returns `false` if the input ended meanwhile.
+fn again(device: &Device<SignalSessions>, guard: Option<&Guard>, inputs: &Receiver<Input>) -> bool {
+    let mut ended = false;
+    let mut next = || loop {
+        match inputs.recv() {
+            Ok(Input::Line(line)) => return Some(Zeroizing::new(line)),
+            Ok(Input::Changed) => {}
+            Ok(Input::End) | Err(_) => {
+                ended = true;
+                return None;
+            }
+        }
+    };
+    let Some(guard) = guard else {
+        println!("error without a folder, nothing is saved, so there is no phrase to write down");
+        return true;
+    };
+    let mut out = io::stdout();
+    if device.act(|client, _| client.phrase_pending()) {
+        if guard.admits(&mut next, &mut out).unwrap_or(false) {
+            let _ = phrase::show(&mut &*device, &mut next, &mut out);
+        }
+    } else {
+        let _ = phrase::show(&mut &*device, &mut next, &mut out);
+    }
+    !ended
 }
 
 fn read_lines(sender: &Sender<Input>) {

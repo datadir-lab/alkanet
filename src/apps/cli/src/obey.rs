@@ -58,7 +58,7 @@ pub fn obey(device: &Device<SignalSessions>, command: &Command) -> String {
             let deleted = device.act(|client, _| client.forget(identity));
             said(deleted, format!("deleted {name}"))
         }),
-        Command::Quit => String::new(),
+        Command::Phrase | Command::Quit => String::new(),
     }
 }
 

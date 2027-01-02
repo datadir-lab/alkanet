@@ -34,6 +34,8 @@ commands:
   ignore <friend>           remove the first suggestion of <friend>, and tell nobody
   receipts <name> on|off    choose whether they are told that messages arrived
   delete <name>             delete a contact and the chat for good
+  phrase                    show your recovery phrase again, after your passphrase, and prove
+                            that you wrote it down
   quit                      close this client";
 
 #[derive(Debug, PartialEq, Eq)]
@@ -77,6 +79,7 @@ pub enum Command {
     Delete {
         name: String,
     },
+    Phrase,
     Quit,
 }
 
@@ -86,7 +89,7 @@ impl Command {
         let (name, other) = split(rest);
         let name = name.to_owned();
         match word {
-            "invites" if rest.is_empty() => Some(Self::Invites),
+            "invites" | "code" | "quit" | "phrase" if rest.is_empty() => Some(alone(word)),
             "names" | "rename" | "tell" => Naming::parse(word, rest).map(Self::Naming),
             "introduce" | "suggestions" | "meet" | "ignore" => {
                 Introducing::parse(word, rest).map(Self::Introducing)
@@ -94,9 +97,7 @@ impl Command {
             "public" | "welcome" | "decline" | "ask" | "searches" | "stop" => {
                 Public::parse(word, rest).map(Self::Public)
             }
-            "code" if rest.is_empty() => Some(Self::Code),
             "check" => check(name, other),
-            "quit" if rest.is_empty() => Some(Self::Quit),
             "accept" if !other.is_empty() => {
                 let (invite, ours) = split(other);
                 Some(Self::Accept {
@@ -135,6 +136,16 @@ impl Command {
     }
 }
 
+/// A command without arguments.
+fn alone(word: &str) -> Command {
+    match word {
+        "invites" => Command::Invites,
+        "code" => Command::Code,
+        "phrase" => Command::Phrase,
+        _ => Command::Quit,
+    }
+}
+
 fn check(name: String, rest: &str) -> Option<Command> {
     let (way, code) = split(rest);
     let way = match way {
@@ -167,6 +178,8 @@ mod tests {
         let withdraw = Command::Withdraw { name: name.clone() };
         assert_eq!(Command::parse("withdraw Ana"), Some(withdraw));
         assert_eq!(Command::parse("quit"), Some(Command::Quit));
+        assert_eq!(Command::parse("phrase"), Some(Command::Phrase));
+        assert!(super::HELP.contains("\n  phrase "));
         for (word, mode) in [("fast", Mode::Fast), ("private", Mode::Private)] {
             let name = name.clone();
             let line = format!("mode Ana {word}");
