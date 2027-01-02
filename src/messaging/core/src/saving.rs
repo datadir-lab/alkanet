@@ -250,17 +250,17 @@ impl<S: Sessions> Client<S> {
                 let writer = write_markers(writer, &self.deleted);
                 Some(write_unsent(writer, &self.unsent))
             }
-            Part::Keys => Some(records::write().sized(&self.sessions.save()?)),
+            Part::Keys => Some(records::write().sized(self.sessions.save()?.expose())),
             Part::Account => {
                 let own = self.own.save();
-                Some(records::write().sized(&own.main).sized(&own.proof))
+                Some(records::write().sized(own.main.expose()).sized(&own.proof))
             }
             Part::Recovery => Some(crate::written::write(&self.own.save())),
             Part::Contact(_) => contact.map(Contact::write),
             Part::Chains(None) => Some(self.own_chains.write(records::write())),
             Part::Chains(Some(_)) => contact.map(|contact| contact.chains.write(records::write())),
             Part::Session(chat) => match self.sessions.save_session(chat) {
-                Ok(session) => Some(records::write().sized(&session)),
+                Ok(session) => Some(records::write().sized(session.expose())),
                 Err(CryptoError::NoSession) => None,
                 Err(error) => return Err(error),
             },

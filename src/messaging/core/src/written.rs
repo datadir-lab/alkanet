@@ -8,7 +8,7 @@ use crate::client::Client;
 use crate::records::{self, Part};
 use crate::restoring::Damaged;
 use crate::who::{NOBODY, Who};
-use alkanet_crypto_core::{Identity, Moment, PHRASE_SECRET, Random, Sessions};
+use alkanet_crypto_core::{Identity, Moment, PHRASE_SECRET, Random, Secret, Sessions};
 use alkanet_envelope_core::{Reader, Writer};
 use alkanet_identity_core::{ASKED, NotWritten, Phrase, SavedAccount};
 use alloc::vec::Vec;
@@ -71,12 +71,12 @@ impl<S: Sessions> Client<S> {
     }
 }
 
-pub(crate) fn write(saved: &SavedAccount<Vec<u8>>) -> Writer {
-    let writer = records::write().sized(&saved.recovery);
-    if saved.phrase.is_empty() {
+pub(crate) fn write(saved: &SavedAccount<Secret, Vec<u8>>) -> Writer {
+    let writer = records::write().sized(saved.recovery.expose());
+    if saved.phrase.expose().is_empty() {
         writer
     } else {
-        writer.byte(PHRASE).fixed(&saved.phrase)
+        writer.byte(PHRASE).fixed(saved.phrase.expose())
     }
 }
 

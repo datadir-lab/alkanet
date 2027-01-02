@@ -5,7 +5,7 @@
 //! accounts move to one in a new term (T40, T44, T46).
 
 use crate::people::*;
-use alkanet_crypto_core::{IdentitySigner, Moment, Random, Signer};
+use alkanet_crypto_core::{IdentitySigner, Moment, Random, Secret, Signer};
 use alkanet_identity_core::{ASKED, Account, NotWritten, Own, Phrase, SavedAccount};
 use test_support::random::Random as Seeded;
 
@@ -42,11 +42,11 @@ fn answer(own: &mut Own<Key>, typed: &[String; ASKED]) -> Result<(), NotWritten>
     own.answer(typed, &mut source(99))
 }
 
-fn restore(saved: &SavedAccount<Vec<u8>>) -> Own<Key> {
+fn restore(saved: &SavedAccount<Secret, Vec<u8>>) -> Own<Key> {
     let saved = SavedAccount {
-        recovery: &saved.recovery[..],
-        phrase: &saved.phrase[..],
-        main: &saved.main[..],
+        recovery: saved.recovery.expose(),
+        phrase: saved.phrase.expose(),
+        main: saved.main.expose(),
         proof: &saved.proof[..],
     };
     Own::restore(&saved, PHONE.identity(), &Checker).expect("it was saved")
@@ -72,8 +72,8 @@ fn right_words_delete_the_phrase_and_the_recovery_key() {
     assert!(own.pending().is_none() && own.is_main());
     assert!(own.ask(&mut source(4)).is_none());
     let saved = own.save();
-    assert!(saved.recovery.is_empty() && saved.phrase.is_empty());
-    assert_ne!(saved.main.len(), 0, "the main key stays");
+    assert!(saved.recovery.expose().is_empty() && saved.phrase.expose().is_empty());
+    assert_ne!(saved.main.expose().len(), 0, "the main key stays");
     let restored = restore(&saved);
     assert!(restored.is_main() && restored.pending().is_none());
     assert_eq!(restored.proof(), own.proof());
@@ -89,7 +89,7 @@ fn one_wrong_word_changes_nothing_and_asks_other_positions() {
         panic!("a wrong word is refused");
     };
     assert_eq!(own.ask(&mut source(7)), Some(next));
-    assert!(own.pending().is_some() && !own.save().phrase.is_empty());
+    assert!(own.pending().is_some() && !own.save().phrase.expose().is_empty());
     // The old positions are no longer asked, unless they were chosen again.
     let old = right(&own, asked);
     assert!(next == asked || answer(&mut own, &old).is_err());
@@ -144,7 +144,7 @@ fn the_positions_are_different_and_random() {
 fn a_restart_before_the_check_shows_the_same_words() {
     let own = create(9);
     let saved = own.save();
-    assert!(saved.recovery.is_empty() && saved.phrase.len() == 16);
+    assert!(saved.recovery.expose().is_empty() && saved.phrase.expose().len() == 16);
     let restored = restore(&saved);
     assert_eq!(words(&restored), words(&own));
     assert_eq!(restored.id(), own.id());
@@ -154,8 +154,8 @@ fn a_restart_before_the_check_shows_the_same_words() {
 fn old_account() -> Own<Key> {
     let own = create(10);
     let mut saved = own.save();
-    saved.recovery = own.id().0[..1].to_vec();
-    saved.phrase.clear();
+    saved.recovery = Secret::copy_from(&own.id().0[..1]);
+    saved.phrase = Secret::new(Vec::new());
     let old = restore(&saved);
     assert!(old.pending().is_none());
     old
@@ -195,7 +195,7 @@ fn a_moved_account_saves_only_its_phrase_and_moves_once() {
     };
     assert!(own.migrate(phrase, moment));
     let saved = own.save();
-    assert!(saved.recovery.is_empty() && saved.phrase.len() == 16);
+    assert!(saved.recovery.expose().is_empty() && saved.phrase.expose().len() == 16);
     assert_eq!(restore(&saved).proof(), own.proof());
     let again = Phrase::create(&mut source(13), &Checker);
     assert!(!own.migrate(
@@ -237,7 +237,7 @@ fn accounts_with_a_phrase_or_without_a_key_never_move() {
         }
     ));
     assert!(member.pending().is_none() && member.ask(&mut source(21)).is_none());
-    assert!(!member.is_main() && member.save().phrase.is_empty());
+    assert!(!member.is_main() && member.save().phrase.expose().is_empty());
 }
 
 /// Another own device of an old account: it holds no key, so it never makes a phrase.

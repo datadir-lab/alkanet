@@ -30,11 +30,12 @@ mod syncing;
 
 pub use about::{About, MAX_REACTION};
 pub use account_parts::{
-    AccountPart, Joining, MAX_ACCOUNT_PART, MAX_ACCOUNT_PARTS, MAX_JOINED, split,
+    AccountPart, Joining, MAX_ACCOUNT_PART, MAX_ACCOUNT_PARTS, MAX_JOINED, MAX_JOINED_CONTACT,
+    split,
 };
 pub use bytes::{FormatError, Reader, Writer};
 pub use chain::{Chain, FIRST, LABEL, unpadded};
-pub use devices::{Between, MAX_HOPS};
+pub use devices::{Between, MAX_CONTACT_ACCOUNT, MAX_HOPS};
 pub use envelope::{Address, Envelope, MAX_ENVELOPE};
 pub use event::{
     Body, Event, EventId, MAX_INVITE, MAX_NAME, MAX_PARTS, MAX_PIECE, MAX_TEXT, Media,

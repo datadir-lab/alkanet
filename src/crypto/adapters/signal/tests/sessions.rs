@@ -218,7 +218,7 @@ fn an_existing_chat_accepts_no_second_session() {
     let (mut ana, mut ben) = ana_and_ben();
     let saved = ana.sessions.save().unwrap();
     let mut eve = Person::new(9);
-    eve.sessions = SignalSessions::restore(&saved).unwrap();
+    eve.sessions = SignalSessions::restore(saved.expose()).unwrap();
     assert_eq!(eve.start(&ben.publish()), Ok(ben.me()));
     let forged = eve.seal(ben.me(), "I am Ana");
     assert_eq!(ben.sessions.sender(&forged), Some(ana.me()));

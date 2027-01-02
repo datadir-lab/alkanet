@@ -104,6 +104,11 @@ established method where both sides commit to their keys first, not one of our o
 - Each copy waits by itself, with its original protection. A device that is away delays nobody.
 - Own devices also tell each other: read up to here, contact added, chat deleted, mode changed. If two modes
   conflict, the stricter one applies.
+- "Contact added" carries the contact's whole account, which grows with its devices and changes. When it does not
+  fit one event, it travels in parts, as a large account does (kind 28 in `docs/protocol/message-format.md`). Only
+  our own listed devices may send it, whole or in parts. When a device is added, a relay sees several large
+  envelopes between our own devices, one set per contact with a large account. Padding to 65,536 bytes hides
+  their exact size.
 - Every pair of devices uses its own mailboxes. No mailbox is shared, so removing a device changes no other.
 
 ## 6. Removing a device

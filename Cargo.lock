@@ -152,6 +152,7 @@ name = "alkanet-crypto-core"
 version = "0.0.0"
 dependencies = [
  "sha2 0.11.3",
+ "zeroize",
 ]
 
 [[package]]

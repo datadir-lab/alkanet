@@ -25,7 +25,9 @@ Repository automation. Git hooks, CI and people all run the same checks through 
 - Uses only the standard library.
 - A missing tool is skipped with a warning locally, and fails in CI.
 - A change runs the tests of the parts that it can affect. `gate all` and `main` run all of them.
-- `gate push` runs exactly what CI runs: `checks` and `policy`.
+- `gate push` runs the fast steps of `checks` and `policy`; every one of them also runs in CI (ADR-0074).
+- Outside CI, steps that passed on the same files are skipped (`target/gate/passed/`), and the gate
+  uses a fixed number of cores (`src/gate/workers.rs`).
 
 ## Tests
 

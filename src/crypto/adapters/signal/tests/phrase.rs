@@ -64,7 +64,7 @@ fn computed(bytes: [u8; 16]) -> String {
         "secret {}\nwords {}\nderived {}\npublic {}\n",
         hex(&bytes),
         words(&bytes),
-        hex(&key.save()),
+        hex(key.save().expose()),
         hex(&key.public().0)
     )
 }
@@ -91,7 +91,7 @@ fn the_vectors_never_change() {
 #[test]
 fn a_restored_key_is_the_same_as_one_from_the_phrase() {
     let from_phrase = SigningKey::from_phrase(&[9; 16]);
-    let restored = SigningKey::restore(&from_phrase.save()).unwrap();
+    let restored = SigningKey::restore(from_phrase.save().expose()).unwrap();
     assert_eq!(restored.public(), from_phrase.public());
     assert_ne!(
         SigningKey::from_phrase(&[8; 16]).public(),

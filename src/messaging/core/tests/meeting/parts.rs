@@ -22,7 +22,7 @@ fn place(key: u8) -> Place {
 }
 
 /// The account gets this many terms, each with a new phrase, and this many devices, as after many changes.
-fn grow(someone: &mut Someone, terms: u64, devices: u8) {
+pub fn grow(someone: &mut Someone, terms: u64, devices: u8) {
     let saved = someone.client.everything().expect("it can be saved");
     let mut account = Reader::new(&saved[&place(8)][1..]);
     let main = Key::restore(account.sized().expect("a key")).expect("a key");
@@ -53,7 +53,10 @@ fn grow(someone: &mut Someone, terms: u64, devices: u8) {
     let list = DeviceList::sign(&id, issue, list, &main, random);
     let proof = Proof { terms: all, list };
     let account = Writer::new().byte(saved[&place(8)][0]);
-    let account = account.sized(&main.save()).sized(&proof.encode()).finish();
+    let account = account
+        .sized(main.save().expose())
+        .sized(&proof.encode())
+        .finish();
     // The phrase of the last term is written on paper: the device keeps no recovery key.
     let recovery = Writer::new().byte(1).sized(&[]).finish();
     someone.restart(|records| {
@@ -74,7 +77,7 @@ fn first_recovery(record: &[u8]) -> Key {
     Key::from_phrase(phrase.try_into().expect("a phrase"))
 }
 
-fn parts_in(sent: &[Envelope]) -> Vec<Envelope> {
+pub fn parts_in(sent: &[Envelope]) -> Vec<Envelope> {
     let is_part = |envelope: &&Envelope| matches!(body(envelope), Body::AccountPart(_));
     sent.iter().filter(is_part).cloned().collect()
 }

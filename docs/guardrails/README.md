@@ -18,6 +18,7 @@ The rules themselves, by topic, are in the guides beside this file; `AGENTS.md` 
 | Messages wait instead of using a weaker route | ADR-0013 | `tests/architecture/tests/boundaries.rs`, which requires tests in `src/routes/core` |
 | Bridges are kept apart from transports | ADR-0014 | `tests/architecture/tests/boundaries.rs` |
 | Cryptographic crates are used only in `src/crypto` | ADR-0016 | `tests/architecture/tests/boundaries.rs` |
+| Secrets cannot be copied, compared or printed, and are erased when dropped | ADR-0063 | `tests/architecture/tests/secrets.rs`, which requires tests in `src/crypto/core`, the compiler |
 | Tests wait for conditions, never a fixed time | ADR-0017 | `tests/architecture/tests/quality.rs` |
 | Rune is used only in `ui` parts and apps, without developer tools | ADR-0018 | `tests/architecture/tests/boundaries.rs` |
 | Plugins use only the plugin SDK, and the app uses no plugin | ADR-0019 | `tests/architecture/tests/plugins.rs` |
@@ -32,6 +33,7 @@ The rules themselves, by topic, are in the guides beside this file; `AGENTS.md` 
 | Texts of screens can be translated | ADR-0034 | `tests/architecture/tests/screens.rs`, a test in `src/apps/desktop` |
 | Forms use the one field that explains what is wrong | ADR-0035 | `tests/architecture/tests/screens.rs` |
 | Checks say how long they take, stay below five minutes, and test what a change can break | ADR-0033 | `cargo xtask gate`, `tests/architecture/tests/repository.rs`, tests in `xtask` |
+| The push hook runs the fast checks and the secret scan, skips what passed on the same files, and uses a fixed number of cores; CI runs every check | ADR-0074 | `tests/architecture/tests/repository.rs`, tests in `xtask` |
 | A test program that hangs is stopped after six minutes and named; the test relay cannot block or stop | ADR-0060 | `tests/architecture/tests/repository.rs`, tests in `xtask` and `src/apps/desktop` |
 | An introduction needs both people, and is no check | ADR-0037 | `tests/architecture/tests/meeting.rs`, which requires tests in `src/messaging/core` |
 | A public address leads only to its owner, and lets nobody in | ADR-0038 | `tests/architecture/tests/meeting.rs`, which requires tests in `src` |

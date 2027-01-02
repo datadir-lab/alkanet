@@ -56,7 +56,7 @@ fn write_down(someone: &mut Someone) {
 fn as_before_phrases(saved: &mut Records) {
     let secret: [u8; 16] = secret(saved).try_into().expect("16 bytes");
     let key = crate::plain::Key::from_phrase(&secret);
-    let old = Writer::new().byte(1).sized(&key.save());
+    let old = Writer::new().byte(1).sized(key.save().expose());
     saved.insert(place(RECOVERY), old.finish());
 }
 

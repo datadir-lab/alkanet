@@ -12,7 +12,7 @@ mod phrase;
 
 use alkanet_crypto_core::{
     AccountKey, AnswerKey, CryptoError, Hasher, Identity, IdentitySigner, Moment, PublicKey,
-    Random, RelayKey, RequestSealer, Sessions, Signer, Verifier,
+    Random, RelayKey, RequestSealer, Secret, Sessions, Signer, Verifier,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{DefaultHasher, Hash, Hasher as _};
@@ -79,8 +79,8 @@ impl AccountKey for Key {
         Self(bytes)
     }
 
-    fn save(&self) -> Vec<u8> {
-        self.0.to_vec()
+    fn save(&self) -> Secret {
+        Secret::copy_from(&self.0)
     }
 
     fn restore(saved: &[u8]) -> Result<Self, CryptoError> {
@@ -162,13 +162,12 @@ impl RequestSealer for Plain {
         request: &[u8],
         random: &mut dyn Random,
     ) -> Result<(Vec<u8>, AnswerKey), CryptoError> {
-        let mut key = AnswerKey([0; 32]);
-        random.fill(&mut key.0);
-        Ok(([&key.0, request].concat(), key))
+        let key = AnswerKey::random(random);
+        Ok(([key.expose().as_slice(), request].concat(), key))
     }
 
     fn open_answer(&self, key: &AnswerKey, sealed: &[u8]) -> Result<Vec<u8>, CryptoError> {
-        let answer = sealed.strip_prefix(&key.0);
+        let answer = sealed.strip_prefix(key.expose());
         answer.map(<[u8]>::to_vec).ok_or(CryptoError::Invalid)
     }
 }
@@ -249,8 +248,8 @@ impl Sessions for Plain {
         Ok(numbers.collect())
     }
 
-    fn save(&self) -> Result<Vec<u8>, CryptoError> {
-        Ok(self.me.0.to_vec())
+    fn save(&self) -> Result<Secret, CryptoError> {
+        Ok(Secret::copy_from(&self.me.0))
     }
 
     fn restore(saved: &[u8]) -> Result<Self, CryptoError> {
@@ -258,14 +257,16 @@ impl Sessions for Plain {
     }
 
     /// The last key sent, and the keys opened.
-    fn save_session(&self, with: Identity) -> Result<Vec<u8>, CryptoError> {
+    fn save_session(&self, with: Identity) -> Result<Secret, CryptoError> {
         let sent = self.sent.get(&with).copied().unwrap_or_default();
         let opened = self.opened.get(&with).into_iter().flatten();
-        Ok([sent]
-            .into_iter()
-            .chain(opened.copied())
-            .flat_map(u64::to_be_bytes)
-            .collect())
+        Ok(Secret::new(
+            [sent]
+                .into_iter()
+                .chain(opened.copied())
+                .flat_map(u64::to_be_bytes)
+                .collect(),
+        ))
     }
 
     fn restore_session(&mut self, with: Identity, saved: &[u8]) -> Result<(), CryptoError> {

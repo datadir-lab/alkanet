@@ -7,25 +7,26 @@ use crate::own::{Own, Role};
 use crate::phrase::Phrase;
 use crate::statement::Proof;
 use crate::written::Recovery;
-use alkanet_crypto_core::{CryptoError, Identity, PHRASE_SECRET, PhraseCheck, PhraseKey};
+use alkanet_crypto_core::{CryptoError, Identity, PHRASE_SECRET, PhraseCheck, PhraseKey, Secret};
 use alloc::vec::Vec;
 
 /// An account as bytes. The keys are private, and only a [`alkanet_crypto_core::Vault`] may keep them.
-pub struct SavedAccount<T> {
+pub struct SavedAccount<K, P = K> {
     /// A random recovery key from before there were phrases, or empty.
-    pub recovery: T,
+    pub recovery: K,
     /// The 16 bytes of a phrase that is not written down yet, or empty. Never the key it makes: a key cannot
     /// be shown as words again.
-    pub phrase: T,
-    pub main: T,
-    pub proof: T,
+    pub phrase: K,
+    pub main: K,
+    pub proof: P,
 }
 
 impl<K: PhraseKey> Own<K> {
     /// Another own device saves no keys: `recovery`, `phrase` and `main` are empty. So is everything but `main`
     /// once the phrase is written down.
-    pub fn save(&self) -> SavedAccount<Vec<u8>> {
-        let (mut recovery, mut phrase, mut main) = (Vec::new(), Vec::new(), Vec::new());
+    pub fn save(&self) -> SavedAccount<Secret, Vec<u8>> {
+        let empty = || Secret::new(Vec::new());
+        let (mut recovery, mut phrase, mut main) = (empty(), empty(), empty());
         if let Role::Main {
             recovery: held,
             main: key,
@@ -34,7 +35,9 @@ impl<K: PhraseKey> Own<K> {
             main = key.save();
             match held {
                 Recovery::Random(key) => recovery = key.save(),
-                Recovery::Phrase { phrase: words, .. } => phrase = words.secret().to_vec(),
+                Recovery::Phrase { phrase: words, .. } => {
+                    phrase = Secret::copy_from(words.secret());
+                }
                 Recovery::Written => {}
             }
         }

@@ -14,7 +14,7 @@ use crate::store::Store;
 use crate::wrapping::{self, Message};
 use alkanet_crypto_core::{
     CryptoError, Identity, IdentitySigner, Moment, PHRASE_SECRET, PhraseCheck, PublicKey, Random,
-    Sessions, Verifier,
+    Secret, Sessions, Verifier,
 };
 use libsignal_protocol::{
     Fingerprint, IdentityKey, IdentityKeyPair, InMemIdentityKeyStore, PreKeySignalMessage,
@@ -261,18 +261,18 @@ impl Sessions for SignalSessions {
         Ok(digits)
     }
 
-    fn save(&self) -> Result<Vec<u8>, CryptoError> {
-        self.own.encode().map_err(|e| error(&e))
+    fn save(&self) -> Result<Secret, CryptoError> {
+        self.own.encode().map(Secret::new).map_err(|e| error(&e))
     }
 
     fn restore(saved: &[u8]) -> Result<Self, CryptoError> {
         Self::with(saved::decode(saved)?)
     }
 
-    fn save_session(&self, with: Identity) -> Result<Vec<u8>, CryptoError> {
+    fn save_session(&self, with: Identity) -> Result<Secret, CryptoError> {
         let session = self.sessions.get(&address(with));
         let session = session.ok_or(CryptoError::NoSession)?;
-        session.serialize().map_err(|e| error(&e))
+        session.serialize().map(Secret::new).map_err(|e| error(&e))
     }
 
     fn restore_session(&mut self, with: Identity, saved: &[u8]) -> Result<(), CryptoError> {

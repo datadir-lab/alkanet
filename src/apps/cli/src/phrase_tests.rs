@@ -147,7 +147,7 @@ fn making_and_moving_a_phrase_is_fast() {
     let secret: [u8; 16] = record[record.len() - 16..].try_into().unwrap();
     let old = Writer::new()
         .byte(1)
-        .sized(&SigningKey::from_phrase(&secret).save());
+        .sized(SigningKey::from_phrase(&secret).save().expose());
     saved.insert(place, old.finish());
     let started = Instant::now();
     let moved = Client::<SignalSessions>::restore(&saved, now(&mut SystemRandom));

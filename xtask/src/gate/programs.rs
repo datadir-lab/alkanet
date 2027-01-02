@@ -2,10 +2,12 @@
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
 //! Runs all test programs, several at a time, and says how long they took. Cargo runs one after the other.
+//! The push hook runs only the tests that always run (ADR-0074).
 
 use super::Outcome;
 use super::affected::Affected;
 use super::running::{self, Ended};
+use super::workers;
 use std::collections::VecDeque;
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
@@ -16,11 +18,13 @@ use std::time::{Duration, Instant};
 
 const BUILD: &[&str] = &[
     "test",
-    "--workspace",
     "--locked",
     "--no-run",
     "--message-format=json-render-diagnostics",
 ];
+/// All crates, or in the push hook only those whose tests always run: `tests/architecture` and `xtask`.
+const EVERY_CRATE: &[&str] = &["--workspace"];
+const ALWAYS_RUN: &[&str] = &["--package", "architecture-tests", "--package", "xtask"];
 const EXAMPLES: &[&str] = &[
     "cargo",
     "test",
@@ -49,8 +53,14 @@ struct Finished {
     outcome: Outcome,
 }
 
-pub fn run(affected: &Affected, in_ci: bool) -> Outcome {
-    let built = match Command::new("cargo").args(BUILD).output() {
+/// With `quick`, only the tests that always run, without the examples in documentation.
+pub fn run(affected: &Affected, in_ci: bool, quick: bool) -> Outcome {
+    let mut compile = Command::new("cargo");
+    compile
+        .args(BUILD)
+        .args(if quick { ALWAYS_RUN } else { EVERY_CRATE });
+    workers::limit_cargo(&mut compile, in_ci);
+    let built = match compile.output() {
         Ok(built) if built.status.success() => built,
         Ok(built) => return Outcome::Failed(super::text(&built)),
         Err(error) => return Outcome::Failed(format!("cannot run cargo: {error}")),
@@ -74,6 +84,9 @@ pub fn run(affected: &Affected, in_ci: bool) -> Outcome {
         .collect();
     if !failed.is_empty() {
         return Outcome::Failed(format!("{}\n{times}", failed.join("\n")));
+    }
+    if quick {
+        return Outcome::Passed(times);
     }
     match super::run_command(EXAMPLES, in_ci) {
         Outcome::Passed(_) => Outcome::Passed(times),
@@ -118,14 +131,13 @@ fn run_all(programs: Vec<Program>, in_ci: bool) -> Vec<Finished> {
     let cores = thread::available_parallelism().map_or(2, usize::from);
     let waiting = Mutex::new(VecDeque::from(programs));
     let next = || waiting.lock().ok()?.pop_front();
-    // Each program uses several cores itself.
     let worker = || {
         std::iter::from_fn(next)
             .map(|program| run_one(&program, in_ci, LIMIT))
             .collect::<Vec<_>>()
     };
     thread::scope(|scope| {
-        let workers: Vec<_> = (0..cores.clamp(2, 4))
+        let workers: Vec<_> = (0..workers::test_programs(in_ci, cores))
             .map(|_| scope.spawn(worker))
             .collect();
         let crashed = |_| {
@@ -147,6 +159,7 @@ fn run_all(programs: Vec<Program>, in_ci: bool) -> Vec<Finished> {
 fn run_one(program: &Program, in_ci: bool, limit: Duration) -> Finished {
     let mut command = Command::new(&program.path);
     command.arg("--quiet").current_dir(&program.folder);
+    workers::limit_tests(&mut command, in_ci);
     judged(name(&program.path), command, in_ci, limit)
 }
 
