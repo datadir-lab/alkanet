@@ -16,17 +16,23 @@ pub fn ana_and_ben() -> (App, App) {
     (ana, ben)
 }
 
+/// An invite for someone with this name.
+pub fn make_invite(app: &mut App, name: &str) -> String {
+    app.press("new-chat");
+    app.press("invite");
+    app.fill("guest-name", name);
+    app.press("make-invite");
+    let Panel::NewInvite(invite) = app.runtime.state.panel.clone() else {
+        panic!("the invite is shown");
+    };
+    app.press("done");
+    invite
+}
+
 /// The second one uses an invite of the first one.
 pub fn become_contacts((ana, ana_name): (&mut App, &str), (ben, ben_name): (&mut App, &str)) {
     let before = ana.runtime.state.chats.len();
-    ana.press("new-chat");
-    ana.press("invite");
-    ana.fill("guest-name", ben_name);
-    ana.press("make-invite");
-    let Panel::NewInvite(invite) = ana.runtime.state.panel.clone() else {
-        panic!("the invite is shown");
-    };
-    ana.press("done");
+    let invite = make_invite(ana, ben_name);
     ben.press("new-chat");
     ben.press("use-invite");
     ben.fill("contact-name", ana_name);

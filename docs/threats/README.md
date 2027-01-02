@@ -181,6 +181,16 @@ From [first contact in practice](../research/13-first-contact.md).
 | T169 | Make the app read the keychain after it locked | The keychain is read only when the app starts | Tested: `a_locked_app_never_reads_the_keychain` |
 | T166 | Open the chats with an old copy of the key file and a passphrase that was changed | Every chat gets a new key, and the chats move to a new database. Old blocks on the disk survive (ADR-0059) | Tested: `an_old_key_file_opens_nothing_after_a_new_passphrase`, `a_power_failure_during_a_change_keeps_everything_under_one_passphrase` |
 
+## Starting from an invite
+
+| ID | Attack | Defence | State |
+|---|---|---|---|
+| T200 | Collect the IP addresses of newcomers at a relay that invites pass on | Before the account exists, a note says whose relay it is, and that it sees the IP address unless it has an onion address. An onion relay means Tor | Tested: `a_newcomer_starts_from_an_invite_without_a_relay` |
+| T201 | Become the one relay of a whole circle of friends, to watch or block it | No relay is built in, and typing another relay stays one press away. Changing the relay later is not possible yet | Planned: #116 |
+| T202 | Compare at one shared relay when both sides of a chat drop off and fetch | Sealed twice and separate mailboxes (T63). Times are not hidden yet (T75) | Planned: #113 |
+| T203 | Leave a half-made account behind with a damaged or expired invite | The invite is tried before anything is saved | Tested: `a_damaged_or_expired_invite_creates_no_account` |
+| T204 | Send someone an invite to a relay that the attacker runs | The note names whose relay it is. The relay learns addresses and times, never content | Not solved: whoever we trust with an invite also chooses our first relay |
+
 ## Groups
 
 Rules tested here means the exam in `tests/groups`, on the model of `docs/specs/2026-12-31-group-membership-rules.md`. The

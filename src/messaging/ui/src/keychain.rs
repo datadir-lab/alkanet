@@ -77,7 +77,7 @@ impl Screen {
                 self.open_me();
             }
             Err(Refusal::Passphrase(problem)) => self.refuse(Input::Current, problem, tx),
-            Err(Refusal::Other(problem)) => self.problem = Some(problem),
+            Err(Refusal::Other(problem) | Refusal::Invite(problem)) => self.problem = Some(problem),
         }
     }
 
