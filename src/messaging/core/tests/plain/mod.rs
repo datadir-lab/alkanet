@@ -8,6 +8,8 @@
 //! second message with a key that was opened before is `Repeated`, whatever it holds. Whoever copies a device
 //! copies the numbers too.
 
+mod phrase;
+
 use alkanet_crypto_core::{
     AccountKey, AnswerKey, CryptoError, Hasher, Identity, IdentitySigner, Moment, PublicKey,
     Random, RelayKey, RequestSealer, Secret, Sessions, Signer, Verifier,

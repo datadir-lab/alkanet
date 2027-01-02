@@ -23,7 +23,7 @@ use crate::who::Standing;
 use crate::work::Running;
 use alkanet_crypto_core::{CryptoError, Identity, Moment, Sessions};
 use alkanet_envelope_core::{Between, Body, EventId, FormatError};
-use alkanet_identity_core::Own;
+use alkanet_identity_core::{Own, Phrase};
 use alkanet_routes_core::Mode;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::ToString;
@@ -111,9 +111,11 @@ pub struct Client<S: Sessions> {
 }
 
 impl<S: Sessions> Client<S> {
-    /// Creates an account with this as its only device. `mode` applies to new contacts and unused invites.
+    /// Creates an account with this as its only device. `mode` applies to new contacts and unused invites. Its
+    /// recovery phrase stays until the person wrote it down, see [`Client::answer_phrase`].
     pub fn new(sessions: S, profile: Profile, mode: Mode, moment: Moment<'_>) -> Self {
-        let own = Own::create(&sessions, moment);
+        let phrase = Phrase::create(&mut *moment.random, &sessions);
+        let own = Own::create(phrase, &sessions, moment);
         Self::with(sessions, own, profile, mode)
     }
 

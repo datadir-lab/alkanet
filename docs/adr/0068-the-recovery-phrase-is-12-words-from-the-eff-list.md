@@ -2,7 +2,7 @@
 
 - **Status:** Proposed
 - **Date:** 2027-01-01
-- **Enforced by:** `the_vectors_never_change`, `the_phrase_writes_and_reads_the_vectors`, `the_word_list_is_the_eff_large_list`, `a_restored_key_is_the_same_as_one_from_the_phrase`, `the_key_is_made_quickly`, `each_use_of_a_phrase_gets_other_bytes`, `every_phrase_is_read_back_the_same`, `a_phrase_needs_exactly_12_words`, `an_unknown_word_is_named_by_its_position_only`, `a_number_above_155_bits_is_refused`, `a_wrong_or_swapped_word_fails_the_checksum`, `case_and_spaces_between_words_do_not_matter`, `the_phrase_never_prints_its_words`
+- **Enforced by:** `the_vectors_never_change`, `the_phrase_writes_and_reads_the_vectors`, `the_word_list_is_the_eff_large_list`, `a_restored_key_is_the_same_as_one_from_the_phrase`, `the_key_is_made_quickly`, `each_use_of_a_phrase_gets_other_bytes`, `every_phrase_is_read_back_the_same`, `a_phrase_needs_exactly_12_words`, `an_unknown_word_is_named_by_its_position_only`, `a_number_above_155_bits_is_refused`, `a_wrong_or_swapped_word_fails_the_checksum`, `case_and_spaces_between_words_do_not_matter`, `the_phrase_never_prints_its_words`, `a_restart_before_the_check_shows_the_same_words`, `right_words_delete_the_phrase_and_the_recovery_key`
 
 ## Context
 
@@ -26,6 +26,9 @@ before it gives another key. The spec `docs/specs/2026-12-26-several-devices.md`
 5. Nobody can choose the words: no interface takes chosen bytes or words to make a phrase.
 6. The exact format: `docs/protocol/recovery-phrase.md`. Fixed vectors in
    `src/crypto/adapters/signal/tests/phrase_vectors.txt` lock the words, the derived bytes and the public key.
+7. Until the person wrote the phrase down, the device keeps its 16 bytes E, sealed in the vault like every
+   saved part, never the derived key: a key cannot be shown as words again. After the check of three words,
+   E and the key are deleted from memory and from what is saved (spec about several devices, section 2).
 
 ## Consequences
 

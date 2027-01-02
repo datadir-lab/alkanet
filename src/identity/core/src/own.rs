@@ -7,9 +7,11 @@ use crate::account::{Account, Refused};
 use crate::card::{Card, Shown};
 use crate::device::Device;
 use crate::meeting::Introduction;
+use crate::phrase::Phrase;
 use crate::statement::{DeviceList, Issue, MAX_DEVICES, Named, Proof, Term};
+use crate::written::Recovery;
 use alkanet_crypto_core::{
-    AccountKey, CryptoError, Identity, IdentitySigner, Moment, PublicKey, Random, Secret, Verifier,
+    CryptoError, Identity, IdentitySigner, Moment, PhraseKey, PublicKey, Random, Verifier,
 };
 use alkanet_envelope_core::Known;
 
@@ -17,19 +19,18 @@ use alkanet_envelope_core::Known;
 /// trusting a list after [`crate::LIST_COUNTS_FOR`], so a weekly one keeps them sure that nobody hides a newer one.
 pub const RENEW_AFTER: u64 = 7 * 24 * 3_600_000;
 use alloc::vec;
-use alloc::vec::Vec;
 
 /// The private keys of an account, if this is its main device, and the proof that others need.
 pub struct Own<K> {
-    role: Role<K>,
-    proof: Proof,
+    pub(crate) role: Role<K>,
+    pub(crate) proof: Proof,
 }
 
 /// Only the main device holds the keys that sign. Another device of the account can never sign a list.
-enum Role<K> {
+pub(crate) enum Role<K> {
     Main {
-        /// Stays on this device until it can be written down, see the spec about several devices.
-        recovery: K,
+        /// Stays on this device only until the phrase is written down, see `written.rs`.
+        recovery: Recovery<K>,
         main: K,
     },
     Member,
@@ -48,18 +49,12 @@ pub enum NotAdded {
     NotSigned,
 }
 
-/// An account as bytes. The keys are private, and only a [`alkanet_crypto_core::Vault`] may keep them.
-pub struct SavedAccount<K, P = K> {
-    pub recovery: K,
-    pub main: K,
-    pub proof: P,
-}
-
-impl<K: AccountKey> Own<K> {
-    /// Creates an account with this device as its only one.
-    pub fn create(device: &impl IdentitySigner, moment: Moment<'_>) -> Self {
+impl<K: PhraseKey> Own<K> {
+    /// Creates an account with this device as its only one. Its recovery key comes from `phrase`, which stays
+    /// until [`Own::answer`] proves that it is written down; the main key is random.
+    pub fn create(phrase: Phrase, device: &impl IdentitySigner, moment: Moment<'_>) -> Self {
         let Moment { now, random } = moment;
-        let (recovery, main) = (K::create(random), K::create(random));
+        let (recovery, main): (K, K) = (phrase.key(), K::create(random));
         let id = recovery.public();
         let named = Named {
             recovery: id.clone(),
@@ -74,6 +69,11 @@ impl<K: AccountKey> Own<K> {
         };
         let list = DeviceList::sign(&id, issue, vec![device], &main, random);
         let terms = vec![term];
+        let recovery = Recovery::Phrase {
+            phrase,
+            key: recovery,
+            asked: None,
+        };
         Self {
             role: Role::Main { recovery, main },
             proof: Proof { terms, list },
@@ -97,7 +97,7 @@ impl<K: AccountKey> Own<K> {
         }
     }
 
-    /// Whether this device holds the keys of the account.
+    /// Whether this is the main device, the one that signs lists. It stays so after the recovery key is gone.
     pub const fn is_main(&self) -> bool {
         matches!(self.role, Role::Main { .. })
     }
@@ -231,39 +231,5 @@ impl<K: AccountKey> Own<K> {
         let id = self.id().clone();
         self.proof.list = DeviceList::sign(&id, issue, devices, main, random);
         true
-    }
-
-    /// Another own device saves no keys: `recovery` and `main` are empty.
-    pub fn save(&self) -> SavedAccount<Secret, Vec<u8>> {
-        let (recovery, main) = match &self.role {
-            Role::Main { recovery, main } => (recovery.save(), main.save()),
-            Role::Member => (Secret::new(Vec::new()), Secret::new(Vec::new())),
-        };
-        SavedAccount {
-            recovery,
-            main,
-            proof: self.proof.encode(),
-        }
-    }
-
-    /// Reads what [`Own::save`] wrote, on the device with this identity.
-    ///
-    /// # Errors
-    /// If it is damaged, or the parts do not belong together.
-    pub fn restore(saved: &SavedAccount<&[u8]>, device: Identity) -> Result<Self, CryptoError> {
-        let proof = Proof::decode(saved.proof).map_err(|_| CryptoError::Invalid)?;
-        if saved.recovery.is_empty() && saved.main.is_empty() {
-            return Self::member(proof, device);
-        }
-        let (recovery, main) = (K::restore(saved.recovery)?, K::restore(saved.main)?);
-        let last = proof.terms.last().ok_or(CryptoError::Invalid)?;
-        let ours = last.recovery == recovery.public() && last.main == main.public();
-        if !ours || !proof.list.has(device) {
-            return Err(CryptoError::Invalid);
-        }
-        Ok(Self {
-            role: Role::Main { recovery, main },
-            proof,
-        })
     }
 }

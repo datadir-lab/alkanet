@@ -4,7 +4,8 @@
 //! Pretended signatures. `tests/e2e/tests/attacks` runs the same attacks with real ones.
 
 use alkanet_crypto_core::{
-    AccountKey, CryptoError, Identity, IdentitySigner, PublicKey, Random, Secret, Signer, Verifier,
+    AccountKey, CryptoError, Identity, IdentitySigner, PHRASE_SECRET, PhraseCheck, PhraseKey,
+    PublicKey, Random, Secret, Signer, Verifier,
 };
 
 /// How much the attacks try. Real signatures are much slower.
@@ -60,7 +61,24 @@ impl AccountKey for Key {
     }
 }
 
+/// The recovery key of a phrase is the key of its first byte.
+impl PhraseKey for Key {
+    fn from_phrase(secret: &[u8; PHRASE_SECRET]) -> Self {
+        Self(secret[0])
+    }
+}
+
 pub struct Checker;
+
+/// A stand-in for SHA-256 that is enough for these tests: any change to the bytes changes it.
+impl PhraseCheck for Checker {
+    fn check(&self, secret: &[u8; PHRASE_SECRET]) -> u32 {
+        let mixed = secret.iter().fold(0x811c_9dc5_u32, |hash, byte| {
+            (hash ^ u32::from(*byte)).wrapping_mul(0x0100_0193)
+        });
+        mixed >> 5
+    }
+}
 
 impl Verifier for Checker {
     fn is_signed(&self, by: &PublicKey, statement: &[u8], found: &[u8]) -> bool {

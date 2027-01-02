@@ -75,6 +75,7 @@ dependencies = [
  "alkanet-routes-core",
  "alkanet-routes-direct",
  "alkanet-routes-tor",
+ "zeroize",
 ]
 
 [[package]]

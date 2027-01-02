@@ -4,7 +4,8 @@
 //! Real signatures, made from a number so that the attacks can be repeated.
 
 use alkanet_crypto_core::{
-    AccountKey, CryptoError, Identity, IdentitySigner, PublicKey, Random, Secret, Signer, Verifier,
+    AccountKey, CryptoError, Identity, IdentitySigner, PHRASE_SECRET, PhraseCheck, PhraseKey,
+    PublicKey, Random, Secret, Signer, Verifier,
 };
 use alkanet_crypto_signal::{SignalSessions, Signatures, SigningKey};
 
@@ -73,7 +74,20 @@ impl AccountKey for Key {
     }
 }
 
+/// Also a number: the first byte of the phrase.
+impl PhraseKey for Key {
+    fn from_phrase(secret: &[u8; PHRASE_SECRET]) -> Self {
+        Self(secret[0])
+    }
+}
+
 pub struct Checker;
+
+impl PhraseCheck for Checker {
+    fn check(&self, secret: &[u8; PHRASE_SECRET]) -> u32 {
+        Signatures.check(secret)
+    }
+}
 
 impl Verifier for Checker {
     fn is_signed(&self, by: &PublicKey, statement: &[u8], signature: &[u8]) -> bool {

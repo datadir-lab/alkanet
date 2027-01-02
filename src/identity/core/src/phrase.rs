@@ -149,6 +149,19 @@ impl Phrase {
         words
     }
 
+    /// The 16 bytes that the words write, for the sealed recovery part while the words are not written down.
+    /// They are as secret as the key they make.
+    pub(crate) fn secret(&self) -> &[u8; PHRASE_SECRET] {
+        &self.secret
+    }
+
+    /// Reads what [`Phrase::secret`] gave.
+    pub(crate) fn from_secret(secret: &[u8; PHRASE_SECRET], checker: &impl PhraseCheck) -> Self {
+        let secret = Zeroizing::new(*secret);
+        let check = checker.check(&secret);
+        Self { secret, check }
+    }
+
     /// The recovery key of the account. The same phrase always gives the same key.
     #[must_use]
     pub fn key<K: PhraseKey>(&self) -> K {

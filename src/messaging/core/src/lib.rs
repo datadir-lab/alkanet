@@ -57,6 +57,7 @@ mod versions;
 mod waking;
 mod who;
 mod work;
+mod written;
 
 pub use attachments::{Attachment, MAX_ATTACHMENT};
 pub use calling::Phase;

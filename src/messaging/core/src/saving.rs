@@ -255,7 +255,7 @@ impl<S: Sessions> Client<S> {
                 let own = self.own.save();
                 Some(records::write().sized(own.main.expose()).sized(&own.proof))
             }
-            Part::Recovery => Some(records::write().sized(self.own.save().recovery.expose())),
+            Part::Recovery => Some(crate::written::write(&self.own.save())),
             Part::Contact(_) => contact.map(Contact::write),
             Part::Chains(None) => Some(self.own_chains.write(records::write())),
             Part::Chains(Some(_)) => contact.map(|contact| contact.chains.write(records::write())),

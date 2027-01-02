@@ -72,6 +72,9 @@ fn a_killed_client_continues_where_it_was() {
     };
     let mut ana = start("four dry herbs");
     ana.wait_for("opened Ana");
+    // A new account with a folder shows its recovery phrase and asks for three words first.
+    ana.wait_for("Write these 12 words on paper.");
+    ana.type_line("later");
     ana.type_line("invite Ben");
     let invite = ana.wait_for("invite ");
     let mut ben = Program::start("alkanet-cli", &["Ben", &address]);
@@ -83,6 +86,7 @@ fn a_killed_client_continues_where_it_was() {
     ben.type_line("send Ana Are you back?");
     start("another passphrase").wait_for("error Locked");
     let mut ana = start("four dry herbs");
+    ana.wait_for("Your recovery phrase is not written down yet.");
     ana.wait_for("contact Ben");
     ana.wait_for("request Ben: ");
     ana.type_line("allow Ben");

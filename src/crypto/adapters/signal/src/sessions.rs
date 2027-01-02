@@ -13,7 +13,8 @@ use crate::signatures::{Signatures, SigningKey, identity_message};
 use crate::store::Store;
 use crate::wrapping::{self, Message};
 use alkanet_crypto_core::{
-    CryptoError, Identity, IdentitySigner, Moment, PublicKey, Random, Secret, Sessions, Verifier,
+    CryptoError, Identity, IdentitySigner, Moment, PHRASE_SECRET, PhraseCheck, PublicKey, Random,
+    Secret, Sessions, Verifier,
 };
 use libsignal_protocol::{
     Fingerprint, IdentityKey, IdentityKeyPair, InMemIdentityKeyStore, PreKeySignalMessage,
@@ -142,6 +143,12 @@ impl Verifier for SignalSessions {
 
     fn is_signed_by_identity(&self, by: Identity, statement: &[u8], signature: &[u8]) -> bool {
         Signatures.is_signed_by_identity(by, statement, signature)
+    }
+}
+
+impl PhraseCheck for SignalSessions {
+    fn check(&self, secret: &[u8; PHRASE_SECRET]) -> u32 {
+        Signatures.check(secret)
     }
 }
 

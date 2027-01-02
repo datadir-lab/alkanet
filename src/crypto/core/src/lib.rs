@@ -91,9 +91,9 @@ pub trait Hasher {
 ///
 /// Opening a message changes the session, so each message can be opened once. Implementations keep the
 /// session unchanged when they return an error.
-pub trait Sessions: IdentitySigner + Verifier + RequestSealer + Hasher {
-    /// The keys that fit this [`Verifier`].
-    type Key: AccountKey;
+pub trait Sessions: IdentitySigner + Verifier + RequestSealer + Hasher + PhraseCheck {
+    /// The keys that fit this [`Verifier`], made at random or from a recovery phrase.
+    type Key: PhraseKey;
 
     /// Creates public keys with which one other person can start a session.
     ///

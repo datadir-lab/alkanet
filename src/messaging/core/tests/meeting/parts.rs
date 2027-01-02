@@ -7,7 +7,7 @@
 
 use crate::people::*;
 use crate::plain::{Key, Plain, real_sizes};
-use alkanet_crypto_core::{AccountKey, Identity, Signer};
+use alkanet_crypto_core::{AccountKey, Identity, PHRASE_SECRET, PhraseKey, Signer};
 use alkanet_envelope_core::{AccountPart, Body, Envelope, EventId, Known, Reader, Writer};
 use alkanet_identity_core::{Device, DeviceList, Issue, Named, Proof, RENEW_AFTER, Term};
 use alkanet_messaging_core::{Client, CommandError, Place, Standing};
@@ -27,8 +27,7 @@ pub fn grow(someone: &mut Someone, terms: u64, devices: u8) {
     let mut account = Reader::new(&saved[&place(8)][1..]);
     let main = Key::restore(account.sized().expect("a key")).expect("a key");
     let proof = Proof::decode(account.sized().expect("a proof")).expect("a proof");
-    let mut recovery = Reader::new(&saved[&place(9)][1..]);
-    let mut recovery = Key::restore(recovery.sized().expect("a key")).expect("a key");
+    let mut recovery = first_recovery(&saved[&place(9)][1..]);
     let id = proof.account().expect("an account").clone();
     let random = &mut someone.random;
     let mut all = proof.terms.clone();
@@ -58,14 +57,24 @@ pub fn grow(someone: &mut Someone, terms: u64, devices: u8) {
         .sized(main.save().expose())
         .sized(&proof.encode())
         .finish();
-    let recovery = Writer::new()
-        .byte(1)
-        .sized(recovery.save().expose())
-        .finish();
+    // The phrase of the last term is written on paper: the device keeps no recovery key.
+    let recovery = Writer::new().byte(1).sized(&[]).finish();
     someone.restart(|records| {
         records.insert(place(8), account);
         records.insert(place(9), recovery);
     });
+}
+
+/// A new account keeps its first recovery key only as the phrase, until the phrase is written on paper.
+fn first_recovery(record: &[u8]) -> Key {
+    let mut record = Reader::new(record);
+    let saved = record.sized().expect("a key");
+    if !saved.is_empty() {
+        return Key::restore(saved).expect("a key");
+    }
+    assert_eq!(record.byte().expect("a phrase"), 2, "a phrase follows");
+    let phrase = record.take(PHRASE_SECRET).expect("a phrase");
+    Key::from_phrase(phrase.try_into().expect("a phrase"))
 }
 
 pub fn parts_in(sent: &[Envelope]) -> Vec<Envelope> {
