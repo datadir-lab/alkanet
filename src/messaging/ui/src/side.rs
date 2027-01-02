@@ -19,7 +19,8 @@ const WIDTH: f32 = 280.0;
 
 pub fn view(screen: &Screen, theme: &Theme) -> El {
     let draw = |index, chat: &Chat| {
-        let is_open = screen.panel == Panel::Chat && screen.open == Some(chat.with);
+        let is_open =
+            screen.panel == Panel::Chat && screen.open == Some(chat.with) && !screen.is_narrow();
         let face = screen.face_of(chat, 42.0);
         contact(index, chat, (is_open, screen.habits), face, theme)
     };
@@ -28,9 +29,12 @@ pub fn view(screen: &Screen, theme: &Theme) -> El {
     } else {
         list(screen, draw, theme)
     };
-    col()
-        .w(WIDTH)
-        .h_full()
+    let side = if screen.is_narrow() {
+        col().w_full()
+    } else {
+        col().w(WIDTH)
+    };
+    side.h_full()
         .padding(10.0)
         .gap(10.0)
         .fill(theme.card)

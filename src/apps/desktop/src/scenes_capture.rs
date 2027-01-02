@@ -16,7 +16,9 @@ pub const SCENES: &[Scene] = &[
 
 /// Every scene, for `--snap`. Made once, when the window is made.
 pub fn all() -> &'static [Scene] {
-    [crate::scenes::SCENES, SCENES].concat().leak()
+    [crate::scenes::SCENES, SCENES, crate::narrow_scenes::SCENES]
+        .concat()
+        .leak()
 }
 
 fn hidden(screen: &mut Screen) {
