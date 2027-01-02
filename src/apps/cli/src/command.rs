@@ -77,6 +77,12 @@ pub enum Command {
     Delete {
         name: String,
     },
+    /// Move to another relay, where this device receives from now on.
+    Relay {
+        relay: String,
+    },
+    /// How far a move to another relay has come.
+    Moves,
     Quit,
 }
 
@@ -97,6 +103,8 @@ impl Command {
             "code" if rest.is_empty() => Some(Self::Code),
             "check" => check(name, other),
             "quit" if rest.is_empty() => Some(Self::Quit),
+            "moves" if rest.is_empty() => Some(Self::Moves),
+            "relay" if !rest.is_empty() && other.is_empty() => Some(Self::Relay { relay: name }),
             "accept" if !other.is_empty() => {
                 let (invite, ours) = split(other);
                 Some(Self::Accept {
@@ -167,6 +175,12 @@ mod tests {
         let withdraw = Command::Withdraw { name: name.clone() };
         assert_eq!(Command::parse("withdraw Ana"), Some(withdraw));
         assert_eq!(Command::parse("quit"), Some(Command::Quit));
+        assert_eq!(Command::parse("moves"), Some(Command::Moves));
+        let relay = Command::Relay {
+            relay: "relay.example:4600#00".to_owned(),
+        };
+        assert_eq!(Command::parse("relay relay.example:4600#00"), Some(relay));
+        assert_eq!(Command::parse("relay"), None);
         for (word, mode) in [("fast", Mode::Fast), ("private", Mode::Private)] {
             let name = name.clone();
             let line = format!("mode Ana {word}");
