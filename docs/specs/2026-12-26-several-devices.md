@@ -105,6 +105,10 @@ established method where both sides commit to their keys first, not one of our o
 - Until a contact receives the new list, that contact still writes to the removed device. The app shows how many
   contacts have the new list.
 - What the device already has stays readable for whoever can unlock it. The app says so.
+- Built in the test bed: the main device also sends the new list to its own devices, the removed one included.
+  Only a valid, newer list signed by the main device tells a device that it was removed; it then stops writing
+  and closes its mailboxes. Whoever forgets a device also deletes what was saved of it. The count of contacts
+  with the new list uses the list of ours that each contact names in their events, which they could claim falsely.
 - Moving the main role needs the recovery key, which signs a new term. The app asks for the phrase if it was
   written down. Contacts are told, and the safety number stays the same.
 

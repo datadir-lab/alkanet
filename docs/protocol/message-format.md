@@ -28,6 +28,7 @@ number alone never changes what anyone knows. Versions before 2 reject version 2
 | 1, text | UTF-8, at most 60,000 bytes |
 | 2, delivered | IDs of the events that arrived, at least one |
 | 3, hello | Address for answers (32 bytes), its relay (sized), chosen name (sized, may be empty) |
+| 5, account | What `Introduction::encode` writes: the proof of the author's account, and the signature of how we met. A contact takes the proof only if it is valid and newer, and forgets the session, mailboxes and waiting copies of every device that it no longer lists. The main device also sends its new list to its own devices, a removed one included. An own device takes it only if the main device signed it and it is newer; if it no longer names this device, the device stops writing and closes its mailboxes |
 | 6, name | What the author calls themselves from now on, UTF-8, at most 400 bytes. Empty to say none. Ignored if a newer one is known |
 | 7, suggestion | Number (16 bytes), name of someone to meet (sized, at most 400 bytes), their invite (sized, at most 16,384 bytes). The invite is empty if they are asked later |
 | 8, agreement | Number of the suggestion (16 bytes), 4 zeros, invite for the other person (sized) |
