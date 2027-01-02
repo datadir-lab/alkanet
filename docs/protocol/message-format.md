@@ -59,12 +59,12 @@ at most nine IDs, so that it stays in the smallest padding.
 | 19, picture of the author | A JPEG, 0 to 60,000 bytes, for this contact only. Empty to ask them to forget it. Ignored if a newer one is known. Always padded to 65,536 bytes, and never inside 16, 17 or 18 (ADR-0062) |
 | 20, device invite | The device it is for (33 bytes), how often it was passed on (1 byte, at most 2), the account that the author's device claims (sized), the relay (sized) and mailbox (32 bytes) where the author's device receives from the receiver, then the author's invite keys (sized, empty in the answer on the new session). The receiver starts a session only if the keys belong to a device in the signed list of that account, and only if its own identity is the lower one. A device that is not the receiver passes it on to the device it is for, or to a device of that account with which it has a session |
 | 21, copy for own devices | The chat it belongs to (33 bytes, the device identity met first), the kind (1 byte, only 1, 9 to 18), then the content of that kind. Only from the author's own listed devices. It is shown in that chat as sent by the author, once per event ID, and no receipt goes to the contact. Texts (1), pieces (9, 10) and answers (11) are added as sent messages. A reaction (12) replaces the author's own reaction if it is later, or of the same time from the higher event ID; a change (13) and taking back (14) apply only to the author's own messages. Any of 12 to 14 that arrives before its message waits for it, at most 100 per chat for 30 days. A timer (15) sets the author's own wish, under the same order as a reaction. Around a piece, 17 keeps only an empty placeholder without bytes. A disappearing one (16) ends at the earlier of when it was written and when it arrived, plus its time, and one that has ended when it arrives is never shown. 18 marks it forwarded |
-| 22, contact added | The chat (33 bytes), the name that the author gave the contact (sized), the contact's account (sized, what `identity` saves), then when the author met the contact (8 bytes, milliseconds since 1970 by the author's clock). Only from the author's own listed devices. A receiver that deleted the chat later than that ignores it |
+| 22, contact added | The chat (33 bytes), the name that the author gave the contact (sized), the contact's account (sized, what `identity` saves, at most 599,999 bytes: as long as the longest account in parts), then when the author met the contact (8 bytes, milliseconds since 1970 by the author's clock). Sent in parts of kind 28 when it does not fit one event. Only from the author's own listed devices, whole or in parts. A receiver that deleted the chat later than that ignores it |
 | 23, call | An offer, answer or hang-up of a call, 1 to 128 bytes, see below. Older versions ignore it |
 | 24, read | The chat (33 bytes), the count (8 bytes, at most 256), then that many message IDs (16 bytes each) that the author looked at. Only from the author's own listed devices. The receiver counts them as read, also those that arrive later |
 | 25, settings | The chat (33 bytes), one setting: 1 private mode (1 byte, 0 or 1), 2 the author's name for the contact (sized, at most 400 bytes), 3 the labels (1 byte, as saved) or 4 read receipts allowed (1 byte, 0 or 1), then its version: the count (1 byte, at most 5) and that many pairs of a device identity (33 bytes) and a counter (8 bytes), sorted by identity, each once. Only from the author's own listed devices. The receiver takes a newer version, ignores an older or equal one, and for concurrent ones takes private mode, receipts off, and else the value of the higher device |
 | 26, forgotten | The chat (33 bytes), then when the author deleted it (8 bytes). Only from the author's own listed devices. The receiver deletes the chat too |
-| 28, part of an account | ID of the whole (16 bytes), SHA-256 of the whole (32 bytes), number of this part counted from 0 (1 byte), number of parts (1 byte, 2 to 10), then 1 to 65,376 bytes of the whole. The whole is a kind (only 4 or 5) followed by its content. Always padded to 65,536 bytes, and never inside 16, 17 or 18 |
+| 28, part of an account | ID of the whole (16 bytes), SHA-256 of the whole (32 bytes), number of this part counted from 0 (1 byte), number of parts (1 byte, 2 to 10), then 1 to 65,376 bytes of the whole. The whole is a kind (only 4, 5 or 22) followed by its content. Always padded to 65,536 bytes, and never inside 16, 17 or 18 |
 
 Kinds 20 to 22 and 24 to 26 are sent only to accounts with more than one device, which older versions cannot have.
 
@@ -79,16 +79,21 @@ reference is `src/calls/core`.
 A picture is shown under its own ID, and one "delivered" with this ID confirms all of it. Pieces that contradict earlier
 ones are ignored.
 
-A hello or an account that does not fit one event is sent in parts of kind 28, each its own event with its own ID.
-One that fits is sent as kind 4 or 5, as before. A reader joins the parts:
+A hello, an account or a contact added (kind 22) that does not fit one event is sent in parts of kind 28, each its
+own event with its own ID. One that fits is sent as kind 4, 5 or 22, as before. A reader joins the parts:
 
 1. It keeps each part in memory only, never saved, and joins at most one whole per contact (a part of another
    whole replaces it), at most 4 from senders who are not contacts yet, and at most 16 in total (the oldest goes
-   first). A whole that is not complete after 24 hours is dropped.
+   first). An own listed device may have several wholes at once, because it tells about every contact in a row;
+   they count under the same 16. A whole that is not complete after 24 hours is dropped. Dropping a whole from a
+   stranger forgets its session; from a contact or an own device, never.
 2. A part that contradicts an earlier one of the same whole (another hash, another number of parts, or other bytes
    for the same number) drops the whole, as RFC 5722 does for overlapping fragments. The same part twice is harmless.
-3. A whole longer than 600,000 bytes, whose SHA-256 does not match, or that is not kind 4 or 5, is dropped.
-4. A complete whole is handled exactly as a kind 4 or 5 event that arrived in one piece, with the same checks. The
+3. A whole whose SHA-256 does not match, that is not kind 4, 5 or 22, or that is too long, is dropped: longer than
+   600,000 bytes for kinds 4 and 5, or 600,449 bytes for kind 22 (the longest account, and around it the chat, a
+   name of at most 400 bytes, two sizes and the time).
+4. A complete whole is handled exactly as a kind 4, 5 or 22 event that arrived in one piece, with the same checks.
+   A kind 22 counts only from an own listed device; from anyone else it is dropped and counted as unreadable. The
    hash proves nothing about the account.
 5. The first part of a hello from a stranger starts the session, whichever part it is, and the invite waits for the
    others.

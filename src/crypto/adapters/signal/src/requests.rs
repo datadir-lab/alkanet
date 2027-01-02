@@ -35,9 +35,8 @@ impl RequestSealer for Requests {
     ) -> Result<(Vec<u8>, AnswerKey), CryptoError> {
         let relay = PublicKey::from_djb_public_key_bytes(&relay.0);
         let relay = relay.map_err(|_| CryptoError::Invalid)?;
-        let mut key = AnswerKey([0; 32]);
-        random.fill(&mut key.0);
-        let inside = Zeroizing::new([&key.0, request].concat());
+        let key = AnswerKey::random(random);
+        let inside = Zeroizing::new([key.expose().as_slice(), request].concat());
         let sealed = relay.seal(REQUEST, &[SUITE], &inside);
         let sealed = sealed.map_err(|_| CryptoError::Invalid)?;
         Ok(([&[SUITE], sealed.as_slice()].concat(), key))
@@ -51,7 +50,7 @@ impl RequestSealer for Requests {
         let length = rest.len().checked_sub(TAG).ok_or(CryptoError::Invalid)?;
         let (sealed, tag) = rest.split_at(length);
         let mut answer = sealed.to_vec();
-        let opening = Aes256GcmDecryption::new(&key.0, nonce, ANSWER);
+        let opening = Aes256GcmDecryption::new(key.expose(), nonce, ANSWER);
         let mut opening = opening.map_err(|_| CryptoError::Invalid)?;
         opening.decrypt(&mut answer);
         let checked = opening.verify_tag(tag);

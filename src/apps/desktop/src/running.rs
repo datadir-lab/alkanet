@@ -45,7 +45,7 @@ pub struct Running {
 impl Running {
     pub fn start(opened: Opened, tor: Arc<Tor>, equipment: Equipment, changed: &Changed) -> Self {
         let pictures = Pictures::start(equipment.helper, Arc::clone(changed));
-        let call = CallSound::new(Arc::clone(&tor), equipment.sounds.clone());
+        let call = CallSound::new(Arc::clone(&tor), equipment.calls, Arc::clone(changed));
         let voices = Voices::new(equipment.sounds, Arc::clone(changed));
         let passphrase = Passphrase::new(Arc::clone(changed));
         let changed = Arc::clone(changed);

@@ -47,4 +47,8 @@ impl Calling for Running {
             });
         }
     }
+
+    fn call_ended(&mut self) -> Option<String> {
+        self.call.ended().map(crate::Ended::text)
+    }
 }

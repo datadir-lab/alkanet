@@ -5,7 +5,9 @@
 
 use crate::convert::key;
 use crate::random::Source;
-use alkanet_crypto_core::{AccountKey, CryptoError, Identity, PublicKey, Random, Signer, Verifier};
+use alkanet_crypto_core::{
+    AccountKey, CryptoError, Identity, PublicKey, Random, Secret, Signer, Verifier,
+};
 use libcrux_ml_dsa::ml_dsa_65;
 use libsignal_protocol::{PrivateKey, PublicKey as CurveKey};
 use sha2::{Digest, Sha256};
@@ -53,8 +55,8 @@ impl AccountKey for SigningKey {
         Ok(Self::with(Zeroizing::new(secret)))
     }
 
-    fn save(&self) -> Vec<u8> {
-        self.secret.to_vec()
+    fn save(&self) -> Secret {
+        Secret::copy_from(&*self.secret)
     }
 }
 

@@ -101,10 +101,10 @@ fn a_second_device_cannot_add_a_device_or_sign_a_list() {
             .is_none()
     );
     let saved = laptop.save();
-    assert!(saved.recovery.is_empty() && saved.main.is_empty());
+    assert!(saved.recovery.expose().is_empty() && saved.main.expose().is_empty());
     let saved = SavedAccount {
-        recovery: &saved.recovery[..],
-        main: &saved.main[..],
+        recovery: saved.recovery.expose(),
+        main: saved.main.expose(),
         proof: &saved.proof[..],
     };
     let restored = Own::<Key>::restore(&saved, LAPTOP.identity()).unwrap();

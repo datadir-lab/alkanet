@@ -12,6 +12,11 @@
   "start.button": "Start",
   "start.locked": "Your chats on this device are locked.",
   "start.unlock": "Unlock",
+  "start.join": "I got an invite or address",
+  "start.with-relay": "I have a relay address",
+  "start.relay-of": "Your account will use the relay that {{name}} uses. It passes on your messages, but cannot read them. It sees your IP address, unless it has an onion address.",
+  "start.relay-of-inviter": "Your account will use the relay of the person who invited you. It passes on your messages, but cannot read them. It sees your IP address, unless it has an onion address.",
+  "inviter.label": "What you call the person who invited you",
   "name.label": "Your name",
   "name.hint": "You decide for each contact whether they see it.",
   "name.missing": "Enter a name.",
@@ -471,5 +476,7 @@
   "call.accept": "Answer",
   "call.decline": "Decline",
   "call.hang-up": "Hang up",
-  "call.no-tor": "The call cannot start: Tor is not reachable. Calls never use another way."
+  "call.no-tor": "The call cannot start: Tor is not reachable. Calls never use another way.",
+  "call.ended-relay": "The call ended: the relay could not be reached through Tor.",
+  "call.ended-sound": "The call ended: the microphone or speaker does not work."
 }

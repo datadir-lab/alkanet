@@ -7,6 +7,7 @@ pub mod adr;
 pub mod boundary;
 pub mod plugin;
 pub mod readme;
+pub mod secret;
 pub mod slice;
 pub mod source;
 pub mod text;

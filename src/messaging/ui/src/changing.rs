@@ -53,11 +53,14 @@ impl Screen {
         self.change = backend.change();
     }
 
-    /// Takes in what the change says now.
+    /// Takes in what the change says now, and why a call ended by itself. It runs after every refresh.
     pub(crate) fn changed(&mut self) {
         let Some(backend) = self.backend.as_mut() else {
             return;
         };
+        if let Some(why) = backend.call_ended() {
+            self.problem = Some(why);
+        }
         match self.change.clone() {
             Some(Change::Done) => self.clear_passphrases(),
             Some(Change::Wrong) => {

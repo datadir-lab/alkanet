@@ -47,13 +47,29 @@ impl<S: Sessions> Client<S> {
             }
         }
         for (chat, device, added) in telling {
-            if self.send_between(device, added, moment).is_ok() {
+            if self.send_between_whole(device, added, moment).is_ok() {
                 self.told.insert((chat, device));
             }
         }
     }
+    /// Handles an event from one of our own listed devices. A contact too large for one event arrives in parts.
+    pub(crate) fn own_device_sent(
+        &mut self,
+        from: Identity,
+        event: Event,
+        moment: &mut Moment<'_>,
+    ) {
+        let Some(Body::Between(between)) = self.joined(from, event.body, moment.now) else {
+            return;
+        };
+        if let Between::OwnCopy { chat, .. } = &*between {
+            self.own_copy_from(from, Identity(*chat));
+        }
+        self.own_event(from, (event.id, event.at), *between, moment);
+    }
+
     /// Handles what one of our own listed devices sent.
-    pub(crate) fn own_event(
+    fn own_event(
         &mut self,
         from: Identity,
         (id, at): (EventId, u64),

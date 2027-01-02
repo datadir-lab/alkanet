@@ -35,6 +35,9 @@ pub trait Calling {
 
     /// Ends or declines the call with this contact. Declining tells them nothing.
     fn hang_up(&mut self, with: ChatId);
+
+    /// Why the last call ended by itself, because its sound could not flow. Each reason is given once.
+    fn call_ended(&mut self) -> Option<String>;
 }
 
 impl Screen {

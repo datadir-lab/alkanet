@@ -71,13 +71,7 @@ impl<S: Sessions> Client<S> {
     ) {
         self.unsaved.mark(Part::Session(owner));
         if self.own_listed().contains(&owner) {
-            if let Body::Between(between) = event.body {
-                if let Between::OwnCopy { chat, .. } = &*between {
-                    self.own_copy_from(owner, Identity(*chat));
-                }
-                self.own_event(owner, (event.id, event.at), *between, moment);
-            }
-            return;
+            return self.own_device_sent(owner, event, moment);
         }
         let listed = match self.contacts.get(&chat).map(|contact| &contact.who) {
             Some(Who::Known(account)) => account.devices(moment.now).contains(&owner),
@@ -134,7 +128,7 @@ impl<S: Sessions> Client<S> {
         self.sessions.forget(from);
         if let Ok(before) = before {
             // We wrote it a moment ago. If it cannot be read, there is no session, and nothing is sent.
-            let _ = self.sessions.restore_session(from, &before);
+            let _ = self.sessions.restore_session(from, before.expose());
         }
         false
     }

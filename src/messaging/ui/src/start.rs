@@ -4,14 +4,15 @@
 //! The first screen: who we are, and what this version does not protect.
 
 use crate::Screen;
-use crate::backend::{Refusal, Start};
+use crate::backend::{Joining, Refusal, Start};
 use crate::fields::field;
 use crate::inputs::Input;
+use crate::joining::{Starting, choice, relay_note};
 use crate::parts::{button, note, problem};
 use crate::screen::Panel;
 use crate::tr;
 use rune::tok::{Theme, type_};
-use rune::{Color, El, ScrollSpec, Tx, col, row, text};
+use rune::{Color, El, ScrollSpec, TextEdit, Tx, col, row, text};
 
 /// Lines of text are hard to read if they are longer.
 const WIDTH: f32 = 440.0;
@@ -32,12 +33,21 @@ const NEW: [Input; 4] = [
     Input::Repeated,
 ];
 
+/// Without a relay field: the relay comes from the invite. See ADR-0067.
+const JOINING: [Input; 5] = [
+    Input::Name,
+    Input::Invite,
+    Input::Contact,
+    Input::Passphrase,
+    Input::Repeated,
+];
+
 impl Screen {
     const fn asked(&self) -> &'static [Input] {
-        if self.locked {
-            &[Input::Passphrase]
-        } else {
-            &NEW
+        match (self.locked, self.starting) {
+            (true, _) => &[Input::Passphrase],
+            (false, Starting::Invite) => &JOINING,
+            (false, Starting::Relay) => &NEW,
         }
     }
 
@@ -49,6 +59,7 @@ impl Screen {
         match self.enter() {
             Ok(()) => {}
             Err(Refusal::Passphrase(problem)) => self.refuse(Input::Passphrase, problem, tx),
+            Err(Refusal::Invite(problem)) => self.refuse(Input::Invite, problem, tx),
             Err(Refusal::Other(problem)) => self.problem = Some(problem),
         }
     }
@@ -56,14 +67,25 @@ impl Screen {
     /// # Errors
     /// If the chats cannot be opened.
     pub fn enter(&mut self) -> Result<(), Refusal> {
+        let is_joining = self.starting == Starting::Invite && !self.locked;
         let (name, relay) = (self.name.text.trim(), self.relay.text.trim());
+        let invite = is_joining.then(|| Joining {
+            invite: self.invite.text.trim(),
+            inviter: self.contact_name.text.trim(),
+        });
+        let relay = if is_joining { "" } else { relay };
         let backend = self.passphrase.expose_secret(|passphrase| {
             (self.connect)(&Start {
                 name,
                 relay,
                 passphrase,
+                invite,
             })
         })?;
+        if is_joining {
+            self.invite = TextEdit::default();
+            self.contact_name = TextEdit::default();
+        }
         // The press that locked the app can still have opened a page.
         self.panel = Panel::Chat;
         self.used_at = backend.seconds();
@@ -104,10 +126,20 @@ fn form(screen: &Screen, theme: &Theme) -> El {
     form = if screen.locked {
         form.child(note(tr!("start.locked"), theme))
     } else {
-        form.child(note(tr!("start.warning"), theme).color(caution()))
+        let warning = note(tr!("start.warning"), theme).color(caution());
+        form.child(warning).child(choice(screen, theme))
     };
     for input in screen.asked() {
-        form = form.child(field(screen, *input, theme));
+        let one = field(screen, *input, theme);
+        form = form.child(if *input == Input::Invite {
+            col()
+                .w_full()
+                .gap(8.0)
+                .child(one)
+                .child(relay_note(screen, theme))
+        } else {
+            one
+        });
     }
     if let Some(problem) = problem(screen) {
         form = form.child(problem);

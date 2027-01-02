@@ -4,7 +4,7 @@
 //! Real signatures, made from a number so that the attacks can be repeated.
 
 use alkanet_crypto_core::{
-    AccountKey, CryptoError, Identity, IdentitySigner, PublicKey, Random, Signer, Verifier,
+    AccountKey, CryptoError, Identity, IdentitySigner, PublicKey, Random, Secret, Signer, Verifier,
 };
 use alkanet_crypto_signal::{SignalSessions, Signatures, SigningKey};
 
@@ -61,8 +61,8 @@ impl AccountKey for Key {
         Self(byte[0])
     }
 
-    fn save(&self) -> Vec<u8> {
-        vec![self.0]
+    fn save(&self) -> Secret {
+        Secret::new(vec![self.0])
     }
 
     fn restore(saved: &[u8]) -> Result<Self, CryptoError> {
