@@ -3,15 +3,18 @@
 
 //! Calls with pretended people, for pictures and tests.
 
+use crate::Ended;
 use crate::pretended::Pretended;
 use alkanet_messaging_core::Phase;
 use alkanet_messaging_ui::{Calling, ChatId};
 
-/// Whether calls with Ana are allowed, and her call. Pretended Tor runs only while a call rings or runs.
+/// Whether calls with Ana are allowed, her call, and why the last one ended by itself. Pretended Tor runs
+/// only while a call rings or runs.
 #[derive(Clone, Copy, Default)]
 pub struct Calls {
     pub allowed: bool,
     pub call: Option<Phase>,
+    pub ended: Option<Ended>,
 }
 
 impl Calling for Pretended {
@@ -32,5 +35,9 @@ impl Calling for Pretended {
 
     fn hang_up(&mut self, _: ChatId) {
         self.calls.call = None;
+    }
+
+    fn call_ended(&mut self) -> Option<String> {
+        self.calls.ended.take().map(Ended::text)
     }
 }

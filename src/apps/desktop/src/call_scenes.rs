@@ -3,6 +3,7 @@
 
 //! Calls with pretended people, for pictures: `--snap call.png --scene call-running`.
 
+use crate::Ended;
 use crate::pretended::{Pretended, chat_id};
 use crate::pretended_calls::Calls;
 use crate::scene_start::{chat, entered};
@@ -19,6 +20,24 @@ pub fn outgoing(screen: &mut Screen) {
 
 pub fn running(screen: &mut Screen) {
     calls(screen, Some(Phase::Running));
+}
+
+/// The call was answered, but the relay could not be reached through Tor.
+pub fn failed(screen: &mut Screen) {
+    ended(screen, Ended::Relay);
+}
+
+fn ended(screen: &mut Screen, why: Ended) {
+    entered(screen, move || Pretended {
+        calls: Calls {
+            allowed: true,
+            call: None,
+            ended: Some(why),
+        },
+        ..Pretended::default()
+    });
+    screen.open = Some(chat_id(1));
+    screen.refresh();
 }
 
 /// Pretended Tor is never reachable, so the call does not start.
@@ -39,6 +58,7 @@ fn calls(screen: &mut Screen, call: Option<Phase>) {
         calls: Calls {
             allowed: true,
             call,
+            ended: None,
         },
         ..Pretended::default()
     });

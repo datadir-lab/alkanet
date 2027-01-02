@@ -3,18 +3,18 @@
 
 //! An app without a window, and a relay for it.
 
+use crate::call_line::CallLine;
+pub use crate::folder::Folder;
 pub use crate::meeting::{ana_and_ben, become_contacts};
 pub use crate::relay::{nowhere, start_relay};
 use crate::voice::Microphone;
-use alkanet_crypto_keychain::Keychain;
 use alkanet_desktop::Equipment;
 use alkanet_desktop::sound::Sounds;
 use alkanet_messaging_ui::{Input, Screen, view};
 use alkanet_pictures_helper::Helper;
 use rune::{Env, Key, KeyEvent, Runtime, TextEdit};
-use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
@@ -43,30 +43,7 @@ pub struct App {
     pub folder: Arc<Folder>,
     window: (f32, f32),
     pub microphone: Microphone,
-}
-
-/// A folder that is deleted after the test, and the keychain of its computer, which is kept in memory.
-pub struct Folder(pub PathBuf, pub Option<Keychain>);
-
-impl Folder {
-    pub fn new() -> Arc<Self> {
-        Self::with(Some(Keychain::in_memory()))
-    }
-
-    pub fn with(keychain: Option<Keychain>) -> Arc<Self> {
-        static NUMBER: AtomicU32 = AtomicU32::new(0);
-        let number = NUMBER.fetch_add(1, Ordering::Relaxed);
-        let name = format!("alkanet-desktop-{}-{number}", std::process::id());
-        let path = std::env::temp_dir().join(name);
-        let _ = std::fs::remove_dir_all(&path);
-        Arc::new(Self(path, keychain))
-    }
-}
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
-    }
+    pub call_line: CallLine,
 }
 
 impl App {
@@ -107,8 +84,10 @@ impl App {
         };
         let helper = Some(helper());
         let keychain = folder.1.clone();
+        let call_line = CallLine::default();
         let equipment = Equipment {
             helper,
+            calls: Rc::new(call_line.clone()),
             sounds,
             keychain,
         };
@@ -120,6 +99,7 @@ impl App {
             folder,
             window,
             microphone: Microphone::default(),
+            call_line,
         }
     }
 

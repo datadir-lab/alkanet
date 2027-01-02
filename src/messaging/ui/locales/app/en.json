@@ -476,5 +476,7 @@
   "call.accept": "Answer",
   "call.decline": "Decline",
   "call.hang-up": "Hang up",
-  "call.no-tor": "The call cannot start: Tor is not reachable. Calls never use another way."
+  "call.no-tor": "The call cannot start: Tor is not reachable. Calls never use another way.",
+  "call.ended-relay": "The call ended: the relay could not be reached through Tor.",
+  "call.ended-sound": "The call ended: the microphone or speaker does not work."
 }

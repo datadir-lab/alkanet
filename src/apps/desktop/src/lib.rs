@@ -7,6 +7,7 @@ mod accounts;
 mod call_media;
 #[cfg(any(test, feature = "tools"))]
 mod call_scenes;
+mod call_way;
 mod calling;
 mod capture;
 #[cfg(test)]
@@ -60,6 +61,8 @@ mod voice_lines;
 #[cfg(test)]
 mod warning_tests;
 
+pub use call_media::{CallWay, Ended, Flowing, Join, Meeting, Sound};
+pub use call_way::ThroughTor;
 pub use folder::usual as usual_folder;
 
 use crate::keychain::System;
@@ -84,6 +87,8 @@ pub struct Equipment {
     /// Decodes pictures.
     pub helper: Option<Helper>,
     pub sounds: Sounds,
+    /// How the sound of a call flows. In the app, [`ThroughTor`].
+    pub calls: Rc<dyn CallWay>,
     /// Opens the chats when the app starts, if the person turned it on. See ADR-0070.
     pub keychain: Option<Keychain>,
 }
@@ -138,9 +143,11 @@ pub fn run(folder: PathBuf) {
             wake();
         }
     });
+    let sounds = Sounds::of_this_device();
     let equipment = Equipment {
         helper: pictures::helper(),
-        sounds: Sounds::of_this_device(),
+        calls: Rc::new(ThroughTor(sounds.clone())),
+        sounds,
         keychain: Keychain::of_this_computer(),
     };
     alkanet_messaging_ui::words::use_system_language();
