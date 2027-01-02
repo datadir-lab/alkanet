@@ -3,7 +3,8 @@
 
 //! The real relay and clients, over real connections on this computer.
 
-use e2e_tests::process::Program;
+use alkanet_routes_core::Mode;
+use e2e_tests::process::{Program, after_a_quiet_time};
 use e2e_tests::relay::Relay;
 use e2e_tests::tor::{Paths, onion, serve_tor};
 use std::net::TcpListener;
@@ -27,8 +28,9 @@ fn two_people_talk_through_a_relay() {
     ana.type_line("send Ben Hello Ben! 🌿");
     assert_eq!(ben.wait_for("from Ana: "), "Hello Ben! 🌿");
     ben.type_line("send Ana Hi");
-    assert_eq!(ana.wait_for("from Ben: "), "Hi");
-    ana.wait_for("to Ben (delivered): Hello Ben! 🌿");
+    // The receipt goes along with the reply (ADR-0032), in an envelope of its own that may arrive first.
+    let reply = ana.wait_for_each(&["from Ben: ", "to Ben (delivered): "]);
+    assert_eq!(reply, ["Hi", "Hello Ben! 🌿"]);
 
     ben.type_line("code");
     let code = ben.wait_for("code ");
@@ -88,7 +90,12 @@ fn a_killed_client_continues_where_it_was() {
     ana.type_line("allow Ben");
     assert_eq!(ana.wait_for("from Ben: "), "Are you back?");
     ana.type_line("send Ben yes");
-    ben.wait_for("to Ana (delivered): Are you back?");
+    // The confirmation and the reply with the receipt land in a mailbox of Ben that may have been quiet since he
+    // wrote, so his next look may wait for the longest pause (ADR-0057).
+    ben.wait_for_within(
+        after_a_quiet_time(Mode::Fast),
+        "to Ana (delivered): Are you back?",
+    );
     ana.type_line("delete Ben");
     ana.wait_for("deleted Ben");
     drop(ana);
@@ -128,7 +135,12 @@ fn two_people_talk_through_tor_and_one_of_them_leaves_it() {
     ana.type_line("allow Ben");
     ana.wait_for("from Ben: hello");
     ana.type_line("send Ben hi");
-    ben.wait_for("to Ana (delivered): hello");
+    // The confirmation and the reply with the receipt land in a mailbox of Ben that may have been quiet since he
+    // wrote, so his next look may wait for the longest pause (ADR-0057).
+    ben.wait_for_within(
+        after_a_quiet_time(Mode::Private),
+        "to Ana (delivered): hello",
+    );
     ben.type_line("mode Ana fast");
     ben.wait_for("mode Ana Fast");
     // The only address of this relay is an onion address, so it is still reached through Tor.

@@ -3,6 +3,8 @@
 
 //! Real programs, started for a test and stopped after it.
 
+use alkanet_messaging_core::longest_pause;
+use alkanet_routes_core::Mode;
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -13,6 +15,14 @@ use std::time::{Duration, Instant};
 
 /// Usual real time after which waiting for a line counts as a failure.
 const PATIENCE: Duration = Duration::from_secs(30);
+
+/// How long a client may take to see an envelope that lands in one of its mailboxes after a quiet time: the look
+/// that finds it leaves at the latest after the longest pause of ADR-0057, and its answer then comes within the
+/// usual patience. A receipt that rides with a reply lands in the mailbox of the author, which may have been quiet.
+#[must_use]
+pub fn after_a_quiet_time(mode: Mode) -> Duration {
+    Duration::from_millis(longest_pause(mode)) + PATIENCE
+}
 
 pub struct Program {
     child: Child,
@@ -96,6 +106,41 @@ impl Program {
     pub fn wait_for(&mut self, start: &str) -> String {
         let line = self.wait(self.patience, start, |line| line.starts_with(start));
         line[start.len()..].to_owned()
+    }
+
+    /// Like [`Program::wait_for`], with its own limit.
+    ///
+    /// # Panics
+    /// If there is none in time. Prints what the program said instead.
+    pub fn wait_for_within(&mut self, limit: Duration, start: &str) -> String {
+        let line = self.wait(limit, start, |line| line.starts_with(start));
+        line[start.len()..].to_owned()
+    }
+
+    /// Waits for lines that start with each of `starts`, in any order, because the envelopes that bring them may
+    /// overtake each other. Returns the rest of each line, in the order of `starts`.
+    ///
+    /// # Panics
+    /// If one is missing in time. Prints what the program said instead.
+    pub fn wait_for_each(&mut self, starts: &[&str]) -> Vec<String> {
+        let mut found: Vec<Option<String>> = vec![None; starts.len()];
+        let end = Instant::now() + self.patience;
+        while let Some(missing) = found.iter().position(Option::is_none) {
+            let left = end.saturating_duration_since(Instant::now());
+            let wanted = |line: &str| {
+                let open = starts.iter().zip(&found).filter(|(_, seen)| seen.is_none());
+                open.map(|(start, _)| start)
+                    .any(|start| line.starts_with(start))
+            };
+            let line = self.wait(left, starts[missing], wanted);
+            let open = starts
+                .iter()
+                .zip(&found)
+                .position(|(start, seen)| seen.is_none() && line.starts_with(start));
+            let index = open.expect("the line was wanted");
+            found[index] = Some(line[starts[index].len()..].to_owned());
+        }
+        found.into_iter().flatten().collect()
     }
 
     /// Waits for a certain line.
