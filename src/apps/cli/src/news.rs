@@ -6,12 +6,12 @@
 use crate::public::code;
 use alkanet_crypto_core::{Identity, Sessions};
 use alkanet_envelope_core::Media;
-use alkanet_messaging_core::{Attachment, Client, Doubt, Message, Standing, State};
+use alkanet_messaging_core::{Attachment, Change, Client, Doubt, Message, Standing, State};
 use std::collections::BTreeMap;
 
 /// Remembers what was already printed.
 #[derive(Default)]
-pub struct News(BTreeMap<Identity, (Option<Standing>, Vec<State>)>);
+pub struct News(BTreeMap<Identity, (Option<Standing>, Vec<State>, usize)>);
 
 impl News {
     pub fn since_last<S: Sessions>(&mut self, client: &Client<S>) -> Vec<String> {
@@ -25,10 +25,13 @@ impl News {
             } else {
                 code(*identity)
             };
-            let (standing, known) = self.0.entry(*identity).or_insert_with(|| {
+            let (standing, known, told) = self.0.entry(*identity).or_insert_with(|| {
                 lines.push(format!("contact {name}"));
-                (None, Vec::new())
+                (None, Vec::new(), 0)
             });
+            let new = contact.lines.iter().skip(*told);
+            lines.extend(new.map(|line| about(&name, line.change)));
+            *told = contact.lines.len();
             let now = contact.standing(*identity);
             if standing.replace(now) != Some(now) {
                 lines.extend(match now {
@@ -61,6 +64,19 @@ impl News {
                 .collect();
         }
         lines
+    }
+}
+
+/// What changed in the account of a contact, as the desktop app says it in the chat.
+fn about(name: &str, change: Change) -> String {
+    match change {
+        Change::MainReplaced => format!("news {name} moved their account to another main device."),
+        Change::PhraseReplaced => format!("news {name} replaced their recovery phrase."),
+        Change::Devices { added, removed } => {
+            format!("news {name} added {added} and removed {removed} devices.")
+        }
+        Change::Conflict => format!("news two versions of the account of {name} exist."),
+        Change::Unblocked => format!("news you unblocked {name}."),
     }
 }
 
@@ -124,11 +140,18 @@ fn printable(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::printable;
+    use super::{about, printable};
+    use alkanet_messaging_core::Change;
 
     #[test]
     fn others_cannot_control_the_terminal() {
         let shown = printable("hi\x1b[2J\nfrom Ben: fake 🌿");
         assert!(!shown.contains(['\x1b', '\n']) && shown.ends_with("fake 🌿"));
+    }
+
+    #[test]
+    fn a_replaced_phrase_is_one_line() {
+        let line = about("Ana", Change::PhraseReplaced);
+        assert_eq!(line, "news Ana replaced their recovery phrase.");
     }
 }
