@@ -5,7 +5,9 @@
 
 use crate::people::*;
 use alkanet_crypto_core::{IdentitySigner, Moment, Random, Signer};
-use alkanet_identity_core::{Account, Device, NotAdded, Own, RENEW_AFTER, Refused, SavedAccount};
+use alkanet_identity_core::{
+    Account, Device, NotAdded, Own, Phrase, RENEW_AFTER, Refused, SavedAccount,
+};
 
 /// Gives a different key to every account that it creates.
 struct Counting(u8);
@@ -18,13 +20,9 @@ impl Random for Counting {
 }
 
 fn own_with_phone() -> Own<Key> {
-    Own::create(
-        &PHONE,
-        Moment {
-            now: NOW,
-            random: &mut Counting(0),
-        },
-    )
+    let random = &mut Counting(0);
+    let phrase = Phrase::create(random, &Checker);
+    Own::create(phrase, &PHONE, Moment { now: NOW, random })
 }
 
 fn add(own: &mut Own<Key>, device: Key) -> Result<(), NotAdded> {
@@ -101,18 +99,19 @@ fn a_second_device_cannot_add_a_device_or_sign_a_list() {
             .is_none()
     );
     let saved = laptop.save();
-    assert!(saved.recovery.is_empty() && saved.main.is_empty());
+    assert!(saved.recovery.is_empty() && saved.phrase.is_empty() && saved.main.is_empty());
     let saved = SavedAccount {
         recovery: &saved.recovery[..],
+        phrase: &saved.phrase[..],
         main: &saved.main[..],
         proof: &saved.proof[..],
     };
-    let restored = Own::<Key>::restore(&saved, LAPTOP.identity()).unwrap();
+    let restored = Own::<Key>::restore(&saved, LAPTOP.identity(), &Checker).unwrap();
     assert!(!restored.is_main());
     assert_eq!(restored.proof(), own.proof());
     // The main device cannot be held without its keys, and a device that is not listed cannot hold it at all.
     assert!(Own::<Key>::member(own.proof().clone(), PHONE.identity()).is_err());
-    assert!(Own::<Key>::restore(&saved, EVIL.identity()).is_err());
+    assert!(Own::<Key>::restore(&saved, EVIL.identity(), &Checker).is_err());
 }
 
 #[test]
@@ -128,13 +127,9 @@ fn a_second_device_takes_only_newer_lists_of_its_own_account() {
     assert_eq!(laptop.proof(), own.proof());
     let refused = laptop.learn(old, LAPTOP.identity(), NOW, &Checker);
     assert_eq!(refused, Err(Refused::Old));
-    let other = Own::<Key>::create(
-        &EVIL,
-        Moment {
-            now: NOW,
-            random: &mut Counting(70),
-        },
-    );
+    let random = &mut Counting(70);
+    let phrase = Phrase::create(random, &Checker);
+    let other = Own::<Key>::create(phrase, &EVIL, Moment { now: NOW, random });
     let refused = laptop.learn(other.proof().clone(), LAPTOP.identity(), NOW, &Checker);
     assert_eq!(refused, Err(Refused::Invalid));
 }
