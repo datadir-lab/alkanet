@@ -214,6 +214,7 @@ impl<S: Sessions> Client<S> {
             return true;
         }
         let mut contact = Contact::new(String::new(), self.mode, hello.to, who);
+        contact.met = moment.now;
         (contact.claimed, contact.request) = (claimed, Some(keys.clone()));
         self.contacts.insert(from, contact);
         true

@@ -7,7 +7,7 @@ use crate::backend::Connect;
 use crate::finding::Finding;
 use crate::joining::Starting;
 use crate::opening::Once;
-use crate::screen::{Attention, Panel, Screen};
+use crate::screen::{Panel, Screen};
 use crate::sharing::Sharing;
 use alkanet_messaging_core::Habits;
 use rune::{SecretInput, TextEdit};
@@ -61,10 +61,10 @@ impl Screen {
             habits: Habits::default(),
             used_at: 0,
             me: String::new(),
-            attention: Attention::Here,
             chats: Vec::new(),
             open: None,
             shortest,
+            seen: crate::narrow::Seen::default(),
             connect,
             backend: None,
         }

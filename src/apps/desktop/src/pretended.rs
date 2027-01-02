@@ -49,9 +49,6 @@ const PLACES: [(&str, State); 3] = [
 
 const PUBLIC: &str = "alkanet-public:pretended";
 
-/// What someone types who got an invite from Ana: their name, the invite, Ana's name and a passphrase.
-pub const INVITED: [&str; 4] = ["Ben", "alkanet:pretended", "Ana", "seven quiet lanterns"];
-
 /// The seventh is from the public address.
 pub fn chat_id(number: u8) -> ChatId {
     let account = if number == 7 {
@@ -109,6 +106,8 @@ pub struct Pretended {
     /// Whether screenshots may show the window.
     pub allows_capture: bool,
     pub system: alkanet_messaging_ui::SystemUnlock,
+    /// How often a chat was marked as read.
+    pub read: std::sync::Arc<std::sync::atomic::AtomicUsize>,
 }
 
 impl Backend for Pretended {
@@ -243,7 +242,9 @@ impl Backend for Pretended {
         Ok(())
     }
 
-    fn mark_read(&mut self, _: ChatId) {}
+    fn mark_read(&mut self, _: ChatId) {
+        self.read.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
 
     fn code(&self, _: Account) -> Result<String, String> {
         Ok("0123456789".repeat(3))

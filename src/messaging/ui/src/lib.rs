@@ -26,6 +26,7 @@ mod invites;
 mod joining;
 mod keychain;
 mod locking;
+mod narrow;
 mod new_chat;
 mod new_screen;
 mod notes;
@@ -61,6 +62,7 @@ pub use invites::Unused;
 pub use joining::Starting;
 pub use keychain::{SystemUnlock, Unlocking};
 pub use locking::{Hiding, Locking};
+pub use narrow::{NARROW, on_key};
 pub use noting::{Noting, Purpose};
 pub use opening::{Once, Opening};
 pub use pictures::{Album, Look, Size};
@@ -77,17 +79,22 @@ use rune::{Cx, El, tok};
 /// Draws whatever the screen shows now.
 pub fn view(screen: &Screen, cx: &mut Cx<Screen>) -> El {
     let theme = tok::theme(true);
-    if screen.is_connected() {
+    screen.note_width(cx.window_size().0);
+    let inside = if !screen.is_connected() {
+        start::view(screen, cx.window_size(), &theme)
+    } else if screen.is_listed() {
+        locking::watched(side::view(screen, &theme))
+    } else if screen.is_narrow() {
+        locking::watched(area::view(screen, cx.window_size().0, &theme))
+    } else {
         let all = rune::row()
             .w_full()
             .h_full()
-            .fill(theme.bg)
             .child(side::view(screen, &theme))
             .child(area::view(screen, cx.window_size().0, &theme));
         locking::watched(all)
-    } else {
-        start::view(screen, cx.window_size(), &theme)
-    }
+    };
+    narrow::kept_inside(inside, cx, &theme)
 }
 
 /// Puts in the new value, and returns whether it is another one.

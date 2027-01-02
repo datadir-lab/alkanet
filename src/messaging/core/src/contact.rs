@@ -13,6 +13,7 @@ use crate::lists::{Following, Line};
 use crate::noted::Notes;
 use crate::portraits::Given;
 use crate::receipts::Receipts;
+use crate::syncing::Shared;
 use crate::who::{Standing, Who};
 use alkanet_crypto_core::{Identity, PublicKey};
 use alkanet_envelope_core::{Address, EventId};
@@ -117,6 +118,10 @@ pub struct Contact {
     pub(crate) next_try: u64,
     /// The other devices of this contact, by identity. See `devices.rs`.
     pub(crate) peers: BTreeMap<Identity, Peer>,
+    /// When we met them, by the clock of the device that met them. 0 if saved before we kept it.
+    pub(crate) met: u64,
+    /// What our own devices share about this chat. See `syncing.rs`.
+    pub(crate) shared: Shared,
 }
 
 impl Contact {
@@ -151,6 +156,8 @@ impl Contact {
             seen: BTreeSet::new(),
             next_try: 0,
             peers: BTreeMap::new(),
+            met: 0,
+            shared: Shared::default(),
         }
     }
 
@@ -187,6 +194,9 @@ impl Contact {
 
     /// Adds a message to the end, and returns its position.
     pub(crate) fn append(&mut self, message: Message) -> u64 {
+        if message.state == State::Received {
+            self.arrived_read(message.id);
+        }
         self.messages.push(message);
         self.messages.len() as u64 - 1
     }

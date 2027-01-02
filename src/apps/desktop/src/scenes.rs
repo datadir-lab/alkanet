@@ -16,6 +16,9 @@ use alkanet_messaging_ui::{Backend, Change, Panel, Purpose, Refusal, Screen, Sta
 use rune::SecretInput;
 use std::path::Path;
 
+/// What someone types who got an invite from Ana: their name, the invite, Ana's name and a passphrase.
+pub const INVITED: [&str; 4] = ["Ben", "alkanet:pretended", "Ana", "seven quiet lanterns"];
+
 /// A name, and how to get from an empty screen to the scene.
 pub type Scene = (&'static str, fn(&mut Screen));
 

@@ -3,7 +3,8 @@
 
 //! The first screen of a new account, for pictures. See ADR-0067.
 
-use crate::pretended::{INVITED, Pretended};
+use crate::pretended::Pretended;
+use crate::scenes::INVITED;
 use alkanet_messaging_ui::{Backend, Input, Refusal, Screen, Start, Starting, tr};
 
 fn new(screen: &mut Screen) {
