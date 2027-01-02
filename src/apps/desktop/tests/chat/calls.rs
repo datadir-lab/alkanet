@@ -65,6 +65,12 @@ fn running(app: &mut App) {
     });
 }
 
+/// The sound of this side flows. Its line starts on a thread of its own, after the screen shows the call.
+fn flowing(app: &mut App) {
+    let line = app.call_line.clone();
+    app.wait("the sound", move |_| line.is_flowing());
+}
+
 /// The call is over on this screen, which says why.
 fn ended_for(app: &mut App, why: &str) {
     app.wait("the end of the call", |screen| {
@@ -85,7 +91,8 @@ fn a_call_rings_is_answered_and_ends_on_both_screens() {
     let (mut ana, mut ben) = answered(|_| {});
     assert!(ben.runtime.find("microphone-on").is_some());
     running(&mut ana);
-    assert!(ana.call_line.is_flowing());
+    flowing(&mut ana);
+    flowing(&mut ben);
     ana.press("hang-up");
     assert_eq!(call(&ana), None);
     hung_up_for(&mut ben);
@@ -112,8 +119,8 @@ fn a_call_without_microphone_or_speaker_ends_without_joining() {
 fn a_call_whose_connection_breaks_ends_on_both_sides_without_a_reason() {
     let (mut ana, mut ben) = answered(|_| {});
     running(&mut ana);
-    let line = ben.call_line.clone();
-    ben.wait("the sound", move |_| line.is_flowing());
+    flowing(&mut ana);
+    flowing(&mut ben);
     assert_eq!(ben.problem(), "");
     ben.call_line.break_line();
     hung_up_for(&mut ben);
