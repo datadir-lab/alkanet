@@ -5,6 +5,7 @@
 Usage: python3 emulator.py <debug.apk> <release.apk> <folder for screenshots or ->
 """
 
+import json
 import re
 import socket
 import subprocess
@@ -83,26 +84,43 @@ def chat_list_has_labels():
 
 
 def typing_reaches_the_composer(tree):
+    """Types with `adb shell input text` and reads the draft back from Rune's inspector."""
     adb("shell", "input", "tap", *map(str, labelled(tree, PEOPLE[0])))
     tree = wait_for("the composer", lambda: tree_with(COMPOSER))
     adb("shell", "input", "tap", *map(str, labelled(tree, COMPOSER)))
     time.sleep(1)
     adb("shell", "input", "text", TYPED)
     expected = TYPED.replace("%s", " ")
-    wait_for("the typed text in the composer", lambda: expected in dump())
+    wait_for("the typed text in the composer", lambda: expected in draft())
     print(f"ok: typed text arrived in the composer: {expected}")
 
 
-def answers_inspection():
+def draft():
+    """The text of the composer, as Rune sees it, in any window."""
+    for window in [None, "chats"]:
+        params = {"key": "draft"} | ({"window": window} if window else {})
+        found = (ask("find", params) or {}).get("match") or {}
+        if found.get("text"):
+            return found["text"]
+    return ""
+
+
+def ask(method, params=None):
+    """One request to the inspection socket of the app: its result, or None without an answer."""
     adb("forward", f"tcp:{PORT}", "localabstract:rune-inspect")
+    request = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}
     try:
         with socket.create_connection(("127.0.0.1", PORT), timeout=10) as connection:
-            connection.sendall(b'{"jsonrpc":"2.0","id":1,"method":"hello"}\n')
-            answer = connection.makefile().readline()
-    except OSError:
-        answer = ""
+            connection.sendall(json.dumps(request).encode() + b"\n")
+            answer = json.loads(connection.makefile().readline() or "{}")
+    except (OSError, ValueError):
+        answer = {}
     adb("forward", "--remove", f"tcp:{PORT}", check=False)
-    return '"result"' in answer
+    return answer.get("result")
+
+
+def answers_inspection():
+    return ask("hello") is not None
 
 
 def screenshot(folder, name):
@@ -151,8 +169,12 @@ def main():
 
 def report_failure(folder):
     """What the screen and Rune showed when a check failed."""
-    print("--- element tree ---")
-    print(dump()[:4000])
+    print("--- elements with a label or text ---")
+    for node in nodes(dump()):
+        label, text = attribute(node, "content-desc"), attribute(node, "text")
+        if label or text:
+            print(f"  {label!r} {text!r} {attribute(node, 'bounds')}")
+    print(f"--- the composer, as Rune sees it: {draft()!r}")
     print("--- logcat (Rune and crashes) ---")
     log = adb("logcat", "-d", "Rune:V", "AndroidRuntime:E", "*:S", check=False)
     print("\n".join(log.decode(errors="replace").splitlines()[-200:]))
