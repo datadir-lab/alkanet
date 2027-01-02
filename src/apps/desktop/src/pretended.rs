@@ -110,6 +110,7 @@ pub struct Pretended {
     pub read: std::sync::Arc<std::sync::atomic::AtomicUsize>,
     /// Our device whose copy wrote to Ben; Chidi's chat is then blocked by a copy, not a conflict (ADR-0072).
     pub copied: Option<&'static str>,
+    pub visible: Option<Visible>,
 }
 
 impl Backend for Pretended {
@@ -173,7 +174,7 @@ impl Backend for Pretended {
     fn public(&self) -> Option<Public> {
         (!self.is_alone).then(|| Public {
             address: PUBLIC.to_owned(),
-            visible: Visible::Now,
+            visible: self.visible.unwrap_or(Visible::Now),
         })
     }
 

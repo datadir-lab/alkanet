@@ -27,6 +27,8 @@ pub enum Visible {
     Now,
     /// The relay is too old for public addresses.
     Never,
+    /// Our account changed so often that its card no longer fits on a relay.
+    TooLarge,
 }
 
 impl Screen {
@@ -72,7 +74,7 @@ pub fn summary(screen: &Screen, theme: &Theme) -> El {
 }
 
 const fn is_trouble(visible: Visible) -> bool {
-    matches!(visible, Visible::Never)
+    matches!(visible, Visible::Never | Visible::TooLarge)
 }
 
 fn state(visible: Visible) -> &'static str {
@@ -80,6 +82,7 @@ fn state(visible: Visible) -> &'static str {
         Visible::Soon => tr!("public.soon"),
         Visible::Now => tr!("public.now"),
         Visible::Never => tr!("public.never"),
+        Visible::TooLarge => tr!("public.too-large"),
     }
 }
 

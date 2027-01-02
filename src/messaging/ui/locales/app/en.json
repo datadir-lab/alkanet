@@ -397,6 +397,7 @@
   "public.soon": "It is not visible yet. This takes a moment.",
   "public.now": "People can ask you at this address now.",
   "public.never": "Your relay is too old for public addresses. Ask whoever runs it to update it.",
+  "public.too-large": "Your account has changed too often to fit on a public address, so new people may not find you here. Everyone whom you accepted stays a contact. Share an invite instead.",
   "public.copy": "Copy address",
   "public.replace": "Replace",
   "public.replace.title": "Replace your public address?",
