@@ -149,6 +149,18 @@ impl<S: Sessions> Client<S> {
         self.mode == Mode::Fast && address(&self.profile.relay, Mode::Private).is_some()
     }
 
+    /// The mode of new contacts and unused invites.
+    #[must_use]
+    pub const fn default_mode(&self) -> Mode {
+        self.mode
+    }
+
+    /// Changes the mode of new contacts and unused invites. Contacts keep theirs, see [`Client::set_mode`].
+    pub fn set_default_mode(&mut self, mode: Mode) {
+        self.mode = mode;
+        self.unsaved.mark(crate::records::Part::Profile);
+    }
+
     /// The relays of our public addresses that are not ours any more.
     #[must_use]
     pub fn public_elsewhere(&self) -> Vec<String> {

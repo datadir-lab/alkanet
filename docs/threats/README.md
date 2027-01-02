@@ -95,6 +95,7 @@ side: it holds everything the attacker would have. Passing tests are not a secur
 | T185 | Hold back an older move of a contact, and deliver it after a newer one, so that messages go to a mailbox that is gone | Only news newer than the last from that device counts (ADR-0073) | Tested: `an_older_move_never_wins_over_a_newer_one` |
 | T186 | Learn our name from the hello of a move | The hello carries only the name that this contact was told (ADR-0036, ADR-0073) | Tested: `a_contact_learns_the_new_relay_and_no_message_is_lost` |
 | T187 | Move to a damaged or foreign onion address, to see whether we look it up | A relay without a whole key or a valid route is refused (ADR-0073) | Tested: `a_move_refuses_a_relay_without_key_or_route_and_the_same_relay` |
+| T188 | Watch an old relay without an onion address after a move to Tor, to learn our IP address when we look into it | In private mode, an old mailbox is looked into only through Tor; what waits there keeps waiting, and the person sees who has not moved (ADR-0073) | Tested: `an_old_direct_relay_is_not_looked_into_in_private_mode` |
 
 ## Strangers, false names and what others learn about us
 

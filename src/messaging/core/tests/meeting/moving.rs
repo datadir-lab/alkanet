@@ -207,3 +207,23 @@ fn every_device_of_a_contact_and_our_own_follow_a_move() {
         "ADR-0073: {relays:?}"
     );
 }
+
+/// Looking into an old relay without an onion address directly would show it our IP address. In private mode,
+/// what waits there keeps waiting, and the contact counts as not moved (ADR-0073, security rule 1).
+#[test]
+fn an_old_direct_relay_is_not_looked_into_in_private_mode() {
+    use alkanet_routes_core::Mode::{Fast, Private};
+    let (mut ana, _) = ana_and_ben();
+    ana.act(|client, _| client.set_mode(BEN, Private)).unwrap();
+    let onion = format!("{}.onion:80", "a".repeat(56));
+    move_to(&mut ana, &plain::relay(&onion)).unwrap();
+    ana.now += 600_000;
+    let requests = ana.act(|client, moment| client.due(moment, &[Fast, Private]));
+    let relays: Vec<&str> = requests.iter().map(|it| it.relay.as_str()).collect();
+    assert!(!relays.contains(&"relay"), "ADR-0073: {relays:?}");
+    assert!(
+        relays.contains(&onion.as_str()),
+        "the new relay is used: {relays:?}"
+    );
+    assert_eq!(ana.client.moves().map(|it| it.waiting), Some(vec![BEN]));
+}
