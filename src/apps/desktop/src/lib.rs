@@ -23,6 +23,10 @@ mod habits;
 mod keychain;
 #[cfg(test)]
 mod language_tests;
+#[cfg(any(test, feature = "tools"))]
+mod narrow_scenes;
+#[cfg(test)]
+mod narrow_tests;
 mod notes;
 mod opening;
 mod passphrase;
@@ -149,6 +153,7 @@ fn window(screen: Screen) -> App<Screen> {
         #[cfg(feature = "tools")]
         scenes: scenes_capture::all(),
         min_size: Some((640.0, 420.0)),
+        on_key: Some(alkanet_messaging_ui::on_key),
         ..AppSpec::without_init(tr!("app.name"), (920.0, 620.0), alkanet_messaging_ui::view)
     }
     .with_state(screen)

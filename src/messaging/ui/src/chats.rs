@@ -133,9 +133,9 @@ pub fn ago(minutes: u64) -> String {
 impl Screen {
     /// Messages in the open chat are not new any more, if the person can see them.
     pub(crate) fn look(&mut self) {
-        let open = self
-            .open
-            .filter(|_| self.panel == Panel::Chat && self.attention == Attention::Here);
+        let open = self.open.filter(|_| {
+            self.panel == Panel::Chat && self.seen.attention == Attention::Here && self.sees_area()
+        });
         let chat = self.chats.iter_mut().find(|chat| Some(chat.with) == open);
         let (Some(chat), Some(backend)) = (chat, &mut self.backend) else {
             return;
@@ -149,7 +149,7 @@ impl Screen {
 
     /// The window got the focus, or lost it.
     pub fn set_focused(&mut self, focused: bool) {
-        self.attention = if focused {
+        self.seen.attention = if focused {
             Attention::Here
         } else {
             Attention::Elsewhere

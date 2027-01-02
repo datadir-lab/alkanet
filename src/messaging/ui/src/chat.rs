@@ -5,6 +5,7 @@
 //! is one press on their name away.
 
 use crate::chats::{Chat, Devices, ago};
+use crate::narrow::back_button;
 use crate::parts::{note, pill, problem, quiet_button, warning};
 use crate::screen::{Panel, Screen};
 use crate::signs::{NEXT, SEND, sign};
@@ -22,7 +23,7 @@ const PAUSE: u64 = 60;
 
 pub fn view(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     let area = area
-        .child(header(chat, screen.face_of(chat, 38.0), theme))
+        .child(header(screen, chat, theme))
         .child(hairline(theme.card_border));
     let area = calling::bar(area, chat, theme);
     let area = notices(area, screen, chat, theme);
@@ -48,7 +49,8 @@ pub fn view(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     }
 }
 
-fn header(chat: &Chat, face: El, theme: &Theme) -> El {
+fn header(screen: &Screen, chat: &Chat, theme: &Theme) -> El {
+    let face = screen.face_of(chat, 38.0);
     let name = text(chat.name.clone())
         .key("open-name")
         .font(type_::TITLE.lh(18.0))
@@ -59,12 +61,13 @@ fn header(chat: &Chat, face: El, theme: &Theme) -> El {
         .font(type_::LABEL.lh(16.0))
         .color(theme.text_secondary)
         .max_lines(1);
-    row()
+    let about = row()
         .key("about")
         .role("button")
         .label(tr!("chat.about", name = chat.name))
         .focusable(true)
-        .w_full()
+        .grow(1.0)
+        .min_w(0.0)
         .h(60.0)
         .px(16.0)
         .gap(12.0)
@@ -72,7 +75,13 @@ fn header(chat: &Chat, face: El, theme: &Theme) -> El {
         .on_press(Screen::open_about)
         .child(face)
         .child(col().grow(1.0).min_w(0.0).gap(1.0).child(name).child(state))
-        .child(sign(&NEXT, 16.0, theme.text_secondary))
+        .child(sign(&NEXT, 16.0, theme.text_secondary));
+    let header = row().w_full().center_y();
+    if screen.is_narrow() {
+        header.pl(12.0).child(back_button(theme)).child(about)
+    } else {
+        header.child(about)
+    }
 }
 
 /// Who this is and how messages travel, as briefly as possible.

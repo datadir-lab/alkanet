@@ -151,11 +151,12 @@ pub struct Screen {
     pub used_at: u64,
     /// Our own name.
     pub me: String,
-    pub(crate) attention: Attention,
     pub chats: Vec<Chat>,
     pub open: Option<ChatId>,
     /// The fewest characters of a new passphrase.
     pub(crate) shortest: usize,
+    /// What the person can see.
+    pub(crate) seen: crate::narrow::Seen,
     pub(crate) connect: Connect,
     pub(crate) backend: Option<Box<dyn Backend>>,
 }
@@ -207,10 +208,10 @@ impl Screen {
             habits: Habits::default(),
             used_at: 0,
             me: String::new(),
-            attention: Attention::Here,
             chats: Vec::new(),
             open: None,
             shortest,
+            seen: crate::narrow::Seen::default(),
             connect,
             backend: None,
         }
@@ -280,21 +281,10 @@ impl Screen {
             _ => {}
         }
         self.panel = panel;
+        self.show_area();
         self.sharing = Sharing::default();
         self.problem = None;
         self.tried = false;
         self.tip = None;
-    }
-
-    pub(crate) fn show_chat(&mut self, with: ChatId) {
-        if self.open.replace(with) != Some(with) {
-            // What was typed for one person must not end up with another.
-            self.contact_name = TextEdit::default();
-            self.forget_marks();
-        }
-        self.found = None;
-        self.show(Panel::Chat);
-        self.hush();
-        self.look();
     }
 }
