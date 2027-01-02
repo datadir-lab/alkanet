@@ -38,4 +38,4 @@ so a move needs no new account, only new mailboxes that every device which write
 - A contact who never comes back keeps an old mailbox in use. Its looks slow down, and the person sees who it is.
 - A call from a contact who has not moved yet fails, and works again after the move.
 - The old relay sees the mailboxes of one person go quiet within a while, and the new relay sees them appear. The
-  spreading makes this harder, but does not prevent it (T75, T184).
+  spreading makes this harder, but does not prevent it (T75, T205).
