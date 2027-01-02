@@ -19,6 +19,9 @@ pub struct Wishes {
     pub theirs: Option<Life>,
     /// When they said so, by their clock.
     pub theirs_at: u64,
+    /// When one of our devices said so, by its clock, and in which event. Saved with what our devices share.
+    pub ours_at: u64,
+    pub ours_event: [u8; 16],
 }
 
 impl Wishes {
@@ -52,6 +55,7 @@ impl Wishes {
             ours: Life::read(value)?,
             theirs: Life::read(value)?,
             theirs_at: value.number()?,
+            ..Self::default()
         })
     }
 }
@@ -109,9 +113,10 @@ impl<S: Sessions> Client<S> {
         mut moment: Moment<'_>,
     ) -> Result<(), CommandError> {
         self.check_open(with)?;
-        self.send(with, Body::Timer(life), &mut moment)?;
+        let event = self.send(with, Body::Timer(life), &mut moment)?;
         let contact = self.contacts.get_mut(&with);
-        contact.ok_or(CommandError::UnknownContact)?.wishes.ours = life;
+        let wishes = &mut contact.ok_or(CommandError::UnknownContact)?.wishes;
+        (wishes.ours, wishes.ours_at, wishes.ours_event) = (life, moment.now, event.0);
         self.unsaved.mark(Part::Contact(with));
         Ok(())
     }

@@ -19,6 +19,8 @@ mod lists;
 mod memory;
 mod notes;
 mod once;
+mod own_copies;
+mod own_notes;
 mod people;
 #[path = "../plain/mod.rs"]
 mod plain;

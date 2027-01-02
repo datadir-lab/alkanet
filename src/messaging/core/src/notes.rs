@@ -104,9 +104,10 @@ impl<S: Sessions> Client<S> {
             return Err(CommandError::NotPossible);
         }
         let (position, _) = self.noted(with, of)?;
-        self.tell(with, of, About::Reaction(sign.to_string()), &mut moment)?;
+        let event = self.tell(with, of, About::Reaction(sign.to_string()), &mut moment)?;
         let (_, message) = self.noted(with, of)?;
-        message.notes.ours = sign.to_string();
+        let notes = &mut message.notes;
+        (notes.ours, notes.ours_at, notes.ours_event) = (sign.to_string(), moment.now, event.0);
         self.unsaved.mark(Part::Notes(with, position));
         Ok(())
     }
@@ -206,7 +207,7 @@ impl<S: Sessions> Client<S> {
         self.unsaved.mark(Part::Notes(from, position));
     }
 
-    fn erase(&mut self, with: Identity, of: EventId) -> Option<()> {
+    pub(crate) fn erase(&mut self, with: Identity, of: EventId) -> Option<()> {
         let (position, message) = self.contacts.get_mut(&with)?.find(of)?;
         for piece in message.erase() {
             self.unsaved.erase(Part::Piece(with, position, piece));
@@ -230,10 +231,9 @@ impl<S: Sessions> Client<S> {
         of: EventId,
         what: About,
         moment: &mut Moment<'_>,
-    ) -> Result<(), CommandError> {
+    ) -> Result<EventId, CommandError> {
         // A new text belongs to its message, so that both can be deleted before they are sent.
         let belongs = matches!(what, About::Change(_)).then_some(of);
-        self.send_part(with, belongs, Body::About { of, what }, moment)?;
-        Ok(())
+        self.send_part(with, belongs, Body::About { of, what }, moment)
     }
 }

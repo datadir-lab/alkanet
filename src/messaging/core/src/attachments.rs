@@ -59,7 +59,7 @@ pub struct Attachment {
 }
 
 impl Attachment {
-    const fn new(media: Media, parts: u8) -> Self {
+    pub(crate) const fn new(media: Media, parts: u8) -> Self {
         Self {
             media,
             parts,

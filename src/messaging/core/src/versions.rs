@@ -159,7 +159,7 @@ impl Contact {
         let writer = write_ids(writer, shared.early.keys());
         let early = shared.early.values();
         let writer = early.fold(writer, |writer, heard| writer.number(*heard));
-        write_ids(writer, shared.reading.iter())
+        self.write_early(write_ids(writer, shared.reading.iter()))
     }
 
     /// Reads what [`Contact::write_shared`] wrote. Contacts saved before have nothing: empty versions.
@@ -181,7 +181,7 @@ impl Contact {
             self.shared.early.insert(id, value.number()?);
         }
         self.shared.reading = read_ids(value)?;
-        Ok(())
+        self.read_early(value)
     }
 }
 
