@@ -202,6 +202,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "alkanet-groups-core"
+version = "0.0.0"
+dependencies = [
+ "alkanet-crypto-core",
+]
+
+[[package]]
 name = "alkanet-identity-core"
 version = "0.0.0"
 dependencies = [
@@ -1007,7 +1014,9 @@ dependencies = [
 name = "fuzz-checks"
 version = "0.0.0"
 dependencies = [
+ "alkanet-crypto-core",
  "alkanet-envelope-core",
+ "alkanet-groups-core",
  "test-support",
 ]
 

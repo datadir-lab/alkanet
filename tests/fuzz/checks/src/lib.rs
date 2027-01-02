@@ -7,6 +7,7 @@
 //! test in `tests/decoders.rs` call the same functions.
 
 use alkanet_envelope_core::{Body, Envelope, Event};
+use alkanet_groups_core::{decode_list, encode_list};
 
 /// The sizes that a padded event may have, as `docs/protocol/message-format.md` says.
 pub const SIZE_CLASSES: [usize; 6] = [256, 1_024, 4_096, 16_384, 32_768, 65_536];
@@ -49,4 +50,20 @@ pub fn event(bytes: &[u8]) {
         again.len()
     );
     assert!(again == bytes, "an event has a second form: {decoded:?}");
+}
+
+/// Decoding a member list of a group never panics, and a list that decodes has exactly these bytes as its
+/// one form (`docs/protocol/message-format.md`, "Group members").
+///
+/// # Panics
+/// If the decoded list does not encode to the same bytes.
+pub fn members(bytes: &[u8]) {
+    let Ok(decoded) = decode_list(bytes) else {
+        return;
+    };
+    let again = encode_list(&decoded);
+    assert!(
+        again.as_deref() == Ok(bytes),
+        "a member list has a second form: {decoded:?} encodes to {again:?}"
+    );
 }

@@ -27,7 +27,9 @@ publish = false
 
 # `checks` inherits these when this workspace builds it, so they match the root `Cargo.toml`.
 [workspace.dependencies]
+alkanet-crypto-core = { path = "../../src/crypto/core", version = "0.0.0" }
 alkanet-envelope-core = { path = "../../src/envelope/core", version = "0.0.0" }
+alkanet-groups-core = { path = "../../src/groups/core", version = "0.0.0" }
 test-support = { path = "../support", version = "0.0.0" }
 
 # `fuzz_target!` exports a function with `no_mangle`, so `unsafe_code` cannot be forbidden here.
@@ -52,6 +54,13 @@ bench = false
 [[bin]]
 name = "event"
 path = "fuzz_targets/event.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "members"
+path = "fuzz_targets/members.rs"
 test = false
 doc = false
 bench = false

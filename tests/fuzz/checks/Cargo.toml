@@ -9,8 +9,10 @@ publish.workspace = true
 
 [dependencies]
 alkanet-envelope-core.workspace = true
+alkanet-groups-core.workspace = true
 
 [dev-dependencies]
+alkanet-crypto-core.workspace = true
 test-support.workspace = true
 
 [lints]

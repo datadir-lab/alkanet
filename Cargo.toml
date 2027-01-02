@@ -12,6 +12,7 @@ members = [
     "src/crypto/adapters/vault",
     "src/crypto/core",
     "src/envelope/core",
+    "src/groups/core",
     "src/identity/core",
     "src/messaging/adapters/disk",
     "src/messaging/adapters/driver",
@@ -52,6 +53,7 @@ alkanet-crypto-keychain = { path = "src/crypto/adapters/keychain", version = "0.
 alkanet-crypto-signal = { path = "src/crypto/adapters/signal", version = "0.0.0" }
 alkanet-crypto-vault = { path = "src/crypto/adapters/vault", version = "0.0.0" }
 alkanet-envelope-core = { path = "src/envelope/core", version = "0.0.0" }
+alkanet-groups-core = { path = "src/groups/core", version = "0.0.0" }
 alkanet-identity-core = { path = "src/identity/core", version = "0.0.0" }
 alkanet-messaging-core = { path = "src/messaging/core", version = "0.0.0" }
 alkanet-messaging-disk = { path = "src/messaging/adapters/disk", version = "0.0.0" }
