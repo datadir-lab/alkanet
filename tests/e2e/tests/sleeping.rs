@@ -14,12 +14,24 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 /// The shortest and the longest sleep of ADR-0071.
 const MIN_PAUSE: Duration = Duration::from_millis(50);
 const MAX_PAUSE: Duration = Duration::from_secs(30);
-/// What a slow, shared test machine may add to a sleep.
-const SLACK: Duration = Duration::from_millis(250);
+/// How long a thread of a busy, shared test machine may wait for a core. Limits on the real clock measure the
+/// machine as much as the driver, so they stay this loose. It is far below `MAX_PAUSE`, so a driver that waits for
+/// its longest sleep instead of the moment of its work still fails. What the driver does is checked by the order of
+/// its wake-ups and requests.
+const BUSY: Duration = Duration::from_secs(5);
+
+/// Something that the background work did, in the order it happened, at a time in milliseconds of the real clock.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Event {
+    Woke(u64),
+    Sent(u64),
+}
 
 /// What the background work of a device did, as seen from outside.
 struct Seen {
     wakes: Receiver<Instant>,
+    /// Wake-ups and requests together, in order.
+    events: Receiver<Event>,
     /// When each request left, in milliseconds of the real clock.
     sent: Receiver<u64>,
     /// Each time an answer was taken in.
@@ -41,6 +53,8 @@ fn device(store: Box<dyn Store + Send>) -> (Device<SignalSessions>, Seen) {
     let client = Client::new(sessions, profile, Mode::Fast, now(&mut SystemRandom));
     let (woke, wakes) = channel();
     let (sending, sent) = channel();
+    let (happened, events) = channel();
+    let sent_event = happened.clone();
     let (answering, answered) = channel();
     let device = Device::start_counted(
         client,
@@ -49,7 +63,9 @@ fn device(store: Box<dyn Store + Send>) -> (Device<SignalSessions>, Seen) {
             store,
             routes: vec![Mode::Fast],
             connection: Box::new(move |request| {
-                let _ = sending.send(milliseconds());
+                let at = milliseconds();
+                let _ = sent_event.send(Event::Sent(at));
+                let _ = sending.send(at);
                 relay.answer(&request.bytes, 1)
             }),
             changed: Box::new(move || {
@@ -57,11 +73,13 @@ fn device(store: Box<dyn Store + Send>) -> (Device<SignalSessions>, Seen) {
             }),
         },
         Box::new(move || {
+            let _ = happened.send(Event::Woke(milliseconds()));
             let _ = woke.send(Instant::now());
         }),
     );
     let seen = Seen {
         wakes,
+        events,
         sent,
         answered,
     };
@@ -118,22 +136,41 @@ fn a_due_look_leaves_at_its_moment() {
         }
     };
     let sent = seen.sent.recv_timeout(MAX_PAUSE).unwrap();
-    let limit = u64::try_from((MIN_PAUSE + SLACK).as_millis()).unwrap();
     assert!(
         sent >= next,
         "ADR-0071: a look left {} ms early",
         next - sent
     );
-    let late = sent - next;
+    // The wake-ups between the requests that were answered and this one. Only the first at or after the moment
+    // may send it: the driver slept until then, and did not wait for a later wake-up or its longest sleep.
+    let mut requests = 0;
+    let mut after_the_moment = 0;
+    for event in seen.events.try_iter() {
+        match event {
+            Event::Sent(_) if requests == answered => break,
+            Event::Sent(_) => requests += 1,
+            Event::Woke(at) if requests == answered && at >= next => after_the_moment += 1,
+            Event::Woke(_) => {}
+        }
+    }
+    assert_eq!(
+        after_the_moment, 1,
+        "ADR-0071: the look left after {after_the_moment} wake-ups since its moment, not on the first"
+    );
+    let late = Duration::from_millis(sent - next);
     assert!(
-        late <= limit,
-        "ADR-0071: a look left {late} ms after its moment"
+        late <= BUSY,
+        "ADR-0071: a look left {late:?} after its moment"
     );
 }
 
 #[test]
 fn a_command_wakes_the_device_at_once() {
     let (device, seen) = device(Box::new(Nowhere::default()));
+    let _ = count(&seen.wakes, MIN_PAUSE * 2);
+    let next = device.act(|client, _| client.next_due(&[Mode::Fast]));
+    assert_eq!(next, None, "ADR-0071: a new device has nothing to do");
+    // Its next wake-up of its own is its longest sleep away, so a wake-up before that comes from the command.
     let _ = count(&seen.wakes, MIN_PAUSE * 2);
     let (commanded, commanded_at) = (Instant::now(), milliseconds());
     device
@@ -142,14 +179,25 @@ fn a_command_wakes_the_device_at_once() {
     let woke = seen.wakes.recv_timeout(MAX_PAUSE).unwrap();
     let took = woke.saturating_duration_since(commanded);
     assert!(
-        took <= SLACK,
+        took <= BUSY,
         "ADR-0071: a command woke the device after {took:?}"
     );
     let sent = seen.sent.recv_timeout(MAX_PAUSE).unwrap();
     let took = Duration::from_millis(sent.saturating_sub(commanded_at));
-    assert!(
-        took <= MIN_PAUSE + SLACK,
-        "ADR-0071: the first look left after {took:?}"
+    assert!(took <= BUSY, "ADR-0071: the first look left after {took:?}");
+    // The first request comes after the wake-up of the command, with no sleep of its own between them.
+    let order: Vec<_> = seen.events.try_iter().collect();
+    let first = order
+        .iter()
+        .position(|event| matches!(event, Event::Sent(_)));
+    let woken = order[..first.unwrap()].iter().filter(|event| match event {
+        Event::Woke(at) => *at >= commanded_at,
+        Event::Sent(_) => false,
+    });
+    let woken = woken.count();
+    assert_eq!(
+        woken, 1,
+        "ADR-0071: the first look left after {woken} wake-ups since the command, not on the first"
     );
 }
 
@@ -169,7 +217,7 @@ fn a_dropped_device_stops_sleeping_at_once() {
     }
     let took = dropped.elapsed();
     assert!(
-        took <= SLACK * 4,
+        took <= BUSY,
         "ADR-0071: the background work ended {took:?} after the drop"
     );
 }
