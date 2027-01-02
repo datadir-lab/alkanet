@@ -97,3 +97,4 @@ A test keeps this list complete.
 | [0069](0069-calls-go-through-tor-with-a-constant-size.md) | Calls go through Tor, with frames of one size at one pace | Accepted |
 | [0070](0070-the-keychain-can-open-the-chats.md) | The keychain can open the chats | Accepted |
 | [0071](0071-the-driver-sleeps-until-the-client-next-has-work.md) | The driver sleeps until the client next has work | Accepted |
+| [0072](0072-notice-a-copied-device-by-numbered-events.md) | Notice a copied device by numbered events | Accepted |

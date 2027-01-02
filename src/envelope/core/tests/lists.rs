@@ -11,6 +11,7 @@ fn event(lists: Option<Lists>) -> Event {
         id: EventId([1; 16]),
         at: 5,
         lists,
+        chain: None,
         body: Body::Text("hi".to_owned()),
     }
 }
@@ -72,9 +73,10 @@ fn a_newer_term_is_newer_whatever_the_number() {
     );
 }
 
+/// Version 3 adds a chain (ADR-0072), so the first unknown version is 4.
 #[test]
 fn an_unknown_version_is_refused() {
     let mut encoded = event(Some(LISTS)).encode().unwrap();
-    encoded[4] = 3;
-    assert_eq!(Event::decode(&encoded), Err(FormatError::UnknownVersion(3)));
+    encoded[4] = 4;
+    assert_eq!(Event::decode(&encoded), Err(FormatError::UnknownVersion(4)));
 }

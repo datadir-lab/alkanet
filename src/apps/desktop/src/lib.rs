@@ -50,6 +50,8 @@ mod scene_start;
 mod scenes;
 #[cfg(any(test, feature = "tools"))]
 mod scenes_capture;
+#[cfg(any(test, feature = "tools"))]
+mod scenes_copied;
 pub mod sound;
 mod voice;
 mod voice_lines;

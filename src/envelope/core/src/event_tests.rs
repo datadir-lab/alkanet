@@ -11,6 +11,7 @@ fn event(body: Body) -> Event {
         id: EventId([1; 16]),
         at: 1_766_700_000_000,
         lists: None,
+        chain: None,
         body,
     }
 }
@@ -106,7 +107,7 @@ fn rejects_what_it_should() {
     let hidden_fallback = with_fallback(1, 1, "hidden", b"hi");
     let named = [&[0; 19][..], &[1, b'a', 0, 0, 0, 0]].concat();
     for (bytes, error) in [
-        (raw(3, 1, b"hi"), FormatError::UnknownVersion(3)),
+        (raw(4, 1, b"hi"), FormatError::UnknownVersion(4)),
         (raw(1, 1, &[0xFF]), FormatError::Invalid),
         (hidden_fallback, FormatError::Invalid),
         (raw(1, 2, &[0; 15]), FormatError::WrongLength),
@@ -152,6 +153,7 @@ fn what_is_said_about_a_message_has_limits() {
         id: EventId([1; 16]),
         at: 5,
         lists: None,
+        chain: None,
         body: long,
     };
     assert_eq!(event.encode(), Err(FormatError::TooLarge));

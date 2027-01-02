@@ -4,6 +4,7 @@
 //! A person we can write to, and what was said.
 
 use crate::attachments::Attachment;
+use crate::chains::Chains;
 use crate::checking::Check;
 use crate::devices::Peer;
 use crate::fading::Wishes;
@@ -122,6 +123,8 @@ pub struct Contact {
     pub(crate) met: u64,
     /// What our own devices share about this chat. See `syncing.rs`.
     pub(crate) shared: Shared,
+    /// The numbered events with this account (ADR-0072).
+    pub(crate) chains: Chains,
 }
 
 impl Contact {
@@ -158,6 +161,7 @@ impl Contact {
             peers: BTreeMap::new(),
             met: 0,
             shared: Shared::default(),
+            chains: Chains::default(),
         }
     }
 
@@ -167,7 +171,23 @@ impl Contact {
         if self.request.is_some() {
             return Standing::Requested;
         }
+        if self.chains.blocked {
+            return Standing::Blocked;
+        }
         self.who.standing(with)
+    }
+
+    /// Whether one of their devices seems to run twice, for example because someone copied it. The chat is
+    /// blocked until the person asked them in another way (ADR-0072).
+    #[must_use]
+    pub const fn is_copied(&self) -> bool {
+        self.chains.blocked
+    }
+
+    /// Our own devices that seem to run twice, and whose copies wrote to this chat.
+    #[must_use]
+    pub fn own_copied(&self) -> Vec<Identity> {
+        self.chains.own_forked.iter().copied().collect()
     }
 
     /// The account that they have, or claim to have.

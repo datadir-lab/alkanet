@@ -51,7 +51,7 @@ pub use backend::{Backend, Connect, Refusal, Start};
 pub use calling::Calling;
 pub use changing::{Change, Changing};
 pub use chat_id::{Account, ChatId};
-pub use chats::{Chat, Devices};
+pub use chats::{Block, Chat, Copies, Devices};
 pub use checking::Checked;
 pub use faces::FaceChoice;
 pub use finding::Finding;
