@@ -10,12 +10,15 @@ use crate::scenes::Scene;
 use alkanet_messaging_ui::{Panel, Screen, Visible};
 
 /// Added to [`crate::scenes::SCENES`] when the window is made.
-pub const SCENES: &[Scene] = &[
-    ("public-too-large", |screen| {
-        too_large(screen, Panel::Public)
-    }),
-    ("me-too-large", |screen| too_large(screen, Panel::Me)),
-];
+pub const SCENES: &[Scene] = &[("public-too-large", panel), ("me-too-large", summary)];
+
+fn panel(screen: &mut Screen) {
+    too_large(screen, Panel::Public);
+}
+
+fn summary(screen: &mut Screen) {
+    too_large(screen, Panel::Me);
+}
 
 /// Also in a narrow window, which shows the panel instead of the chats.
 fn too_large(screen: &mut Screen, panel: Panel) {

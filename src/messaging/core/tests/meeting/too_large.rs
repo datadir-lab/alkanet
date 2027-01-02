@@ -7,7 +7,8 @@
 use crate::board::*;
 use crate::parts::grow;
 use crate::people::*;
-use crate::plain::{account_signatures, real_sizes};
+use crate::plain::real_sizes;
+use crate::plain::signatures::account_signatures;
 use alkanet_identity_core::RENEW_AFTER;
 use alkanet_messaging_core::{Place, Records};
 use alkanet_routes_core::Mode::Fast;
