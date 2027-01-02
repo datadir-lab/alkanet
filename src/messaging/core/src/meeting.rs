@@ -54,11 +54,11 @@ impl Hello {
 
 impl<S: Sessions> Client<S> {
     /// Someone used our invite or public address, or a contact moved to another mailbox. Returns whether a new
-    /// session with them counts.
+    /// session with them counts. `at` is when they sent it, by their clock.
     pub(crate) fn introduced(
         &mut self,
         address: Address,
-        from: Identity,
+        (from, at): (Identity, u64),
         hello: Hello,
         moment: &mut Moment<'_>,
     ) -> bool {
@@ -68,7 +68,11 @@ impl<S: Sessions> Client<S> {
         let mut mailboxes = self.mailboxes.iter();
         let mailbox = mailboxes.find(|mailbox| mailbox.address == address);
         let Some(offer) = mailbox.and_then(|mailbox| mailbox.offer.clone()) else {
-            if let Some(contact) = self.contacts.get_mut(&from) {
+            // Only news that is newer than the last, or a relay could send them back to a mailbox they left.
+            if self.contacts.contains_key(&from)
+                && self.is_newer_destination(from, at)
+                && let Some(contact) = self.contacts.get_mut(&from)
+            {
                 contact.destination = hello.to;
                 contact.asked = false;
                 self.unsaved.mark(Part::Contact(from));
@@ -80,6 +84,8 @@ impl<S: Sessions> Client<S> {
         };
         let id = account.id().clone();
         self.take_mailbox(address, from);
+        self.invite_used_elsewhere(address, from, moment);
+        self.is_newer_destination(from, at);
         self.unsaved.mark(Part::Contact(from));
         let (who, claimed) = (Who::Known(account), tidy(&hello.name));
         let known = self.contacts.get_mut(&from);

@@ -30,6 +30,8 @@ pub struct Offer {
 #[derive(Debug)]
 pub struct Mailbox {
     pub address: Address,
+    /// The relay that keeps it, with its key. Saved apart, in `moving.rs`, only if it is not our relay.
+    pub relay: String,
     pub secret: Secret,
     pub owner: Option<Identity>,
     /// Set as long as there is no owner, unless this is for a public address.
@@ -46,14 +48,15 @@ pub struct Mailbox {
 }
 
 impl Mailbox {
-    pub const fn new(
-        address: Address,
+    pub fn new(
+        (address, relay): (Address, String),
         secret: Secret,
         owner: Option<Identity>,
         offer: Option<Offer>,
     ) -> Self {
         Self {
             address,
+            relay,
             secret,
             owner,
             offer,

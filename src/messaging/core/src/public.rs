@@ -115,8 +115,11 @@ impl<S: Sessions> Client<S> {
     }
 
     fn public(&self, address: Address) -> PublicAddress {
+        let mut mailboxes = self.mailboxes.iter();
+        let at = mailboxes.find(|mailbox| mailbox.address == address);
+        let relay = at.map_or(&self.profile.relay, |mailbox| &mailbox.relay);
         PublicAddress {
-            relay: self.profile.relay.clone(),
+            relay: relay.clone(),
             address,
             account: self.own.id().clone(),
         }

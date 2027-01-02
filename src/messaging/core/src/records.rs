@@ -133,6 +133,8 @@ pub enum Part {
     PeerOutgoing(Identity, Identity, u64),
     /// The numbered events with a contact's account, or with ours for `None` (ADR-0072).
     Chains(Option<Identity>),
+    /// Where our mailboxes are while we move to another relay, and what devices told us about theirs.
+    Moving,
 }
 
 impl Part {
@@ -163,6 +165,7 @@ impl Part {
                 Writer::new().fixed(&device.0).number(number),
             ),
             Self::Chains(chat) => (chat, 16, Writer::new()),
+            Self::Moving => (None, 17, Writer::new()),
         };
         let key = Writer::new().byte(kind).fixed(&name.finish()).finish();
         Place { chat, key }
@@ -191,6 +194,7 @@ impl Part {
                 Self::PeerOutgoing(chat, Identity(reader.fixed()?), reader.number()?)
             }
             (16, chat) => Self::Chains(chat),
+            (17, None) => Self::Moving,
             _ => return Err(FormatError::Invalid),
         };
         reader.end()?;
@@ -209,7 +213,8 @@ impl Part {
             | Self::Account
             | Self::Recovery
             | Self::Public(_)
-            | Self::Search(_) => None,
+            | Self::Search(_)
+            | Self::Moving => None,
             Self::Mailbox(chat, _) | Self::Chains(chat) => chat,
             Self::Contact(chat)
             | Self::Session(chat)

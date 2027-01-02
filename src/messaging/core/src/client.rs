@@ -11,6 +11,7 @@ use crate::devices::{Peer, outgoing_part};
 use crate::habits::Habits;
 use crate::joining::Joinings;
 use crate::mailbox::Mailbox;
+use crate::moves::Moving;
 use crate::noted::Notes;
 use crate::portraits::Portrait;
 use crate::profile::Profile;
@@ -59,6 +60,8 @@ pub enum CommandError {
     Blocked,
     /// Our account changed so often that its card does not fit on a public address.
     TooManyChanges,
+    /// The relay address has no whole key, or no route that this app can use.
+    BadRelay,
     Encryption(CryptoError),
 }
 
@@ -108,6 +111,8 @@ pub struct Client<S: Sessions> {
     pub(crate) own_chains: Chains,
     /// Accounts in parts that are not complete yet. Never saved.
     pub(crate) joinings: Joinings,
+    /// A move to another relay that is not finished, see `moving.rs`.
+    pub(crate) moving: Moving,
 }
 
 impl<S: Sessions> Client<S> {
@@ -146,6 +151,7 @@ impl<S: Sessions> Client<S> {
             unsent_retry_at: 0,
             own_chains: Chains::default(),
             joinings: Joinings::default(),
+            moving: Moving::default(),
         }
     }
 

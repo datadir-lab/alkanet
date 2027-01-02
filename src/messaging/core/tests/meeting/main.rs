@@ -17,6 +17,7 @@ mod introducing;
 mod labels;
 mod lists;
 mod memory;
+mod moving;
 mod notes;
 mod once;
 mod parts;

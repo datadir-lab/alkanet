@@ -85,6 +85,7 @@ impl<S: Sessions> Client<S> {
         let sessions = self.unsaved.sessions();
         self.send_due_receipts(&mut moment);
         self.renew_keys(&mut moment);
+        self.announce_moves(&mut moment);
         self.meet_devices(&mut moment);
         self.share_chats(&mut moment);
         if self.unsaved.sessions() > sessions {
@@ -177,9 +178,11 @@ impl<S: Sessions> Client<S> {
 
     fn due_mailboxes(&self, routes: &[Mode], take: &mut impl FnMut(u64) -> bool) -> Vec<Due> {
         let mut due = Vec::new();
-        let relay = &self.profile.relay;
-        let routes = leading_to(relay, routes);
+        let all = routes;
         for mailbox in &self.mailboxes {
+            // Each at its own relay, which is an old one while we move (`moving.rs`).
+            let relay = &mailbox.relay;
+            let routes = leading_to(relay, all);
             let contact = mailbox.owner.and_then(|owner| self.contacts.get(&owner));
             // Whoever we have not agreed to cannot send us more, nor see from the relay whether we are there.
             if mailbox.is_spoiled() || contact.is_some_and(|contact| contact.request.is_some()) {

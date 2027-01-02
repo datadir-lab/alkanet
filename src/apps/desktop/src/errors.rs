@@ -22,6 +22,7 @@ pub fn explain(error: CommandError) -> String {
         }
         CommandError::NotPossible => tr!("error.not-possible"),
         CommandError::Blocked => tr!("error.blocked"),
+        CommandError::BadRelay => tr!("error.bad-relay"),
         CommandError::TooLong => tr!("error.too-long"),
         CommandError::Encryption(_) => tr!("error.encryption"),
     };
