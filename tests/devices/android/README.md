@@ -51,7 +51,8 @@ screenshots of the chat list, a conversation and the samples, light and dark.
 ## What the emulator checks do not cover
 
 1. Real keyboards: Gboard, Samsung Keyboard, SwiftKey, composition of Korean, Japanese and Chinese, and
-   suggestions. `adb shell input text` types plain ASCII.
+   suggestions. `adb shell input text` types plain ASCII, one word: on Android 14 with the on-screen
+   keyboard open, a space typed this way loses the rest of the text, so the check types no space.
 2. TalkBack by ear: whether the labels make sense when read aloud, and the order in which they are read.
 3. Battery, memory, start time and dropped frames on a real phone.
 4. Fonts and drawing on a real graphics driver. The emulator draws in software.

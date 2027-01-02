@@ -16,7 +16,7 @@ PACKAGE = "alkanet.devices"
 ACTIVITY = PACKAGE + "/dev.rune.RuneActivity"
 PEOPLE = ["Ben", "Chidi", "Dana", "Omar"]
 COMPOSER = "Message"
-TYPED = "hello%sAlkanet"
+TYPED = "Alkanet"
 INSPECT = ["--es", "dev.rune.INSPECT_SOCKET", "localabstract:rune-inspect"]
 PORT = 9222
 
@@ -28,15 +28,20 @@ def adb(*args, check=True):
     return done.stdout
 
 
-def wait_for(what, condition, patience=60):
-    """Asks again until the condition holds, then returns its answer."""
+def within(patience, condition):
+    """Asks again until the condition holds: its answer, or None when the time is up."""
     deadline = time.monotonic() + patience
     while time.monotonic() < deadline:
         found = condition()
         if found:
             return found
         time.sleep(0.5)
-    sys.exit(f"gave up waiting: {what}")
+    return None
+
+
+def wait_for(what, condition, patience=60):
+    """Asks again until the condition holds, then returns its answer."""
+    return within(patience, condition) or sys.exit(f"gave up waiting: {what}")
 
 
 def dump():
@@ -69,7 +74,9 @@ def tree_with(label):
 
 
 def start(apk, inspect):
-    adb("install", "-r", apk)
+    # The debug and release builds are signed with different keys, so one cannot update the other.
+    adb("uninstall", PACKAGE, check=False)
+    adb("install", apk)
     adb("shell", "am", "force-stop", PACKAGE)
     adb("shell", "am", "start", "-W", "-n", ACTIVITY, *(INSPECT if inspect else []))
 
@@ -88,20 +95,15 @@ def typing_reaches_the_composer(tree, folder):
     adb("shell", "input", "tap", *map(str, labelled(tree, PEOPLE[0])))
     tree = wait_for("the composer", lambda: tree_with(COMPOSER))
     adb("shell", "input", "tap", *map(str, labelled(tree, COMPOSER)))
-    time.sleep(1)
-    screenshot(folder, "check-tapped")
-    composer = find_draft()
-    print(f"the composer after the tap: {composer}")
-    if not composer.get("focused"):
-        # Typing is what is checked here, so a tap that did not focus is not the failure.
+    if not within(10, lambda: find_draft().get("focused")):
+        # Typing is what is checked here, so a tap that did not focus is not the failure. The tap can
+        # come before the emulator, which draws in software, has drawn the conversation.
+        screenshot(folder, "check-tapped")
         revision = (ask("find", {"key": "draft"}) or {}).get("revision", 0)
         print("focused by the inspector:", ask("action", {"key": "draft", "action": "focus", "revision": revision}))
     adb("shell", "input", "text", TYPED)
-    time.sleep(1)
-    screenshot(folder, "check-typed")
-    expected = TYPED.replace("%s", " ")
-    wait_for("the typed text in the composer", lambda: expected in draft())
-    print(f"ok: typed text arrived in the composer: {expected}")
+    wait_for("the typed text in the composer", lambda: TYPED in draft())
+    print(f"ok: typed text arrived in the composer: {TYPED}")
 
 
 def find_draft():
