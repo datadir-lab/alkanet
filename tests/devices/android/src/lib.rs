@@ -12,8 +12,14 @@ mod chats;
 )]
 #[path = "../../../../src/apps/desktop/src/pretended.rs"]
 mod pretended;
+#[expect(
+    dead_code,
+    reason = "shared with the desktop app, which uses more of it"
+)]
 #[path = "../../../../src/apps/desktop/src/pretended_album.rs"]
 mod pretended_album;
+#[path = "../../../../src/apps/desktop/src/pretended_calls.rs"]
+mod pretended_calls;
 #[path = "../../../../src/apps/desktop/src/pretended_notes.rs"]
 mod pretended_notes;
 #[expect(

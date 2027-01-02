@@ -21,11 +21,12 @@ pub fn chats() -> Screen {
     screen
 }
 
-/// The conversation with the first pretended person.
+/// The conversation with the first pretended person, as if it was pressed in the list. On a phone
+/// this shows the conversation instead of the list.
 #[must_use]
 pub fn conversation() -> Screen {
     let mut screen = chats();
-    screen.open = Some(chat_id(1));
+    screen.show_chat(chat_id(1));
     screen.refresh();
     screen
 }

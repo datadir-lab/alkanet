@@ -56,6 +56,5 @@ screenshots of the chat list, a conversation and the samples, light and dark.
 3. Battery, memory, start time and dropped frames on a real phone.
 4. Fonts and drawing on a real graphics driver. The emulator draws in software.
 5. The chat screens always use the dark theme. Only the samples follow the system.
-6. Narrow phones. The chat screens always show the chat list and the open chat side by side, so on a
-   phone the open chat is narrow. The emulators use a 411 dp wide phone screen (Pixel 6); on a 320 dp
-   screen the message field is off the screen.
+6. Screen sizes other than one phone. The emulators use a 411 dp wide phone screen (Pixel 6), where the
+   chat screens show one screen at a time. Small phones, tablets and folding phones are not checked.
