@@ -1,4 +1,4 @@
-# Message format, versions 1 and 2
+# Message format, versions 1 to 3
 
 Numbers are big-endian. "Sized" means a 4-byte length followed by that many bytes. Whatever does not match
 exactly is rejected. The reference is `src/envelope/core`, and its `tests/vectors.rs` holds examples.
@@ -9,11 +9,13 @@ Seen only by members of a chat.
 
 | Field | Bytes |
 |---|---|
-| Version, `1` or `2` | 1 |
+| Version, `1`, `2` or `3` | 1 |
 | Event ID, random | 16 |
 | Time in milliseconds since 1970, set by the sender | 8 |
-| Version 2 only: the term and list number that the author knows of the reader's account | 8 + 8 |
-| Version 2 only: the term and list number of the author's own newest list | 8 + 8 |
+| Versions 2 and 3: the term and list number that the author knows of the reader's account | 8 + 8 |
+| Versions 2 and 3: the term and list number of the author's own newest list | 8 + 8 |
+| Version 3 only: the number of the event in its chain | 8 |
+| Version 3 only: the hash of the author's event before it in the same chain, or 32 zero bytes | 32 |
 | Kind | 1 |
 | Fallback text for versions that do not know the kind. Empty for the kinds below | sized |
 | Content | sized |
@@ -22,6 +24,17 @@ Version 2 is written to contacts whose account the author knows. Version 1 is wr
 are read. A reader who sees that the author knows an older list of theirs sends its proof again (kind 5), at most
 once a day per contact. A newer number of the author's own list only makes the reader wait for that proof: a
 number alone never changes what anyone knows. Versions before 2 reject version 2 events.
+
+Version 3 adds a chain (ADR-0072) and is written wherever version 2 was: to contacts whose account the author
+knows, and between the devices of one account, which name their own list twice. A chain is one author device to
+one reader account. Its numbers start at 1 and rise by 1 with each event; a retry sends the same sealed bytes, so
+it keeps its number. The hash is SHA-256 over the text `alkanet event chain 1` and then the event without its
+padding (the bytes after the 4-byte length). The reader keeps the hashes of the last 256 numbers of each author
+device, and the first 16 bytes of the SHA-256 of the last 256 envelopes opened from it, after the text `alkanet
+opened envelope 1`. Two hashes for one number, an event that names another hash before it than the one kept, a
+version 1 or 2 event from a device that wrote version 3, or a message key used again with other envelope bytes
+mean that the device runs twice. Gaps never do. Versions before 3 reject version 3 events. A receipt (kind 2) holds
+at most nine IDs, so that it stays in the smallest padding.
 
 | Kind | Content |
 |---|---|

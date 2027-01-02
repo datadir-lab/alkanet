@@ -42,15 +42,28 @@ impl<S: Sessions> Client<S> {
             id,
             at: moment.now,
             lists,
+            chain: None,
             body,
         };
         // One copy for each device of the reader, all with the same ID, so that each shows it once.
-        let (encoded, ids) = (event.encode()?, [id, of.unwrap_or(id)]);
+        let (encoded, ids) = (
+            self.numbered(Some(to), event.clone())?,
+            [id, of.unwrap_or(id)],
+        );
         for device in recipients {
             self.seal_for(device, &encoded, ids, moment)?;
         }
         if let Some(body) = copy {
-            let copy = Event { body, ..event }.encode()?;
+            let lists = Some(self.own_lists());
+            let copy = self.numbered(
+                None,
+                Event {
+                    body,
+                    lists,
+                    chain: None,
+                    ..event
+                },
+            )?;
             for device in self.own_listed() {
                 // A device that has no session with us yet learns it when it has one.
                 let _ = self.seal_for(device, &copy, ids, moment);

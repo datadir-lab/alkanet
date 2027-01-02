@@ -9,6 +9,7 @@ use crate::pretended::{Pretended, chat_id, suggested};
 use crate::pretended_album::own_face;
 use crate::pretended_notes::keychain;
 use crate::scene_start::{chat, entered};
+use crate::scenes_copied::{copied, copied_unblock};
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::Way;
 use alkanet_messaging_ui::words::WORDS;
@@ -28,6 +29,9 @@ pub const SCENES: &[Scene] = &[
         screen.open = Some(chat_id(2));
         screen.panel = Panel::Unblock;
     }),
+    ("copied", |screen| copied(screen, 2)),
+    ("copied-unblock", copied_unblock),
+    ("own-copied", |screen| copied(screen, 1)),
     ("unconfirmed", |screen| open(screen, 3)),
     ("how-to-check", |screen| {
         chat(screen);

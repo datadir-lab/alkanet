@@ -99,6 +99,7 @@ pub(crate) fn write_unsent(writer: Writer, unsent: &[(Identity, Between)]) -> Wr
             id: EventId([0; 16]),
             at: 0,
             lists: None,
+            chain: None,
             body: Body::Between(Box::new(between.clone())),
         };
         // Every queued event was made by this client, and encodes.

@@ -82,11 +82,17 @@ impl<S: Sessions> Client<S> {
     /// Whatever this does at a certain time has to be covered by [`Client::next_due`] too (`waking.rs`).
     pub fn due(&mut self, mut moment: Moment<'_>, routes: &[Mode]) -> Vec<Request> {
         self.erase_ended(moment.now);
+        let sessions = self.unsaved.sessions();
         self.send_due_receipts(&mut moment);
         self.renew_keys(&mut moment);
         self.meet_devices(&mut moment);
         self.drop_gone_devices();
         self.share_chats(&mut moment);
+        if self.unsaved.sessions() > sessions {
+            // Something was sealed just now. It leaves once it is saved: after a crash, the session would seal
+            // other bytes with the same message key, which looks like a copy of this device (ADR-0072).
+            return Vec::new();
+        }
         let Moment { now, random } = moment;
         self.running.retain(|_, running| running.until > now);
         let found = self.planned(routes, &mut |at| at <= now);

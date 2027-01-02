@@ -10,7 +10,7 @@ use crate::noted::Notes;
 use crate::records::Part;
 use crate::who::Who;
 use alkanet_crypto_core::{Identity, Moment, Sessions};
-use alkanet_envelope_core::{Address, Between, Body, Event, EventId};
+use alkanet_envelope_core::{Address, Between, Body, Chain, Event, EventId};
 use alkanet_identity_core::Account;
 use alloc::boxed::Box;
 use alloc::string::String;
@@ -131,7 +131,12 @@ impl<S: Sessions> Client<S> {
         let event = Event {
             id: EventId([0; 16]),
             at: 0,
-            lists: None,
+            // As large as the copy that is sent.
+            lists: Some(self.own_lists()),
+            chain: Some(Chain {
+                number: u64::MAX,
+                previous: [0; 32],
+            }),
             body: Body::Between(Box::new(copy)),
         };
         event.encode().ok().map(|_| event.body)

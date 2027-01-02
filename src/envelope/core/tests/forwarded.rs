@@ -12,6 +12,7 @@ fn event(body: Body) -> Event {
         id: ID,
         at: 5,
         lists: None,
+        chain: None,
         body,
     }
 }

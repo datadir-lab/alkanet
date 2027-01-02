@@ -29,8 +29,22 @@ pub struct Unsaved {
 }
 
 impl Unsaved {
+    /// How many sessions changed: each sealed or opened message changes one.
+    pub fn sessions(&self) -> usize {
+        self.parts
+            .iter()
+            .filter(|part| matches!(part, Part::Session(_)))
+            .count()
+    }
+
     pub fn mark(&mut self, part: Part) {
         self.parts.insert(part);
+        // Every contact and every device has its chains (ADR-0072), saved from the moment it exists.
+        match part {
+            Part::Contact(chat) => self.parts.insert(Part::Chains(Some(chat))),
+            Part::Keys => self.parts.insert(Part::Chains(None)),
+            _ => false,
+        };
     }
 
     /// Marks a new piece, and keeps its bytes until it is saved.
@@ -166,7 +180,14 @@ impl<S: Sessions> Client<S> {
     }
 
     fn parts(&self) -> Vec<Part> {
-        let mut parts = [Part::Profile, Part::Keys, Part::Account, Part::Recovery].to_vec();
+        let mut parts = [
+            Part::Profile,
+            Part::Keys,
+            Part::Account,
+            Part::Recovery,
+            Part::Chains(None),
+        ]
+        .to_vec();
         let mailboxes = self.mailboxes.iter();
         parts.extend(mailboxes.map(Mailbox::part));
         let searches = self.searches.iter();
@@ -178,7 +199,11 @@ impl<S: Sessions> Client<S> {
             parts.extend(waiting.map(|(sealed, _)| Part::PeerOutgoing(me, *device, sealed.number)));
         }
         for (chat, contact) in &self.contacts {
-            parts.extend([Part::Contact(*chat), Part::Session(*chat)]);
+            parts.extend([
+                Part::Contact(*chat),
+                Part::Session(*chat),
+                Part::Chains(Some(*chat)),
+            ]);
             for (at, message) in (0..).zip(&contact.messages) {
                 parts.push(Part::Message(*chat, at));
                 let pieces = message.attachment.iter().flat_map(Attachment::numbers);
@@ -233,6 +258,8 @@ impl<S: Sessions> Client<S> {
             }
             Part::Recovery => Some(records::write().sized(&self.own.save().recovery)),
             Part::Contact(_) => contact.map(Contact::write),
+            Part::Chains(None) => Some(self.own_chains.write(records::write())),
+            Part::Chains(Some(_)) => contact.map(|contact| contact.chains.write(records::write())),
             Part::Session(chat) => match self.sessions.save_session(chat) {
                 Ok(session) => Some(records::write().sized(&session)),
                 Err(CryptoError::NoSession) => None,

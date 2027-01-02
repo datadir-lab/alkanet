@@ -50,7 +50,15 @@ impl<S: Sessions> Client<S> {
         let Some(introduction) = self.own.introduce(&me, &[], moment.random) else {
             return;
         };
-        let Ok(event) = own_list_event(introduction.encode(), moment) else {
+        let event = Event {
+            id: EventId(moment.bytes()),
+            at: moment.now,
+            lists: Some(self.own_lists()),
+            chain: None,
+            body: Body::Account(introduction.encode()),
+        };
+        // Numbered once in our own chain, and the same for every own device, like a copy of a message.
+        let Ok(event) = self.numbered(None, event) else {
             return;
         };
         for device in before {
@@ -151,6 +159,19 @@ impl<S: Sessions> Client<S> {
         }
     }
 
+    /// Whether a device of the contact of `chat` may write to us. Once we know their account, the device that
+    /// names the chat counts only while it is listed, like the others.
+    pub(crate) fn is_listed_in_chat(&self, chat: Identity, owner: Identity, now: u64) -> bool {
+        match self.contacts.get(&chat).map(|contact| &contact.who) {
+            Some(Who::Known(account)) if owner == chat => {
+                let mut devices = account.proof().list.devices.iter();
+                devices.any(|device| device.identity == owner)
+            }
+            Some(Who::Known(account)) => account.devices(now).contains(&owner),
+            _ => owner == chat,
+        }
+    }
+
     /// A removed device cannot send.
     pub(crate) const fn check_listed(&self) -> Result<(), CommandError> {
         if self.removed {
@@ -159,15 +180,4 @@ impl<S: Sessions> Client<S> {
             Ok(())
         }
     }
-}
-
-/// Our list for our own devices. They take it only through `Own::learn`.
-fn own_list_event(shown: Vec<u8>, moment: &mut Moment<'_>) -> Result<Vec<u8>, CommandError> {
-    let event = Event {
-        id: EventId(moment.bytes()),
-        at: moment.now,
-        lists: None,
-        body: Body::Account(shown),
-    };
-    Ok(event.encode()?)
 }

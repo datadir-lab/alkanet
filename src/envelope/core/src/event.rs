@@ -6,6 +6,7 @@
 use crate::about::About;
 use crate::bytes::{FormatError, Reader, Writer, utf8};
 use crate::call;
+use crate::chain::Chain;
 use crate::devices::{self, Between};
 use crate::envelope::Address;
 use crate::forwarded;
@@ -73,6 +74,8 @@ pub struct Event {
     pub at: u64,
     /// `None` until both sides know each other's account, and in events from older versions.
     pub lists: Option<Lists>,
+    /// Where it stands in its author's chain to the reader's account (ADR-0072). Only with `lists`.
+    pub chain: Option<Chain>,
     pub body: Body,
 }
 
@@ -144,11 +147,13 @@ impl Event {
     /// Encodes and pads the event, ready to be encrypted.
     ///
     /// # Errors
-    /// If the text is too long, or the event is of a kind that only newer versions can write.
+    /// If the text is too long, the event is of a kind that only newer versions can write, or it has a chain
+    /// without lists.
     pub fn encode(&self) -> Result<Vec<u8>, FormatError> {
         let (kind, content) = content(&self.body)?;
-        let event = Writer::new().byte(lists::version(self.lists));
-        let event = lists::write(event.fixed(&self.id.0).number(self.at), self.lists);
+        let event = Writer::new().byte(lists::version(self.lists, self.chain)?);
+        let event = event.fixed(&self.id.0).number(self.at);
+        let event = lists::write(event, self.lists, self.chain);
         let event = event.byte(kind).sized(b"").sized(&content);
         padding::pad(&event.finish(), portrait::smallest_class(kind))
     }
@@ -158,7 +163,7 @@ impl Event {
     pub fn decode(padded: &[u8]) -> Result<Self, FormatError> {
         let event = padding::unpad(padded)?;
         let mut reader = Reader::new(event);
-        let (id, at, lists) = lists::read_start(&mut reader)?;
+        let (id, at, lists, chain) = lists::read_start(&mut reader)?;
         let kind = reader.byte()?;
         let fallback = reader.text()?;
         let content = reader.sized()?;
@@ -172,6 +177,7 @@ impl Event {
             id,
             at,
             lists,
+            chain,
             body,
         })
     }

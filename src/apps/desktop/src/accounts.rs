@@ -7,7 +7,9 @@ use crate::errors::explain;
 use crate::running::{Hosted, Running};
 use alkanet_crypto_core::Identity;
 use alkanet_messaging_core::{CommandError, Contact};
-use alkanet_messaging_ui::{Account, Chat, ChatId, Checked, Devices, Public, Visible};
+use alkanet_messaging_ui::{
+    Account, Block, Chat, ChatId, Checked, Copies, Devices, Public, Visible,
+};
 
 /// In milliseconds.
 pub const DAY: u64 = 24 * 3_600_000;
@@ -19,6 +21,14 @@ pub fn names(device: &Hosted) -> Vec<String> {
 }
 
 /// `elsewhere` has the names in the other account, which strangers could use to mislead us.
+/// Which devices seem to run twice. Our own have no names yet, so they get a short one from their identity.
+fn copies(contact: &Contact) -> Copies {
+    let short = |device: &Identity| format!("{:02x}{:02x}", device.0[1], device.0[2]);
+    let block = [Block::Conflict, Block::Copy][usize::from(contact.is_copied())];
+    let own = contact.own_copied().iter().map(short).collect();
+    Copies { block, own }
+}
+
 pub fn chats(device: &Hosted, account: Account, elsewhere: &[String]) -> Vec<Chat> {
     let id = |with| ChatId { account, with };
     device.act(|client, mut moment| {
@@ -55,6 +65,7 @@ pub fn chats(device: &Hosted, account: Account, elsewhere: &[String]) -> Vec<Cha
             suggestions: contact.suggestions.clone(),
             obstacle: client.obstacle(*with),
             lines: contact.lines.clone(),
+            copies: copies(contact),
             devices: if contact.list_is_old(moment.now) {
                 Devices::Old
             } else if contact.awaits_list() {

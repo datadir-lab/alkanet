@@ -10,7 +10,7 @@ use crate::meeting::Hello;
 use crate::names::tidy;
 use crate::noted::Notes;
 use crate::records::Part;
-use crate::who::{Standing, Who};
+use crate::who::Standing;
 use alkanet_crypto_core::{CryptoError, Identity, Moment, Sessions};
 use alkanet_envelope_core::{About, Address, Between, Body, Envelope, Event, EventId};
 use alloc::string::String;
@@ -41,13 +41,21 @@ impl<S: Sessions> Client<S> {
         if expected.is_none() && self.sessions.sender(&sealed) != Some(owner) {
             return self.unreadable(Some(chat));
         }
+        let account = (!self.own_listed().contains(&owner)).then_some(chat);
         match self.sessions.open(expected, &sealed, moment.again()) {
-            // It arrived before, and the relay did not hear that we have it.
-            Err(CryptoError::Repeated) => {}
-            Ok((sender, event)) if sender == owner => match Event::decode(&event) {
-                Ok(event) => self.opened(address, (owner, chat), event, &mut moment),
-                Err(_) => self.unreadable(Some(chat)),
-            },
+            // It arrived before, and the relay did not hear that we have it. Or a copy of the device wrote other
+            // bytes with the same message key (ADR-0072).
+            Err(CryptoError::Repeated) => self.repeated((owner, account), &sealed, moment.now),
+            Ok((sender, padded)) if sender == owner => {
+                self.envelope_opened((owner, account), &sealed);
+                match Event::decode(&padded) {
+                    Ok(event) => {
+                        self.chained((owner, account), &padded, &event, moment.now);
+                        self.opened(address, (owner, chat), event, &mut moment);
+                    }
+                    Err(_) => self.unreadable(Some(chat)),
+                }
+            }
             Ok(_) | Err(_) => self.unreadable(Some(chat)),
         }
     }
@@ -64,6 +72,9 @@ impl<S: Sessions> Client<S> {
         if self.own_listed().contains(&owner) {
             match event.body {
                 Body::Between(between) => {
+                    if let Between::OwnCopy { chat, .. } = &*between {
+                        self.own_copy_from(owner, Identity(*chat));
+                    }
                     self.own_event(owner, (event.id, event.at), *between, moment);
                 }
                 Body::Account(shown) => self.own_list_shown(&shown, moment.now),
@@ -75,17 +86,7 @@ impl<S: Sessions> Client<S> {
             // An own device that the main device removed.
             return;
         }
-        // Once we know their account, the device that names the chat counts only while it is listed.
-        let listed = match self.contacts.get(&chat).map(|contact| &contact.who) {
-            Some(Who::Known(account)) if owner == chat => account
-                .proof()
-                .list
-                .devices
-                .iter()
-                .any(|it| it.identity == owner),
-            Some(Who::Known(account)) => account.devices(moment.now).contains(&owner),
-            _ => owner == chat,
-        };
+        let listed = self.is_listed_in_chat(chat, owner, moment.now);
         if !listed {
             // A device that the contact's list does not name, or no longer names.
             return self.unreadable(Some(chat));
@@ -118,7 +119,12 @@ impl<S: Sessions> Client<S> {
         if let Ok(Ok(hello)) = hello
             && self.introduced(address, from, hello, moment)
         {
-            return;
+            // A new session is a new start, for example after they deleted the chat and came back. A relay may
+            // send this first message again, which must say nothing.
+            self.restart_chain(from);
+            let account =
+                (!self.own_listed().contains(&from)).then(|| self.chat_of(from).unwrap_or(from));
+            return self.envelope_opened((from, account), sealed);
         }
         // Whoever pretends to be a contact must not exchange the session with the real one.
         self.sessions.forget(from);

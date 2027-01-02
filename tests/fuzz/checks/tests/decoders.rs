@@ -88,6 +88,7 @@ fn with_lists(id: EventId, lists: Option<Lists>, body: Body) -> Vec<u8> {
         id,
         at: AT,
         lists,
+        chain: None,
         body,
     };
     event.encode().unwrap()

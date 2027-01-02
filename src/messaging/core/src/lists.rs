@@ -30,6 +30,8 @@ pub enum Change {
     Conflict,
     /// The person asked the contact in another way, and unblocked the chat.
     Unblocked,
+    /// One of the contact's devices seems to run twice. The chat is blocked (ADR-0072).
+    Copied,
 }
 
 impl Change {
@@ -56,6 +58,7 @@ impl Change {
             Self::Devices { added, removed } => (3, added, removed),
             Self::Conflict => (4, 0, 0),
             Self::Unblocked => (5, 0, 0),
+            Self::Copied => (6, 0, 0),
         };
         writer.byte(kind).byte(added).byte(removed)
     }
@@ -68,6 +71,7 @@ impl Change {
             (3, _, _) => Self::Devices { added, removed },
             (4, 0, 0) => Self::Conflict,
             (5, 0, 0) => Self::Unblocked,
+            (6, 0, 0) => Self::Copied,
             _ => return Err(FormatError::Invalid),
         })
     }
@@ -230,24 +234,28 @@ impl<S: Sessions> Client<S> {
     }
 
     /// The person asked the contact in another way, for example by phone, and trusts the list that we knew before
-    /// the conflict. Another conflict blocks the chat again.
+    /// the conflict, or that none of their devices runs twice. Another conflict or copy blocks the chat again.
     ///
     /// # Errors
-    /// If there is no such contact, or its account is not blocked by a conflict.
+    /// If there is no such contact, or it is not blocked by a conflict or a copy.
     pub fn unblock(&mut self, with: Identity, now: u64) -> Result<(), CommandError> {
         let contact = self
             .contacts
             .get_mut(&with)
             .ok_or(CommandError::UnknownContact)?;
-        let Who::Known(account) = &mut contact.who else {
-            return Err(CommandError::NotPossible);
-        };
-        if !account.is_blocked() {
+        let conflict = matches!(&contact.who, Who::Known(account) if account.is_blocked());
+        if !conflict && !contact.chains.blocked {
             return Err(CommandError::NotPossible);
         }
-        account.unblock();
+        if let Who::Known(account) = &mut contact.who
+            && conflict
+        {
+            account.unblock();
+        }
+        contact.chains.blocked = false;
         contact.add_line(now, Change::Unblocked);
         self.unsaved.mark(Part::Contact(with));
+        self.unsaved.mark(Part::Chains(Some(with)));
         Ok(())
     }
 }

@@ -162,7 +162,9 @@ impl Person {
     /// # Panics
     /// If the saved data has another form than expected.
     pub fn update_from_before_accounts(&mut self) {
-        self.saved.retain(|place, _| !matches!(place.key[0], 8 | 9));
+        // Accounts (8, 9) and numbered events (16, ADR-0072) came later.
+        self.saved
+            .retain(|place, _| !matches!(place.key[0], 8 | 9 | 16));
         for (place, value) in &mut self.saved {
             let length = old_length(place.key[0], value).expect("we wrote it");
             value.truncate(length);
@@ -205,7 +207,9 @@ impl Person {
         self.client.next_due(&self.routes)
     }
 
+    /// Saves first, as the driver does: whatever is sent must survive a crash (ADR-0072).
     pub fn due(&mut self, now: u64) -> Vec<Request> {
+        self.save();
         let random = &mut self.random;
         self.client.due(Moment { now, random }, &self.routes)
     }

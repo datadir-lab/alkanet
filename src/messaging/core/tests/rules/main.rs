@@ -55,13 +55,13 @@ impl Ben {
             now: NOW,
             random: &mut random,
         };
-        let mut ana = Client::new(Plain(ANA), profile("Ana"), Fast, moment.again());
+        let mut ana = Client::new(Plain::new(ANA), profile("Ana"), Fast, moment.again());
         let invite = ana.invite("Ben", moment.again()).expect("keys are made");
         let names = Names {
             theirs: "Ana",
             ours: "Ben",
         };
-        let mut client = Client::new(Plain(BEN), profile("Ben"), Fast, moment.again());
+        let mut client = Client::new(Plain::new(BEN), profile("Ben"), Fast, moment.again());
         let accepted = client.accept(&invite, names, moment.again());
         assert_eq!(accepted, Ok(ANA));
         let again = client.accept(&invite, names, moment.again());
@@ -162,6 +162,7 @@ fn from(sender: Identity, body: Body) -> Vec<u8> {
         id,
         at: 5,
         lists: None,
+        chain: None,
         body,
     }
     .encode()
