@@ -50,8 +50,7 @@ impl<S: Sessions> Client<S> {
     fn first_keys(&self) -> Option<u64> {
         let listings = self.mailboxes.iter().filter_map(|one| one.listing.as_ref());
         let moments = listings.map(|listing| {
-            let card = listing.card.is_none() && !listing.shown && !listing.is_given_up();
-            let card = card.then_some(0);
+            let card = listing.needs_card(self.own.known()).then_some(0);
             [listing.renewed_at(), listing.old_at(), card]
         });
         moments.flatten().flatten().min()

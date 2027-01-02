@@ -33,6 +33,8 @@ pub struct OpenAddress {
     pub shown: bool,
     /// Whether the relay is too old for public addresses.
     pub refused: bool,
+    /// Whether our account changed so often that its card no longer fits on a relay.
+    pub too_large: bool,
 }
 
 impl<S: Sessions> Client<S> {
@@ -96,6 +98,7 @@ impl<S: Sessions> Client<S> {
                 public: self.public(mailbox.address),
                 shown: listing.shown,
                 refused: listing.refused,
+                too_large: listing.too_large.is_some(),
             })
         })
     }
@@ -148,21 +151,21 @@ impl<S: Sessions> Client<S> {
                 self.unsaved.mark(Part::Keys);
                 self.unsaved.mark(Part::Public(mailbox.address));
             }
+            let own = self.own.known();
             if let Some(latest) = listing.published.last()
-                && listing.card.is_none()
-                && !listing.shown
+                && listing.needs_card(own)
             {
                 let shown = Shown {
                     address: mailbox.address,
                     at: now,
                     keys: latest.keys.clone(),
                 };
-                let card = self
-                    .own
-                    .card(shown, moment.random)
-                    .map(|card| card.encode());
-                // Kept down rather than sent broken. Opening the address again says why.
-                listing.card = card.filter(|card| card.len() <= MAX_CARD);
+                let card = self.own.card(shown, moment.random);
+                let card = card.map(|card| card.encode());
+                let fits = |card: &Vec<u8>| card.len() <= MAX_CARD;
+                // Kept down rather than sent broken, and not signed again until the account changes.
+                listing.too_large = card.as_ref().is_some_and(|card| !fits(card)).then_some(own);
+                listing.card = card.filter(fits);
             }
         }
         self.delete_old_keys(now, None);
