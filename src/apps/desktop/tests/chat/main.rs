@@ -20,6 +20,7 @@ mod passphrase;
 #[path = "../shared/photo.rs"]
 mod photo;
 mod pictures;
+mod practising;
 mod public;
 mod relay;
 mod sharing;

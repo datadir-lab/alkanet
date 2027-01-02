@@ -22,6 +22,8 @@ pub enum Input {
     First,
     Second,
     Code,
+    /// The code of the pretend person in a practice. It never reaches a real check.
+    PracticeCode,
     PublicName,
     Search,
     Spot,
@@ -41,7 +43,7 @@ pub struct Words {
 }
 
 impl Input {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::Name,
         Self::Relay,
         Self::Passphrase,
@@ -54,6 +56,7 @@ impl Input {
         Self::First,
         Self::Second,
         Self::Code,
+        Self::PracticeCode,
         Self::PublicName,
         Self::Search,
         Self::Spot,
@@ -77,6 +80,7 @@ impl Input {
             Self::First => "first-name",
             Self::Second => "second-name",
             Self::Code => "their-code",
+            Self::PracticeCode => "practice-code",
             Self::PublicName => "public-name",
             Self::Search => "search",
             Self::Spot => "spot",
@@ -102,6 +106,7 @@ impl Input {
             Self::Spot => tr!("spot.hint"),
             Self::Position => tr!("position.hint"),
             Self::Update => tr!("update-text.hint"),
+            Self::PracticeCode => tr!("practice.code.hint"),
             Self::Passphrase | Self::Repeated | Self::Current | Self::Code | Self::Search => "",
         };
         let hint = if self == Self::Passphrase && screen.asks_new() {
@@ -144,6 +149,7 @@ impl Input {
             Self::Own => tr!("own.label"),
             Self::First | Self::Second => return introducing::label(screen, self == Self::First),
             Self::Code => tr!("code.label"),
+            Self::PracticeCode => return tr!("practice.code.label", name = tr!("practice.name")),
             Self::PublicName => tr!("public.name"),
             Self::Search => tr!("find.label"),
             Self::Spot => tr!("spot.label"),
@@ -170,6 +176,7 @@ impl Screen {
             Input::Update => &mut self.sharing.posting.text,
             Input::First => &mut self.first_name,
             Input::Second => &mut self.second_name,
+            Input::PracticeCode => &mut self.practice_code,
             // Secrets have their own kind of field, and never get here.
             Input::Code | Input::Passphrase | Input::Repeated | Input::Current => &mut self.code,
         }
@@ -190,6 +197,7 @@ impl Screen {
             Input::Update => &self.sharing.posting.text,
             Input::First => &self.first_name,
             Input::Second => &self.second_name,
+            Input::PracticeCode => &self.practice_code,
             Input::Code | Input::Passphrase | Input::Repeated | Input::Current => &self.code,
         }
     }

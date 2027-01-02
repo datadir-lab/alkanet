@@ -5,7 +5,7 @@
 
 use crate::parts::{accent, heading, note};
 use crate::screen::{Panel, Screen};
-use crate::signs::{INVITE, NEXT, PASTE, sign};
+use crate::signs::{INVITE, NEXT, PASTE, SENT, sign};
 use crate::{invites, searching, tr};
 use rune::tok::{Theme, radius, type_};
 use rune::{Color, El, Icon, col, row, text};
@@ -28,10 +28,17 @@ pub fn view(area: El, screen: &Screen, theme: &Theme) -> El {
         [tr!("new.use"), tr!("new.use.text")],
         theme,
     );
+    let practise = choice(
+        "practise",
+        &SENT,
+        [tr!("new.practise"), tr!("new.practise.text")],
+        theme,
+    );
     let area = area
         .child(heading(title, theme))
         .child(invite.on_press(|screen: &mut Screen| screen.show(Panel::Invite)))
-        .child(accept.on_press(Screen::open_use_invite));
+        .child(accept.on_press(Screen::open_use_invite))
+        .child(practise.on_press(|screen: &mut Screen| screen.practise(false)));
     let area = if screen.wanted.is_empty() {
         area
     } else {

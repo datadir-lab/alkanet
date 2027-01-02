@@ -21,7 +21,7 @@ use crate::sharing::Sharing;
 use crate::sound::{Draft, Playing};
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::{Habits, Message};
-use rune::{Pixels, SecretInput, TextEdit};
+use rune::{SecretInput, TextEdit};
 
 /// Which window has the focus.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,9 +58,8 @@ pub struct Screen {
     pub invites: Vec<Unused>,
     /// The code that the open contact told us.
     pub code: TextEdit,
-    pub own_code: String,
-    /// The picture of `own_code` that the other person scans.
-    pub own_scan: Pixels,
+    pub practice_code: TextEdit,
+    pub own_code: crate::scan_code::OwnCode,
     /// The stranger whose own name is shown.
     pub revealed: Option<ChatId>,
     pub panel: Panel,
@@ -126,8 +125,8 @@ impl Screen {
             invite: TextEdit::default(),
             invites: Vec::new(),
             code: TextEdit::default(),
-            own_code: String::new(),
-            own_scan: Pixels::new(),
+            practice_code: TextEdit::default(),
+            own_code: crate::scan_code::OwnCode::default(),
             revealed: None,
             panel: Panel::Chat,
             problem: None,

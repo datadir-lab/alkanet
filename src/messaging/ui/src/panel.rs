@@ -28,6 +28,7 @@ pub enum Panel {
     Check(Way),
     /// The codes were different.
     Different(Way),
+    Practice(crate::practising::Practice),
     /// Our own name, and who knows it.
     Me,
     /// The question to whom we introduce the open contact.
