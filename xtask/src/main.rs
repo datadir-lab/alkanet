@@ -19,7 +19,7 @@ Usage: cargo xtask <command>
   gate commit         format and staged secret scan (pre-commit hook)
   gate checks         format, lint, build and tests
   gate policy         dependencies, SBOM, vulnerabilities, workflows and secrets
-  gate push           everything in `checks` and `policy` (pre-push hook)
+  gate push           the fast part of `checks` and `policy` (pre-push hook)
   gate all            the same, and also the tests of parts that did not change
   hooks [--force]     write the Git hooks into this clone, and only there
   fuzz <target> [--seconds N]

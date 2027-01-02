@@ -4,12 +4,16 @@
 //! The single entry point for checks, used by both the Git hooks and CI.
 
 mod affected;
+mod passed;
 mod programs;
 mod running;
 mod steps;
+mod workers;
 
 use affected::Affected;
+use passed::Record;
 use std::io::ErrorKind;
+use std::path::Path;
 use std::process::{Command, Output};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -21,6 +25,15 @@ enum Outcome {
     Passed(String),
     Skipped(String),
     Failed(String),
+}
+
+/// What every step of one gate needs to know.
+struct Run<'a> {
+    affected: &'a Affected,
+    in_ci: bool,
+    /// The push hook: Lint for the crates a change can affect, Test only for those that always run (ADR-0074).
+    quick: bool,
+    record: Option<Record>,
 }
 
 /// Longer than this, and people stop waiting for the result. See ADR-0033.
@@ -37,12 +50,18 @@ pub fn run(gate: &str) -> Result<(), String> {
     std::fs::create_dir_all("target/sbom").map_err(|error| format!("target/sbom: {error}"))?;
     let start = Instant::now();
     let affected = Affected::find(gate, in_ci);
-    let affected = &affected;
     eprintln!("{affected}");
+    let context = Run {
+        affected: &affected,
+        in_ci,
+        quick: gate == "push",
+        record: Record::open(Path::new("."), gate, in_ci),
+    };
+    let context = &context;
     let outcomes: Vec<(Step, Outcome, Duration)> = thread::scope(|scope| {
         let running: Vec<_> = steps
             .iter()
-            .map(|step| (*step, scope.spawn(move || timed(*step, affected, in_ci))))
+            .map(|step| (*step, scope.spawn(move || timed(*step, context))))
             .collect();
         running
             .into_iter()
@@ -58,18 +77,46 @@ pub fn run(gate: &str) -> Result<(), String> {
     result
 }
 
-fn timed(step: Step, affected: &Affected, in_ci: bool) -> (Outcome, Duration) {
+fn timed(step: Step, context: &Run) -> (Outcome, Duration) {
     let start = Instant::now();
-    let outcome = match step {
-        Step::Test => programs::run(affected, in_ci),
+    let outcome = checked(step, context.record.as_ref(), || run_one(step, context));
+    let took = start.elapsed();
+    let in_ci = context.in_ci;
+    progress(in_ci, &format!("{step:?} ended after {} s", took.as_secs()));
+    (outcome, took)
+}
+
+/// Skips a step that passed before on the same commit and files, and writes down a pass at once. See ADR-0074.
+fn checked(step: Step, record: Option<&Record>, run: impl FnOnce() -> Outcome) -> Outcome {
+    if record.is_some_and(|record| record.passed(step)) {
+        return Outcome::Skipped("passed on the same files before".to_owned());
+    }
+    let outcome = run();
+    if let (Outcome::Passed(_), Some(record)) = (&outcome, record) {
+        record.keep(step);
+    }
+    outcome
+}
+
+fn run_one(step: Step, context: &Run) -> Outcome {
+    let (affected, in_ci) = (context.affected, context.in_ci);
+    match step {
+        Step::Test => programs::run(affected, in_ci, context.quick),
         Step::Lint | Step::Build if affected.no_code() => {
             Outcome::Skipped("no code changed".to_owned())
         }
+        Step::Lint if context.quick => match affected.packages() {
+            Some(packages) => {
+                let command = Step::lint_only(&packages);
+                run_command(
+                    &command.iter().map(String::as_str).collect::<Vec<_>>(),
+                    in_ci,
+                )
+            }
+            None => run_step(step, in_ci),
+        },
         _ => run_step(step, in_ci),
-    };
-    let took = start.elapsed();
-    progress(in_ci, &format!("{step:?} ended after {} s", took.as_secs()));
-    (outcome, took)
+    }
 }
 
 /// Says at once what happens. Otherwise nobody sees what was slow when GitHub stops the checks.
@@ -145,7 +192,12 @@ fn run_command(command: &[&str], in_ci: bool) -> Outcome {
     let [program, args @ ..] = command else {
         return Outcome::Failed("empty command".to_owned());
     };
-    match Command::new(program).args(args).output() {
+    let mut command_line = Command::new(program);
+    command_line.args(args);
+    if *program == "cargo" {
+        workers::limit_cargo(&mut command_line, in_ci);
+    }
+    match command_line.output() {
         Ok(output) if output.status.success() => Outcome::Passed(text(&output)),
         Ok(output) => Outcome::Failed(format!("> {}\n{}", command.join(" "), text(&output))),
         Err(error) if error.kind() == ErrorKind::NotFound => missing(program, in_ci),
@@ -161,13 +213,30 @@ fn text(output: &Output) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{BUDGET, Outcome, Step, report, run_command, steps, summary};
+    use super::passed::tests::scratch_repository;
+    use super::{BUDGET, Outcome, Record, Step, checked, report, run_command, summary};
     use std::time::Duration;
 
     #[test]
-    fn push_covers_exactly_what_ci_runs() {
-        let ci = ["checks", "policy"].map(|gate| steps::for_gate(gate).unwrap());
-        assert_eq!(steps::for_gate("push").unwrap(), ci.concat());
+    fn only_a_pass_is_remembered_and_then_skipped() {
+        let folder = scratch_repository("checked");
+        let record = Record::open(&folder, "push", false);
+        let failed = || Outcome::Failed(String::new());
+        assert_eq!(checked(Step::Lint, record.as_ref(), failed), failed());
+        let skipped = || Outcome::Skipped("missing".to_owned());
+        assert_eq!(checked(Step::Lint, record.as_ref(), skipped), skipped());
+        let ran = checked(Step::Lint, record.as_ref(), || {
+            Outcome::Passed(String::new())
+        });
+        assert_eq!(
+            ran,
+            Outcome::Passed(String::new()),
+            "failed and skipped were not kept"
+        );
+        let again = checked(Step::Lint, record.as_ref(), || panic!("it ran again"));
+        let expected = Outcome::Skipped("passed on the same files before".to_owned());
+        assert_eq!(again, expected);
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]
