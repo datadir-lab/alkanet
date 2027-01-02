@@ -8,7 +8,7 @@
 use crate::own_copies::{RELAYS, shown, travel};
 use crate::people::*;
 use crate::syncing::World;
-use alkanet_envelope_core::{Envelope, EventId, Life, Media};
+use alkanet_envelope_core::{About, Between, Body, Envelope, EventId, Life, Media};
 
 fn react(someone: &mut Someone, of: EventId, sign: &str) {
     let with = if someone.client.me() == BEN { ANA } else { BEN };
@@ -216,4 +216,36 @@ fn the_timer_of_one_device_holds_on_the_other_and_the_later_one_wins() {
             "new messages use it"
         );
     }
+}
+
+#[test]
+fn a_copy_that_takes_back_or_changes_a_message_of_ben_is_ignored() {
+    let mut world = World::new();
+    let theirs = world.ben.write(ANA, "tea?").expect("Ana is known");
+    travel(&mut world, RELAYS[0]);
+    let is_copy = |envelope: &&Envelope| matches!(body(envelope), Body::Between(between) if matches!(*between, Between::OwnCopy { .. }));
+    for what in [
+        About::TakenBack,
+        About::Change("coffee?".to_owned()),
+        About::Reaction("👀".to_owned()),
+    ] {
+        // Each forged copy needs an event ID of its own.
+        world.ana.write(BEN, "anything").expect("Ben is known");
+        let sent = world.ana.exchange(Vec::new());
+        let copy = sent.iter().find(is_copy).expect("the laptop gets a copy");
+        let about = Body::About { of: theirs, what };
+        let between = Between::OwnCopy {
+            chat: BEN.0,
+            body: Box::new(about),
+        };
+        let forged = forge(copy, ANA, copy, Body::Between(Box::new(between)));
+        world.laptop.exchange(vec![forged]);
+    }
+    let left = shown(&world.laptop, theirs);
+    assert!(
+        !left.notes.is_gone,
+        "only our own messages can be taken back"
+    );
+    assert_eq!(left.text, "tea?");
+    assert_eq!(left.notes.ours, "👀", "the forged copies did arrive");
 }

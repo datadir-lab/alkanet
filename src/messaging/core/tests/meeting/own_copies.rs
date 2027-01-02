@@ -213,7 +213,7 @@ fn a_view_once_picture_leaves_no_bytes_on_the_other_device() {
             copy.attachment, mine.attachment,
             "a placeholder without bytes"
         );
-        assert!(!is_saved(&mut world.laptop, &bytes), "T24: no bytes saved");
+        assert!(!is_saved(&mut world.laptop, &bytes), "T184: no bytes saved");
         world.laptop.restart(|_| ());
         assert!(!is_saved(&mut world.laptop, &bytes));
         assert_eq!(world.laptop.bytes(BEN, id), None);
@@ -252,7 +252,7 @@ fn a_disappearing_message_ends_on_the_other_device_when_it_ends_here() {
         let left = world.laptop.client.contacts()[&BEN].visible(world.laptop.now);
         assert!(
             left.map(|message| message.id).all(|shown| shown != id),
-            "T181: it ended"
+            "T184: it ended"
         );
     }
 }
@@ -267,7 +267,7 @@ fn a_disappearing_message_that_ended_while_the_device_was_away_is_never_shown() 
     let messages = world.laptop.client.contacts()[&BEN].messages.iter();
     assert!(
         messages.map(|message| message.id).all(|one| one != id),
-        "T181: never shown"
+        "T184: never shown"
     );
 }
 
