@@ -1,0 +1,18 @@
+[package]
+name = "alkanet-crypto-calls"
+description = "The keys of one call, and the sealing of its frames."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+aes-gcm-siv.workspace = true
+alkanet-crypto-core.workspace = true
+hkdf.workspace = true
+sha2.workspace = true
+zeroize.workspace = true
+
+[lints]
+workspace = true

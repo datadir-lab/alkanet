@@ -94,6 +94,25 @@ impl Someone {
         sent
     }
 
+    /// The same, with `step` milliseconds between looks, until everything arrived or `rounds` are over.
+    pub fn exchange_every(
+        &mut self,
+        mut incoming: Vec<Envelope>,
+        step: u64,
+        rounds: usize,
+    ) -> Vec<Envelope> {
+        let mut sent = Vec::new();
+        for _ in 0..rounds {
+            self.now += step;
+            let waiting = !incoming.is_empty();
+            sent.extend(self.ask_relays(&mut incoming));
+            if !waiting && incoming.is_empty() {
+                break;
+            }
+        }
+        sent
+    }
+
     /// The same, but no time passes.
     pub fn exchange_at_once(&mut self, mut incoming: Vec<Envelope>) -> Vec<Envelope> {
         let mut sent = Vec::new();

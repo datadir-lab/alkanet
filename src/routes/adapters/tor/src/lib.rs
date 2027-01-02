@@ -25,6 +25,11 @@ pub const USUAL_PORT: u16 = 9050;
 /// Finding an onion service can take this long.
 pub const PATIENCE: Duration = Duration::from_secs(60);
 
+/// The other side of a call can take 5 minutes to come, see ADR-0069.
+const CALL_PATIENCE: Duration = Duration::from_secs(315);
+/// The relay's answer to a request to join a call is short.
+const MAX_CALL_ANSWER: usize = 1_024;
+
 /// The version of the login, and a name with its length.
 const USER: &[u8] = b"\x01\x07alkanet";
 const VERSION: u8 = 5;
@@ -101,6 +106,25 @@ impl Tor {
         Ok(connection)
     }
 
+    /// Joins a call at a relay's onion service, on a lane of its own (ADR-0069). `request` is the sealed request
+    /// to join; the relay's sealed answer comes back with the connection, which then carries the frames.
+    ///
+    /// # Errors
+    /// For the reasons of [`Tor::connect`], or if the relay does not answer. There is no other route.
+    pub fn join_call(
+        &self,
+        service: &str,
+        lane: &[u8],
+        request: &[u8],
+    ) -> io::Result<(TcpStream, Vec<u8>)> {
+        let mut connection = self.connect(service, lane)?;
+        connection.set_read_timeout(Some(CALL_PATIENCE))?;
+        write_message(&mut connection, request)?;
+        let answer = read_message(&mut connection)?;
+        connection.set_read_timeout(Some(PATIENCE))?;
+        Ok((connection, answer))
+    }
+
     /// Opens a connection to Tor. The name and password are not secret: Tor keeps connections with different
     /// ones apart.
     fn greet(&self, lane: &[u8]) -> io::Result<TcpStream> {
@@ -169,4 +193,22 @@ fn read_answer(connection: &mut impl Read) -> io::Result<()> {
     };
     let mut address_and_port = vec![0; length + 2];
     connection.read_exact(&mut address_and_port)
+}
+
+/// A message with its 4-byte length in front, as relays read it.
+fn write_message(connection: &mut impl Write, message: &[u8]) -> io::Result<()> {
+    let length = u32::try_from(message.len()).map_err(|_| ErrorKind::InvalidInput)?;
+    connection.write_all(&[&length.to_be_bytes(), message].concat())
+}
+
+fn read_message(connection: &mut impl Read) -> io::Result<Vec<u8>> {
+    let mut length = [0; 4];
+    connection.read_exact(&mut length)?;
+    let length = usize::try_from(u32::from_be_bytes(length)).map_err(|_| ErrorKind::InvalidData)?;
+    if length > MAX_CALL_ANSWER {
+        return Err(ErrorKind::InvalidData.into());
+    }
+    let mut message = vec![0; length];
+    connection.read_exact(&mut message)?;
+    Ok(message)
 }

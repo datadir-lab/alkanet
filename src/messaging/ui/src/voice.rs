@@ -3,6 +3,7 @@
 
 //! Voice messages: recording one, listening to it before it is sent, and playing what arrived. See ADR-0042.
 
+use crate::chats::Chat;
 use crate::fields::wrong;
 use crate::opening::{self, Once};
 use crate::parts::{accent, note, round_button};
@@ -11,7 +12,7 @@ use crate::signs::{MICROPHONE, PAUSE, PLAY, SEND, STOP, TRASH, sign};
 use crate::sound::{Draft, Playing, Sound, Speed};
 use crate::tr;
 use alkanet_envelope_core::EventId;
-use alkanet_messaging_core::{Attachment, Message, State};
+use alkanet_messaging_core::{Attachment, Message, Phase, State};
 use rune::tok::{Theme, type_};
 use rune::{Color, El, col, row, text};
 
@@ -55,6 +56,18 @@ impl Screen {
         let is_elsewhere = |draft: &Draft| draft.is_recording && Some(draft.to) != self.open;
         if self.recording.as_ref().is_some_and(is_elsewhere) {
             self.act(|backend| backend.stop_recording());
+        }
+        // The same for a call: leaving its chat ends it.
+        let talking =
+            |chat: &&Chat| chat.call == Some(Phase::Running) && Some(chat.with) != self.open;
+        let elsewhere: Vec<_> = self
+            .chats
+            .iter()
+            .filter(talking)
+            .map(|chat| chat.with)
+            .collect();
+        for with in elsewhere {
+            self.act(|backend| backend.hang_up(with));
         }
     }
 }

@@ -8,8 +8,11 @@
 
 extern crate alloc;
 
+mod block;
 #[cfg(test)]
 mod tests;
+
+pub use block::{BLOCK, BLOCK_SAMPLES, BlockDecoder, BlockEncoder};
 
 use alloc::vec::Vec;
 
@@ -34,6 +37,9 @@ struct Line {
     expected: i32,
     step: usize,
 }
+
+/// The step table has this many places.
+const STEP_COUNT: usize = STEPS.len();
 
 impl Line {
     /// The next sample. Every code from 0 to 15 is allowed.
