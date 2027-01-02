@@ -260,10 +260,10 @@ impl Sessions for Plain {
         let opened = self.opened.get(&with).into_iter().flatten();
         Ok(Secret::new(
             [sent]
-            .into_iter()
-            .chain(opened.copied())
-            .flat_map(u64::to_be_bytes)
-            .collect(),
+                .into_iter()
+                .chain(opened.copied())
+                .flat_map(u64::to_be_bytes)
+                .collect(),
         ))
     }
 

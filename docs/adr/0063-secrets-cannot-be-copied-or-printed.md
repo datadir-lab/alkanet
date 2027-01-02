@@ -21,7 +21,7 @@ bug can show, and a comparison with `==` takes longer the more bytes match. A lo
 - The secret types of the adapters, `SigningKey`, `RelayIdentity`, `PassphraseVault` and `SignalSessions`, have no
   `Clone` and no `Debug`. `RelayIdentity::save` returns bytes that are erased when dropped, and the relay prints the
   key from them without copying it out first.
-- A public type in `src/crypto` whose name contains `Key`, `Secret` or `Signing` derives none of `Clone`, `Copy` and
+- A public type in `src/crypto` whose name has the word `Key`, `Secret` or `Signing` derives none of `Clone`, `Copy` and
   `Debug`. Only public keys may: `Identity`, `PublicKey` and `RelayKey`, each with its reason in
   `tests/architecture/src/secret.rs`.
 

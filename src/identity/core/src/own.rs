@@ -9,8 +9,7 @@ use crate::device::Device;
 use crate::meeting::Introduction;
 use crate::statement::{DeviceList, Issue, MAX_DEVICES, Named, Proof, Term};
 use alkanet_crypto_core::{
-    AccountKey, CryptoError, Identity, IdentitySigner, Moment, PublicKey, Random, Secret,
-    Verifier,
+    AccountKey, CryptoError, Identity, IdentitySigner, Moment, PublicKey, Random, Secret, Verifier,
 };
 use alkanet_envelope_core::Known;
 

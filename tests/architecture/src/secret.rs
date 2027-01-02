@@ -19,7 +19,8 @@ pub const PUBLIC_KEYS: [(&str, &str); 3] = [
     ),
 ];
 
-const SECRET_WORDS: [&str; 3] = ["Key", "Secret", "Signing"];
+/// Whole words of a type name, so that `AnswerKey` counts and `Keychain` does not.
+const SECRET_WORDS: [&str; 5] = ["Key", "Keys", "Secret", "Secrets", "Signing"];
 const FORBIDDEN: [&str; 3] = ["Clone", "Copy", "Debug"];
 
 /// Each public type in `source` whose name sounds secret and that derives `Clone`, `Copy` or `Debug`, with
@@ -54,7 +55,7 @@ fn public_type(line: &str) -> Option<&str> {
 }
 
 fn forbidden<'a>(name: &str, derives: &'a str) -> impl Iterator<Item = String> + 'a {
-    let sounds_secret = SECRET_WORDS.iter().any(|word| name.contains(word));
+    let sounds_secret = words(name).any(|word| SECRET_WORDS.contains(&word));
     let is_public = PUBLIC_KEYS.iter().any(|(public, _)| *public == name);
     let words = derives.split(|c: char| !c.is_alphanumeric());
     let listed = move |word: &&str| FORBIDDEN.contains(word);
@@ -62,6 +63,20 @@ fn forbidden<'a>(name: &str, derives: &'a str) -> impl Iterator<Item = String> +
         .filter(listed)
         .filter(move |_| sounds_secret && !is_public)
         .map(str::to_owned)
+}
+
+/// The words of a name in `UpperCamelCase`: `SigningKey` is `Signing` and `Key`.
+fn words(name: &str) -> impl Iterator<Item = &str> {
+    let starts = name.char_indices().filter(|(_, c)| c.is_ascii_uppercase());
+    let mut starts: Vec<usize> = starts.map(|(index, _)| index).collect();
+    if starts.first() != Some(&0) {
+        starts.insert(0, 0);
+    }
+    let ends = starts.clone().into_iter().skip(1).chain([name.len()]);
+    starts
+        .into_iter()
+        .zip(ends)
+        .map(|(start, end)| &name[start..end])
 }
 
 #[cfg(test)]
@@ -89,7 +104,9 @@ mod tests {
         let source = "#[derive(Clone, Copy, Debug)]\npub struct RelayKey(pub [u8; 32]);\n\
                       #[derive(Clone, Copy, Debug)]\npub struct Drawer([u8; 16]);\n\
                       #[derive(Clone)]\nstruct PrivateKey;\n\
-                      #[derive(Clone)]\nconst X: u8 = 1;\npub struct SigningKey;";
+                      #[derive(Clone)]\nconst X: u8 = 1;\npub struct SigningKey;\n\
+                      #[derive(Clone, Copy, Debug)]\npub enum KeychainError { Missing }\n\
+                      #[derive(Clone)]\npub struct Keychain;";
         assert_eq!(copyable_secrets(source), Vec::<(String, String)>::new());
     }
 }
