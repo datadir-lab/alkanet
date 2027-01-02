@@ -47,13 +47,17 @@ pub fn real_sizes() {
     REAL_SIZES.with(|real| real.set(true));
 }
 
-/// What an account key signs: the key and the statement, filled up to the length of a real signature if asked.
+/// What an account key signs: the key and the statement. With real sizes, the key and a hash of the statement,
+/// filled up to exactly the length of a real signature, so that a signature of a long list is not longer than
+/// a real one.
 fn signature(by: &[u8], statement: &[u8]) -> Vec<u8> {
-    let mut signature = [by, statement].concat();
-    if REAL_SIZES.with(std::cell::Cell::get) {
-        let length = signature.len().max(SIGNATURE);
-        signature.resize(length, 0);
+    if !REAL_SIZES.with(std::cell::Cell::get) {
+        return [by, statement].concat();
     }
+    let mut hasher = DefaultHasher::new();
+    statement.hash(&mut hasher);
+    let mut signature = [by, &hasher.finish().to_be_bytes()].concat();
+    signature.resize(SIGNATURE, 0);
     signature
 }
 

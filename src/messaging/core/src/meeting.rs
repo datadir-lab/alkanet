@@ -162,16 +162,19 @@ impl<S: Sessions> Client<S> {
         now: u64,
     ) -> Result<Learned, Refused> {
         let shown = Introduction::decode(shown).map_err(|_| Refused::Invalid)?;
+        // An account that we know is checked from its own id, so a partial proof can be learned (ADR-0075).
+        if let Some(Who::Known(account)) =
+            self.contacts.get_mut(&from).map(|contact| &mut contact.who)
+        {
+            return account
+                .learn(shown.proof, now, &self.sessions)
+                .map(Learned::News);
+        }
         let id = shown.proof.account().ok_or(Refused::Invalid)?;
         if self.is_known(id, from) {
             return Err(Refused::Invalid);
         }
         let contact = self.contacts.get_mut(&from).ok_or(Refused::Invalid)?;
-        if let Who::Known(account) = &mut contact.who {
-            return account
-                .learn(shown.proof, now, &self.sessions)
-                .map(Learned::News);
-        }
         let meeting = contact.who.meeting(self.own.id(), from);
         let meeting = meeting.ok_or(Refused::Invalid)?;
         let account = shown.check(&meeting, now, &self.sessions)?;
@@ -192,6 +195,21 @@ impl<S: Sessions> Client<S> {
         moment: &mut Moment<'_>,
     ) -> Result<(), CommandError> {
         let Some(introduction) = self.own.introduce(account, keys, moment.random) else {
+            return Err(CommandError::NotPossible);
+        };
+        let body = Body::Account(introduction.encode());
+        self.send_whole(with, &body, moment).map(drop)
+    }
+
+    /// Shows a contact who knows our terms up to term `known` only the terms after it, and our list. After 0, the
+    /// whole chain.
+    pub(crate) fn show_account_since(
+        &mut self,
+        with: Identity,
+        known: u64,
+        moment: &mut Moment<'_>,
+    ) -> Result<(), CommandError> {
+        let Some(introduction) = self.own.introduce_since(known, moment.random) else {
             return Err(CommandError::NotPossible);
         };
         let body = Body::Account(introduction.encode());

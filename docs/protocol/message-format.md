@@ -22,7 +22,11 @@ Seen only by members of a chat.
 
 Version 2 is written to contacts whose account the author knows. Version 1 is written before that, and both
 are read. A reader who sees that the author knows an older list of theirs sends its proof again (kind 5), at most
-once a day per contact. A newer number of the author's own list only makes the reader wait for that proof: a
+once a day per contact. That proof has only the terms after the term that the author named, and the list: a
+partial proof, whose first term number is above 1, or with no terms (ADR-0075). The reader puts the terms it knows
+in front and checks it from the account id; a partial proof that does not follow them is invalid. Versions before
+this one refuse a partial proof as invalid; a reader still behind a day later is sent the whole chain. Hellos,
+cards and introductions always carry the whole chain. A newer number of the author's own list only makes the reader wait for that proof: a
 number alone never changes what anyone knows. Versions before 2 reject version 2 events.
 
 Version 3 adds a chain (ADR-0072) and is written wherever version 2 was: to contacts whose account the author

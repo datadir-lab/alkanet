@@ -190,6 +190,14 @@ impl<K: AccountKey> Own<K> {
         ))
     }
 
+    /// Shows our account to a contact who knows our terms up to term `known`: only the terms after it, and our list.
+    /// See [`Proof::since`]. Only the main device can, so `None` on another device.
+    pub fn introduce_since(&self, known: u64, random: &mut dyn Random) -> Option<Introduction> {
+        let mut introduction = self.introduce(&PublicKey(Vec::new()), &[], random)?;
+        introduction.proof = self.proof.since(known);
+        Some(introduction)
+    }
+
     /// Signs what strangers see at our public address. Only the main device can, so `None` on another device.
     pub fn card(&self, shown: Shown, random: &mut dyn Random) -> Option<Card> {
         let main = self.main()?;

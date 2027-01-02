@@ -9,7 +9,9 @@ use crate::people::*;
 use crate::plain::{Key, Plain, real_sizes};
 use alkanet_crypto_core::{AccountKey, Identity, Signer};
 use alkanet_envelope_core::{AccountPart, Body, Envelope, EventId, Known, Reader, Writer};
-use alkanet_identity_core::{Device, DeviceList, Issue, Named, Proof, RENEW_AFTER, Term};
+use alkanet_identity_core::{
+    Device, DeviceList, Introduction, Issue, Named, Proof, RENEW_AFTER, Term,
+};
 use alkanet_messaging_core::{Client, CommandError, Place, Standing};
 
 const HOUR: u64 = 3_600_000;
@@ -229,4 +231,46 @@ fn a_card_too_large_for_a_relay_is_not_put_up() {
     let opened = large.act(Client::open_address);
     assert_eq!(opened, Err(CommandError::TooManyChanges));
     assert_eq!(large.client.public_address(), None);
+}
+
+/// The numbers of the terms in the account events that were sent.
+fn shown_terms(sent: &[Envelope]) -> Vec<Vec<u64>> {
+    let shown = sent.iter().filter_map(|one| match body(one) {
+        Body::Account(bytes) => Some(Introduction::decode(&bytes).expect("an introduction")),
+        _ => None,
+    });
+    let numbers = |shown: Introduction| shown.proof.terms.iter().map(|term| term.number).collect();
+    shown.map(numbers).collect()
+}
+
+// ADR-0075: a contact is shown only the terms it does not know.
+#[test]
+fn a_contact_is_shown_only_the_terms_it_misses_in_one_event() {
+    real_sizes();
+    let (mut ana, mut ben) = ana_and_ben();
+    grow(&mut ana, 2, 5);
+    ben.write(ANA, "hi").expect("Ana is known");
+    let sent = ana.exchange(ben.exchange(Vec::new()));
+    assert_eq!(parts_in(&sent), [], "one term and 5 devices fit one event");
+    assert_eq!(shown_terms(&sent), [vec![2]]);
+    ben.exchange(sent);
+    assert_eq!(known(&ben, ANA), Some(Known { term: 2, number: 1 }));
+    assert_eq!(ben.standing(ANA), Some(Standing::Confirmed));
+}
+
+// ADR-0075: an older version refuses a partial proof, and a lost one is not resent as such.
+#[test]
+fn a_contact_still_behind_a_day_later_gets_the_whole_chain() {
+    real_sizes();
+    let (mut ana, mut ben) = ana_and_ben();
+    grow(&mut ana, 3, 2);
+    ben.write(ANA, "hi").expect("Ana is known");
+    let lost = ana.exchange(ben.exchange(Vec::new()));
+    assert_eq!(shown_terms(&lost), [vec![2, 3]]);
+    ana.now += 25 * HOUR;
+    ben.write(ANA, "still there?").expect("Ana is known");
+    let sent = ana.exchange(ben.exchange(Vec::new()));
+    assert_eq!(shown_terms(&sent), [vec![1, 2, 3]]);
+    ben.exchange(sent);
+    assert_eq!(known(&ben, ANA), Some(Known { term: 3, number: 1 }));
 }
