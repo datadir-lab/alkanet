@@ -3,6 +3,7 @@
 
 //! Moving to another relay (ADR-0073): contacts learn it in the chat, and nothing is lost on the way.
 
+use crate::devices::{ALL, World, once};
 use crate::people::*;
 use crate::plain;
 use alkanet_envelope_core::{Address, Body, Envelope};
@@ -183,4 +184,26 @@ fn whoever_uses_an_invite_after_a_move_learns_the_new_relay() {
     assert!(told.iter().any(|(_, _, address)| *address == after.to));
     ana.exchange(vec![after]);
     assert_eq!(ana.texts(BEN), ["after the move"]);
+}
+
+#[test]
+fn every_device_of_a_contact_and_our_own_follow_a_move() {
+    let mut world = World::new();
+    let new = plain::relay("relay two");
+    move_to(&mut world.ana, &new).unwrap();
+    world.travel(8, once);
+    world.write_from_every_device();
+    world.travel(12, once);
+    let all = ALL.to_vec();
+    assert_eq!(world.chats(), [all.clone(), all.clone(), all.clone(), all]);
+    assert_eq!(
+        world.ana.client.moves(),
+        None,
+        "ADR-0073: every device moved"
+    );
+    let relays = world.ana.relays();
+    assert!(
+        relays.iter().all(|it| it == "relay two"),
+        "ADR-0073: {relays:?}"
+    );
 }

@@ -11,7 +11,7 @@ use crate::mailbox::Mailbox;
 use crate::moves::Step;
 use crate::records::Part;
 use alkanet_crypto_core::{Identity, Moment, Sessions};
-use alkanet_envelope_core::{Address, Between, Body};
+use alkanet_envelope_core::{Address, Between, Body, Event, EventId};
 use alkanet_relays_core::Secret;
 use alkanet_routes_core::{Mode, address, key};
 use alloc::collections::BTreeSet;
@@ -161,7 +161,8 @@ impl<S: Sessions> Client<S> {
                 reply_to: address,
                 account: Vec::new(),
             };
-            return self.send(device, hello, moment).map(drop);
+            // Only to that device: another device of the contact would take it for its own mailbox.
+            return self.send_to_device(device, hello, moment);
         }
         let invite = Between::Invite {
             to: device.0,
@@ -172,6 +173,25 @@ impl<S: Sessions> Client<S> {
             keys: Vec::new(),
         };
         self.send_between(device, invite, moment).map(drop)
+    }
+
+    /// Sends a body to one device of a chat, and to no other.
+    fn send_to_device(
+        &mut self,
+        device: Identity,
+        body: Body,
+        moment: &mut Moment<'_>,
+    ) -> Result<(), CommandError> {
+        let id = EventId(moment.bytes());
+        let event = Event {
+            id,
+            at: moment.now,
+            lists: self.lists_for(device),
+            chain: None,
+            body,
+        };
+        let encoded = self.numbered(Some(device), event)?;
+        self.seal_for(device, &encoded, [id, id], moment)
     }
 
     /// An envelope arrived in a mailbox. If it is a new one, its device writes there now, and the older ones

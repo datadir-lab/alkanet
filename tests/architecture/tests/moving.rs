@@ -42,6 +42,7 @@ fn a_move_is_covered_by_tests() {
         "a_restart_during_a_move_keeps_every_mailbox",
         "a_move_during_a_move_keeps_both_old_mailboxes_until_they_are_empty",
         "whoever_uses_an_invite_after_a_move_learns_the_new_relay",
+        "every_device_of_a_contact_and_our_own_follow_a_move",
     ];
     let missing = missing_tests(&sources, &required);
     assert!(missing.is_empty(), "ADR-0073: {missing:?} are missing");
