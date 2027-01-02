@@ -3,6 +3,7 @@
 
 //! What clients and relays say to each other, see `docs/protocol/relay.md`.
 
+use crate::meetings::Token;
 use alkanet_envelope_core::{Address, FormatError, MAX_ENVELOPE, Reader, Writer};
 use alloc::vec::Vec;
 use core::fmt;
@@ -50,15 +51,24 @@ pub enum Request {
     },
     /// Asks for the card at a mailbox. Anyone who knows the address can do that.
     Look { address: Address },
+    /// Joins a call. After [`Response::Met`], the connection carries only frames of a call.
+    Meet { token: Token },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Response {
     Done,
-    Envelope { number: u64, envelope: Vec<u8> },
+    Envelope {
+        number: u64,
+        envelope: Vec<u8>,
+    },
     Empty,
     Refused(Refusal),
-    Card { card: Vec<u8> },
+    Card {
+        card: Vec<u8>,
+    },
+    /// The other side of the call arrived. Frames follow in both directions.
+    Met,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -98,6 +108,7 @@ impl Request {
                 writer.sized(card)
             }
             Self::Look { address } => writer.byte(5).fixed(&address.0),
+            Self::Meet { token } => writer.byte(6).fixed(&token.0),
         }
         .finish()
     }
@@ -132,6 +143,9 @@ impl Request {
             5 => Self::Look {
                 address: Address(reader.fixed()?),
             },
+            6 => Self::Meet {
+                token: Token(reader.fixed()?),
+            },
             _ => return Err(FormatError::Invalid),
         };
         reader.end()?;
@@ -152,6 +166,7 @@ impl Response {
             Self::Refused(Refusal::Expired) => writer.byte(6),
             Self::Refused(Refusal::Malformed) => writer.byte(7),
             Self::Card { card } => writer.byte(8).sized(card),
+            Self::Met => writer.byte(9),
         }
         .finish()
     }
@@ -175,6 +190,7 @@ impl Response {
             8 => Self::Card {
                 card: reader.sized()?.to_vec(),
             },
+            9 => Self::Met,
             _ => return Err(FormatError::Invalid),
         };
         reader.end()?;
@@ -184,7 +200,7 @@ impl Response {
 
 #[cfg(test)]
 mod tests {
-    use super::{Refusal, Request, Response, Secret};
+    use super::{Refusal, Request, Response, Secret, Token};
     use alkanet_envelope_core::Address;
     use alloc::{format, vec};
 
@@ -212,6 +228,9 @@ mod tests {
                 card: vec![4; 5],
             },
             Request::Look { address },
+            Request::Meet {
+                token: Token([5; 32]),
+            },
         ] {
             let bytes = request.encode();
             assert_eq!(Request::decode(&bytes), Ok(request));
@@ -236,6 +255,7 @@ mod tests {
             Response::Refused(Refusal::Expired),
             Response::Refused(Refusal::Malformed),
             Response::Card { card: vec![5; 3] },
+            Response::Met,
         ] {
             assert_eq!(Response::decode(&response.encode()), Ok(response));
         }

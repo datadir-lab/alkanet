@@ -15,7 +15,7 @@ message would tell every recipient who else got it.
 1. Each chosen contact gets a copy of their own, in the existing one-to-one chat (ADR-0016). There is no group key and no
    list of recipients in any message.
 2. A recipient learns only that the event is an update, so others may get it too. They learn no names and no count.
-3. Event kind 23, "update": a kind (1 byte, only 1 text or 9 piece of a picture), then the content of that kind. Older
+3. Event kind 27, "update": a kind (1 byte, only 1 text or 9 piece of a picture), then the content of that kind. Older
    versions see an unknown kind with an empty fallback text, and show nothing (as for kind 16, ADR-0045).
 4. An update always stays one day. It is never inside kind 16, nor is anything else inside it, and a chat's timer does
    not change it.

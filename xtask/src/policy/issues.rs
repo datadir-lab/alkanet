@@ -111,7 +111,7 @@ fn edit<'a>(issue: &'a str, author: &'a str, open: bool) -> Vec<&'a str> {
     }
 }
 
-fn gh(args: &[&str]) -> Result<String, String> {
+pub(super) fn gh(args: &[&str]) -> Result<String, String> {
     let output = Command::new("gh")
         .args(args)
         .output()

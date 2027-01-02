@@ -92,8 +92,8 @@ fn contacts_from_before_people_had_to_agree_stay_contacts() {
             let added = match (place.key[0], place.chat) {
                 // An empty name, no keys, no check, no receipts that wait, no names with a time, no introductions,
                 // no answer that we wait for, how many messages we have seen, no labels, no wishes, no pictures,
-                // nothing about device lists and nothing about updates.
-                (3, Some(_)) => BEFORE_LISTS + LISTS + 1,
+                // nothing about device lists, no calls and nothing about updates.
+                (3, Some(_)) => BEFORE_LISTS + LISTS + 1 + 1,
                 // The end, the name, whether it is spoiled, and who introduced them.
                 (5, None) => 8 + 4 + "Eve".len() + 1 + 1,
                 _ => 0,
@@ -120,8 +120,8 @@ fn contacts_and_profiles_from_before_pictures_have_none() {
     ana.restart(|saved| {
         for (place, value) in saved {
             let added = match (place.key[0], place.chat) {
-                // The pictures, and nothing about device lists or updates, which came later.
-                (3, Some(_)) => PICTURES + LISTS + 1,
+                // The pictures, and nothing about device lists, calls or updates, which came later.
+                (3, Some(_)) => PICTURES + LISTS + 1 + 1,
                 (1, None) => 8 + 4,
                 _ => 0,
             };

@@ -102,6 +102,8 @@ pub struct Pretended {
     pub playing: Option<Playing>,
     pub stage: crate::pretended_updates::Stage,
     pub change: Option<Change>,
+    /// Calls with Ana, and her call.
+    pub calls: crate::pretended_calls::Calls,
     /// Whether screenshots may show the window.
     pub allows_capture: bool,
     pub system: alkanet_messaging_ui::SystemUnlock,
@@ -124,6 +126,8 @@ impl Backend for Pretended {
             minute: NOW,
             unreadable: 0,
             receipts: true,
+            calls: number == 1 && self.calls.allowed,
+            call: self.calls.call.filter(|_| number == 1),
             labels: crate::pretended_notes::labels(number),
             wishes: crate::pretended_notes::wishes(number),
             introduced_by: (number == 5).then(|| chat_id(1)),
@@ -276,7 +280,7 @@ impl Backend for Pretended {
     }
 
     fn is_tor_missing(&self) -> bool {
-        true
+        self.calls.call.is_none()
     }
 
     fn unblock(&mut self, _: ChatId) -> Result<(), String> {

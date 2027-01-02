@@ -10,9 +10,9 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: pull-request-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+# No concurrency group: every run finishes. Opening a pull request with an assignee and a milestone
+# sends several events in the same second, and a cancelled `pull request rules` check counts as
+# missing, so it blocks the merge although every other check is green. A run takes about a minute.
 
 env:
   GH_REPO: ${{ github.repository }}
@@ -30,6 +30,7 @@ jobs:
     permissions:
       contents: read
       issues: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -37,7 +38,10 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install
       - name: Check the pull request
+        # Title, description, milestone and assignees are read again from GitHub, because a run can
+        # start for an older event than the newest change.
         env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_MILESTONE: ${{ github.event.pull_request.milestone.title }}
           PR_AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}

@@ -8,7 +8,9 @@ use crate::chats::{Chat, Devices, ago};
 use crate::parts::{note, pill, problem, quiet_button, warning};
 use crate::screen::{Panel, Screen};
 use crate::signs::{NEXT, SEND, sign};
-use crate::{bubble, checking, fading, introducing, invites, notes, pictures, sharing, voice};
+use crate::{
+    bubble, calling, checking, fading, introducing, invites, notes, pictures, sharing, voice,
+};
 use crate::{tr, tr_count};
 use alkanet_messaging_core::{Change, Obstacle, Standing};
 use alkanet_routes_core::Mode;
@@ -22,6 +24,7 @@ pub fn view(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     let area = area
         .child(header(chat, screen.face_of(chat, 38.0), theme))
         .child(hairline(theme.card_border));
+    let area = calling::bar(area, chat, theme);
     let area = notices(area, screen, chat, theme);
     let area = area.child(
         messages(screen, chat, theme)

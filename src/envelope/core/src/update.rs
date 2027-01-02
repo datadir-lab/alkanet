@@ -9,7 +9,7 @@ use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-pub const UPDATE: u8 = 23;
+pub const UPDATE: u8 = 27;
 
 /// Nothing else can be inside, so an update cannot disappear later, open once or be forwarded.
 const fn can_be_update(kind: u8) -> bool {

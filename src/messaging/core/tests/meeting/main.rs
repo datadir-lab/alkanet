@@ -6,6 +6,7 @@
 mod attachments;
 mod blocked;
 mod board;
+mod calls;
 mod checking;
 mod devices;
 mod fading;

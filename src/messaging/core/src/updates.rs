@@ -72,12 +72,12 @@ impl<S: Sessions> Client<S> {
             contact
                 .ok_or(CommandError::UnknownContact)?
                 .check_agreed()?;
-            if self.chosen().len() >= MAX_CHOSEN && !self.contacts[&with].chosen {
+            if self.chosen().len() >= MAX_CHOSEN && !self.contacts[&with].updates.chosen {
                 return Err(CommandError::TooMany);
             }
         }
         let contact = self.contacts.get_mut(&with);
-        contact.ok_or(CommandError::UnknownContact)?.chosen = chosen;
+        contact.ok_or(CommandError::UnknownContact)?.updates.chosen = chosen;
         self.unsaved.mark(Part::Contact(with));
         Ok(())
     }
@@ -87,7 +87,9 @@ impl<S: Sessions> Client<S> {
     #[must_use]
     pub fn chosen(&self) -> Vec<Identity> {
         let can_get = |(with, contact): &(&Identity, &crate::contact::Contact)| {
-            contact.chosen && contact.check_agreed().is_ok() && self.check_open(**with).is_ok()
+            contact.updates.chosen
+                && contact.check_agreed().is_ok()
+                && self.check_open(**with).is_ok()
         };
         self.contacts
             .iter()
@@ -102,7 +104,7 @@ impl<S: Sessions> Client<S> {
     /// If there is no such contact.
     pub fn hide_updates(&mut self, with: Identity, hidden: bool) -> Result<(), CommandError> {
         let contact = self.contacts.get_mut(&with);
-        contact.ok_or(CommandError::UnknownContact)?.hides_updates = hidden;
+        contact.ok_or(CommandError::UnknownContact)?.updates.hidden = hidden;
         self.unsaved.mark(Part::Contact(with));
         Ok(())
     }

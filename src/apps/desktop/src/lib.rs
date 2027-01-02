@@ -4,6 +4,10 @@
 //! Connects the chat screens to a running client.
 
 mod accounts;
+mod call_media;
+#[cfg(any(test, feature = "tools"))]
+mod call_scenes;
+mod calling;
 mod capture;
 #[cfg(test)]
 mod capture_tests;
@@ -28,6 +32,8 @@ mod pretended;
 #[cfg(any(test, feature = "tools"))]
 mod pretended_album;
 #[cfg(any(test, feature = "tools"))]
+mod pretended_calls;
+#[cfg(any(test, feature = "tools"))]
 mod pretended_notes;
 #[cfg(any(test, feature = "tools"))]
 mod pretended_updates;
@@ -36,6 +42,8 @@ mod pretended_voice;
 mod route;
 mod running;
 mod saved;
+#[cfg(any(test, feature = "tools"))]
+mod scene_start;
 #[cfg(any(test, feature = "tools"))]
 mod scenes;
 #[cfg(any(test, feature = "tools"))]

@@ -5,6 +5,7 @@
 
 use crate::about::About;
 use crate::bytes::{FormatError, Reader, Writer, utf8};
+use crate::call;
 use crate::devices::{self, Between};
 use crate::envelope::Address;
 use crate::life::{self, Life};
@@ -123,6 +124,8 @@ pub enum Body {
     Once(Box<Self>),
     /// A text or piece that someone else wrote.
     Forwarded(Box<Self>),
+    /// An offer, answer or hang-up of a call. `src/calls` defines the bytes.
+    Call(Vec<u8>),
     /// The picture of the author, a JPEG, for this contact only. Empty if they should forget it (ADR-0062).
     Portrait(Vec<u8>),
     /// A text or a piece of a picture for chosen contacts, which stays one day.
@@ -214,6 +217,7 @@ pub fn content(body: &Body) -> Result<(u8, Vec<u8>), FormatError> {
         Body::Brief { life, body } => life::write_brief(*life, body)?,
         Body::Once(body) => once::write(body)?,
         Body::Forwarded(body) => forwarded::write(body)?,
+        Body::Call(signal) => call::write(signal)?,
         Body::Portrait(picture) => portrait::write(picture)?,
         Body::Update(body) => update::write(body)?,
         Body::Between(between) => devices::write(between)?,

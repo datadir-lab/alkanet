@@ -74,7 +74,7 @@ impl<S: Sessions> Client<S> {
         for (with, contact) in &self.contacts {
             for message in contact.updates(now) {
                 if message.state == State::Received {
-                    if !contact.hides_updates {
+                    if !contact.updates.hidden {
                         theirs.push(Update::of(*with, message));
                     }
                     continue;
@@ -93,7 +93,7 @@ impl<S: Sessions> Client<S> {
     /// Whether an update from this contact is taken in. Otherwise it is dropped, and nothing is sent back.
     pub(crate) fn wants_update(&self, from: Identity) -> bool {
         self.contacts.get(&from).is_some_and(|contact| {
-            !contact.hides_updates
+            !contact.updates.hidden
                 && contact.check_agreed().is_ok()
                 && contact.standing(from) != Standing::Blocked
         })

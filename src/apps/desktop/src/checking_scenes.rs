@@ -3,7 +3,7 @@
 
 //! Comparing codes and its practice, for pictures: `--snap screen.png --scene practice-check`.
 
-use crate::scenes::chat;
+use crate::scene_start::chat;
 use alkanet_messaging_core::Way;
 use alkanet_messaging_ui::{Panel, Screen};
 
@@ -15,7 +15,7 @@ pub fn check(screen: &mut Screen, way: Way) {
 }
 
 pub mod practice {
-    use crate::scenes::chat;
+    use crate::scene_start::chat;
     use alkanet_messaging_ui::{Panel, Practice, Screen, Step};
 
     fn at(screen: &mut Screen, step: Step) {

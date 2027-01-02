@@ -179,13 +179,13 @@ From [first contact in practice](../research/13-first-contact.md).
 | T168 | Open the chats with a copy of the disk and a copy of the keychain | The slot is tied to the key file and its passphrase, and needs the file and the entry together. A new passphrase or turning it off makes old copies useless for the current key file | Not solved: accepted, opt-in and warned (ADR-0070). Tests: `a_wrong_key_another_file_or_a_damaged_slot_open_nothing`, `a_slot_from_before_a_passphrase_change_opens_nothing` |
 | T169 | Make the app read the keychain after it locked | The keychain is read only when the app starts | Tested: `a_locked_app_never_reads_the_keychain` |
 | T166 | Open the chats with an old copy of the key file and a passphrase that was changed | Every chat gets a new key, and the chats move to a new database. Old blocks on the disk survive (ADR-0059) | Tested: `an_old_key_file_opens_nothing_after_a_new_passphrase`, `a_power_failure_during_a_change_keeps_everything_under_one_passphrase` |
-| T185 | Learn from an update who else got it | Each contact gets a copy of their own, with nothing about the others in it | Tested: `no_copy_says_who_else_got_it`, `an_update_reaches_the_chosen_and_nobody_else` |
-| T186 | Match the copies of one update by their IDs | Every copy, and every piece of its picture, has new IDs | Tested: `no_copy_says_who_else_got_it` |
-| T187 | Link the recipients of an update by when envelopes reach their mailboxes | Each copy leaves after its own random wait of 1 to 5 minutes | Not solved: a relay that watches for longer can still link mailboxes that often get envelopes in the same minutes. The wait (`copies_leave_at_their_own_random_times`) only makes it harder |
-| T188 | Keep an update longer with a false time of writing | It ends a day after it arrived at the latest | Tested: `it_ends_a_day_after_it_arrived_even_if_the_author_says_later` |
-| T189 | Send updates before being accepted | They are dropped, and such a contact cannot be chosen | Tested: `whoever_was_not_accepted_cannot_get_or_send_updates` |
-| T190 | Learn who looked at an update | Nothing is sent when it is shown. Only "delivered", if allowed, as for messages | Tested: `looking_at_an_update_sends_nothing`, `the_author_sees_how_many_got_it_and_never_who_looked` |
-| T191 | Keep an update by forwarding, answering or changing it | Each is refused, also when it arrives | Tested: `an_update_cannot_be_forwarded_answered_reacted_to_or_changed`, `a_forged_change_or_reaction_to_an_update_changes_nothing` |
+| T188 | Learn from an update who else got it | Each contact gets a copy of their own, with nothing about the others in it | Tested: `no_copy_says_who_else_got_it`, `an_update_reaches_the_chosen_and_nobody_else` |
+| T189 | Match the copies of one update by their IDs | Every copy, and every piece of its picture, has new IDs | Tested: `no_copy_says_who_else_got_it` |
+| T190 | Link the recipients of an update by when envelopes reach their mailboxes | Each copy leaves after its own random wait of 1 to 5 minutes | Not solved: a relay that watches for longer can still link mailboxes that often get envelopes in the same minutes. The wait (`copies_leave_at_their_own_random_times`) only makes it harder |
+| T191 | Keep an update longer with a false time of writing | It ends a day after it arrived at the latest | Tested: `it_ends_a_day_after_it_arrived_even_if_the_author_says_later` |
+| T192 | Send updates before being accepted | They are dropped, and such a contact cannot be chosen | Tested: `whoever_was_not_accepted_cannot_get_or_send_updates` |
+| T193 | Learn who looked at an update | Nothing is sent when it is shown. Only "delivered", if allowed, as for messages | Tested: `looking_at_an_update_sends_nothing`, `the_author_sees_how_many_got_it_and_never_who_looked` |
+| T194 | Keep an update by forwarding, answering or changing it | Each is refused, also when it arrives | Tested: `an_update_cannot_be_forwarded_answered_reacted_to_or_changed`, `a_forged_change_or_reaction_to_an_update_changes_nothing` |
 
 ## Groups
 
@@ -199,3 +199,17 @@ From [first contact in practice](../research/13-first-contact.md).
 | T165 | Learn from how often we look, when we were active or whom we wrote to | Only the mailbox that got an envelope speeds up. Writing, opening or reading speeds up no look. Pauses vary by chance (ADR-0057) | Tested: `only_the_mailbox_with_an_envelope_speeds_up`, `nothing_that_ana_does_speeds_up_her_looks`, `private_pauses_vary_by_chance_at_every_step` |
 | T181 | A relay or a contact's device passes on keys of a device that the account does not list, to join a chat | A device invite counts only if its keys belong to a device in the signed list of the account it claims, whoever passed it on, and only the lower identity starts | Rules tested: `an_invite_with_keys_of_a_device_that_is_not_listed_is_refused`, `an_event_from_a_device_that_is_not_listed_is_not_shown` |
 | T182 | A relay delivers a copy to the wrong device | Each copy is sealed for the session of one listed device, and a mailbox opens only what its own device sent. A test needs real sessions, which the test bed's plain crypto does not have | Planned: #103 |
+
+## Calls
+
+| ID | Attack | Defence | State |
+|---|---|---|---|
+| T170 | Ring someone who never accepted us, or who did not allow calls | Offers from anyone else are dropped, and nothing is shown | Tested: `someone_who_is_not_a_contact_cannot_ring`, `calls_with_a_contact_are_off_until_allowed`, `a_stranger_cannot_ring`, `calls_are_off_until_allowed` |
+| T171 | Ring to find out whether someone's device is there | Ringing and declining send nothing back | Tested: `ringing_and_declining_send_nothing_back`, `an_old_offer_does_not_ring`, `ringing_tells_the_caller_nothing` |
+| T172 | Recognise words from the sizes and times of encrypted frames | Every frame has one size and leaves at one pace, also in silence | Rules tested: `silence_and_speech_look_the_same` |
+| T173 | Play an old frame again, or change one on the way | A sealed counter, played only if newer | Rules tested: `an_old_or_changed_frame_is_refused`, `a_changed_frame_or_counter_is_refused` |
+| T174 | Reflect our own frames back to us | One key for each direction | Rules tested: `each_direction_has_its_own_key` |
+| T175 | Keep a meeting token to join a later call | Tokens work once and expire after 5 minutes; the relay limits size, pace, length and number of calls | Rules tested: `a_token_works_once`, `a_token_expires_after_five_minutes_without_an_answer`, `a_call_cannot_go_faster_than_the_pace` |
+| T176 | Learn the IP address of the other side | Calls only through Tor to the onion relay, never a weaker route | Tested: `a_call_never_leaves_tor`, `a_call_waits_instead_of_using_a_weaker_route` |
+| T177 | See that a call happens, when, and how long | None. The relay sees it, also through Tor | Not solved: the constant size hides words, not the length of a call |
+| T178 | Match the two sides of a call by watching the whole network | None. That needs a mixnet with more delay | Not solved: out of scope of ADR-0069 |

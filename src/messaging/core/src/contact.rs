@@ -69,6 +69,15 @@ pub struct Outgoing {
     pub after: u64,
 }
 
+/// What we chose about the updates of one contact (ADR-0066).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct UpdateChoice {
+    /// They get our updates.
+    pub chosen: bool,
+    /// We do not want their updates.
+    pub hidden: bool,
+}
+
 #[derive(Debug)]
 pub struct Contact {
     /// What we call this person. Nobody else can change it.
@@ -105,6 +114,8 @@ pub struct Contact {
     /// How many of the messages we have looked at.
     pub(crate) read: usize,
     pub labels: Labels,
+    /// Whether this contact may ring us, and we them. Off until the person allows it (ADR-0069).
+    pub calls: bool,
     /// How long messages stay.
     pub wishes: Wishes,
     pub(crate) receipts: Receipts,
@@ -116,10 +127,8 @@ pub struct Contact {
     pub(crate) outbox: Queue<Outgoing>,
     pub(crate) seen: BTreeSet<EventId>,
     pub(crate) next_try: u64,
-    /// Whether they get our updates. Nobody is told.
-    pub chosen: bool,
-    /// Whether we do not want their updates. Nobody is told.
-    pub hides_updates: bool,
+    /// What we chose about updates with them. Nobody is told.
+    pub updates: UpdateChoice,
     /// The other devices of this contact, by identity. See `devices.rs`.
     pub(crate) peers: BTreeMap<Identity, Peer>,
 }
@@ -145,6 +154,7 @@ impl Contact {
             asked: false,
             read: 0,
             labels: Labels::default(),
+            calls: false,
             wishes: Wishes::default(),
             receipts: Receipts::default(),
             lines: Vec::new(),
@@ -154,8 +164,7 @@ impl Contact {
             outbox: Queue::default(),
             seen: BTreeSet::new(),
             next_try: 0,
-            chosen: false,
-            hides_updates: false,
+            updates: UpdateChoice::default(),
             peers: BTreeMap::new(),
         }
     }

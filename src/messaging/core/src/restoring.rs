@@ -177,7 +177,8 @@ impl Contact {
         let writer = writer.sized(self.request.as_deref().unwrap_or_default());
         let writer = self.receipts.write(Check::write(self.check, writer));
         let writer = self.write_introductions(self.write_told(writer));
-        self.write_updates(self.write_lists(self.write_portraits(self.write_ours(writer))))
+        let writer = self.write_lists(self.write_portraits(self.write_ours(writer)));
+        self.write_updates(writer.byte(self.calls.into()))
     }
 
     fn read(value: &mut Reader<'_>) -> Result<Self, FormatError> {
@@ -207,6 +208,7 @@ impl Contact {
         contact.read_ours(value)?;
         contact.read_portraits(value)?;
         contact.read_lists(value)?;
+        contact.calls = !value.is_empty() && value.byte()? == 1;
         contact.read_updates(value)?;
         Ok(contact)
     }
