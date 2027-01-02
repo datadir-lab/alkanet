@@ -111,13 +111,9 @@ impl<S: Sessions> Client<S> {
         };
         self.unsaved.mark(Part::Keys);
         self.unsaved.mark(Part::Session(from));
-        let decoded = Event::decode(&event).map(|event| (event.at, event.body));
-        let at = decoded.as_ref().map_or(0, |(at, _)| *at);
-        let body = decoded.map(|(_, body)| body);
+        let (at, body) = Event::decode(&event).map_or((0, None), |it| (it.at, Some(it.body)));
         // The first part of a hello keeps the session, so that the other parts can be opened.
-        let body = body
-            .ok()
-            .and_then(|body| self.joined(from, body, moment.now));
+        let body = body.and_then(|body| self.joined(from, body, moment.now));
         if body.is_none() && self.joinings.waits_for(from) && !self.contacts.contains_key(&from) {
             return true;
         }
