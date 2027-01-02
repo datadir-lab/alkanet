@@ -183,18 +183,25 @@ From [first contact in practice](../research/13-first-contact.md).
 
 ## Groups
 
+Rules tested here means the exam in `tests/groups`, on the model of `docs/specs/2026-12-31-group-membership-rules.md`. The
+group code that uses these rules comes with #35 and #36.
+
 | ID | Attack | Defence | State |
 |---|---|---|---|
 | T160 | Send different messages to different members | Each message names the last ones its author saw, and the others see a note | Planned: #35 |
 | T161 | Put someone into a group without asking | People are invited and agree first | Planned: #35 |
-| T162 | Remove a member and have them add others during a split | Removal wins, and additions by a removed member do not count | Planned: #36 |
-| T163 | Take over a group by removing the other owners | Removing an owner needs two other owners | Planned: #36 |
+| T162 | Remove a member and have them add others during a split | Removal wins, and additions by a removed member do not count | Rules tested: `removal_wins_after_a_split`, `two_who_remove_each_other_are_both_removed`, `a_removal_beats_a_promotion_at_the_same_time`, `only_a_re_add_after_the_removal_brings_someone_back` |
+| T163 | Take over a group by removing the other owners | Removing an owner needs two other owners | Rules tested: `removing_an_owner_needs_two_other_owners`, `every_client_checks_every_change_to_the_members` |
 | T164 | Learn who belongs to a group from the files they fetch | Separate IDs and keys for each member, unused IDs, another relay over Tor | Not solved: a relay still sees how often and when a file is fetched |
 | T165 | Learn from how often we look, when we were active or whom we wrote to | Only the mailbox that got an envelope speeds up. Writing, opening or reading speeds up no look. Pauses vary by chance (ADR-0057) | Tested: `only_the_mailbox_with_an_envelope_speeds_up`, `nothing_that_ana_does_speeds_up_her_looks`, `private_pauses_vary_by_chance_at_every_step` |
 | T181 | A relay or a contact's device passes on keys of a device that the account does not list, to join a chat | A device invite counts only if its keys belong to a device in the signed list of the account it claims, whoever passed it on, and only the lower identity starts | Rules tested: `an_invite_with_keys_of_a_device_that_is_not_listed_is_refused`, `an_event_from_a_device_that_is_not_listed_is_not_shown` |
 | T182 | A relay delivers a copy to the wrong device | Each copy is sealed for the session of one listed device, and a mailbox opens only what its own device sent. A test needs real sessions, which the test bed's plain crypto does not have | Planned: #103 |
 | T183 | A device that is not ours changes or deletes our chats: a contact's device, or one that our list does not name, sends read, settings or deleted-chat events | Only events from our own listed devices change the state of a chat. Anything else is counted as unreadable and not applied. A deleted chat is remembered for 90 days, so that an older "contact added" or setting does not bring it back | Rules tested: `chats_change_only_through_our_own_listed_devices`, `a_deleted_chat_is_gone_on_every_device_and_an_offline_one_does_not_bring_it_back` |
-| T184 | A view-once or disappearing message that we sent stays on another of our own devices, longer than on the device that sent it, or readable there | A view-once copy keeps only its placeholder, never its bytes, and cannot be opened. A disappearing copy ends at the earlier of when it was written and when it arrived, plus its time, so a device that was away shows nothing that ended and a wrong clock cannot extend it. Copies send the contact no receipt | Rules tested: `a_view_once_picture_leaves_no_bytes_on_the_other_device`, `a_disappearing_message_ends_on_the_other_device_when_it_ends_here`, `a_disappearing_message_that_ended_while_the_device_was_away_is_never_shown`, `a_fast_clock_on_the_phone_gives_no_more_time`, `pictures_and_recordings_show_on_the_other_device_without_receipts` |
+| T184 | Keep reading a group after being removed | A removed member gets no copy of later texts; members see who has not yet seen the removal | Rules tested: `a_removed_member_reads_nothing_sent_after_the_removal`, `a_member_removed_while_away_is_not_heard_and_learns_it` |
+| T185 | Sign a change after being removed that refers to the state before | A change that a removal had not seen is void | Rules tested: `a_backdated_change_by_a_removed_admin_is_void` |
+| T186 | Steal one owner device, make two puppet owners and remove the real ones | Making an owner needs two owners when there are two or more | Rules tested: `one_owner_alone_cannot_make_puppet_owners` |
+| T187 | Forge, change or send again a change to the members | Every signature and every right is checked against what the change had seen; a change counts once | Rules tested: `forged_changed_and_replayed_changes_are_refused` |
+| T188 | A view-once or disappearing message that we sent stays on another of our own devices, longer than on the device that sent it, or readable there | A view-once copy keeps only its placeholder, never its bytes, and cannot be opened. A disappearing copy ends at the earlier of when it was written and when it arrived, plus its time, so a device that was away shows nothing that ended and a wrong clock cannot extend it. Copies send the contact no receipt | Rules tested: `a_view_once_picture_leaves_no_bytes_on_the_other_device`, `a_disappearing_message_ends_on_the_other_device_when_it_ends_here`, `a_disappearing_message_that_ended_while_the_device_was_away_is_never_shown`, `a_fast_clock_on_the_phone_gives_no_more_time`, `pictures_and_recordings_show_on_the_other_device_without_receipts` |
 
 ## Calls
 
