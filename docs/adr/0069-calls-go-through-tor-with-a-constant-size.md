@@ -38,6 +38,9 @@ bitrate and to hide pauses.
   offer need not name it. It joins the two holders of one meeting token and copies frames both ways. It cannot read them. A token
   works once, and expires after 5 minutes without the other side. The relay limits frame size, pace, length and the number
   of open calls, and logs no token, time or party.
+  The pace is a token bucket for each side: 75 frames a second on average and at most 750 at once (10 seconds), so
+  that Tor holding frames back for a few seconds does not end a call
+  (`a_call_survives_tor_holding_frames_back_for_three_seconds`).
 - **The sound.** The IMA ADPCM of voice messages ([ADR-0042](0042-voice-messages-have-a-constant-size.md)), 16,000
   samples a second, 64 kbit/s. A frame holds 20 ms: a block of 164 bytes that starts with what the decoder needs, so a
   lost frame does not spoil the next one. On the way, a frame is an 8-byte counter, the sealed block and a 16-byte tag:

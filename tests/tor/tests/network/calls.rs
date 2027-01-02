@@ -2,8 +2,8 @@
 // Additional permissions: LICENSE-EXCEPTIONS.md
 
 //! Enforces ADR-0069 with the real Tor: both sides of a call reach the relay at its onion address, each on its own
-//! lane, and frames of one size cross it. A measurement: it runs only with `--ignored`, and prints how long a frame
-//! takes from one side to the other.
+//! lane, and frames of one size cross it at the pace the relay allows. It also prints how long a frame takes from one
+//! side to the other.
 
 use alkanet_crypto_core::{RelayKey, RequestSealer};
 use alkanet_crypto_signal::{Requests, SystemRandom};
