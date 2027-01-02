@@ -5,6 +5,7 @@
 
 use crate::attachments::Attachment;
 use crate::calling::Call;
+use crate::chains::Chains;
 use crate::contact::{Contact, Message, State};
 use crate::devices::{Peer, outgoing_part};
 use crate::habits::Habits;
@@ -108,6 +109,8 @@ pub struct Client<S: Sessions> {
     pub(crate) unsent: Vec<(Identity, Between)>,
     /// When to try sealing them again after a failure. Not saved.
     pub(crate) unsent_retry_at: u64,
+    /// The numbered events between our own devices (ADR-0072).
+    pub(crate) own_chains: Chains,
 }
 
 impl<S: Sessions> Client<S> {
@@ -146,6 +149,7 @@ impl<S: Sessions> Client<S> {
             deleted: Vec::new(),
             unsent: Vec::new(),
             unsent_retry_at: 0,
+            own_chains: Chains::default(),
         }
     }
 

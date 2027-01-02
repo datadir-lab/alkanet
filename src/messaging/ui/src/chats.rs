@@ -57,6 +57,27 @@ pub struct Chat {
     /// News about their account, shown between the messages.
     pub lines: Vec<Line>,
     pub devices: Devices,
+    /// Devices that seem to run twice (ADR-0072).
+    pub copies: Copies,
+}
+
+/// Devices that seem to run twice, for example because someone copied one (ADR-0072).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Copies {
+    /// Why the chat is blocked, if it is.
+    pub block: Block,
+    /// Our own devices that seem to run twice and wrote to this chat, by a short name.
+    pub own: Vec<String>,
+}
+
+/// Why a blocked chat is blocked.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Block {
+    /// Two different versions of their account exist.
+    #[default]
+    Conflict,
+    /// One of their devices seems to run twice, for example because someone copied it (ADR-0072).
+    Copy,
 }
 
 /// What we know is missing about a contact's list of devices.

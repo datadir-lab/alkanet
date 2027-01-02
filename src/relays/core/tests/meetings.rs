@@ -64,7 +64,7 @@ fn only_the_two_sides_of_a_running_call_can_send() {
 #[test]
 fn a_call_cannot_go_faster_than_the_pace() {
     let (mut meetings, meeting) = met(0);
-    let limit = CallLimits::default().frames_per_second * 5;
+    let limit = CallLimits::default().burst_frames;
     for _ in 0..limit {
         assert_eq!(meetings.frame(meeting, Leg::First, CALL_FRAME, 100), Ok(()));
     }
@@ -132,4 +132,86 @@ fn frames_that_tor_held_back_for_a_second_still_pass() {
         }
         now += 1_000;
     }
+}
+
+/// Sends `frames` frames of the first leg spread evenly over one second from `now`.
+fn second_of_frames(
+    meetings: &mut Meetings,
+    meeting: u64,
+    now: u64,
+    frames: u64,
+) -> Result<(), Refusal> {
+    (0..frames).try_for_each(|frame| {
+        meetings.frame(
+            meeting,
+            Leg::First,
+            CALL_FRAME,
+            now + frame * 1_000 / frames,
+        )
+    })
+}
+
+#[test]
+fn a_call_survives_tor_holding_frames_back_for_three_seconds() {
+    let (mut meetings, meeting) = met(0);
+    // 50 frames a second. Tor holds the frames of 3.5 s to 6.5 s back, across the edge of a 5-second count, and
+    // delivers all 150 at 6.5 s; then the call goes on for 30 seconds.
+    let paced = (0..1_500).map(|frame| frame * 20);
+    let times = paced.map(|time| {
+        if (3_500..6_500).contains(&time) {
+            6_500
+        } else {
+            time
+        }
+    });
+    let refused = times
+        .map(|time| meetings.frame(meeting, Leg::First, CALL_FRAME, time))
+        .find(Result::is_err);
+    assert_eq!(refused, None);
+}
+
+#[test]
+fn a_leg_that_sends_too_fast_for_long_is_refused() {
+    let (mut meetings, meeting) = met(0);
+    // 100 frames a second empties the bucket by 25 a second: 750 frames last 30 seconds.
+    let refused = (0..40).find_map(|second| {
+        second_of_frames(&mut meetings, meeting, second * 1_000, 100)
+            .err()
+            .map(|refusal| (second, refusal))
+    });
+    assert_eq!(
+        refused,
+        Some((29, Refusal::Full)),
+        "refused in the 30th second"
+    );
+}
+
+#[test]
+fn a_quiet_leg_cannot_save_up_more_than_the_burst() {
+    let (mut meetings, meeting) = met(0);
+    let burst = 750;
+    for _ in 0..burst {
+        assert_eq!(
+            meetings.frame(meeting, Leg::First, CALL_FRAME, 60_000),
+            Ok(())
+        );
+    }
+    let more = meetings.frame(meeting, Leg::First, CALL_FRAME, 60_000);
+    assert_eq!(more, Err(Refusal::Full));
+}
+
+#[test]
+fn a_clock_that_steps_back_gives_no_frames() {
+    let (mut meetings, meeting) = met(10_000);
+    let burst = 750;
+    for _ in 0..burst {
+        assert_eq!(
+            meetings.frame(meeting, Leg::First, CALL_FRAME, 20_000),
+            Ok(())
+        );
+    }
+    let back = meetings.frame(meeting, Leg::First, CALL_FRAME, 15_000);
+    assert_eq!(back, Err(Refusal::Full));
+    let again = meetings.frame(meeting, Leg::First, CALL_FRAME, 20_000);
+    assert_eq!(again, Err(Refusal::Full));
 }

@@ -4,6 +4,7 @@
 //! Brings a client back from what was saved.
 
 use crate::attachments::Attachment;
+use crate::chains::Chains;
 use crate::checking::Check;
 use crate::client::{Client, Profile};
 use crate::contact::{Contact, Destination, Message, Outgoing, State};
@@ -111,6 +112,8 @@ impl<S: Sessions> Client<S> {
                 self.contacts.insert(chat, Contact::read(&mut value)?);
             }
             Part::Session(chat) => self.sessions.restore_session(chat, value.sized()?)?,
+            Part::Chains(None) => self.own_chains = Chains::read(&mut value)?,
+            Part::Chains(Some(chat)) => self.known(chat)?.chains = Chains::read(&mut value)?,
             Part::Mailbox(owner, address) => {
                 let secret = Secret(value.fixed()?);
                 let offer = match owner {

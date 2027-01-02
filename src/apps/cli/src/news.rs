@@ -77,6 +77,9 @@ fn about(name: &str, change: Change) -> String {
         }
         Change::Conflict => format!("news two versions of the account of {name} exist."),
         Change::Unblocked => format!("news you unblocked {name}."),
+        Change::Copied => {
+            format!("news one of the devices of {name} seems to run twice. The chat is blocked.")
+        }
     }
 }
 

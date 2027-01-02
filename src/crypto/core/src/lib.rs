@@ -77,11 +77,17 @@ pub enum CryptoError {
     ShortPassphrase,
 }
 
+/// A hash for chains of events (ADR-0072). Every adapter uses SHA-256, so that all devices agree on it.
+pub trait Hasher {
+    /// SHA-256 over `label` and then `bytes`.
+    fn hash(&self, label: &[u8], bytes: &[u8]) -> [u8; 32];
+}
+
 /// Encrypted sessions between two devices.
 ///
 /// Opening a message changes the session, so each message can be opened once. Implementations keep the
 /// session unchanged when they return an error.
-pub trait Sessions: IdentitySigner + Verifier + RequestSealer + PhraseCheck {
+pub trait Sessions: IdentitySigner + Verifier + RequestSealer + Hasher + PhraseCheck {
     /// The keys that fit this [`Verifier`], made at random or from a recovery phrase.
     type Key: PhraseKey;
 

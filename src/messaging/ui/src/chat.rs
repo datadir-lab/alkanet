@@ -4,7 +4,7 @@
 //! A conversation. What needs an answer or an action is above the messages, and everything else about the contact
 //! is one press on their name away.
 
-use crate::chats::{Chat, Devices, ago};
+use crate::chats::{Block, Chat, Devices, ago};
 use crate::narrow::back_button;
 use crate::parts::{note, pill, problem, quiet_button, warning};
 use crate::screen::{Panel, Screen};
@@ -102,8 +102,18 @@ fn state(chat: &Chat) -> String {
 fn notices(area: El, screen: &Screen, chat: &Chat, theme: &Theme) -> El {
     let mut notices = col().w_full().px(16.0).gap(8.0);
     let mut count = 0;
-    let blocked = (chat.standing == Standing::Blocked)
-        .then(|| ("standing", tr!("chat.blocked", name = chat.name)));
+    let blocked = (chat.standing == Standing::Blocked).then(|| {
+        let text = if chat.copies.block == Block::Copy {
+            tr!("chat.copied").to_string()
+        } else {
+            tr!("chat.blocked", name = chat.name).to_string()
+        };
+        ("standing", text)
+    });
+    for device in &chat.copies.own {
+        notices = notices.child(warning(tr!("chat.own_copied", name = device)).key("own-copied"));
+        count += 1;
+    }
     let waiting = waiting(screen, chat).map(|reason| ("waiting", reason));
     let doubt = invites::doubt(chat).map(|doubt| ("doubt", doubt));
     let lists = lists(chat).map(|reason| ("lists", reason));
@@ -151,6 +161,7 @@ fn line(chat: &Chat, change: Change) -> String {
         Change::Devices { .. } => tr!("chat.news.devices", name = name),
         Change::Conflict => tr!("chat.news.conflict", name = name),
         Change::Unblocked => tr!("chat.news.unblocked", name = name),
+        Change::Copied => tr!("chat.news.copied", name = name),
     }
 }
 

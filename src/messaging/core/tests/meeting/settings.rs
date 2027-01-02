@@ -139,7 +139,7 @@ fn a_device_without_a_session_yet_gets_what_changed_later() {
     world.ana.restart(|_| {});
     let proof = world.ana.client.account_proof().clone();
     let profile = tablet.client.profile().clone();
-    tablet.client = Client::member(Plain(TABLET), proof, profile, Fast).expect("it works");
+    tablet.client = Client::member(Plain::new(TABLET), proof, profile, Fast).expect("it works");
     let offer = tablet.act(|client, moment| client.offer_own_device(ANA, moment));
     world
         .ana

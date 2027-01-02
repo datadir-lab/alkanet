@@ -16,8 +16,8 @@ use alloc::vec::Vec;
 const PAUSE: u64 = 60_000;
 /// And up to this much longer, by chance.
 const LUCK: u64 = 240_000;
-/// One event with this many IDs is as long as one with a single ID.
-const TOGETHER: usize = 10;
+/// One event with this many IDs is as long as one with a single ID. Nine, since events carry a chain (ADR-0072).
+const TOGETHER: usize = 9;
 
 /// What we owe a contact.
 #[derive(Debug)]

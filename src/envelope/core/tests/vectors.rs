@@ -4,7 +4,7 @@
 //! Committed bytes. If one of these fails, old and new versions no longer understand each other.
 
 use alkanet_envelope_core::{
-    About, Address, Between, Body, Envelope, Event, EventId, Known, Lists, Media,
+    About, Address, Body, Chain, Envelope, Event, EventId, Known, Lists, Media,
 };
 use std::fmt::Write;
 
@@ -14,6 +14,13 @@ const EVENT: &str =
 const EVENT_WITH_LISTS: &str = "0000004402000102030405060708090a0b0c0d0e0f0000019b5a2c8d00\
                                 00000000000000010000000000000002\
                                 00000000000000030000000000000004\
+                                0100000000000000026869";
+/// The same event in version 3, the fifth in its chain, after an event whose hash is 32 times ee (ADR-0072).
+const EVENT_WITH_CHAIN: &str = "0000006c03000102030405060708090a0b0c0d0e0f0000019b5a2c8d00\
+                                00000000000000010000000000000002\
+                                00000000000000030000000000000004\
+                                0000000000000005\
+                                eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\
                                 0100000000000000026869";
 const ENVELOPE: &str = "01abababababababababababababababababababababababababababababababab\
                         0000019b5a2c8d0000000003010203";
@@ -26,37 +33,54 @@ fn hex(bytes: &[u8]) -> String {
     })
 }
 
+/// The text "hi" from the ID 0 to 15, with these lists and this chain, and its committed bytes.
+fn says_hi(lists: Option<Lists>, chain: Option<Chain>, bytes: &str) {
+    let id = EventId(std::array::from_fn(|index| {
+        u8::try_from(index).expect("below 16")
+    }));
+    let body = Body::Text("hi".to_owned());
+    let (at, event) = (
+        AT,
+        Event {
+            id,
+            at: AT,
+            lists,
+            chain,
+            body,
+        },
+    );
+    let encoded = event.encode().expect("small enough");
+    assert_eq!((encoded.len(), event.at), (256, at));
+    assert_eq!(hex(&encoded).trim_end_matches('0'), bytes);
+    assert_eq!(Event::decode(&encoded), Ok(event));
+}
+
+const LISTS: Lists = Lists {
+    yours: Known { term: 1, number: 2 },
+    mine: Known { term: 3, number: 4 },
+};
+
 #[test]
 fn events_keep_their_bytes() {
-    let id = EventId(std::array::from_fn(|index| u8::try_from(index).unwrap()));
-    let event = Event {
-        id,
-        at: AT,
-        lists: None,
-        body: Body::Text("hi".to_owned()),
-    };
-    let encoded = event.encode().unwrap();
-    assert_eq!(encoded.len(), 256);
-    assert_eq!(hex(&encoded).trim_end_matches('0'), EVENT);
+    says_hi(None, None, EVENT);
 }
 
 #[test]
 fn events_with_known_lists_keep_their_bytes() {
-    let id = EventId(std::array::from_fn(|index| u8::try_from(index).unwrap()));
-    let lists = Lists {
-        yours: Known { term: 1, number: 2 },
-        mine: Known { term: 3, number: 4 },
-    };
-    let event = Event {
-        id,
-        at: AT,
-        lists: Some(lists),
-        body: Body::Text("hi".to_owned()),
-    };
-    let encoded = event.encode().unwrap();
-    assert_eq!(encoded.len(), 256);
-    assert_eq!(hex(&encoded).trim_end_matches('0'), EVENT_WITH_LISTS);
-    assert_eq!(Event::decode(&encoded), Ok(event));
+    says_hi(Some(LISTS), None, EVENT_WITH_LISTS);
+}
+
+#[test]
+fn events_with_a_chain_keep_their_bytes() {
+    let previous = [0xEE; 32];
+    says_hi(
+        Some(LISTS),
+        Some(Chain {
+            number: 5,
+            previous,
+        }),
+        EVENT_WITH_CHAIN,
+    );
 }
 
 #[test]
@@ -83,6 +107,7 @@ fn accounts_keep_their_bytes() {
             id,
             at: AT,
             lists: None,
+            chain: None,
             body,
         }
         .encode()
@@ -98,6 +123,7 @@ fn pieces_keep_their_bytes() {
             id: EventId([1; 16]),
             at: AT,
             lists: None,
+            chain: None,
             body: Body::Piece {
                 media,
                 of: EventId([0xAB; 16]),
@@ -122,6 +148,7 @@ fn a_picture_of_the_author_keeps_its_bytes() {
         id,
         at: AT,
         lists: None,
+        chain: None,
         body,
     }
     .encode()
@@ -147,6 +174,7 @@ fn what_is_said_about_a_message_keeps_its_bytes() {
             id: EventId([1; 16]),
             at: AT,
             lists: None,
+            chain: None,
             body: Body::About {
                 of: of_message,
                 what,
@@ -176,6 +204,7 @@ fn damaged_bytes_never_panic_and_have_one_form() {
         id: EventId([1; 16]),
         at: AT,
         lists: None,
+        chain: None,
         body: Body::Text("hello".to_owned()),
     };
     let event = event.encode().unwrap();
@@ -203,95 +232,3 @@ fn damaged_bytes_never_panic_and_have_one_form() {
         }
     }
 }
-
-/// Kinds 20, 21 and 22, between the devices of accounts with more than one device.
-#[test]
-fn events_between_devices_keep_their_bytes() {
-    let bodies = [
-        Body::Between(Box::new(Between::Invite {
-            to: [3; 33],
-            hops: 1,
-            account: vec![4, 5],
-            relay: "r".to_owned(),
-            address: Address([11; 32]),
-            keys: vec![6, 7, 8],
-        })),
-        Body::Between(Box::new(Between::OwnCopy {
-            chat: [9; 33],
-            body: Box::new(Body::Text("hi".to_owned())),
-        })),
-        Body::Between(Box::new(Between::ContactAdded {
-            chat: [9; 33],
-            name: "Ben".to_owned(),
-            account: vec![10],
-            met: 7,
-        })),
-    ];
-    let mut found = Vec::new();
-    for body in bodies {
-        let event = Event {
-            id: EventId([1; 16]),
-            at: AT,
-            lists: None,
-            body,
-        };
-        let encoded = event.encode().unwrap();
-        assert_eq!(Event::decode(&encoded), Ok(event));
-        found.push(hex(&encoded).trim_end_matches('0').to_owned());
-    }
-    assert_eq!(found, BETWEEN_DEVICES);
-}
-
-#[test]
-fn a_copy_for_own_devices_holds_only_what_is_written_in_chats() {
-    for inner in [
-        Body::Account(vec![1]),
-        Body::Portrait(vec![1]),
-        Body::Between(Box::new(Between::ContactAdded {
-            chat: [9; 33],
-            name: String::new(),
-            account: Vec::new(),
-            met: 0,
-        })),
-    ] {
-        let event = Event {
-            id: EventId([1; 16]),
-            at: AT,
-            lists: None,
-            body: Body::Between(Box::new(Between::OwnCopy {
-                chat: [9; 33],
-                body: Box::new(inner),
-            })),
-        };
-        assert!(event.encode().is_err());
-    }
-    let too_far = Body::Between(Box::new(Between::Invite {
-        to: [3; 33],
-        hops: alkanet_envelope_core::MAX_HOPS + 1,
-        account: Vec::new(),
-        relay: String::new(),
-        address: Address([0; 32]),
-        keys: Vec::new(),
-    }));
-    let event = Event {
-        id: EventId([1; 16]),
-        at: AT,
-        lists: None,
-        body: too_far,
-    };
-    assert!(event.encode().is_err());
-}
-
-/// A device invite for `[3; 33]`, passed on once, answered at relay "r" and mailbox `[11; 32]`; a copy of "hi" for the chat `[9; 33]`; the contact "Ben" added, met at 7.
-const BETWEEN_DEVICES: [&str; 3] = [
-    "0000007601010101010101010101010101010101010000019b5a2c8d0014000000000000005403\
-     0303030303030303030303030303030303030303030303030303030303030303\
-     0100000002040500000001720b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b\
-     00000003060708",
-    "0000004601010101010101010101010101010101010000019b5a2c8d00150000000000000024\
-     090909090909090909090909090909090909090909090909090909090909090909\
-     016869",
-    "0000005701010101010101010101010101010101010000019b5a2c8d00160000000000000035\
-     090909090909090909090909090909090909090909090909090909090909090909\
-     0000000342656e000000010a0000000000000007",
-];

@@ -12,6 +12,7 @@ extern crate std;
 mod about;
 mod bytes;
 mod call;
+mod chain;
 mod devices;
 mod envelope;
 mod event;
@@ -28,6 +29,7 @@ mod syncing;
 
 pub use about::{About, MAX_REACTION};
 pub use bytes::{FormatError, Reader, Writer};
+pub use chain::{Chain, FIRST, LABEL, unpadded};
 pub use devices::{Between, MAX_HOPS};
 pub use envelope::{Address, Envelope, MAX_ENVELOPE};
 pub use event::{

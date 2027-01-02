@@ -44,7 +44,7 @@ fn restoring_checks_the_identity_too() {
         chat: None,
         key: vec![2],
     };
-    let other = Plain(EVE).save().unwrap();
+    let other = Plain::new(EVE).save().unwrap();
     let length = saved[&place].len() - other.len();
     let mut keys = saved[&place][..length].to_vec();
     keys.extend(other);

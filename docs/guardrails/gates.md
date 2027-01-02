@@ -9,7 +9,7 @@ fails if one of them runs `cargo` directly.
 |---|---|---|
 | `cargo xtask gate commit` | Format check, staged secret scan | pre-commit hook |
 | `cargo xtask commit-msg <file>` | Commit convention (ADR-0050) | commit-msg hook |
-| `cargo xtask gate checks` | Toolchain, format, lint, build, tests | CI on Linux, Windows, macOS |
+| `cargo xtask gate checks` | Toolchain, format, lint, build, tests | CI on Linux, Windows, macOS; the daily run on Linux and Windows |
 | `cargo xtask gate policy` | Dependencies, SBOM, vulnerabilities, workflows, workflow lock, secrets, Tor pin, agent setup | CI on Linux |
 | `cargo xtask gate push` | `checks` and `policy` together | pre-push hook |
 | `cargo xtask gate all` | The same with all tests | on request, and as on `main` |
@@ -55,6 +55,9 @@ fails if one of them runs `cargo` directly.
 
 1. `.github/workflows/ci.yml`: `checks` on three systems, `policy` on Linux, daily for new
    vulnerabilities, `cargo xtask check-main` on a push to `main`, and `measurements`, started by hand.
+   The daily run checks Linux and Windows only: it is there for new vulnerabilities, which `policy`
+   finds on Linux, and GitHub often has no macOS runner free then. Every push and pull request still
+   checks macOS.
 2. `.github/workflows/pull-request.yml`: `cargo xtask check-pr`, and `cargo xtask sync-issues` for the
    state of linked issues.
 3. Changes to `main` need a pull request with passing checks (GitHub ruleset `main`). They merge

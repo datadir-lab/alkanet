@@ -22,6 +22,7 @@ fn event(between: Between) -> Event {
         id: EventId([1; 16]),
         at: AT,
         lists: None,
+        chain: None,
         body: Body::Between(Box::new(between)),
     }
 }

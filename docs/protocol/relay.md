@@ -82,6 +82,9 @@ to the other side inside the chat. The request is encrypted like every other.
 2. The second side sends the same token. The relay answers "met" to both, and from then on each connection
    carries only frames of the call, 188 bytes each, without a length in front. The relay copies them to the
    other side. They are sealed end to end, and the relay cannot read them.
-3. A token works once. Another frame size, more than 75 frames a second from one side on average over 5 seconds, a call longer than
-   4 hours by default, or either side leaving ends the call for both.
+3. A token works once. Another frame size, more frames than the pace allows, a call longer than
+   4 hours by default, or either side leaving ends the call for both. The pace is a bucket for each side: it
+   starts full with 750 frames (10 seconds), fills with 75 frames a second and never holds more than 750, and
+   each frame takes one. So a side that Tor held back for a few seconds may send what it held at once, but no
+   side sends more than 75 frames a second for long. A frame that finds the bucket empty ends the call.
 4. The relay keeps calls only in memory, and logs no token, time or party. Older relays answer "malformed".
