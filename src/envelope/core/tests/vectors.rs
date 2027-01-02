@@ -224,6 +224,7 @@ fn events_between_devices_keep_their_bytes() {
             chat: [9; 33],
             name: "Ben".to_owned(),
             account: vec![10],
+            met: 7,
         })),
     ];
     let mut found = Vec::new();
@@ -250,6 +251,7 @@ fn a_copy_for_own_devices_holds_only_what_is_written_in_chats() {
             chat: [9; 33],
             name: String::new(),
             account: Vec::new(),
+            met: 0,
         })),
     ] {
         let event = Event {
@@ -280,7 +282,7 @@ fn a_copy_for_own_devices_holds_only_what_is_written_in_chats() {
     assert!(event.encode().is_err());
 }
 
-/// A device invite for `[3; 33]`, passed on once, answered at relay "r" and mailbox `[11; 32]`; a copy of "hi" for the chat `[9; 33]`; the contact "Ben" added.
+/// A device invite for `[3; 33]`, passed on once, answered at relay "r" and mailbox `[11; 32]`; a copy of "hi" for the chat `[9; 33]`; the contact "Ben" added, met at 7.
 const BETWEEN_DEVICES: [&str; 3] = [
     "0000007601010101010101010101010101010101010000019b5a2c8d0014000000000000005403\
      0303030303030303030303030303030303030303030303030303030303030303\
@@ -289,7 +291,7 @@ const BETWEEN_DEVICES: [&str; 3] = [
     "0000004601010101010101010101010101010101010000019b5a2c8d00150000000000000024\
      090909090909090909090909090909090909090909090909090909090909090909\
      016869",
-    "0000004f01010101010101010101010101010101010000019b5a2c8d0016000000000000002d\
+    "0000005701010101010101010101010101010101010000019b5a2c8d00160000000000000035\
      090909090909090909090909090909090909090909090909090909090909090909\
-     0000000342656e000000010a",
+     0000000342656e000000010a0000000000000007",
 ];
