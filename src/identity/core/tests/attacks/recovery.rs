@@ -97,7 +97,8 @@ fn terms_cannot_be_skipped_repeated_or_reordered() {
         change(|terms| drop(terms.remove(1))),
         change(|terms| terms.swap(1, 2)),
         change(|terms| terms.push(terms[2].clone())),
-        change(|terms| drop(terms.remove(0))),
+        // Without the first two terms, the third does not follow the one that Ben knows (ADR-0075).
+        change(|terms| drop(terms.drain(..2))),
     ] {
         refuses(&mut ben, proof, Refused::Invalid);
     }

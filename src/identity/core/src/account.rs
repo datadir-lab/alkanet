@@ -85,16 +85,18 @@ impl Account {
         self.known.known()
     }
 
-    /// Handles a proof from anyone, however old or false.
+    /// Handles a proof from anyone, however old or false. A partial proof, see [`Proof::since`], must start at a
+    /// term that we know or at the one right after them.
     ///
     /// # Errors
-    /// If it is not accepted, see [`Refused`].
+    /// If it is not accepted, see [`Refused`]. A partial proof with a gap is [`Refused::Invalid`].
     pub fn learn(
         &mut self,
-        mut proof: Proof,
+        proof: Proof,
         now: u64,
         verifier: &impl Verifier,
     ) -> Result<News, Refused> {
+        let mut proof = self.complete(proof)?;
         let result = self.judge(&proof, verifier);
         if result == Err(Refused::Conflict) {
             self.blocked = true;
@@ -173,6 +175,23 @@ impl Account {
         let counts = |device: &&Device| now < self.counts_until || Some(&device.key) == main;
         let devices = self.known.list.devices.iter().filter(counts);
         devices.map(|device| device.identity).collect()
+    }
+
+    /// Puts the terms that we know in front of a partial proof, so that it is checked as a whole one, from the
+    /// account id. The terms that it repeats are still compared with ours.
+    fn complete(&self, mut proof: Proof) -> Result<Proof, Refused> {
+        let known = self.known.terms.len();
+        let start = proof.terms.first().map_or(known + 1, |term| {
+            usize::try_from(term.number).unwrap_or(usize::MAX)
+        });
+        if start == 0 || start > known + 1 {
+            return Err(Refused::Invalid);
+        }
+        let before = self.known.terms.get(..start - 1).ok_or(Refused::Invalid)?;
+        let mut terms = before.to_vec();
+        terms.append(&mut proof.terms);
+        proof.terms = terms;
+        Ok(proof)
     }
 
     /// Decides whether a proof is valid and newer than what we know.

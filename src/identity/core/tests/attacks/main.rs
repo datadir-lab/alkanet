@@ -8,6 +8,7 @@ mod devices;
 mod keys;
 mod lists;
 mod meeting;
+mod partial;
 mod people;
 mod phrase;
 mod random;

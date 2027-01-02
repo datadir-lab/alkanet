@@ -60,7 +60,7 @@ Rules for whoever receives a list:
 | An invalid signature | Counted and ignored |
 
 Every message names the term and number that its author knows for both accounts. Whoever is behind asks for the
-new list. The main device signs again every week. After 35 days without a new list, contacts write only to the
+new list; a contact is sent only the terms it does not know (ADR-0075). The main device signs again every week. After 35 days without a new list, contacts write only to the
 main device, and see why. Otherwise a relay could hide a removal by dropping messages.
 
 ## 4. Adding a device

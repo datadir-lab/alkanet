@@ -190,15 +190,18 @@ impl<S: Sessions> Client<S> {
             contact.following.theirs = lists.mine;
             self.unsaved.mark(Part::Contact(from));
         }
-        let due = contact
-            .following
-            .shown_at
-            .is_none_or(|at| moment.now >= at.saturating_add(SHOW_AGAIN_AFTER));
+        let shown_at = contact.following.shown_at;
+        let due = shown_at.is_none_or(|at| moment.now >= at.saturating_add(SHOW_AGAIN_AFTER));
         if lists.yours < ours && due {
             contact.following.shown_at = Some(moment.now);
             self.unsaved.mark(Part::Contact(from));
+            // Still behind a day after we showed it: perhaps an older version that refuses partial proofs, or the
+            // partial proof was lost. Then they get the whole chain (ADR-0075).
+            let again =
+                shown_at.is_some_and(|at| moment.now < at.saturating_add(2 * SHOW_AGAIN_AFTER));
+            let known = if again { 0 } else { lists.yours.term };
             // If it cannot be sent now, their next event asks again.
-            let _ = self.show_account(from, &NOBODY, &[], moment);
+            let _ = self.show_account_since(from, known, moment);
         }
     }
 

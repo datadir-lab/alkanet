@@ -181,18 +181,35 @@ impl DeviceList {
 }
 
 /// Everything that someone needs to check who belongs to an account.
+///
+/// A contact who knows the first terms may be sent only the ones after them: a partial proof, whose first term
+/// number is above 1. Only [`crate::Account::learn`] accepts it, and only from the term that follows the last
+/// one it knows. See ADR-0075.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Proof {
-    /// All terms from the first one.
+    /// All terms from the first one, or from the one after a term that the reader knows.
     pub terms: Vec<Term>,
     pub list: DeviceList,
 }
 
 impl Proof {
     /// The account that this is about: the recovery key that the first term names. It is not proved yet.
+    /// `None` for a partial proof, which does not start at the first term.
     #[must_use]
     pub fn account(&self) -> Option<&PublicKey> {
-        self.terms.first().map(|term| &term.recovery)
+        let first = self.terms.first().filter(|term| term.number == 1);
+        first.map(|term| &term.recovery)
+    }
+
+    /// The same proof with only the terms after term `known`, for a contact who knows the terms up to it. The list
+    /// stays. After 0, it is the whole proof.
+    #[must_use]
+    pub fn since(&self, known: u64) -> Self {
+        let after = self.terms.iter().filter(|term| term.number > known);
+        Self {
+            terms: after.cloned().collect(),
+            list: self.list.clone(),
+        }
     }
 
     /// Which list this is, as events name it.
