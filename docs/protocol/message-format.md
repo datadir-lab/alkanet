@@ -45,11 +45,17 @@ number alone never changes what anyone knows. Versions before 2 reject version 2
 | 20, device invite | The device it is for (33 bytes), how often it was passed on (1 byte, at most 2), the account that the author's device claims (sized), the relay (sized) and mailbox (32 bytes) where the author's device receives from the receiver, then the author's invite keys (sized, empty in the answer on the new session). The receiver starts a session only if the keys belong to a device in the signed list of that account, and only if its own identity is the lower one. A device that is not the receiver passes it on to the device it is for, or to a device of that account with which it has a session |
 | 21, copy for own devices | The chat it belongs to (33 bytes, the device identity met first), the kind (1 byte, only 1, 9 to 18), then the content of that kind. Only from the author's own listed devices. It is shown in that chat as sent by the author, once per event ID |
 | 22, contact added | The chat (33 bytes), the name that the author gave the contact (sized), then the contact's account (sized, what `identity` saves). Only from the author's own listed devices |
+| 23, call | An offer, answer or hang-up of a call, 1 to 128 bytes, see below. Older versions ignore it |
 
 Kinds 20 to 22 are sent only to accounts with more than one device, which older versions cannot have.
 
 A text is a place if it is `geo:`, the degrees north, a comma and the degrees east, both with exactly five decimals and
 "-" for south and west. One line with a name can be before it. Anything else is an ordinary text.
+
+A call message starts with its kind and the call ID (16 random bytes). An offer (`1`) then has the caller's secret (32)
+and the meeting token for the relay (32); an answer (`2`) has the other side's secret (32); a hang-up (`3`) has nothing
+more. Only an accepted contact who is allowed to call can ring, and nothing is sent back for ringing (ADR-0069). The
+reference is `src/calls/core`.
 
 A picture is shown under its own ID, and one "delivered" with this ID confirms all of it. Pieces that contradict earlier
 ones are ignored.

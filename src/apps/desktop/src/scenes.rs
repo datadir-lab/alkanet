@@ -3,10 +3,12 @@
 
 //! Screens with pretended people, for pictures: `--snap screen.png --scene chat`.
 
+use crate::call_scenes;
 use crate::checking_scenes::{self as checking, practice};
 use crate::pretended::{Pretended, chat_id, suggested};
 use crate::pretended_album::own_face;
 use crate::pretended_notes::keychain;
+use crate::scene_start::{chat, entered};
 use alkanet_envelope_core::EventId;
 use alkanet_messaging_core::Way;
 use alkanet_messaging_ui::words::WORDS;
@@ -216,6 +218,11 @@ pub const SCENES: &[Scene] = &[
     ("passphrase-done", |screen| {
         changing(screen, Some(Change::Done));
     }),
+    ("call-incoming", call_scenes::incoming),
+    ("call-outgoing", call_scenes::outgoing),
+    ("call-running", call_scenes::running),
+    ("call-no-tor", call_scenes::no_tor),
+    ("call-switch", call_scenes::switch),
     ("use-invite", |screen| {
         chat(screen);
         screen.own_name = rune::TextEdit::new("Ana");
@@ -238,15 +245,6 @@ fn pretended(locked: bool, is_alone: bool) -> Screen {
     Screen::new(connect, locked, 12)
 }
 
-/// A locked app with this pretended backend, opened with the passphrase.
-fn entered(screen: &mut Screen, make: impl Fn() -> Pretended + 'static) {
-    let connect = Box::new(move |_: &Start<'_>| -> Result<Box<dyn Backend>, Refusal> {
-        Ok(Box::new(make()))
-    });
-    *screen = Screen::new(connect, true, 12);
-    let _ = screen.enter();
-}
-
 /// Our own page, with what this backend pretends.
 pub fn me_with(screen: &mut Screen, make: impl Fn() -> Pretended + 'static) {
     entered(screen, make);
@@ -258,12 +256,6 @@ pub fn me_with(screen: &mut Screen, make: impl Fn() -> Pretended + 'static) {
 fn open(screen: &mut Screen, number: u8) {
     chat(screen);
     screen.open = Some(chat_id(number));
-}
-
-pub fn chat(screen: &mut Screen) {
-    entered(screen, Pretended::default);
-    screen.open = Some(chat_id(1));
-    screen.refresh();
 }
 
 /// A recording for the first chat, which is still made or is being heard.

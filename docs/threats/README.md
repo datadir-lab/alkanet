@@ -184,11 +184,11 @@ From [first contact in practice](../research/13-first-contact.md).
 
 | ID | Attack | Defence | State |
 |---|---|---|---|
-| T170 | Collect the IP addresses of newcomers at a relay that invites pass on | Before the account exists, a note says whose relay it is, and that it sees the IP address unless it has an onion address. An onion relay means Tor | Tested: `a_newcomer_starts_from_an_invite_without_a_relay` |
-| T171 | Become the one relay of a whole circle of friends, to watch or block it | No relay is built in, and typing another relay stays one press away. Changing the relay later is not possible yet | Planned: #116 |
-| T172 | Compare at one shared relay when both sides of a chat drop off and fetch | Sealed twice and separate mailboxes (T63). Times are not hidden yet (T75) | Planned: #113 |
-| T173 | Leave a half-made account behind with a damaged or expired invite | The invite is tried before anything is saved | Tested: `a_damaged_or_expired_invite_creates_no_account` |
-| T174 | Send someone an invite to a relay that the attacker runs | The note names whose relay it is. The relay learns addresses and times, never content | Not solved: whoever we trust with an invite also chooses our first relay |
+| T183 | Collect the IP addresses of newcomers at a relay that invites pass on | Before the account exists, a note says whose relay it is, and that it sees the IP address unless it has an onion address. An onion relay means Tor | Tested: `a_newcomer_starts_from_an_invite_without_a_relay` |
+| T184 | Become the one relay of a whole circle of friends, to watch or block it | No relay is built in, and typing another relay stays one press away. Changing the relay later is not possible yet | Planned: #116 |
+| T185 | Compare at one shared relay when both sides of a chat drop off and fetch | Sealed twice and separate mailboxes (T63). Times are not hidden yet (T75) | Planned: #113 |
+| T186 | Leave a half-made account behind with a damaged or expired invite | The invite is tried before anything is saved | Tested: `a_damaged_or_expired_invite_creates_no_account` |
+| T187 | Send someone an invite to a relay that the attacker runs | The note names whose relay it is. The relay learns addresses and times, never content | Not solved: whoever we trust with an invite also chooses our first relay |
 
 ## Groups
 
@@ -202,3 +202,17 @@ From [first contact in practice](../research/13-first-contact.md).
 | T165 | Learn from how often we look, when we were active or whom we wrote to | Only the mailbox that got an envelope speeds up. Writing, opening or reading speeds up no look. Pauses vary by chance (ADR-0057) | Tested: `only_the_mailbox_with_an_envelope_speeds_up`, `nothing_that_ana_does_speeds_up_her_looks`, `private_pauses_vary_by_chance_at_every_step` |
 | T181 | A relay or a contact's device passes on keys of a device that the account does not list, to join a chat | A device invite counts only if its keys belong to a device in the signed list of the account it claims, whoever passed it on, and only the lower identity starts | Rules tested: `an_invite_with_keys_of_a_device_that_is_not_listed_is_refused`, `an_event_from_a_device_that_is_not_listed_is_not_shown` |
 | T182 | A relay delivers a copy to the wrong device | Each copy is sealed for the session of one listed device, and a mailbox opens only what its own device sent. A test needs real sessions, which the test bed's plain crypto does not have | Planned: #103 |
+
+## Calls
+
+| ID | Attack | Defence | State |
+|---|---|---|---|
+| T170 | Ring someone who never accepted us, or who did not allow calls | Offers from anyone else are dropped, and nothing is shown | Tested: `someone_who_is_not_a_contact_cannot_ring`, `calls_with_a_contact_are_off_until_allowed`, `a_stranger_cannot_ring`, `calls_are_off_until_allowed` |
+| T171 | Ring to find out whether someone's device is there | Ringing and declining send nothing back | Tested: `ringing_and_declining_send_nothing_back`, `an_old_offer_does_not_ring`, `ringing_tells_the_caller_nothing` |
+| T172 | Recognise words from the sizes and times of encrypted frames | Every frame has one size and leaves at one pace, also in silence | Rules tested: `silence_and_speech_look_the_same` |
+| T173 | Play an old frame again, or change one on the way | A sealed counter, played only if newer | Rules tested: `an_old_or_changed_frame_is_refused`, `a_changed_frame_or_counter_is_refused` |
+| T174 | Reflect our own frames back to us | One key for each direction | Rules tested: `each_direction_has_its_own_key` |
+| T175 | Keep a meeting token to join a later call | Tokens work once and expire after 5 minutes; the relay limits size, pace, length and number of calls | Rules tested: `a_token_works_once`, `a_token_expires_after_five_minutes_without_an_answer`, `a_call_cannot_go_faster_than_the_pace` |
+| T176 | Learn the IP address of the other side | Calls only through Tor to the onion relay, never a weaker route | Tested: `a_call_never_leaves_tor`, `a_call_waits_instead_of_using_a_weaker_route` |
+| T177 | See that a call happens, when, and how long | None. The relay sees it, also through Tor | Not solved: the constant size hides words, not the length of a call |
+| T178 | Match the two sides of a call by watching the whole network | None. That needs a mixnet with more delay | Not solved: out of scope of ADR-0069 |

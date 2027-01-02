@@ -50,8 +50,8 @@ fn chats_from_before_there_were_labels_have_none() {
     ana.restart(|saved| {
         for (place, value) in saved {
             let is_contact = place.key[0] == 3;
-            // The labels, the wishes, the pictures and nothing about device lists.
-            let added = 1 + (1 + 1 + 8) + (1 + 8 + 8 + 1) + 32;
+            // The labels, the wishes, the pictures, nothing about device lists and no calls.
+            let added = 1 + (1 + 1 + 8) + (1 + 8 + 8 + 1) + 32 + 1;
             value.truncate(value.len() - if is_contact { added } else { 0 });
         }
     });

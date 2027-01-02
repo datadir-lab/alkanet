@@ -8,7 +8,7 @@ use crate::checking::Checked;
 use crate::screen::{Attention, Panel, Screen};
 use crate::{tr, tr_count};
 use alkanet_messaging_core::{
-    Doubt, Given, Label, Labels, Line, Message, Obstacle, Standing, Suggestion, Wishes,
+    Doubt, Given, Label, Labels, Line, Message, Obstacle, Phase, Standing, Suggestion, Wishes,
 };
 use alkanet_routes_core::Mode;
 use std::cmp::Reverse;
@@ -46,6 +46,10 @@ pub struct Chat {
     pub suggestions: Vec<Suggestion>,
     /// Whether they are told that messages arrived.
     pub receipts: bool,
+    /// Whether calls with them are allowed here.
+    pub calls: bool,
+    /// The call with them, if one rings or runs.
+    pub call: Option<Phase>,
     pub labels: Labels,
     /// How long messages stay.
     pub wishes: Wishes,
