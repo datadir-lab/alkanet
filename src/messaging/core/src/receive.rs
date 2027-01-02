@@ -71,13 +71,7 @@ impl<S: Sessions> Client<S> {
     ) {
         self.unsaved.mark(Part::Session(owner));
         if self.own_listed().contains(&owner) {
-            if let Body::Between(between) = event.body {
-                if let Between::OwnCopy { chat, .. } = &*between {
-                    self.own_copy_from(owner, Identity(*chat));
-                }
-                self.own_event(owner, (event.id, event.at), *between, moment);
-            }
-            return;
+            return self.from_own_device(owner, event, moment);
         }
         let listed = match self.contacts.get(&chat).map(|contact| &contact.who) {
             Some(Who::Known(account)) => account.devices(moment.now).contains(&owner),

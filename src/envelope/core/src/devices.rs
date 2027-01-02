@@ -4,6 +4,7 @@
 //! Events between the devices of accounts with more than one device. Older versions never receive them,
 //! because they cannot have such an account. See `docs/specs/2026-12-26-several-devices.md`, section 5.
 
+use crate::account_parts::MAX_JOINED;
 use crate::bytes::{FormatError, Reader, Writer};
 use crate::envelope::Address;
 use crate::event::{self, Body, EventId, MAX_INVITE, MAX_NAME, PICTURE, TEXT, VOICE};
@@ -28,8 +29,15 @@ pub const FORGOTTEN: u8 = 26;
 /// How often a device invite may be passed on: by our device, then by theirs.
 pub const MAX_HOPS: u8 = 2;
 
-/// The longest account statement in these events, in bytes.
-const MAX_ACCOUNT: usize = 16_384;
+/// The longest account statement in a device invite, in bytes. It is the account's public key.
+const MAX_INVITE_ACCOUNT: usize = 16_384;
+
+/// The longest account in a contact for own devices: the longest that an account event holds. Larger ones than
+/// fit one event travel in parts.
+pub const MAX_CONTACT_ACCOUNT: usize = MAX_JOINED - 1;
+
+/// What is around the account in a contact for own devices at most: chat, sized name, account size and meeting.
+pub(crate) const CONTACT_ADDED_AROUND: usize = 33 + 4 + MAX_NAME + 4 + 8;
 
 /// What the author writes in chats, and what its own devices show as written by it.
 const fn can_be_copied(kind: u8) -> bool {
@@ -81,7 +89,7 @@ pub fn write(between: &Between) -> Result<(u8, Vec<u8>), FormatError> {
             address,
             keys,
         } => {
-            let long = account.len() > MAX_ACCOUNT || relay.len() > MAX_NAME;
+            let long = account.len() > MAX_INVITE_ACCOUNT || relay.len() > MAX_NAME;
             if long || keys.len() > MAX_INVITE || *hops > MAX_HOPS {
                 return Err(FormatError::TooLarge);
             }
@@ -103,7 +111,7 @@ pub fn write(between: &Between) -> Result<(u8, Vec<u8>), FormatError> {
             account,
             met,
         } => {
-            if name.len() > MAX_NAME || account.len() > MAX_ACCOUNT {
+            if name.len() > MAX_NAME || account.len() > MAX_CONTACT_ACCOUNT {
                 return Err(FormatError::TooLarge);
             }
             let content = Writer::new().fixed(chat).sized(name.as_bytes());

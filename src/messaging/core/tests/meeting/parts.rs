@@ -22,7 +22,7 @@ fn place(key: u8) -> Place {
 }
 
 /// The account gets this many terms, each with a new phrase, and this many devices, as after many changes.
-fn grow(someone: &mut Someone, terms: u64, devices: u8) {
+pub fn grow(someone: &mut Someone, terms: u64, devices: u8) {
     let saved = someone.client.everything().expect("it can be saved");
     let mut account = Reader::new(&saved[&place(8)][1..]);
     let main = Key::restore(account.sized().expect("a key")).expect("a key");
@@ -62,7 +62,7 @@ fn grow(someone: &mut Someone, terms: u64, devices: u8) {
     });
 }
 
-fn parts_in(sent: &[Envelope]) -> Vec<Envelope> {
+pub fn parts_in(sent: &[Envelope]) -> Vec<Envelope> {
     let is_part = |envelope: &&Envelope| matches!(body(envelope), Body::AccountPart(_));
     sent.iter().filter(is_part).cloned().collect()
 }

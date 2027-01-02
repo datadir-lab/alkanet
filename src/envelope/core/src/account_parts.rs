@@ -5,6 +5,7 @@
 //! everything as soon as one part contradicts another (as RFC 5722 does with overlapping fragments).
 
 use crate::bytes::{FormatError, Reader, Writer};
+use crate::devices::{CONTACT_ADDED, CONTACT_ADDED_AROUND};
 use crate::event::{self, ACCOUNT, Body, EventId, HELLO};
 use alkanet_crypto_core::sha256;
 use alloc::string::String;
@@ -19,13 +20,17 @@ pub const MAX_ACCOUNT_PARTS: u8 = 10;
 /// The most bytes of one part, so that it fits one event that names the lists and its place in a chain.
 pub const MAX_ACCOUNT_PART: usize = 65_376;
 
-/// The longest whole, its kind included. More than the largest account that can be shown.
+/// The longest hello or account, its kind included. More than the largest account that can be shown.
 pub const MAX_JOINED: usize = 600_000;
+
+/// The longest contact that another own device met, its kind included: the longest account, and what is around it.
+pub const MAX_JOINED_CONTACT: usize = MAX_JOINED + CONTACT_ADDED_AROUND;
 
 /// ID of the whole, hash of the whole, number of the part, number of parts.
 const START: usize = 16 + 32 + 1 + 1;
 
-/// One part of an account or a first message. The whole is its kind, 4 or 5, followed by its content.
+/// One part of an account, a first message or a contact for own devices. The whole is its kind, 4, 5 or 22,
+/// followed by its content.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AccountPart {
     /// The same for all parts of one whole, and no other event.
@@ -38,8 +43,13 @@ pub struct AccountPart {
     pub bytes: Vec<u8>,
 }
 
-const fn can_be_split(kind: u8) -> bool {
-    matches!(kind, HELLO | ACCOUNT)
+/// The longest whole of this kind, its kind included, or `None` if it is never split.
+const fn longest(kind: u8) -> Option<usize> {
+    match kind {
+        HELLO | ACCOUNT => Some(MAX_JOINED),
+        CONTACT_ADDED => Some(MAX_JOINED_CONTACT),
+        _ => None,
+    }
 }
 
 fn check(part: &AccountPart) -> Result<(), FormatError> {
@@ -80,17 +90,16 @@ pub fn read(kind: u8, content: &[u8]) -> Result<Option<Body>, FormatError> {
     Ok(Some(Body::AccountPart(part)))
 }
 
-/// The parts of a hello or an account, each with at most [`MAX_ACCOUNT_PART`] bytes, and always at least two.
+/// The parts of a hello, an account or a contact for own devices, each with at most [`MAX_ACCOUNT_PART`] bytes,
+/// and always at least two.
 ///
 /// # Errors
-/// If it is another kind of event, or longer than [`MAX_JOINED`].
+/// If it is another kind of event, or longer than [`MAX_JOINED`], or [`MAX_JOINED_CONTACT`] for a contact.
 pub fn split(whole: &Body, of: EventId) -> Result<Vec<AccountPart>, FormatError> {
     let (kind, content) = event::content(whole)?;
-    if !can_be_split(kind) {
-        return Err(FormatError::Invalid);
-    }
+    let longest = longest(kind).ok_or(FormatError::Invalid)?;
     let whole = [&[kind][..], &content].concat();
-    if whole.len() > MAX_JOINED {
+    if whole.len() > longest {
         return Err(FormatError::TooLarge);
     }
     let count = whole.len().div_ceil(MAX_ACCOUNT_PART).max(2);
@@ -153,7 +162,7 @@ impl Joining {
             None => {}
         }
         self.length += part.bytes.len();
-        if self.length > MAX_JOINED {
+        if self.length > MAX_JOINED_CONTACT {
             return Err(FormatError::TooLarge);
         }
         *slot = Some(part.bytes);
@@ -169,8 +178,9 @@ impl Joining {
             return Err(FormatError::Invalid);
         }
         let (kind, content) = whole.split_first().ok_or(FormatError::Invalid)?;
-        if !can_be_split(*kind) {
-            return Err(FormatError::Invalid);
+        let longest = longest(*kind).ok_or(FormatError::Invalid)?;
+        if whole.len() > longest {
+            return Err(FormatError::TooLarge);
         }
         event::decode_body(*kind, String::new(), content)
     }

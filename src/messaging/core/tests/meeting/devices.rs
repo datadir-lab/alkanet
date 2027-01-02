@@ -5,7 +5,7 @@
 //! each, and every device shows every message once, also their own sent ones.
 
 use crate::people::*;
-use crate::plain::Plain;
+use crate::plain::{Plain, real_sizes};
 use alkanet_crypto_core::Identity;
 use alkanet_envelope_core::{Address, Between, Body, Envelope};
 use alkanet_identity_core::LIST_COUNTS_FOR;
@@ -71,7 +71,9 @@ struct World {
 }
 
 impl World {
+    /// Signatures as long as real ones, so that accounts have their real size.
     fn new() -> Self {
+        real_sizes();
         let (mut ana, mut ben) = (Someone::new(ANA), Someone::new(BEN));
         let ana_laptop = second_device(&mut ana, ANA_LAPTOP);
         let ben_laptop = second_device(&mut ben, BEN_LAPTOP);
