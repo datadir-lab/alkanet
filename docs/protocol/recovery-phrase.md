@@ -32,6 +32,18 @@ HKDF-SHA256 (RFC 5869) with input key material E and an empty salt. The label pi
 The public key of the account is SHA-256(`"Alkanet public key 1"` || Curve25519 public key || ML-DSA-65
 public key), as for every account key (ADR-0024).
 
+## Accounts from before phrases
+
+An account made before phrases has a random first recovery key, which no words can show. Its main device moves
+it to a phrase once: it makes a new phrase, signs the next term (term 2) with the old recovery key, naming the
+phrase key as recovery key and the same main key, and signs the device list again with `issue.term = 2`. The
+account is still the first recovery key, so its safety code does not change. The old key is forgotten once
+both are saved. Contacts check term 2 as any new term.
+
+On the device, the recovery record (record 9) holds, after the record version: the old key as a sized field,
+empty for phrases; then, only while the phrase is not written down, the byte 2 and the 16 bytes E. An older
+record has the key and nothing after it.
+
 ## Vectors
 
 `src/crypto/adapters/signal/tests/phrase_vectors.txt` holds E, the words, the 64 bytes and the public key

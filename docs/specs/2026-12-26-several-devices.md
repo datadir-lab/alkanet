@@ -36,6 +36,13 @@ recovery key        names the main device, or the next recovery key
   then deletes it.
 - Writing it down can be skipped. It then stays on the first device, sealed separately, and showing it needs
   the passphrase again. The app keeps a visible reminder.
+- Until the check, the device keeps the 16 bytes of the phrase, not the key, so that the words can be shown
+  again. After the check, no device holds the recovery key: a new term needs the words typed.
+- Accounts from before phrases have a random first recovery key, which no words can show. At the first start
+  of a version with phrases, the main device makes a phrase and signs term 2 with the old key: the phrase key
+  as recovery key, the same main key. It signs the list again for term 2, saves both with the phrase in one
+  change, and only then forgets the old key. The account, and so the safety code, stay the same. Contacts
+  see the usual line that the phrase was replaced. Other devices of the account do nothing.
 - The first recovery key stands for the account forever. It can name a next one, for example when the phrase
   leaked, and is worthless afterwards. This needs the old phrase, not only an unlocked device.
 - Signatures of the recovery key and the main device use a classical and a post-quantum algorithm, and both
