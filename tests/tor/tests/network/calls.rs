@@ -41,7 +41,14 @@ pub fn a_call_crosses_tor_and_reports_its_delay(network: &Network) {
         let ben = scope.spawn(|| join(&tor, &onion, token, b"ben"));
         let ana = join(&tor, &onion, token, b"ana");
         let ben = ben.join().expect("Ben does not panic");
-        report(talk(ana, ben.try_clone().expect("it can be shared")));
+        // Both sides send all the time, also in silence, as the app does: the relay ends a call whose side is
+        // quiet for longer than it waits for a read.
+        let ben_speaks = ben.try_clone().expect("it can be shared");
+        let ana_hears = ana.try_clone().expect("it can be shared");
+        let back = scope.spawn(move || talk(ben_speaks, ana_hears));
+        let mut delays = talk(ana, ben.try_clone().expect("it can be shared"));
+        delays.extend(back.join().expect("Ben's side does not panic"));
+        report(delays);
         ben
     });
     let _ = ben.shutdown(Shutdown::Both);
