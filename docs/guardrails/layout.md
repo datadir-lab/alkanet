@@ -6,7 +6,7 @@
 |---|---|
 | `src/<slice>/` | one capability, with a README (ADR-0006) |
 | `src/apps/` | the programs: `desktop`, `relay`, `cli`. They put slices together and have no rules of their own |
-| `tests/` | `architecture`, `e2e`, `fuzz`, `tor`, `support`: see `docs/guardrails/testing.md` |
+| `tests/` | `architecture`, `e2e`, `fuzz`, `tor`, `support`, `devices`: see `docs/guardrails/testing.md` |
 | `xtask/` | repository automation, standard library only |
 | `plugins/` | plugins, such as the pinned Tor program (ADR-0019, ADR-0029) |
 | `docs/adr/` | decisions, with an index in `README.md` |

@@ -21,6 +21,7 @@
 | `tests/tor` | private mode with the official Tor program (ADR-0028) | see `tests/tor/README.md` |
 | `tests/fuzz` | fuzz targets for decoders of untrusted bytes, their checks and seeds (ADR-0064) | `cargo test --package fuzz-checks`; `cargo xtask fuzz <target>` |
 | `tests/support` | the test kit: simulated network, seeded randomness | |
+| `tests/devices/android` | a test app for real phones and emulators, and the checks of its APKs (ADR-0018) | see `tests/devices/android/README.md` |
 | `xtask/src` | unit tests of the automation, and the shared commit cases | `cargo test --package xtask` |
 
 ## Test beds (ADR-0017)

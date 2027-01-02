@@ -53,6 +53,10 @@ mod scenes;
 mod scenes_capture;
 #[cfg(any(test, feature = "tools"))]
 mod scenes_copied;
+#[cfg(any(test, feature = "tools"))]
+mod scenes_keychain;
+#[cfg(any(test, feature = "tools"))]
+mod scenes_own_face;
 pub mod sound;
 #[cfg(any(test, feature = "tools"))]
 mod start_scenes;

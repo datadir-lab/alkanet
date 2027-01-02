@@ -265,6 +265,20 @@ fn rune_is_built_without_extras() {
         let listed = format!("\"{extra}\"");
         assert!(!rune.contains(&listed), "ADR-0018: remove {listed}");
     }
+    let phones = read("tests/devices/android/Cargo.toml");
+    let programs = crates()
+        .into_iter()
+        .map(|(folder, manifest)| (format!("src/{folder}"), manifest));
+    for (folder, manifest) in programs.chain([("tests/devices/android".to_owned(), phones)]) {
+        for extra in ["devtools", "tooling", "hot", "web-browser", "default"] {
+            let named = manifest.contains(&format!("features = [\"{extra}\""))
+                || manifest.contains(&format!("\n    \"{extra}\","));
+            assert!(
+                !named,
+                "ADR-0018: {folder} must not turn on the Rune feature {extra}"
+            );
+        }
+    }
     for (folder, manifest) in crates() {
         let on_by_default = manifest.lines().any(|line| line.starts_with("default = ["));
         assert!(
