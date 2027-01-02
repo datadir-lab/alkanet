@@ -100,6 +100,10 @@ Before encryption, the event gets a 4-byte length in front and zeros behind, up 
 always 65,536). An event of any other size, or with padding that is not zero, is rejected, so
 that every event has one form.
 
+A move to another relay (ADR-0073) is told with the kinds above: a `Hello` with the new relay and mailbox to the
+device of a chat, and an `Invite` without keys to every other device. A reader applies it only if its `at` is later
+than that of the last such news from the same device.
+
 ## Envelope
 
 Seen by relays and everyone else who carries it. At most 80,000 bytes.
